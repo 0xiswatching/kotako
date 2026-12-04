@@ -1,5 +1,6 @@
 import type { Action, ActionResult } from "../../world/actions.ts";
 import type { Usage } from "./cost.ts";
+import type { Moderate } from "./moderation.ts";
 import type { Observation } from "./observation.ts";
 
 /** One request from the mind to do something, with an ID unique to the call. */
@@ -46,4 +47,9 @@ export class TurnError extends Error {
  */
 export interface Mind {
   takeTurn: (observation: Observation, act: Act) => Promise<Turn>;
+  /**
+   * Checks this mind's words before anyone sees them. Every mind has to say
+   * how its words are checked, so that none can be shown unchecked by default.
+   */
+  moderate: Moderate;
 }

@@ -7,6 +7,7 @@ import type { World, WorldEvent } from "../world/world.ts";
 import { advanceWorld } from "../world/world.ts";
 import type { ActionCall, Mind, Spend } from "./mind/mind.ts";
 import { TurnError } from "./mind/mind.ts";
+import { isFitToShow } from "./mind/moderation.ts";
 import { observe } from "./mind/observation.ts";
 
 /**
@@ -137,6 +138,19 @@ const backoff = (failures: number): number =>
 const isUnderWay = (activity: Activity, at: number): boolean =>
   activity.endsAt !== null && activity.endsAt > at;
 
+/** What the mind is told when its words did not pass the check. */
+const UNSAYABLE =
+  "The words would not come out. Say something else, or nothing.";
+
+/** The thought as it may be shown: one that fails the check is kept to Pikku. */
+const shownThought = async (
+  mind: Mind,
+  thought: string | null
+): Promise<string | null> =>
+  thought !== null && (await isFitToShow(mind.moderate, thought))
+    ? thought
+    : null;
+
 const describe = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
@@ -198,14 +212,23 @@ export const beat = async (
     ok: false,
     spend: null,
   };
-  const perform = (call: ActionCall): ActionResult => {
+  const perform = async (call: ActionCall): Promise<ActionResult> => {
     if (record.action !== null) {
       return { ok: false, reason: "You can only do one thing each turn." };
     }
-    const outcome = act(current, call.action, at);
+    const { action } = call;
+    record.action = labelAction(action);
+    record.accepted = false;
+    // Words that fail the check are never said, so nobody sees them.
+    if (
+      action.type === "say" &&
+      !(await isFitToShow(mind.moderate, action.text))
+    ) {
+      return { ok: false, reason: UNSAYABLE };
+    }
+    const outcome = act(current, action, at);
     current = outcome.world;
     events.push(...outcome.events);
-    record.action = labelAction(call.action);
     record.accepted = outcome.result.ok;
     return outcome.result;
   };
@@ -217,6 +240,7 @@ export const beat = async (
     );
     const spend = turn.spend ?? null;
     const cache = tally(loop.cache, spend);
+    const thought = await shownThought(mind, turn.thought);
     const next = current.creature.activity;
     const delay = beatDelay(energyOf(current.creature));
     // A mind that is costing more than it should gets its turns further apart.
@@ -230,7 +254,7 @@ export const beat = async (
         inbox: [],
         nextBeatAt:
           (isUnderWay(next, at) ? (next.endsAt ?? at) : at + delay) + extra,
-        thought: turn.thought ?? loop.thought,
+        thought: thought ?? loop.thought,
         turns,
       },
       turn: { ...record, ok: true, spend },

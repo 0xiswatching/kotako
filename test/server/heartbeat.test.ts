@@ -4,6 +4,8 @@ import type { LoopState } from "../../src/server/heartbeat.ts";
 import { beat, createLoop, paceOf } from "../../src/server/heartbeat.ts";
 import type { Act, Mind, Spend } from "../../src/server/mind/mind.ts";
 import { TurnError } from "../../src/server/mind/mind.ts";
+import type { Moderate } from "../../src/server/mind/moderation.ts";
+import { trustWords } from "../../src/server/mind/moderation.ts";
 import type { Observation } from "../../src/server/mind/observation.ts";
 import type { Action, ActionResult } from "../../src/world/actions.ts";
 import { AWAKE_MS, DAY_MS, MINUTE, SECOND } from "../../src/world/clock.ts";
@@ -14,10 +16,15 @@ const SEED = 5;
 const START = 200 * DAY_MS;
 
 /** A mind that does as it is told and keeps a record of what it was shown. */
-const scripted = (actions: Action[], thought = "Just because.") => {
+const scripted = (
+  actions: Action[],
+  thought = "Just because.",
+  moderate: Moderate = trustWords
+) => {
   const seen: Observation[] = [];
   const results: ActionResult[] = [];
   const mind: Mind = {
+    moderate,
     takeTurn: async (observation, act) => {
       seen.push(observation);
       for (const action of actions) {
@@ -39,8 +46,13 @@ const spendOf = (input: number, cached: number): Spend => ({
 
 /** A mind that does nothing, and charges for it. */
 const costing = (spend: Spend): Mind => ({
+  moderate: trustWords,
   takeTurn: () => Promise.resolve({ spend, thought: null }),
 });
+
+/** A check that fails everything, and one that cannot be made at all. */
+const unfit: Moderate = () => Promise.resolve(false);
+const down: Moderate = () => Promise.reject(new Error("No answer."));
 
 const fresh = (at = START): { world: World; loop: LoopState } => ({
   loop: createLoop(at),
@@ -150,6 +162,7 @@ describe("heartbeat", () => {
   it("backs off further each time the mind fails, then recovers", async () => {
     const { world, loop } = fresh();
     const broken: Mind = {
+      moderate: trustWords,
       takeTurn: (_observation: Observation, _act: Act) =>
         Promise.reject(new Error("The mind is unreachable.")),
     };
@@ -176,6 +189,7 @@ describe("heartbeat", () => {
   it("never waits more than ten minutes after a failure", async () => {
     const { world, loop } = fresh();
     const broken: Mind = {
+      moderate: trustWords,
       takeTurn: () => Promise.reject(new Error("The mind is unreachable.")),
     };
     const next = await beat(world, { ...loop, failures: 30 }, broken, START);
@@ -212,6 +226,7 @@ describe("the record of a turn", () => {
     const { world, loop } = fresh();
     const spend = spendOf(4000, 0);
     const broken: Mind = {
+      moderate: trustWords,
       takeTurn: () => Promise.reject(new TurnError("It timed out.", spend)),
     };
     const { turn } = await beat(world, loop, broken, START);
@@ -284,5 +299,70 @@ describe("the pace", () => {
     expect(cold.loop.nextBeatAt - START).toBe(
       (warm.loop.nextBeatAt - START) * 4
     );
+  });
+});
+
+describe("checking Pikku's words", () => {
+  const hello: Action = { text: "Hello there!", type: "say" };
+
+  it("says words that pass the check", async () => {
+    const { world, loop } = fresh();
+    const { mind, results } = scripted([hello]);
+    const next = await beat(world, loop, mind, START);
+
+    expect(results[0]?.ok).toBeTruthy();
+    expect(next.world.said?.text).toBe("Hello there!");
+    expect(next.events).toMatchObject([{ kind: "said" }]);
+  });
+
+  it("never says words that fail it, and tells the mind so", async () => {
+    const { world, loop } = fresh();
+    const { mind, results } = scripted([hello], "Just because.", unfit);
+    const next = await beat(world, loop, mind, START);
+
+    expect(results[0]).toMatchObject({ ok: false });
+    expect(next.world.said).toBeNull();
+    expect(next.events).toHaveLength(0);
+    expect(next.turn).toMatchObject({ accepted: false, ok: true });
+  });
+
+  it("keeps a thought that fails it to Pikku", async () => {
+    const { world, loop } = fresh();
+    const { mind } = scripted([], "Something unkind.", unfit);
+    const next = await beat(
+      world,
+      { ...loop, thought: "Before." },
+      mind,
+      START
+    );
+
+    expect(next.loop.thought).toBe("Before.");
+  });
+
+  it("treats a check that cannot be made as one that failed", async () => {
+    const { world, loop } = fresh();
+    const { mind, results } = scripted([hello], "Just because.", down);
+    const next = await beat(world, loop, mind, START);
+
+    expect(results[0]).toMatchObject({ ok: false });
+    expect(next.world.said).toBeNull();
+    expect(next.loop.thought).toBeNull();
+  });
+
+  it("checks only what will be shown", async () => {
+    const { world, loop } = fresh();
+    const checked: string[] = [];
+    const noting: Moderate = (text) => {
+      checked.push(text);
+      return Promise.resolve(true);
+    };
+    const { mind } = scripted(
+      [{ place: "patch", type: "go_to" }],
+      "Off I go.",
+      noting
+    );
+    await beat(world, loop, mind, START);
+
+    expect(checked).toStrictEqual(["Off I go."]);
   });
 });

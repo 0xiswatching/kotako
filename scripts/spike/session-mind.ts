@@ -478,6 +478,8 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
         session = null;
       }
     },
+    // Nothing a rehearsal says is shown to anyone but the person running it.
+    moderate: () => Promise.resolve(true),
     samples,
     sessions,
     startAfresh: () => {

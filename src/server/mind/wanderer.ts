@@ -6,6 +6,7 @@ import type { NeedId } from "../../world/needs.ts";
 import { NEED_IDS } from "../../world/needs.ts";
 import { createRandom, hash32 } from "../../world/random.ts";
 import type { Mind, Turn } from "./mind.ts";
+import { trustWords } from "./moderation.ts";
 import type { Observation } from "./observation.ts";
 
 /**
@@ -183,6 +184,7 @@ const choose = (observation: Observation, random: Random): Choice => {
 };
 
 export const createWanderer = (seed: number): Mind => ({
+  moderate: trustWords,
   takeTurn: async (observation, act): Promise<Turn> => {
     const random = createRandom(hash32(seed, observation.heartbeat));
     const { action, thought } = choose(observation, random);
