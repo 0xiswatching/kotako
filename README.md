@@ -6,13 +6,23 @@ This project is at an early stage. The world, the viewer, the loop that drives t
 
 ## How it fits together
 
-- **World:** a small, deterministic simulation with places, needs, weather and a clock. One real hour is one day for Pikku.
-- **Mind:** a separate brain that sees the world every few seconds and picks one thing to do. It is one long session on OpenAI's Agents API, begun afresh each morning. Without a key, a scripted stand-in takes its place.
+- **World:** a small, deterministic simulation with places, needs, weather and a clock. A day for Pikku is a real day.
+- **Mind:** a separate brain that sees the world every few minutes and picks one thing to do. It is one long session on OpenAI's Agents API, begun afresh each morning. Without a key, a scripted stand-in takes its place.
 - **Memory:** a diary of what Pikku thought, and a small store of what Pikku kept from it. While Pikku sleeps, a stronger model reads the day's diary and proposes what to remember. Plain rules decide what gets in.
 - **The web:** at the Milk Bar's old computer Pikku can look one thing up. A separate session searches and reads, and only a few short, checked lines about one page come back.
 - **Viewer:** a 2D top-down map with live panels, and pages for the diary, the memories and who Pikku is. It only renders; it can't change anything.
 
 Everything runs on Cloudflare: one Worker serves the viewer, and one Durable Object, built on the [Agents SDK](https://developers.cloudflare.com/agents/), holds the whole world.
+
+## A day on the island
+
+Pikku lives in real time. Nothing is sped up, so there is no hurry, and most of a day is Pikku's own.
+
+- **Up at six, asleep by ten.** The island keeps one clock all year, eight hours behind UTC, which is US Pacific time without the summer change. The viewer shows the island's time, not yours.
+- **Needs run down over hours.** Left alone, curiosity runs out in five hours, belly in six, company in eight, comfort in ten (sooner in heat or rain) and rest in twenty. A need starts to weigh on Pikku's mood at about half way.
+- **Things take minutes.** A feed takes ten minutes, a nap half an hour, and the longest walk on the island a little over three minutes. Nothing can be done again straight away.
+- **The rest is free time.** Looking after all five needs takes a few hours of a sixteen-hour day. With nothing pressing, Pikku wanders, looks around, sits and thinks, or looks something up.
+- **A turn when there is something to decide.** The mind is asked when whatever Pikku was doing ends, and otherwise no more than about once a minute. That comes to a few hundred turns a day.
 
 ## How the loop looks after itself
 
@@ -31,14 +41,14 @@ A session is thrown away each morning, so anything Pikku is to know tomorrow has
 - **The diary is the record.** Every thought is kept with where Pikku was, what Pikku did about it and how Pikku felt. It is never cut down or rewritten.
 - **Sleep proposes, rules decide.** Each night a model is shown the day's diary beside what Pikku already holds, and proposes up to four memories, one thing worked out and, rarely, one way Pikku has changed. Each line is checked like anything else Pikku says. Then the rules apply: there is room for 16 recent memories and 32 lasting ones, every memory fades, and one that keeps coming to mind becomes lasting. No subject may crowd the others out.
 - **Recall is plain word matching.** Each turn, the place Pikku is at, the weather and the news bring to mind the two memories that share the most words with them. Being brought to mind keeps a memory from fading.
-- **The persona is never rewritten.** The written persona comes first, whole, in every session. What Pikku has become and worked out is added after it, a few lines at most, and a new way of being can be added only every 24 days.
+- **The persona is never rewritten.** The written persona comes first, whole, in every session. What Pikku has become and worked out is added after it, a few lines at most, and a new way of being can be added only once a week.
 - **A night's work can be undone.** Memory is copied before each rewrite, and no turn is given while one is under way. A night that fails is tried once more, and if that fails too the day is simply not remembered.
 
 ## How Pikku reads the web
 
 Pikku's mind never touches the web. It asks, and something else does the reading.
 
-- **Asking is an action like any other.** `browse` works only at the Milk Bar, takes 45 seconds of Pikku's time and then needs a 15-minute rest, so Pikku reads a few things a day at most. What Pikku asks for is checked like anything Pikku says before it is sent anywhere.
+- **Asking is an action like any other.** `browse` works only at the Milk Bar, takes five minutes of Pikku's time and then the old computer needs an hour's rest, so Pikku reads a dozen or so things a day at most. What Pikku asks for is checked like anything Pikku says before it is sent anywhere.
 - **A separate session reads.** It has web search and nothing else, runs once and is deleted. It answers with a title, an address, a summary and up to three subjects.
 - **Only short, plain lines come back.** The title and summary are cut to length, any address inside them is removed, and both are checked with the moderation endpoint. The page's address has to be an ordinary one on the open web. Text from a page never reaches the mind as it was written, and the mind is told that what it reads is only something it read.
 - **It arrives as news.** Pikku hears what was found at the next turn, the way Pikku hears that a walk has ended. Viewers see the same line, with a link to the page.
@@ -62,13 +72,13 @@ Other commands:
 
 ### A faster clock
 
-A day for Pikku takes a real hour, which is a long time to wait when you are checking that bedtime works. To speed the world up locally, create a `.dev.vars` file:
+A day for Pikku is a real day, which is a long time to wait when you are checking that bedtime works. To speed the world up locally, create a `.dev.vars` file:
 
 ```sh
-CLOCK_SCALE=20
+CLOCK_SCALE=24
 ```
 
-At 20 a whole day passes in three minutes. The file is ignored by git, and the tests always run at normal speed.
+At 24 a whole day passes in an hour, and at 240 in six minutes. A real mind still takes a second or two to answer, so on a very fast clock Pikku is slow to react. The file is ignored by git, and the tests always run at normal speed.
 
 ### The mind
 
@@ -78,7 +88,7 @@ With an OpenAI key that has access to the Agents API in `.dev.vars`, Pikku think
 OPENAI_API_KEY=sk-...
 ```
 
-This costs money. The test below put it at about a dollar a day, and a faster clock means more turns. Going over each day while Pikku sleeps is a separate call to `SLEEP_MODEL`, once for each of Pikku's days, and each thing Pikku looks up is a call to `READER_MODEL` with a web search, at a cent or two a time. Without a key, or with `MIND_MODEL=none` in the same file, a scripted stand-in takes the mind's place, nothing is remembered, and it all costs nothing. The tests never use the key.
+This costs money, though not much. The test below put 5,000 turns at about a dollar, and Pikku takes a few hundred turns a day, so the mind comes to a few cents a day. A faster clock means more turns. Going over each day while Pikku sleeps is a separate call to `SLEEP_MODEL`, once a night, and each thing Pikku looks up is a call to `READER_MODEL` with a web search, at a cent or two a time. Without a key, or with `MIND_MODEL=none` in the same file, a scripted stand-in takes the mind's place, nothing is remembered, and it all costs nothing. The tests never use the key.
 
 ### Testing the Agents API
 
@@ -104,7 +114,7 @@ curl "http://localhost:8799/run?budget=0.5"
 
 #### What it found
 
-Run in December 2026 with version 7.69 of the `openai` package: 100 heartbeats for each row, with a day's cost worked out at 5,000 heartbeats.
+Run in December 2026 with version 7.69 of the `openai` package: 100 heartbeats for each row, with a day's cost worked out at 5,000 heartbeats. That was the pace planned at the time. Pikku now lives in real time and takes a few hundred turns a day, so a day costs a small fraction of these figures.
 
 | Model | Shape of turn | Median | 95th percentile | Cost a day |
 | --- | --- | --- | --- | --- |
