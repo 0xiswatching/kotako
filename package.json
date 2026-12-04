@@ -14,7 +14,8 @@
     "test:watch": "vitest",
     "check": "ultracite check",
     "fix": "ultracite fix",
-    "prepare": "husky && wrangler types"
+    "prepare": "husky && wrangler types",
+    "spike": "node --env-file-if-exists=.dev.vars scripts/spike-agents-api.ts"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.0",

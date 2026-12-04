@@ -31,3 +31,6 @@ yarn-error.log*
 
 # local agent settings
 .claude/settings.local.json
+
+# results of the paid Agents API test
+.spike
