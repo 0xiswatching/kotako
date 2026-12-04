@@ -73,6 +73,26 @@ bun run spike:worker
 curl "http://localhost:8799/run?budget=0.5"
 ```
 
+#### What it found
+
+Run in December 2026 with version 7.69 of the `openai` package: 100 heartbeats for each row, with a day's cost worked out at 5,000 heartbeats.
+
+| Model | Shape of turn | Median | 95th percentile | Cost a day |
+| --- | --- | --- | --- | --- |
+| `gpt-6-luna` | tool call | 5.7s | 7.8s | $1.55 |
+| `gpt-6-luna` | answer is the action | 3.8s | 5.8s | $0.92 |
+| `gpt-6.1-terra` | tool call | 6.0s | 8.7s | $10 |
+| `gpt-6.1-terra` | answer is the action | 4.0s | 5.8s | $5.53 |
+
+Pikku's mind will use `gpt-6-luna` with the answer as the action. It was the quickest and the cheapest, and the thoughts read best: written together with the action, a thought says why Pikku is doing something. Written after a tool call, it tends to describe what Pikku is already doing.
+
+A few things the test turned up that the documentation does not say:
+
+- The API's built-in instructions add about 7,000 input tokens to every model call, nearly all of them cached after a session's first turn.
+- The event stream never carries a turn's token usage. It is added to the turn about a second after the turn ends.
+- An `Idempotency-Key` does not stop a second session being created.
+- More than half of a short turn passes before the model starts.
+
 ## Where things are
 
 - `src/world/`: the simulation. Plain TypeScript with no dependencies, shared by the Worker and the viewer so that both work out the same thing.
