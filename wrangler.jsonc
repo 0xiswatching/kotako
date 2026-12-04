@@ -1,0 +1,28 @@
+// Pikku runs as one Worker: it serves the viewer's static files and routes
+// everything else to a single Durable Object that holds the whole world.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pikku",
+  "main": "src/server/index.ts",
+  "compatibility_date": "2026-11-17",
+  // The `agents` package needs Node.js APIs.
+  "compatibility_flags": ["nodejs_compat"],
+  // A Workers Custom Domain: Cloudflare manages its DNS record and certificate.
+  "routes": [{ "pattern": "pikku.world", "custom_domain": true }],
+  // The viewer is a single-page app. Requests that match a built file are
+  // served without running the Worker; these paths always reach it.
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/agents/*", "/api/*"],
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "CreatureAgent", "class_name": "CreatureAgent" }],
+  },
+  // The Agents SDK keeps its state, schedules and job queue in SQLite.
+  "exports": {
+    "CreatureAgent": { "type": "durable-object", "storage": "sqlite" },
+  },
+  "observability": {
+    "enabled": true,
+  },
+}
