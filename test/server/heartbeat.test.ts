@@ -229,7 +229,22 @@ describe("the record of a turn", () => {
       heartbeat: 1,
       ok: true,
       spend: null,
+      thought: "Just because.",
     });
+  });
+
+  it("says what Pikku thought, unless the thought was not fit to show", async () => {
+    const { world, loop } = fresh();
+    const shown = await beat(world, loop, scripted([]).mind, START);
+    const hidden = await beat(
+      world,
+      loop,
+      scripted([], "Just because.", unfit).mind,
+      START
+    );
+
+    expect(shown.turn?.thought).toBe("Just because.");
+    expect(hidden.turn?.thought).toBeNull();
   });
 
   it("says what the turn cost, when the mind is one that costs", async () => {

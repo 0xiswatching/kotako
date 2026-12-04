@@ -79,6 +79,8 @@ export interface TurnRecord {
   action: string | null;
   /** Whether the world let Pikku do it. */
   accepted: boolean | null;
+  /** What Pikku thought, if it was a thought fit to show. */
+  thought: string | null;
   spend: Spend | null;
 }
 
@@ -374,6 +376,7 @@ const takeTurn = async (
     heartbeat,
     ok: false,
     spend: null,
+    thought: null,
   });
 
   /** A turn that goes wrong is a blank moment. Wait longer each time. */
@@ -464,7 +467,7 @@ const takeTurn = async (
         thought: thought ?? loop.thought,
         turns: heartbeat,
       },
-      { ...record(), ok: true, spend },
+      { ...record(), ok: true, spend, thought },
       settled
     );
   } catch (error) {

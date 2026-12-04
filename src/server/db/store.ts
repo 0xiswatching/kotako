@@ -74,6 +74,21 @@ const MIGRATIONS: readonly string[] = [
     state TEXT NOT NULL
   );
   `,
+  `
+  CREATE TABLE thoughts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    heartbeat INTEGER NOT NULL,
+    day INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    place TEXT NOT NULL,
+    text TEXT NOT NULL,
+    action TEXT,
+    accepted INTEGER,
+    mood REAL NOT NULL,
+    energy REAL NOT NULL
+  );
+  CREATE INDEX thoughts_day ON thoughts (day, id);
+  `,
 ];
 
 export const migrate = (sql: SqlStorage): void => {
@@ -174,6 +189,66 @@ export const recentEvents = (sql: SqlStorage, limit: number): WorldEvent[] =>
     .exec<EventRow>(
       "SELECT at, kind, text FROM events ORDER BY id DESC LIMIT ?",
       limit
+    )
+    .toArray();
+
+/** The events between two moments, oldest first. The second is left out. */
+export const eventsBetween = (
+  sql: SqlStorage,
+  from: number,
+  to: number
+): WorldEvent[] =>
+  sql
+    .exec<EventRow>(
+      "SELECT at, kind, text FROM events WHERE at >= ? AND at < ? ORDER BY id",
+      from,
+      to
+    )
+    .toArray();
+
+/** One thing Pikku thought, with what Pikku did about it and felt then. */
+// A type alias, not an interface, so it fits the row type SQLite expects.
+// oxlint-disable-next-line typescript/consistent-type-definitions
+export type Thought = {
+  heartbeat: number;
+  /** The day of Pikku's life it was thought on. */
+  day: number;
+  at: number;
+  place: string;
+  text: string;
+  /** What Pikku did, in a few words, if anything. */
+  action: string | null;
+  /** Whether the world let Pikku do it: 1 or 0, or null if nothing was tried. */
+  accepted: number | null;
+  mood: number;
+  energy: number;
+};
+
+/** Writes a thought into the diary. */
+export const logThought = (sql: SqlStorage, thought: Thought): void => {
+  sql.exec(
+    `INSERT INTO thoughts (
+       heartbeat, day, at, place, text, action, accepted, mood, energy
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    thought.heartbeat,
+    thought.day,
+    thought.at,
+    thought.place,
+    thought.text,
+    thought.action,
+    thought.accepted,
+    thought.mood,
+    thought.energy
+  );
+};
+
+/** Everything Pikku thought on one day, oldest first. */
+export const thoughtsOn = (sql: SqlStorage, day: number): Thought[] =>
+  sql
+    .exec<Thought>(
+      `SELECT heartbeat, day, at, place, text, action, accepted, mood, energy
+       FROM thoughts WHERE day = ? ORDER BY id`,
+      day
     )
     .toArray();
 

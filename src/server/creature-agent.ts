@@ -2,6 +2,8 @@ import { Agent } from "agents";
 import type { Connection } from "agents";
 import OpenAI from "openai";
 
+import { dayNumber } from "../world/creature.ts";
+import { energyOf, moodOf } from "../world/feelings.ts";
 import type { ClockMessage, ViewerState } from "../world/viewer.ts";
 import { CLOCK_MESSAGE, VIEWER_EVENTS } from "../world/viewer.ts";
 import { createWorld } from "../world/world.ts";
@@ -15,6 +17,7 @@ import {
   loadLoop,
   loadMind,
   loadWorld,
+  logThought,
   logTurn,
   migrate,
   recentEvents,
@@ -264,6 +267,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         }
         if (step.turn !== null) {
           logTurn(this.#sql, step.turn, { ms: Date.now() - realAt, realAt });
+          this.#keepThought(step);
         }
         for (const settled of step.settled) {
           settleTurn(this.#sql, settled);
@@ -286,6 +290,26 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       },
       restUntil: this.#restUntil(realAt),
       signal: AbortSignal.timeout(TURN_LIMIT_MS),
+    });
+  }
+
+  /** Writes the thought a turn ended with, if it had one, into the diary. */
+  #keepThought(step: Step): void {
+    const { turn } = step;
+    if (turn === null || turn.thought === null) {
+      return;
+    }
+    const { creature } = step.world;
+    logThought(this.#sql, {
+      accepted: turn.accepted === null ? null : Number(turn.accepted),
+      action: turn.action,
+      at: turn.at,
+      day: dayNumber(creature, turn.at),
+      energy: energyOf(creature),
+      heartbeat: turn.heartbeat,
+      mood: moodOf(creature),
+      place: creature.activity.placeId,
+      text: turn.thought,
     });
   }
 

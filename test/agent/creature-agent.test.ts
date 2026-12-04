@@ -156,6 +156,48 @@ describe("the turn log", () => {
   });
 });
 
+/** A mind that goes to the patch, and says why. */
+const thoughtful: Mind = {
+  moderate: trustWords,
+  takeTurn: async (observation, act) => {
+    await act({
+      action: { place: "patch", type: "go_to" },
+      id: `thoughtful-${observation.heartbeat}`,
+    });
+    return { thought: "Off for a snack." };
+  },
+};
+
+describe("the diary", () => {
+  it("keeps what Pikku thought, and where and how Pikku was", async () => {
+    // A world of its own, so that the thought is the first in its diary.
+    const rows = await runInDurableObject(
+      env.CreatureAgent.getByName("diarist"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(thoughtful);
+        await agent.beatAt(nextWakeAt(Date.now()));
+        return state.storage.sql
+          .exec(
+            "SELECT heartbeat, day, place, text, action, accepted, mood FROM thoughts"
+          )
+          .toArray();
+      }
+    );
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      accepted: 1,
+      action: "go_to patch",
+      day: 2,
+      heartbeat: 1,
+      place: "hollow",
+      text: "Off for a snack.",
+    });
+    expect(rows[0]?.mood).toBeTypeOf("number");
+  });
+});
+
 /** A mind that only finds out what a turn cost during the turn after it. */
 const payingLate = (): Mind => {
   let last: number | null = null;
