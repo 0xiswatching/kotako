@@ -2,6 +2,12 @@ import type OpenAI from "openai";
 import { APIError, APIUserAbortError } from "openai";
 import type { SessionCreateParams } from "openai/resources/beta/agents/sessions/sessions";
 
+import {
+  ANSWER_SCHEMA,
+  describeObservation,
+  parseAction,
+  parseAnswer,
+} from "../../src/server/mind/brief.ts";
 import type { Price, Usage } from "../../src/server/mind/cost.ts";
 import { NO_USAGE, addUsage, costOf } from "../../src/server/mind/cost.ts";
 import type { Act, Mind, Turn } from "../../src/server/mind/mind.ts";
@@ -17,13 +23,9 @@ import type { Action, ActionResult } from "../../src/world/actions.ts";
 import { labelAction } from "../../src/world/actions.ts";
 import type { Shape } from "./brief.ts";
 import {
-  DECISION_SCHEMA,
   THOUGHT_SCHEMA,
   TOOLS,
-  describeObservation,
   instructionsFor,
-  parseAction,
-  parseDecision,
   parseThought,
 } from "./brief.ts";
 import type { Budget } from "./budget.ts";
@@ -76,6 +78,8 @@ export interface TurnSample {
   dollars: number;
   /** How many tool calls the model made. */
   calls: number;
+  /** How many items of each type the turn produced. */
+  items: Record<string, number>;
   action: string | null;
   /** Whether the world let Pikku do it. */
   accepted: boolean | null;
@@ -143,7 +147,7 @@ export const agentFor = (
   reasoning: { effort },
   text: {
     format: {
-      schema: shape === "tool" ? THOUGHT_SCHEMA : DECISION_SCHEMA,
+      schema: shape === "tool" ? THOUGHT_SCHEMA : ANSWER_SCHEMA,
       type: "json_schema",
     },
     verbosity: "low",
@@ -322,7 +326,7 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
     if (outcome.status !== "completed") {
       return { acted: null, outcome, problem: null, thought: "" };
     }
-    const decision = parseDecision(outcome.text);
+    const decision = parseAnswer(outcome.text);
     if (!decision.ok) {
       const problem = `${decision.reason} It was: ${outcome.text}`;
       return { acted: null, outcome, problem, thought: "" };
@@ -365,6 +369,7 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
     endedMs: null,
     error: null,
     idleMs: null,
+    items: {},
     ok: false,
     session: sessionCount,
     thought: null,
@@ -393,6 +398,7 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
       endedMs: round(marks.ended),
       error: outcome.error ?? problem,
       idleMs: round(marks.idle),
+      items: outcome.items,
       ok: outcome.status === "completed" && problem === null,
       thought: thought === "" ? null : thought,
       usage,

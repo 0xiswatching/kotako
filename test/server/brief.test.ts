@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  ACTION_NAMES,
+  ANSWER_SCHEMA,
+  INSTRUCTIONS,
+  describeObservation,
+  parseAction,
+  parseAnswer,
+} from "../../src/server/mind/brief.ts";
+import { observe } from "../../src/server/mind/observation.ts";
+import { DAY_MS } from "../../src/world/clock.ts";
+import { PLACE_IDS } from "../../src/world/map.ts";
+import { createWorld } from "../../src/world/world.ts";
+
+const START = 200 * DAY_MS;
+
+interface Move {
+  properties: { action: { enum: string[] } };
+  required: string[];
+}
+
+/** The shape the answer format gives each action. */
+const moves = (): Move[] =>
+  (ANSWER_SCHEMA.properties as { do: { anyOf: Move[] } }).do.anyOf;
+
+describe("what the model is told", () => {
+  it("names every place in the instructions", () => {
+    for (const place of PLACE_IDS) {
+      expect(INSTRUCTIONS).toContain(`- ${place}: `);
+    }
+  });
+
+  it("explains each thing Pikku can do", () => {
+    for (const action of ACTION_NAMES) {
+      expect(INSTRUCTIONS).toContain(`- ${action}: `);
+    }
+  });
+
+  it("describes a turn in a few lines", () => {
+    const world = createWorld(1, START);
+    const news = [{ at: START, kind: "woke" as const, text: "Pikku woke up." }];
+    const text = describeObservation(observe(world, START, 1, news));
+
+    expect(text).toContain("You are at hollow, idle.");
+    expect(text).toContain("belly 80, rest 80, company 80");
+    expect(text).toContain("Using this place (nap, for rest): ready now.");
+    expect(text).toContain("Since you last looked: Pikku woke up.");
+  });
+});
+
+describe("the form an answer must take", () => {
+  it("has a shape for each thing the world can do", () => {
+    expect(moves().map((move) => move.properties.action.enum)).toStrictEqual(
+      ACTION_NAMES.map((action) => [action])
+    );
+  });
+
+  it("makes each action carry the details it needs, and no others", () => {
+    expect(moves().map((move) => move.required)).toStrictEqual([
+      ["action", "place"],
+      ["action"],
+      ["action"],
+      ["action", "text"],
+      ["action", "seconds"],
+    ]);
+  });
+});
+
+describe("reading what the model asked for", () => {
+  it("reads each kind of action", () => {
+    expect(parseAction("go_to", { place: "patch" })).toStrictEqual({
+      ok: true,
+      value: { place: "patch", type: "go_to" },
+    });
+    expect(parseAction("say", { text: "Morning." })).toStrictEqual({
+      ok: true,
+      value: { text: "Morning.", type: "say" },
+    });
+    expect(parseAction("wait", { seconds: 20 })).toStrictEqual({
+      ok: true,
+      value: { seconds: 20, type: "wait" },
+    });
+    expect(parseAction("use_place", {})).toStrictEqual({
+      ok: true,
+      value: { type: "use_place" },
+    });
+  });
+
+  it("reads details that arrive as text", () => {
+    expect(parseAction("go_to", '{"place":"cove"}')).toStrictEqual({
+      ok: true,
+      value: { place: "cove", type: "go_to" },
+    });
+  });
+
+  it("turns down what makes no sense", () => {
+    expect(parseAction("go_to", { place: "the moon" }).ok).toBeFalsy();
+    expect(parseAction("say", { text: "  " }).ok).toBeFalsy();
+    expect(parseAction("wait", { seconds: "a bit" }).ok).toBeFalsy();
+    expect(parseAction("fly", {}).ok).toBeFalsy();
+  });
+
+  it("reads an action and the thought that goes with it", () => {
+    const text = JSON.stringify({
+      do: { action: "go_to", place: "patch" },
+      thought: "Breakfast.",
+    });
+
+    expect(parseAnswer(text)).toStrictEqual({
+      ok: true,
+      value: {
+        action: { place: "patch", type: "go_to" },
+        thought: "Breakfast.",
+      },
+    });
+  });
+
+  it("turns down an answer that is not a decision", () => {
+    expect(parseAnswer("Off to the patch!").ok).toBeFalsy();
+    expect(parseAnswer('{"thought":"Hm."}').ok).toBeFalsy();
+    expect(parseAnswer('{"do":"go_to","thought":"Hm."}').ok).toBeFalsy();
+  });
+
+  it("turns down an action with a detail missing", () => {
+    const text = JSON.stringify({ do: { action: "wait" }, thought: "Hm." });
+
+    expect(parseAnswer(text)).toStrictEqual({
+      ok: false,
+      reason: "Waiting needs a number of seconds.",
+    });
+  });
+});

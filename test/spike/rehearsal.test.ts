@@ -35,10 +35,7 @@ const asStructured = (asked: Asked): Answer => {
   const { args, name } = wanderer(asked);
   return {
     text: JSON.stringify({
-      action: name,
-      place: args.place ?? null,
-      seconds: null,
-      text: null,
+      do: { action: name, ...args },
       thought: `Thought ${asked.turn + 1}.`,
     }),
   };

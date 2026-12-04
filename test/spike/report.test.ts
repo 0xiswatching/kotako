@@ -18,6 +18,7 @@ const sample = (
   endedMs: 2000 + turn * 100,
   error: null,
   idleMs: 2100 + turn * 100,
+  items: { message: 1 },
   ok: true,
   session: 1,
   thought: `Thought ${turn}.`,

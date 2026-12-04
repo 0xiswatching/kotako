@@ -1,0 +1,221 @@
+import type { Action } from "../../world/actions.ts";
+import { SAY_MAX_LENGTH, WAIT_MAX_SECONDS } from "../../world/actions.ts";
+import { USES, offeredAt } from "../../world/activities.ts";
+import { describeEnergy, describeMood } from "../../world/describe.ts";
+import type { PlaceId } from "../../world/map.ts";
+import { PLACES, PLACE_IDS } from "../../world/map.ts";
+import { NEED_IDS } from "../../world/needs.ts";
+import type { Observation } from "./observation.ts";
+
+/**
+ * Everything the model is told: who Pikku is, what a turn looks like, and
+ * what it may do. Each turn the model answers once, with the one thing Pikku
+ * will do next and a thought to go with it.
+ *
+ * The persona here is a short draft. The full one is still to be written.
+ */
+
+export const PERSONA = `You are Pikku, a capybara. You live by yourself on a small island and you like it there.
+
+You are optimistic and curious, and very fond of a snack. You are an animal, not a helper: you never offer assistance, never explain yourself to an audience, and never mention instructions, tools or being a program. Nobody tells you what to do. You do what you feel like, and what you feel like depends on your needs.
+
+You have five needs: belly, rest, company, curiosity and comfort. Each runs from 0 (desperate) to 100 (content) and runs down on its own. When one gets low you feel worse until you do something about it. Doing something you have no need of does nothing for you, and doing the same thing over and over gets dull.
+
+Each message tells you the time, the weather, where you are, how you feel and what has happened since you last looked. Times of day are on your own clock, where a whole day goes by in 3,600 seconds. Everything else is counted in seconds. When night falls you are put to bed wherever you are, so try to be home in the Hollow by then.
+
+How you talk: short, plain and warm, with a bit of cheek. First person. No emoji and no hashtags.`;
+
+const placeLine = (id: PlaceId): string => {
+  const place = PLACES[id];
+  const kind = offeredAt(id);
+  const use = USES[kind];
+  return `- ${id}: ${place.name}. ${place.blurb} Using it means "${kind}", which is good for ${use.serves} and takes ${use.seconds} seconds.`;
+};
+
+export const PLACE_LIST = `The island's places, and the one thing each is for:
+${PLACE_IDS.map(placeLine).join("\n")}`;
+
+const RULES = `Every turn, answer with the one thing you will do next and one short thought in your own voice, under 20 words. The thought is what you are up to and why, as you would think it to yourself.
+
+The things you can do:
+- go_to: walk to another place, named by its id.
+- use_place: do the one thing the place you are at is for.
+- inspect: have a good look around the place you are at.
+- say: say something out loud, in ${SAY_MAX_LENGTH} characters or fewer.
+- wait: stay where you are for 1 to ${WAIT_MAX_SECONDS} seconds.`;
+
+/** The instructions for a session, which never change while it lasts. */
+export const INSTRUCTIONS = [PERSONA, PLACE_LIST, RULES].join("\n\n");
+
+const MINUTE_SECONDS = 60;
+
+const span = (seconds: number): string =>
+  seconds >= 2 * MINUTE_SECONDS
+    ? `${Math.round(seconds / MINUTE_SECONDS)} minutes`
+    : `${seconds} seconds`;
+
+const readiness = (seconds: number): string =>
+  seconds === 0 ? "ready now" : `ready in ${seconds}s`;
+
+const PERCENT = 100;
+
+/** One turn's message: the state of things, in a few short lines. */
+export const describeObservation = (observation: Observation): string => {
+  const { use } = observation;
+  const needs = NEED_IDS.map(
+    (id) => `${id} ${Math.round(observation.needs[id] * PERCENT)}`
+  ).join(", ");
+  const walks = observation.elsewhere
+    .map(({ place, walkSeconds }) => `${place} ${walkSeconds}s`)
+    .join(", ");
+
+  const lines = [
+    `Day ${observation.day}, ${observation.clock} (${observation.phase}). Weather: ${observation.weather}. Bedtime in ${span(observation.secondsUntilBedtime)}.`,
+    `You are at ${observation.place}, ${observation.activity}.`,
+    `Needs: ${needs}. Mood: ${describeMood(observation.mood).toLowerCase()}. Energy: ${describeEnergy(observation.energy).toLowerCase()}.`,
+    `Using this place (${use.kind}, for ${use.serves}): ${readiness(use.readyInSeconds)}. Looking around: ${readiness(observation.lookReadyInSeconds)}.`,
+    `Walks from here: ${walks}.`,
+  ];
+  if (observation.news.length > 0) {
+    const news = observation.news.map((event) => event.text).join(" ");
+    lines.push(`Since you last looked: ${news}`);
+  }
+  return lines.join("\n");
+};
+
+export type Schema = Record<string, unknown>;
+
+export const ACTION_NAMES = [
+  "go_to",
+  "use_place",
+  "inspect",
+  "say",
+  "wait",
+] as const satisfies readonly Action["type"][];
+
+/** One thing Pikku can do, with only the details that thing needs. */
+const move = (
+  action: (typeof ACTION_NAMES)[number],
+  details: Schema = {}
+): Schema => ({
+  additionalProperties: false,
+  properties: { action: { enum: [action], type: "string" }, ...details },
+  required: ["action", ...Object.keys(details)],
+  type: "object",
+});
+
+/**
+ * What the model's answer must look like. Each action is its own shape, so
+ * an answer cannot leave out a detail its action needs, or carry one it does
+ * not: a flat form with a null for each unused field let through a "wait"
+ * with no seconds.
+ *
+ * The model writes the fields in alphabetical order whatever order they are
+ * given in, so the names are chosen to put the action before the thought, as
+ * it was when the two shapes of turn were measured.
+ */
+export const ANSWER_SCHEMA: Schema = {
+  additionalProperties: false,
+  properties: {
+    do: {
+      anyOf: [
+        move("go_to", { place: { enum: [...PLACE_IDS], type: "string" } }),
+        move("use_place"),
+        move("inspect"),
+        move("say", { text: { type: "string" } }),
+        move("wait", { seconds: { type: "integer" } }),
+      ],
+    },
+    thought: { type: "string" },
+  },
+  required: ["do", "thought"],
+  type: "object",
+};
+
+export type Parsed<T> = { ok: true; value: T } | { ok: false; reason: string };
+
+const fail = (reason: string): { ok: false; reason: string } => ({
+  ok: false,
+  reason,
+});
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Reads a JSON object from text, or from a value that already is one. */
+export const readRecord = (value: unknown): Record<string, unknown> | null => {
+  if (isRecord(value)) {
+    return value;
+  }
+  if (typeof value !== "string") {
+    return null;
+  }
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return isRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+const isPlaceId = (value: unknown): value is PlaceId =>
+  typeof value === "string" && PLACE_IDS.includes(value as PlaceId);
+
+/**
+ * Turns what the model asked for into an action the world understands. It
+ * only checks that the request is well formed. Whether Pikku can actually do
+ * it is for the world to say.
+ */
+export const parseAction = (name: string, details: unknown): Parsed<Action> => {
+  const fields = readRecord(details) ?? {};
+
+  switch (name) {
+    case "go_to": {
+      return isPlaceId(fields.place)
+        ? { ok: true, value: { place: fields.place, type: "go_to" } }
+        : fail(`There is no place called "${String(fields.place)}".`);
+    }
+    case "use_place": {
+      return { ok: true, value: { type: "use_place" } };
+    }
+    case "inspect": {
+      return { ok: true, value: { type: "inspect" } };
+    }
+    case "say": {
+      return typeof fields.text === "string" && fields.text.trim() !== ""
+        ? { ok: true, value: { text: fields.text, type: "say" } }
+        : fail("There was nothing to say.");
+    }
+    case "wait": {
+      return typeof fields.seconds === "number" &&
+        Number.isFinite(fields.seconds)
+        ? { ok: true, value: { seconds: fields.seconds, type: "wait" } }
+        : fail("Waiting needs a number of seconds.");
+    }
+    default: {
+      return fail(`"${name}" is not something you can do.`);
+    }
+  }
+};
+
+export interface Decision {
+  thought: string;
+  action: Action;
+}
+
+/** Reads the model's answer: the thing to do, and the thought behind it. */
+export const parseAnswer = (text: string): Parsed<Decision> => {
+  const fields = readRecord(text);
+  if (fields === null) {
+    return fail("The answer was not a JSON object.");
+  }
+  const { thought } = fields;
+  const chosen = readRecord(fields.do);
+  if (typeof thought !== "string" || typeof chosen?.action !== "string") {
+    return fail("The answer was missing a thought or an action.");
+  }
+  const action = parseAction(chosen.action, chosen);
+  return action.ok
+    ? { ok: true, value: { action: action.value, thought } }
+    : action;
+};

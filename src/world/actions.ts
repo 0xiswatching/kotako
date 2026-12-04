@@ -38,7 +38,7 @@ export const HOME: PlaceId = "hollow";
 
 export const SAY_MAX_LENGTH = 140;
 const WAIT_MIN_SECONDS = 1;
-const WAIT_MAX_SECONDS = 60;
+export const WAIT_MAX_SECONDS = 60;
 
 /** How many recent actions are remembered when looking for repetition. */
 const RECENT_ACTIONS = 6;
