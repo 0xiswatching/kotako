@@ -11,6 +11,7 @@ describe("which page an address is for", () => {
     expect(pageFor("/diary")).toBe("diary");
     expect(pageFor("/memories/")).toBe("memories");
     expect(pageFor("/brain")).toBe("brain");
+    expect(pageFor("/gifts")).toBe("gifts");
   });
 
   it("is no page for anything else", () => {

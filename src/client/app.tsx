@@ -1,5 +1,6 @@
 import { Brain } from "./pages/brain.tsx";
 import { Diary } from "./pages/diary.tsx";
+import { Gifts } from "./pages/gifts.tsx";
 import { Island } from "./pages/island.tsx";
 import { Memories } from "./pages/memories.tsx";
 import { pageFor } from "./routes.ts";
@@ -9,6 +10,7 @@ import { Note, Shell } from "./shell.tsx";
 const TITLES: Readonly<Record<PageId, string | null>> = {
   brain: "Who Pikku is",
   diary: "Diary",
+  gifts: "Gifts",
   island: null,
   memories: "Memories",
 };
@@ -16,6 +18,7 @@ const TITLES: Readonly<Record<PageId, string | null>> = {
 const PAGE: Readonly<Record<PageId, () => React.JSX.Element>> = {
   brain: Brain,
   diary: Diary,
+  gifts: Gifts,
   island: Island,
   memories: Memories,
 };
