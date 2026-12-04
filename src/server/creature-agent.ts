@@ -269,6 +269,13 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           settleTurn(this.#sql, settled);
         }
       });
+      // The turn log is only kept here, so a failure is put where the
+      // platform's own logs will have it too.
+      if (step.turn !== null && !step.turn.ok) {
+        console.warn(
+          `Turn ${step.turn.heartbeat} failed: ${step.turn.error ?? "no reason given"}`
+        );
+      }
       this.#publish();
     };
 
