@@ -2,7 +2,7 @@
 
 Pikku is an autonomous capybara: an always-on AI creature living on a small simulated island. The world keeps running whether or not anyone is watching, and Pikku decides what to do next from how Pikku feels, not from a script.
 
-This project is at an early stage. The world, the viewer, the loop that drives them, a mind, its memory, a way to read the web and gifts from visitors are built. Pikku does not yet make things.
+This project is at an early stage. The world, the viewer, the loop that drives them, a mind, its memory, a way to read the web, gifts from visitors and a workbench to make things at are built. It has not been deployed yet.
 
 ## How it fits together
 
@@ -11,7 +11,8 @@ This project is at an early stage. The world, the viewer, the loop that drives t
 - **Memory:** a diary of what Pikku thought, and a small store of what Pikku kept from it. While Pikku sleeps, a stronger model reads the day's diary and proposes what to remember. Plain rules decide what gets in.
 - **The web:** at the Milk Bar's old computer Pikku can look one thing up. A separate session searches and reads, and only a few short, checked lines about one page come back.
 - **Gifts:** a visitor can leave a short note or a picture. It lands somewhere on the island and waits until Pikku comes across it, and then a separate session decides whether Pikku keeps it.
-- **Viewer:** a 2D top-down map with live panels, and pages for the diary, the memories, who Pikku is and what visitors have left. Leaving a gift is the one thing a visitor can do that changes anything.
+- **Making:** at the workbench in the Shed Pikku can make one thing, said in a few words. A separate session with a small computer to itself draws a picture of it, and the picture goes in the gallery.
+- **Viewer:** a 2D top-down map with live panels, and pages for the diary, the memories, the gallery, who Pikku is and what visitors have left. Leaving a gift is the one thing a visitor can do that changes anything.
 
 Everything runs on Cloudflare: one Worker serves the viewer, and one Durable Object, built on the [Agents SDK](https://developers.cloudflare.com/agents/), holds the whole world.
 
@@ -54,6 +55,17 @@ Pikku's mind never touches the web. It asks, and something else does the reading
 - **Only short, plain lines come back.** The title and summary are cut to length, any address inside them is removed, and both are checked with the moderation endpoint. The page's address has to be an ordinary one on the open web. Text from a page never reaches the mind as it was written, and the mind is told that what it reads is only something it read.
 - **It arrives as news.** Pikku hears what was found at the next turn, the way Pikku hears that a walk has ended. Viewers see the same line, with a link to the page.
 - **Reading shapes what Pikku reads next.** The subjects of each page add to a short list of what Pikku has been curious about, which fades over days. The list is shown to the mind at the old computer as a nudge. What to look up is still Pikku's choice.
+
+## How Pikku makes things
+
+Pikku's mind can only think and choose. To make something it says what, and something else does the making.
+
+- **Asking is an action like any other.** `make` works only at the workbench in the Shed, takes half an hour of Pikku's time and leaves the bench to be cleared for three hours, so Pikku makes a few things a day at most. What Pikku asks for is checked like anything Pikku says before it is sent anywhere.
+- **A separate session draws it.** It is given a small computer of its own with no network, writes a short program there and saves one picture of the thing. It is told to draw like a paper cut-out, with no words in the picture.
+- **Nobody waits for it.** Drawing takes about a minute, so the session is started and then looked in on every few seconds. Which session it is gets written down, so a thing is still collected if the server restarts in the middle, and one that takes more than five minutes is given up on.
+- **Only a plain picture and two short lines come back.** The picture has to be a PNG of a sensible size. It is read from end to end and stripped to the picture alone, then checked with the moderation endpoint, as a visitor's is. The session's name for the thing and its one line on what the picture shows are cut to length and checked like anything else that is shown.
+- **It arrives as news.** Pikku hears what the thing is called and what it looks like at the next turn, or that it would not come together. The mind never sees the picture.
+- **It goes in the gallery.** Everything Pikku has made is shown there, newest first, with what Pikku set out to make.
 
 ## How visitors leave gifts
 
@@ -103,13 +115,13 @@ With an OpenAI key that has access to the Agents API in `.dev.vars`, Pikku think
 OPENAI_API_KEY=sk-...
 ```
 
-This costs money, though not much. The test below put 5,000 turns at about a dollar, and Pikku takes a few hundred turns a day, so the mind comes to a few cents a day. A faster clock means more turns. Going over each day while Pikku sleeps is a separate call to `SLEEP_MODEL`, once a night, and each thing Pikku looks up is a call to `READER_MODEL` with a web search, at a cent or two a time. Looking at a gift is a call to `JUDGE_MODEL`, at a small fraction of a cent. Without a key, or with `MIND_MODEL=none` in the same file, a scripted stand-in takes the mind's place, nothing is remembered, nothing can be left for Pikku, and it all costs nothing. The tests never use the key.
+This costs money, though not much. The test below put 5,000 turns at about a dollar, and Pikku takes a few hundred turns a day, so the mind comes to a few cents a day. A faster clock means more turns. Going over each day while Pikku sleeps is a separate call to `SLEEP_MODEL`, once a night, and each thing Pikku looks up is a call to `READER_MODEL` with a web search, at a cent or two a time. Looking at a gift is a call to `JUDGE_MODEL`, at a small fraction of a cent. Making a thing is a session on `MAKER_MODEL` with a hosted container, which comes to about three cents, nearly all of it the container. Without a key, or with `MIND_MODEL=none` in the same file, a scripted stand-in takes the mind's place, nothing is remembered, nothing can be made or left for Pikku, and it all costs nothing. The tests never use the key.
 
 ### Gifts
 
 Gifts need the key above, because every one is checked and judged by a model. Locally nothing else is needed: pictures go to a pretend R2 bucket on disk, and on `localhost` the check that a visitor is a person uses the testing keys Cloudflare publishes for Turnstile, which always pass.
 
-A deployed Pikku needs an R2 bucket named `pikku-pictures` whether or not it takes gifts, because the Worker is bound to it. Make it once with `wrangler r2 bucket create pikku-pictures`. Pikku then takes gifts once two more things are in place:
+A deployed Pikku needs an R2 bucket named `pikku-pictures` whether or not it takes gifts, because the Worker is bound to it and the pictures of what Pikku makes are kept there too. Make it once with `wrangler r2 bucket create pikku-pictures`. Pikku then takes gifts once two more things are in place:
 
 - a Turnstile widget for the site, with its site key in `TURNSTILE_SITE_KEY` in `wrangler.jsonc`
 - that widget's secret key, set with `wrangler secret put TURNSTILE_SECRET_KEY`
@@ -161,7 +173,7 @@ A few things the test turned up that the documentation does not say:
 ## Where things are
 
 - `src/world/`: the simulation. Plain TypeScript with no dependencies, shared by the Worker and the viewer so that both work out the same thing.
-- `src/server/`: the Worker and the Durable Object. It keeps the world in SQLite, runs the heartbeat and gives the mind its turns. `mind/` holds the mind itself, `memory/` the rules for what is remembered and `jobs/` the work done beside the mind: going over the day while Pikku sleeps, judging what visitors leave, and reading the web.
+- `src/server/`: the Worker and the Durable Object. It keeps the world in SQLite, runs the heartbeat and gives the mind its turns. `mind/` holds the mind itself, `memory/` the rules for what is remembered and `jobs/` the work done beside the mind: going over the day while Pikku sleeps, judging what visitors leave, making things, and reading the web.
 - `src/client/`: the viewer. `map/` paints the island on a canvas, `panels/` holds the panels beside it, `pages/` holds each page, `gifts/` the form a visitor leaves something with, and `live/` follows the server.
 - `scripts/`: the Agents API test. `scripts/spike/` holds its parts, including a version of the mind that can take either shape of turn.
 - `test/`: tests for each of these, in matching folders. `test/agent/` runs inside the Workers runtime. Anything that talks to the Agents API is tested against a pretend one, so the tests cost nothing.
