@@ -5,11 +5,15 @@ export default defineConfig({
   test: {
     projects: [
       {
-        // The world, the heartbeat and the stand-in mind are plain
-        // TypeScript, so their tests run in Node.
+        // The world, the heartbeat, the stand-in mind and the viewer's own
+        // sums are plain TypeScript, so their tests run in Node.
         test: {
           environment: "node",
-          include: ["test/world/**/*.test.ts", "test/server/**/*.test.ts"],
+          include: [
+            "test/world/**/*.test.ts",
+            "test/server/**/*.test.ts",
+            "test/client/**/*.test.ts",
+          ],
           name: "unit",
         },
       },
