@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { LoopState } from "../../src/server/heartbeat.ts";
+import type { LoopState, Progress, Step } from "../../src/server/heartbeat.ts";
 import { beat, createLoop, paceOf } from "../../src/server/heartbeat.ts";
 import type { Act, Mind, Spend } from "../../src/server/mind/mind.ts";
 import { TurnError } from "../../src/server/mind/mind.ts";
@@ -53,6 +53,22 @@ const costing = (spend: Spend): Mind => ({
 /** A check that fails everything, and one that cannot be made at all. */
 const unfit: Moderate = () => Promise.resolve(false);
 const down: Moderate = () => Promise.reject(new Error("No answer."));
+
+/** Somewhere to save steps that can be looked at afterwards. */
+const remembering = () => {
+  const steps: Step[] = [];
+  const results = new Map<string, ActionResult>();
+  const progress: Progress = {
+    resultOf: (callId) => results.get(callId) ?? null,
+    save: (step) => {
+      steps.push(step);
+      if (step.done !== null) {
+        results.set(step.done.callId, step.done.result);
+      }
+    },
+  };
+  return { progress, steps };
+};
 
 const fresh = (at = START): { world: World; loop: LoopState } => ({
   loop: createLoop(at),
@@ -364,5 +380,142 @@ describe("checking Pikku's words", () => {
     await beat(world, loop, mind, START);
 
     expect(checked).toStrictEqual(["Off I go."]);
+  });
+});
+
+describe("saving progress", () => {
+  const toPatch: Action = { place: "patch", type: "go_to" };
+
+  it("saves the turn as begun, then the action, then how it ended", async () => {
+    const { world, loop } = fresh();
+    const { progress, steps } = remembering();
+    const { mind } = scripted([toPatch]);
+    await beat(world, loop, mind, START, { progress });
+
+    expect(steps).toHaveLength(3);
+    expect(steps[0]).toMatchObject({
+      done: null,
+      loop: { pending: { action: null, attempts: 1, heartbeat: 1 }, turns: 1 },
+      turn: null,
+    });
+    expect(steps[1]?.loop.pending).toMatchObject({ action: "go_to patch" });
+    expect(steps[2]).toMatchObject({
+      loop: { pending: null },
+      turn: { ok: true },
+    });
+  });
+
+  it("saves an action together with the world it left behind", async () => {
+    const { world, loop } = fresh();
+    const { progress, steps } = remembering();
+    const { mind } = scripted([toPatch]);
+    await beat(world, loop, mind, START, { progress });
+
+    expect(steps[1]?.done).toStrictEqual({
+      action: toPatch,
+      at: START,
+      callId: "test-1",
+      heartbeat: 1,
+      result: { ok: true, summary: "Hopping to the Leafy Patch." },
+    });
+    expect(steps[1]?.world.creature.activity.kind).toBe("walking");
+  });
+
+  it("gives each thing that happened to exactly one step", async () => {
+    const { world, loop } = fresh();
+    const { progress, steps } = remembering();
+    const { mind } = scripted([
+      { text: "Morning!", type: "say" },
+      { text: "Still morning!", type: "say" },
+    ]);
+    const next = await beat(world, loop, mind, START, { progress });
+
+    expect(steps.flatMap((step) => step.events)).toStrictEqual(next.events);
+    expect(next.events).toHaveLength(1);
+  });
+
+  it("saves a heartbeat that never reaches the mind as one step", async () => {
+    const bedtime = START + AWAKE_MS;
+    const { world, loop } = fresh(bedtime);
+    const { progress, steps } = remembering();
+    const { mind } = scripted([]);
+    await beat(world, loop, mind, bedtime, { progress });
+
+    expect(steps).toHaveLength(1);
+    expect(steps[0]?.world.creature.activity.kind).toBe("sleeping");
+  });
+});
+
+describe("a restart part-way through a turn", () => {
+  const toPatch: Action = { place: "patch", type: "go_to" };
+
+  /** Runs a turn as far as its action, as if the server stopped there. */
+  const interrupted = async () => {
+    const { world, loop } = fresh();
+    const { progress, steps } = remembering();
+    const { mind } = scripted([toPatch]);
+    await beat(world, loop, mind, START, { progress });
+    const [, acted] = steps;
+    if (!acted) {
+      throw new Error("The turn never acted.");
+    }
+    return { acted, progress };
+  };
+
+  it("picks the same turn up instead of starting another", async () => {
+    const { acted, progress } = await interrupted();
+    const { mind, seen } = scripted([toPatch]);
+    const later = START + 2 * SECOND;
+    const next = await beat(acted.world, acted.loop, mind, later, { progress });
+
+    expect(seen[0]?.heartbeat).toBe(1);
+    expect(next.loop).toMatchObject({ pending: null, turns: 1 });
+    expect(next.turn).toMatchObject({ action: "go_to patch", heartbeat: 1 });
+  });
+
+  it("does not carry the action out a second time", async () => {
+    const { acted, progress } = await interrupted();
+    const { mind, results } = scripted([toPatch]);
+    const later = START + 2 * SECOND;
+    const next = await beat(acted.world, acted.loop, mind, later, { progress });
+
+    // The same answer as the first time, and the same walk, not a new one.
+    expect(results[0]).toStrictEqual(acted.done?.result);
+    expect(next.world.creature.activity).toStrictEqual(
+      acted.world.creature.activity
+    );
+    expect(next.events).toHaveLength(0);
+  });
+
+  it("does not let the turn do a second, different thing", async () => {
+    const { acted, progress } = await interrupted();
+    const results: ActionResult[] = [];
+    const mind: Mind = {
+      moderate: trustWords,
+      takeTurn: async (_observation, act) => {
+        results.push(await act({ action: { type: "inspect" }, id: "other" }));
+        return { thought: null };
+      },
+    };
+    await beat(acted.world, acted.loop, mind, START + 2 * SECOND, { progress });
+
+    expect(results[0]).toMatchObject({ ok: false });
+  });
+
+  it("gives up on a turn that keeps being interrupted", async () => {
+    const { acted, progress } = await interrupted();
+    const { mind, seen } = scripted([toPatch]);
+    const stuck = { ...acted.loop.pending, attempts: 3 };
+    const next = await beat(
+      acted.world,
+      { ...acted.loop, pending: stuck } as LoopState,
+      mind,
+      START + 2 * SECOND,
+      { progress }
+    );
+
+    expect(seen).toHaveLength(0);
+    expect(next.loop).toMatchObject({ failures: 1, pending: null });
+    expect(next.turn).toMatchObject({ ok: false });
   });
 });

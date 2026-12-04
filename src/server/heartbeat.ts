@@ -1,4 +1,4 @@
-import type { ActionResult } from "../world/actions.ts";
+import type { Action, ActionResult } from "../world/actions.ts";
 import { act, labelAction, putToBed } from "../world/actions.ts";
 import type { Activity } from "../world/activities.ts";
 import { MINUTE, SECOND, isSleepTime } from "../world/clock.ts";
@@ -30,6 +30,23 @@ export interface LoopState {
   failures: number;
   /** How much recent input came from the prompt cache. */
   cache: CacheTally;
+  /**
+   * The turn the mind is part-way through. It is saved before the mind is
+   * asked, so that after a restart the same turn is picked up again and
+   * another is not started on top of it.
+   */
+  pending: PendingTurn | null;
+}
+
+/** A turn that has begun and not yet ended. */
+export interface PendingTurn {
+  heartbeat: number;
+  /** How many times this turn has been started, counting restarts. */
+  attempts: number;
+  /** What Pikku has tried to do this turn, in a few words, if anything yet. */
+  action: string | null;
+  /** Whether the world let Pikku do it. */
+  accepted: boolean | null;
 }
 
 /**
@@ -46,6 +63,7 @@ export const createLoop = (at: number): LoopState => ({
   failures: 0,
   inbox: [],
   nextBeatAt: at,
+  pending: null,
   thought: null,
   turns: 0,
 });
@@ -73,7 +91,50 @@ export interface Beat {
   turn: TurnRecord | null;
 }
 
+/** An action that has been carried out, kept so that it is never done twice. */
+export interface Done {
+  callId: string;
+  heartbeat: number;
+  at: number;
+  action: Action;
+  result: ActionResult;
+}
+
+/** A point in a heartbeat at which everything so far is saved together. */
+export interface Step {
+  world: World;
+  loop: LoopState;
+  /** What has happened since the step before, oldest first. */
+  events: WorldEvent[];
+  /** The action just carried out, on the step that follows one. */
+  done: Done | null;
+  /** How the turn went, on the step that ends one. */
+  turn: TurnRecord | null;
+}
+
+/**
+ * Where a heartbeat saves its progress. A turn on a model takes seconds and
+ * the server can restart at any point in it, so each step is saved as it
+ * happens instead of all of them at the end.
+ */
+export interface Progress {
+  /** The result of an action that was carried out before, by its call ID. */
+  resultOf: (callId: string) => ActionResult | null;
+  /** Saves a step. Either all of it is kept or none of it is. */
+  save: (step: Step) => void;
+}
+
+/** Keeps nothing, for when only the outcome of a heartbeat matters. */
+const NO_PROGRESS: Progress = {
+  resultOf: () => null,
+  save: () => {
+    // Nothing is kept.
+  },
+};
+
 export interface BeatOptions {
+  /** Where to save each step. Without it, nothing is saved along the way. */
+  progress?: Progress;
   /**
    * Pikku must stay in bed until this moment, whatever the time of day. It
    * is how the day's spending limit stops the mind.
@@ -154,33 +215,36 @@ const shownThought = async (
 const describe = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-export const beat = async (
+/** A turn that is started this many times without ending is given up on. */
+const MAX_ATTEMPTS = 3;
+
+/**
+ * A heartbeat that does not involve the mind: it is bedtime, or Pikku is busy
+ * and nothing new has happened. Null means the mind is due a turn.
+ */
+const settle = (
   world: World,
   loop: LoopState,
-  mind: Mind,
+  events: WorldEvent[],
   at: number,
-  options: BeatOptions = {}
-): Promise<Beat> => {
-  const advanced = advanceWorld(world, at);
-  let current = advanced.world;
-  const events = [...advanced.events];
-  const restUntil = options.restUntil ?? null;
+  restUntil: number | null
+): Beat | null => {
   const resting = restUntil !== null && at < restUntil;
 
   // Bedtime is the world's rule, not the mind's choice.
   if (
     isSleepTime(at) ||
     resting ||
-    current.creature.activity.kind === "sleeping"
+    world.creature.activity.kind === "sleeping"
   ) {
-    const bed = putToBed(current, at, resting ? restUntil : at);
-    events.push(...bed.events);
+    const bed = putToBed(world, at, resting ? restUntil : at);
+    const all = [...events, ...bed.events];
     const { activity } = bed.world.creature;
     return {
-      events,
+      events: all,
       loop: {
         ...loop,
-        inbox: [...loop.inbox, ...events].slice(-INBOX_LIMIT),
+        inbox: [...loop.inbox, ...all].slice(-INBOX_LIMIT),
         nextBeatAt: activity.endsAt ?? at + QUICKEST_BEAT_MS,
         thought: activity.kind === "sleeping" ? null : loop.thought,
       },
@@ -189,53 +253,127 @@ export const beat = async (
     };
   }
 
-  const inbox = [...loop.inbox, ...events].slice(-INBOX_LIMIT);
-
   // Part-way through something with nothing new to react to: leave Pikku be.
-  const { activity } = current.creature;
+  const { activity } = world.creature;
   if (isUnderWay(activity, at) && events.length === 0) {
     return {
       events,
-      loop: { ...loop, inbox, nextBeatAt: activity.endsAt ?? at },
+      loop: { ...loop, nextBeatAt: activity.endsAt ?? at },
       turn: null,
-      world: current,
+      world,
     };
   }
+  return null;
+};
 
-  const turns = loop.turns + 1;
-  const record: TurnRecord = {
-    accepted: null,
-    action: null,
+/** Gives the mind its turn, saving each step of it as it happens. */
+const takeTurn = async (
+  start: Beat,
+  mind: Mind,
+  at: number,
+  progress: Progress
+): Promise<Beat> => {
+  const { events, loop } = start;
+  let current = start.world;
+  const inbox = [...loop.inbox, ...events].slice(-INBOX_LIMIT);
+
+  // A turn already begun is picked up where it was. Otherwise this is a new one.
+  let pending: PendingTurn =
+    loop.pending === null
+      ? { accepted: null, action: null, attempts: 1, heartbeat: loop.turns + 1 }
+      : { ...loop.pending, attempts: loop.pending.attempts + 1 };
+  const { heartbeat } = pending;
+  const begun: LoopState = { ...loop, inbox, pending, turns: heartbeat };
+
+  let saved = 0;
+  const save = (
+    state: LoopState,
+    done: Done | null,
+    turn: TurnRecord | null
+  ) => {
+    progress.save({
+      done,
+      events: events.slice(saved),
+      loop: state,
+      turn,
+      world: current,
+    });
+    saved = events.length;
+  };
+
+  const end = (state: LoopState, turn: TurnRecord): Beat => {
+    save(state, null, turn);
+    return { events, loop: state, turn, world: current };
+  };
+
+  const record = (): TurnRecord => ({
+    accepted: pending.accepted,
+    action: pending.action,
     at,
     error: null,
-    heartbeat: turns,
+    heartbeat,
     ok: false,
     spend: null,
+  });
+
+  /** A turn that goes wrong is a blank moment. Wait longer each time. */
+  const fail = (error: string, spend: Spend | null): Beat => {
+    const failures = loop.failures + 1;
+    return end(
+      {
+        ...begun,
+        cache: tally(loop.cache, spend),
+        failures,
+        nextBeatAt: at + backoff(failures),
+        pending: null,
+      },
+      { ...record(), error, spend }
+    );
   };
+
+  if (pending.attempts > MAX_ATTEMPTS) {
+    return fail("The turn was interrupted too many times.", null);
+  }
+  // Saved before the mind is asked, so a restart knows a turn was under way.
+  save(begun, null, null);
+
   const perform = async (call: ActionCall): Promise<ActionResult> => {
-    if (record.action !== null) {
+    // A call that was carried out before a restart gets the answer it got then.
+    const before = progress.resultOf(call.id);
+    if (before !== null) {
+      return before;
+    }
+    if (pending.action !== null) {
       return { ok: false, reason: "You can only do one thing each turn." };
     }
     const { action } = call;
-    record.action = labelAction(action);
-    record.accepted = false;
+    pending = { ...pending, accepted: false, action: labelAction(action) };
+
+    let result: ActionResult = { ok: false, reason: UNSAYABLE };
     // Words that fail the check are never said, so nobody sees them.
     if (
-      action.type === "say" &&
-      !(await isFitToShow(mind.moderate, action.text))
+      action.type !== "say" ||
+      (await isFitToShow(mind.moderate, action.text))
     ) {
-      return { ok: false, reason: UNSAYABLE };
+      const outcome = act(current, action, at);
+      current = outcome.world;
+      events.push(...outcome.events);
+      ({ result } = outcome);
     }
-    const outcome = act(current, action, at);
-    current = outcome.world;
-    events.push(...outcome.events);
-    record.accepted = outcome.result.ok;
-    return outcome.result;
+    pending = { ...pending, accepted: result.ok };
+    // The action and the world it left are saved as one, before the mind
+    // hears how it went.
+    save(
+      { ...begun, pending },
+      { action, at, callId: call.id, heartbeat, result },
+      null
+    );
+    return result;
   };
 
   try {
     const turn = await mind.takeTurn(
-      observe(current, at, turns, inbox),
+      observe(current, at, heartbeat, inbox),
       perform
     );
     const spend = turn.spend ?? null;
@@ -245,38 +383,52 @@ export const beat = async (
     const delay = beatDelay(energyOf(current.creature));
     // A mind that is costing more than it should gets its turns further apart.
     const extra = Math.round((paceOf(cache) - 1) * delay);
-    return {
-      events,
-      loop: {
+    return end(
+      {
         cache,
         failures: 0,
         // The mind has now seen everything, including how its action went.
         inbox: [],
         nextBeatAt:
           (isUnderWay(next, at) ? (next.endsAt ?? at) : at + delay) + extra,
+        pending: null,
         thought: thought ?? loop.thought,
-        turns,
+        turns: heartbeat,
       },
-      turn: { ...record, ok: true, spend },
-      world: current,
-    };
+      { ...record(), ok: true, spend }
+    );
   } catch (error) {
-    // A turn that goes wrong is a blank moment. Try again later, and wait
-    // longer each time it keeps happening.
-    const failures = loop.failures + 1;
-    const spend = error instanceof TurnError ? error.spend : null;
-    return {
-      events,
-      loop: {
-        ...loop,
-        cache: tally(loop.cache, spend),
-        failures,
-        inbox,
-        nextBeatAt: at + backoff(failures),
-        turns,
-      },
-      turn: { ...record, error: describe(error), spend },
-      world: current,
-    };
+    return fail(
+      describe(error),
+      error instanceof TurnError ? error.spend : null
+    );
   }
+};
+
+export const beat = async (
+  world: World,
+  loop: LoopState,
+  mind: Mind,
+  at: number,
+  options: BeatOptions = {}
+): Promise<Beat> => {
+  const progress = options.progress ?? NO_PROGRESS;
+  const advanced = advanceWorld(world, at);
+  const events = [...advanced.events];
+
+  // A turn that was under way is finished before anything else is decided.
+  const settled =
+    loop.pending === null
+      ? settle(advanced.world, loop, events, at, options.restUntil ?? null)
+      : null;
+  if (settled !== null) {
+    progress.save({ ...settled, done: null });
+    return settled;
+  }
+  return await takeTurn(
+    { events, loop, turn: null, world: advanced.world },
+    mind,
+    at,
+    progress
+  );
 };
