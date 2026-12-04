@@ -48,7 +48,7 @@ import { remember } from "./memory/cue.ts";
 import { SLOTS, consolidate, strengthOn } from "./memory/memory.ts";
 import { PERSONA } from "./mind/brief.ts";
 import { PRICES } from "./mind/cost.ts";
-import type { Mind } from "./mind/mind.ts";
+import type { Mind, Spend } from "./mind/mind.ts";
 import { TurnError } from "./mind/mind.ts";
 import type { Moderate } from "./mind/moderation.ts";
 import { createModerator } from "./mind/moderation.ts";
@@ -283,6 +283,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       return;
     }
 
+    // What asking cost is kept even if what follows the asking fails.
+    let spend: Spend | null = null;
     try {
       const slept = await sleeper(
         {
@@ -292,6 +294,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         },
         AbortSignal.timeout(SLEEP_LIMIT_MS)
       );
+      ({ spend } = slept);
       const fit = await fitOnly(slept.proposal, moderate);
       this.ctx.storage.transactionSync(() => {
         const memory = loadMemory(this.#sql);
@@ -304,7 +307,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           ok: true,
           proposal: fit.proposal,
           report: { ...report, verdicts: [...fit.unfit, ...report.verdicts] },
-          spend: slept.spend,
+          spend,
         });
       });
     } catch (error) {
@@ -315,7 +318,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         error: why,
         ms: Date.now() - startedAt,
         ok: false,
-        spend: error instanceof TurnError ? error.spend : null,
+        spend: error instanceof TurnError ? error.spend : spend,
       });
     }
   }
