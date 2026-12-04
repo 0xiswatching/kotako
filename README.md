@@ -2,13 +2,14 @@
 
 Pikku is an autonomous capybara: an always-on AI creature living on a small simulated island. The world keeps running whether or not anyone is watching, and Pikku decides what to do next from how Pikku feels, not from a script.
 
-This project is at an early stage. The world, the viewer, the loop that drives them and a first mind are built. Pikku does not yet remember earlier days, browse the web or make things.
+This project is at an early stage. The world, the viewer, the loop that drives them, a mind and its memory are built. Pikku does not yet browse the web or make things.
 
 ## How it fits together
 
 - **World:** a small, deterministic simulation with places, needs, weather and a clock. One real hour is one day for Pikku.
 - **Mind:** a separate brain that sees the world every few seconds and picks one thing to do. It is one long session on OpenAI's Agents API, begun afresh each morning. Without a key, a scripted stand-in takes its place.
-- **Viewer:** a 2D top-down map with live panels. It only renders; it can't change anything.
+- **Memory:** a diary of what Pikku thought, and a small store of what Pikku kept from it. While Pikku sleeps, a stronger model reads the day's diary and proposes what to remember. Plain rules decide what gets in.
+- **Viewer:** a 2D top-down map with live panels, and pages for the diary, the memories and who Pikku is. It only renders; it can't change anything.
 
 Everything runs on Cloudflare: one Worker serves the viewer, and one Durable Object, built on the [Agents SDK](https://developers.cloudflare.com/agents/), holds the whole world.
 
@@ -21,6 +22,16 @@ A mind that runs on a model is slow, costs money and can say anything, and the s
 - **Words are checked first.** What a model has Pikku say or think is checked with OpenAI's moderation endpoint before any viewer sees it. If the check fails, or cannot be made, the words are not shown.
 - **Spending has a ceiling.** What each turn costs is logged. Once the day's total reaches `DAILY_BUDGET_DOLLARS`, Pikku goes to bed early and sleeps until the next day starts at midnight UTC. If the model's prompt cache stops helping, turns are spaced further apart.
 - **A session that has gone wrong is left behind.** A turn that fails, or is cut short by a restart, ends its session: the next turn starts a new one and is told what Pikku was last thinking. A choice the model has made is saved before it is carried out, so a restart repeats that choice and does not ask for another.
+
+## How Pikku remembers
+
+A session is thrown away each morning, so anything Pikku is to know tomorrow has to be written down tonight.
+
+- **The diary is the record.** Every thought is kept with where Pikku was, what Pikku did about it and how Pikku felt. It is never cut down or rewritten.
+- **Sleep proposes, rules decide.** Each night a model is shown the day's diary beside what Pikku already holds, and proposes up to four memories, one thing worked out and, rarely, one way Pikku has changed. Each line is checked like anything else Pikku says. Then the rules apply: there is room for 16 recent memories and 32 lasting ones, every memory fades, and one that keeps coming to mind becomes lasting. No subject may crowd the others out.
+- **Recall is plain word matching.** Each turn, the place Pikku is at, the weather and the news bring to mind the two memories that share the most words with them. Being brought to mind keeps a memory from fading.
+- **The persona is never rewritten.** The written persona comes first, whole, in every session. What Pikku has become and worked out is added after it, a few lines at most, and a new way of being can be added only every 24 days.
+- **A night's work can be undone.** Memory is copied before each rewrite, and no turn is given while one is under way. A night that fails is tried once more, and if that fails too the day is simply not remembered.
 
 ## Development
 
@@ -56,7 +67,7 @@ With an OpenAI key that has access to the Agents API in `.dev.vars`, Pikku think
 OPENAI_API_KEY=sk-...
 ```
 
-This costs money. The test below put it at about a dollar a day, and a faster clock means more turns. Without a key, or with `MIND_MODEL=none` in the same file, a scripted stand-in takes the mind's place and costs nothing. The tests never use the key.
+This costs money. The test below put it at about a dollar a day, and a faster clock means more turns. Going over each day while Pikku sleeps is a separate call to `SLEEP_MODEL`, once for each of Pikku's days. Without a key, or with `MIND_MODEL=none` in the same file, a scripted stand-in takes the mind's place, nothing is remembered, and it all costs nothing. The tests never use the key.
 
 ### Testing the Agents API
 
@@ -103,7 +114,7 @@ A few things the test turned up that the documentation does not say:
 ## Where things are
 
 - `src/world/`: the simulation. Plain TypeScript with no dependencies, shared by the Worker and the viewer so that both work out the same thing.
-- `src/server/`: the Worker and the Durable Object. It keeps the world in SQLite, runs the heartbeat and gives the mind its turns. `mind/` holds the mind itself.
-- `src/client/`: the viewer. `map/` paints the island on a canvas, `panels/` holds the panels beside it and `live/` follows the server.
+- `src/server/`: the Worker and the Durable Object. It keeps the world in SQLite, runs the heartbeat and gives the mind its turns. `mind/` holds the mind itself, `memory/` the rules for what is remembered and `jobs/` the work done while Pikku sleeps.
+- `src/client/`: the viewer. `map/` paints the island on a canvas, `panels/` holds the panels beside it, `pages/` holds each page and `live/` follows the server.
 - `scripts/`: the Agents API test. `scripts/spike/` holds its parts, including a version of the mind that can take either shape of turn.
 - `test/`: tests for each of these, in matching folders. `test/agent/` runs inside the Workers runtime. Anything that talks to the Agents API is tested against a pretend one, so the tests cost nothing.
