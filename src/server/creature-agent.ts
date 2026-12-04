@@ -2,6 +2,7 @@ import { Agent } from "agents";
 import type { Connection } from "agents";
 import OpenAI from "openai";
 
+import { dayStartAt, isSleepTime } from "../world/clock.ts";
 import { dayNumber } from "../world/creature.ts";
 import { energyOf, moodOf } from "../world/feelings.ts";
 import type { ClockMessage, ViewerState } from "../world/viewer.ts";
@@ -11,7 +12,11 @@ import { readBudget, restUntil, spendingDayStart } from "./budget.ts";
 import type { ClockAnchor } from "./clock-anchor.ts";
 import { anchorFor, readClock } from "./clock-anchor.ts";
 import {
+  abandonSleeps,
   appendEvents,
+  beginSleep,
+  endSleep,
+  eventsBetween,
   findAction,
   loadClock,
   loadLoop,
@@ -29,13 +34,20 @@ import {
   saveMind,
   saveWorld,
   settleTurn,
+  snapshotMemory,
   spentSince,
+  thoughtsOn,
 } from "./db/store.ts";
 import type { Step } from "./heartbeat.ts";
 import { beat, createLoop } from "./heartbeat.ts";
+import type { Sleeper } from "./jobs/sleep.ts";
+import { composeDay, createSleeper, fitOnly } from "./jobs/sleep.ts";
 import { remember } from "./memory/cue.ts";
+import { consolidate } from "./memory/memory.ts";
 import { PRICES } from "./mind/cost.ts";
 import type { Mind } from "./mind/mind.ts";
+import { TurnError } from "./mind/mind.ts";
+import type { Moderate } from "./mind/moderation.ts";
 import { createModerator } from "./mind/moderation.ts";
 import { createSessionMind } from "./mind/session-mind.ts";
 import { createWanderer } from "./mind/wanderer.ts";
@@ -51,6 +63,9 @@ const TURN_LIMIT_MS = 25_000;
 const REQUEST_LIMIT_MS = 20_000;
 /** How hard the model thinks: the least that was found to behave. */
 const MIND_EFFORT = "low";
+/** Going over a day is given up on if it takes longer than this. */
+const SLEEP_LIMIT_MS = 120_000;
+const SLEEP_EFFORT = "low";
 
 const UINT32_RANGE = 4_294_967_296;
 
@@ -70,6 +85,15 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   /** The heartbeat that is running now, if one is. There is only ever one. */
   #beating: Promise<void> | null = null;
+
+  /** What goes over each day while Pikku sleeps, once it is known if anything does. */
+  #sleeper: Sleeper | null | undefined;
+
+  /** The going-over that is under way now, if one is. */
+  #sleeping: Promise<void> | null = null;
+
+  /** A client for OpenAI's API, once it is known if there is a key for one. */
+  #client: OpenAI | null | undefined;
 
   get #sql(): SqlStorage {
     return this.ctx.storage.sql;
@@ -111,6 +135,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   async onStart(): Promise<void> {
     migrate(this.#sql);
+    // Whatever was going over a day when the server stopped has gone with it.
+    abandonSleeps(this.#sql);
 
     if (loadWorld(this.#sql) === null) {
       const at = this.#now();
@@ -149,9 +175,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     connection.send(JSON.stringify(message));
   }
 
-  /** Starts a heartbeat if one is due. Called by the recurring schedule. */
+  /** Starts whatever is due. Called by the recurring schedule. */
   tick(): void {
-    this.startBeat(this.#now());
+    const at = this.#now();
+    this.startSleep(at);
+    this.startBeat(at);
   }
 
   /**
@@ -161,7 +189,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    * the schedule would hold every other job up.
    */
   startBeat(at: number): boolean {
-    if (this.#beating !== null || !this.#isDue(at)) {
+    // No turn is given while memory is being gone over: the mind would start
+    // its day with instructions that are about to change.
+    if (this.#beating !== null || this.#sleeping !== null || !this.#isDue(at)) {
       return false;
     }
     // A fiber keeps this object awake until the heartbeat is done.
@@ -174,6 +204,152 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** Waits for the heartbeat that is running, if one is. */
   async whenIdle(): Promise<void> {
     await this.#beating;
+  }
+
+  /**
+   * Starts going over the day, if Pikku has gone to bed for the night and it
+   * has not been gone over, and returns without waiting.
+   */
+  startSleep(at: number): boolean {
+    if (this.#sleeping !== null || !isSleepTime(at)) {
+      return false;
+    }
+    const world = loadWorld(this.#sql);
+    if (world === null || world.creature.activity.kind !== "sleeping") {
+      return false;
+    }
+    const sleeper = this.#sleeperFor(world.seed);
+    // It costs money, so it waits with everything else once the day's is spent.
+    if (sleeper === null || this.#restUntil(Date.now()) !== null) {
+      return false;
+    }
+    const day = dayNumber(world.creature, at);
+    if (!beginSleep(this.#sql, day, Date.now())) {
+      return false;
+    }
+    this.#mind ??= this.#createMind(world.seed);
+    const { moderate } = this.#mind;
+    this.#sleeping = this.#settleSleep(
+      this.runFiber("sleep", () => this.#goOver(sleeper, moderate, day, at))
+    );
+    return true;
+  }
+
+  /** Waits for the going-over that is under way, if one is. */
+  async whenRested(): Promise<void> {
+    await this.#sleeping;
+  }
+
+  /** Waits for a day to be gone over, then lets the next thing start. */
+  async #settleSleep(work: Promise<void>): Promise<void> {
+    try {
+      await work;
+    } catch (error) {
+      console.error("Going over the day failed.", error);
+    } finally {
+      this.#sleeping = null;
+    }
+  }
+
+  /**
+   * Goes over one day: asks for what is worth keeping, checks it, and lets
+   * the rules decide. Memory is copied first, and changed all at once.
+   */
+  async #goOver(
+    sleeper: Sleeper,
+    moderate: Moderate,
+    day: number,
+    at: number
+  ): Promise<void> {
+    const startedAt = Date.now();
+    const thoughts = thoughtsOn(this.#sql, day);
+    const events = eventsBetween(this.#sql, dayStartAt(at), at + 1);
+    const blank = { error: null, proposal: null, report: null, spend: null };
+    if (thoughts.length === 0) {
+      // A day with no thoughts in it leaves nothing to remember.
+      endSleep(this.#sql, day, { ...blank, ms: 0, ok: true });
+      return;
+    }
+
+    try {
+      const slept = await sleeper(
+        {
+          day,
+          diary: composeDay(thoughts, events),
+          memory: loadMemory(this.#sql),
+        },
+        AbortSignal.timeout(SLEEP_LIMIT_MS)
+      );
+      const fit = await fitOnly(slept.proposal, moderate);
+      this.ctx.storage.transactionSync(() => {
+        const memory = loadMemory(this.#sql);
+        snapshotMemory(this.#sql, day, Date.now(), memory);
+        const { report, state } = consolidate(memory, fit.proposal, day);
+        saveMemory(this.#sql, state);
+        endSleep(this.#sql, day, {
+          error: null,
+          ms: Date.now() - startedAt,
+          ok: true,
+          proposal: fit.proposal,
+          report: { ...report, verdicts: [...fit.unfit, ...report.verdicts] },
+          spend: slept.spend,
+        });
+      });
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      console.warn(`Going over day ${day} failed: ${why}`);
+      endSleep(this.#sql, day, {
+        ...blank,
+        error: why,
+        ms: Date.now() - startedAt,
+        ok: false,
+        spend: error instanceof TurnError ? error.spend : null,
+      });
+    }
+  }
+
+  /** A client for OpenAI's API, or null if there is no key to use one with. */
+  #openai(): OpenAI | null {
+    if (this.#client === undefined) {
+      // Declared as always there, but in development it may not have been set.
+      const key: string | undefined = this.env.OPENAI_API_KEY;
+      this.#client = key
+        ? new OpenAI({ apiKey: key, maxRetries: 0, timeout: REQUEST_LIMIT_MS })
+        : null;
+    }
+    return this.#client;
+  }
+
+  /**
+   * What goes over each day: a model, if the mind is on one and there is a
+   * known model for this too. Otherwise nothing does, and nothing is kept.
+   */
+  #sleeperFor(seed: number): Sleeper | null {
+    if (this.#sleeper === undefined) {
+      const client = this.#openai();
+      const model: string = this.env.SLEEP_MODEL;
+      const price = PRICES[model];
+      const awake = PRICES[this.env.MIND_MODEL as string] !== undefined;
+      this.#sleeper =
+        client && price && awake
+          ? createSleeper({
+              client,
+              effort: SLEEP_EFFORT,
+              log: (line) => {
+                console.warn(line);
+              },
+              model,
+              price,
+              world: String(seed),
+            })
+          : null;
+    }
+    return this.#sleeper;
+  }
+
+  /** Swaps what goes over each day for something else. Only tests do this. */
+  useSleeper(sleeper: Sleeper): void {
+    this.#sleeper = sleeper;
   }
 
   /**
@@ -190,23 +366,17 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    * known model to use it with, and the scripted stand-in if not.
    */
   #createMind(seed: number): Mind {
-    // Declared as always there, but in development it may not have been set.
-    const key: string | undefined = this.env.OPENAI_API_KEY;
+    const client = this.#openai();
     const model: string = this.env.MIND_MODEL;
     const price = PRICES[model];
-    if (!key || !price) {
-      const why = key
+    if (!client || !price) {
+      const why = client
         ? `no price is known for the model "${model}"`
         : "no OPENAI_API_KEY is set";
       console.warn(`Pikku is running on the stand-in mind: ${why}.`);
       return createWanderer(seed);
     }
 
-    const client = new OpenAI({
-      apiKey: key,
-      maxRetries: 0,
-      timeout: REQUEST_LIMIT_MS,
-    });
     return createSessionMind({
       client,
       effort: MIND_EFFORT,

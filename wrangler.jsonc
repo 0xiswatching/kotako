@@ -33,6 +33,9 @@
     // The model Pikku's mind runs on. Set it to "none" in `.dev.vars` to run
     // the scripted stand-in, which costs nothing.
     "MIND_MODEL": "gpt-6-luna",
+    // The model that goes over each day while Pikku sleeps and proposes what
+    // to remember. It runs once a day of Pikku's, so it can be a stronger one.
+    "SLEEP_MODEL": "gpt-6.1-terra",
   },
   // The key for OpenAI's API. Set it with `wrangler secret put`, and for
   // local development in `.dev.vars`. Without it Pikku runs on the stand-in.

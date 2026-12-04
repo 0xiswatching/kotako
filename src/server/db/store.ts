@@ -1,11 +1,12 @@
 import type { ActionResult } from "../../world/actions.ts";
 import type { World, WorldEvent, WorldEventKind } from "../../world/world.ts";
 import type { ClockAnchor } from "../clock-anchor.ts";
+import type { Thought } from "../diary.ts";
 import type { Done, LoopState, TurnRecord } from "../heartbeat.ts";
 import { createLoop } from "../heartbeat.ts";
-import type { MemoryState } from "../memory/memory.ts";
+import type { MemoryState, Proposal, Report } from "../memory/memory.ts";
 import { emptyMemory } from "../memory/memory.ts";
-import type { Settled } from "../mind/mind.ts";
+import type { Settled, Spend } from "../mind/mind.ts";
 import type { SessionState } from "../mind/session-mind.ts";
 
 /**
@@ -102,6 +103,24 @@ const MIGRATIONS: readonly string[] = [
     real_at INTEGER NOT NULL,
     state TEXT NOT NULL
   );
+  `,
+  `
+  CREATE TABLE sleeps (
+    day INTEGER PRIMARY KEY,
+    real_at INTEGER NOT NULL,
+    ms INTEGER,
+    status TEXT NOT NULL,
+    error TEXT,
+    model TEXT,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    cached_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    reasoning_tokens INTEGER NOT NULL DEFAULT 0,
+    dollars REAL NOT NULL DEFAULT 0,
+    proposal TEXT,
+    report TEXT
+  );
+  CREATE INDEX sleeps_real_at ON sleeps (real_at);
   `,
 ];
 
@@ -272,24 +291,6 @@ export const eventsBetween = (
     )
     .toArray();
 
-/** One thing Pikku thought, with what Pikku did about it and felt then. */
-// A type alias, not an interface, so it fits the row type SQLite expects.
-// oxlint-disable-next-line typescript/consistent-type-definitions
-export type Thought = {
-  heartbeat: number;
-  /** The day of Pikku's life it was thought on. */
-  day: number;
-  at: number;
-  place: string;
-  text: string;
-  /** What Pikku did, in a few words, if anything. */
-  action: string | null;
-  /** Whether the world let Pikku do it: 1 or 0, or null if nothing was tried. */
-  accepted: number | null;
-  mood: number;
-  energy: number;
-};
-
 /** Writes a thought into the diary. */
 export const logThought = (sql: SqlStorage, thought: Thought): void => {
   sql.exec(
@@ -378,14 +379,85 @@ export const settleTurn = (sql: SqlStorage, settled: Settled): void => {
   );
 };
 
-/** What the mind has spent, in dollars, since a real time. */
+/** What has been spent on models, in dollars, since a real time. */
 export const spentSince = (sql: SqlStorage, realAt: number): number =>
   sql
-    .exec<{ dollars: number | null }>(
-      "SELECT SUM(dollars) AS dollars FROM turns WHERE real_at >= ?",
+    .exec<{ dollars: number }>(
+      `SELECT
+         COALESCE((SELECT SUM(dollars) FROM turns WHERE real_at >= ?), 0) +
+         COALESCE((SELECT SUM(dollars) FROM sleeps WHERE real_at >= ?), 0)
+         AS dollars`,
+      realAt,
       realAt
     )
-    .one().dollars ?? 0;
+    .one().dollars;
+
+/**
+ * Notes that the work of a night's sleep has begun, and says whether it had
+ * not already. Each day's is begun once, however it then goes.
+ */
+export const beginSleep = (
+  sql: SqlStorage,
+  day: number,
+  realAt: number
+): boolean => {
+  const begun = sql.exec("SELECT 1 FROM sleeps WHERE day = ?", day).toArray();
+  if (begun.length > 0) {
+    return false;
+  }
+  sql.exec(
+    "INSERT INTO sleeps (day, real_at, status) VALUES (?, ?, 'running')",
+    day,
+    realAt
+  );
+  return true;
+};
+
+/** How the work of a night's sleep ended. */
+export interface SleepEnd {
+  ok: boolean;
+  /** How long it really took, in milliseconds. */
+  ms: number;
+  error: string | null;
+  spend: Spend | null;
+  /** What was proposed, and what the rules made of it. */
+  proposal: Proposal | null;
+  report: Report | null;
+}
+
+export const endSleep = (sql: SqlStorage, day: number, end: SleepEnd): void => {
+  const { spend } = end;
+  sql.exec(
+    `UPDATE sleeps
+     SET ms = ?, status = ?, error = ?, model = ?, input_tokens = ?,
+         cached_tokens = ?, output_tokens = ?, reasoning_tokens = ?,
+         dollars = ?, proposal = ?, report = ?
+     WHERE day = ?`,
+    end.ms,
+    end.ok ? "done" : "failed",
+    end.error,
+    spend?.model ?? null,
+    spend?.usage.input ?? 0,
+    spend?.usage.cached ?? 0,
+    spend?.usage.output ?? 0,
+    spend?.usage.reasoning ?? 0,
+    spend?.dollars ?? 0,
+    end.proposal === null ? null : JSON.stringify(end.proposal),
+    end.report === null ? null : JSON.stringify(end.report),
+    day
+  );
+};
+
+/**
+ * Gives up on any night's work that was under way. It is called when the
+ * server starts, by which time whatever was doing that work has gone.
+ */
+export const abandonSleeps = (sql: SqlStorage): void => {
+  sql.exec(
+    `UPDATE sleeps SET status = 'failed', error = 'Interrupted by a restart.'
+     WHERE status = 'running'`
+  );
+};
 
 /**
  * Writes an action down by the ID of the call that asked for it. A call can

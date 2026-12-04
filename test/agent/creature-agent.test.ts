@@ -6,9 +6,11 @@ import { describe, expect, it } from "vitest";
 
 import type { CreatureAgent } from "../../src/server/creature-agent.ts";
 import type { PendingTurn } from "../../src/server/heartbeat.ts";
+import type { Night, Slept } from "../../src/server/jobs/sleep.ts";
 import type { Mind } from "../../src/server/mind/mind.ts";
+import { TurnError } from "../../src/server/mind/mind.ts";
 import { trustWords } from "../../src/server/mind/moderation.ts";
-import { nextWakeAt } from "../../src/world/clock.ts";
+import { AWAKE_MS, DAY_MS, nextWakeAt } from "../../src/world/clock.ts";
 import { CREATURE_NAME } from "../../src/world/viewer.ts";
 import type { ViewerState } from "../../src/world/viewer.ts";
 
@@ -236,6 +238,137 @@ describe("memory", () => {
 
     expect(seen).toStrictEqual([["The Hollow is snug when it rains."]]);
     expect(kept.memories[0]?.recalls).toBe(1);
+  });
+});
+
+/** Longer than it takes Pikku to walk home to bed from anywhere. */
+const WALK_HOME_MS = 2 * 60_000;
+
+const SLEEP_SPEND = {
+  dollars: 0.03,
+  model: "sleep-model",
+  usage: { cached: 0, input: 9000, output: 400, reasoning: 0 },
+};
+
+/** What a night's work might come up with. */
+const dreamt: Slept = {
+  proposal: {
+    memories: [{ revises: null, text: "I went for a snack first thing." }],
+    skills: [],
+    trait: "You have grown fond of early starts.",
+  },
+  spend: SLEEP_SPEND,
+};
+
+describe("a night's sleep", () => {
+  it("goes over the day once Pikku is in bed, and only once", async () => {
+    const nights: Night[] = [];
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("sleeper"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(thoughtful);
+        agent.useSleeper(async (night) => {
+          nights.push(night);
+          await sleep(40);
+          return dreamt;
+        });
+        const morning = nextWakeAt(Date.now());
+        const bedtime = morning + AWAKE_MS;
+        await agent.beatAt(morning);
+        const early = agent.startSleep(morning + WALK_HOME_MS);
+        // Pikku walks home at bedtime, and is asleep by the heartbeat after.
+        await agent.beatAt(bedtime);
+        const walking = agent.startSleep(bedtime + 1000);
+        await agent.beatAt(bedtime + WALK_HOME_MS);
+        const started = agent.startSleep(bedtime + WALK_HOME_MS + 1000);
+        const again = agent.startSleep(bedtime + WALK_HOME_MS + 2000);
+        // The next morning's turn has to wait for the night's work.
+        const held = agent.startBeat(morning + DAY_MS);
+        await agent.whenRested();
+        const after = agent.startSleep(bedtime + WALK_HOME_MS + 3000);
+        const row = state.storage.sql
+          .exec("SELECT day, status, model, dollars, error FROM sleeps")
+          .toArray();
+        return { after, again, early, held, row, started, walking };
+      }
+    );
+
+    expect(result).toMatchObject({
+      after: false,
+      again: false,
+      early: false,
+      held: false,
+      started: true,
+      walking: false,
+    });
+    expect(result.row).toStrictEqual([
+      {
+        day: 2,
+        dollars: 0.03,
+        error: null,
+        model: "sleep-model",
+        status: "done",
+      },
+    ]);
+    expect(nights).toHaveLength(1);
+    expect(nights[0]?.diary).toContain('"Off for a snack." Did: go_to patch.');
+  });
+
+  it("keeps what the rules allow, with a copy of memory as it was", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("sleeper"),
+      (_agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        return {
+          before: sql.exec("SELECT state FROM memory_snapshots").toArray(),
+          memory: JSON.parse(
+            String(sql.exec("SELECT state FROM memory").one().state)
+          ) as { memories: object[]; traits: object[] },
+        };
+      }
+    );
+
+    expect(result.memory.memories).toMatchObject([
+      { id: "m1", text: "I went for a snack first thing.", tier: "short" },
+    ]);
+    expect(result.memory.traits).toMatchObject([
+      { text: "You have grown fond of early starts." },
+    ]);
+    expect(result.before).toHaveLength(1);
+    expect(JSON.parse(String(result.before[0]?.state))).toMatchObject({
+      memories: [],
+    });
+  });
+
+  it("leaves memory as it was when the night's work fails", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("restless"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(thoughtful);
+        agent.useSleeper(() =>
+          Promise.reject(new TurnError("It broke.", SLEEP_SPEND))
+        );
+        const bedtime = nextWakeAt(Date.now()) + AWAKE_MS;
+        await agent.beatAt(bedtime - AWAKE_MS);
+        await agent.beatAt(bedtime);
+        await agent.beatAt(bedtime + WALK_HOME_MS);
+        agent.startSleep(bedtime + WALK_HOME_MS + 1000);
+        await agent.whenRested();
+        const { sql } = state.storage;
+        return {
+          memory: sql.exec("SELECT state FROM memory").toArray(),
+          row: sql.exec("SELECT status, dollars, error FROM sleeps").toArray(),
+        };
+      }
+    );
+
+    expect(result.memory).toStrictEqual([]);
+    // What it cost is still counted.
+    expect(result.row).toStrictEqual([
+      { dollars: 0.03, error: "It broke.", status: "failed" },
+    ]);
   });
 });
 
