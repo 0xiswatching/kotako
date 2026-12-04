@@ -4,6 +4,7 @@ import type { Connection } from "agents";
 import type { ClockMessage, ViewerState } from "../world/viewer.ts";
 import { CLOCK_MESSAGE, VIEWER_EVENTS } from "../world/viewer.ts";
 import { createWorld } from "../world/world.ts";
+import { readBudget, restUntil, spendingDayStart } from "./budget.ts";
 import type { ClockAnchor } from "./clock-anchor.ts";
 import { anchorFor, readClock } from "./clock-anchor.ts";
 import {
@@ -11,11 +12,13 @@ import {
   loadClock,
   loadLoop,
   loadWorld,
+  logTurn,
   migrate,
   recentEvents,
   saveClock,
   saveLoop,
   saveWorld,
+  spentSince,
 } from "./db/store.ts";
 import { beat, createLoop } from "./heartbeat.ts";
 import type { Mind } from "./mind/mind.ts";
@@ -52,9 +55,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     return Number.isFinite(scale) && scale > 0 ? scale : 1;
   }
 
-  /** The world time right now. */
-  #now(): number {
-    const real = Date.now();
+  /** The clock's anchor, read from storage the first time it is needed. */
+  #clock(real: number): ClockAnchor {
     if (this.#anchor === null) {
       const stored = loadClock(this.#sql);
       this.#anchor = anchorFor(stored, this.#clockScale, real);
@@ -62,7 +64,23 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         saveClock(this.#sql, this.#anchor);
       }
     }
-    return readClock(this.#anchor, real);
+    return this.#anchor;
+  }
+
+  /** The world time right now. */
+  #now(): number {
+    const real = Date.now();
+    return readClock(this.#clock(real), real);
+  }
+
+  /**
+   * The world time until which Pikku must stay in bed because the mind has
+   * spent its money for the day, or null if it has not.
+   */
+  #restUntil(real: number): number | null {
+    const budget = readBudget(this.env.DAILY_BUDGET_DOLLARS);
+    const spent = spentSince(this.#sql, spendingDayStart(real));
+    return restUntil(budget, spent, real, this.#clock(real));
   }
 
   async onStart(): Promise<void> {
@@ -119,12 +137,19 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     }
 
     this.#mind ??= createWanderer(world.seed);
-    const next = await beat(world, loop, this.#mind, at);
+    const realAt = Date.now();
+    const next = await beat(world, loop, this.#mind, at, {
+      restUntil: this.#restUntil(realAt),
+    });
+    const { turn } = next;
 
     this.ctx.storage.transactionSync(() => {
       saveWorld(this.#sql, next.world);
       saveLoop(this.#sql, next.loop);
       appendEvents(this.#sql, next.events);
+      if (turn !== null) {
+        logTurn(this.#sql, turn, { ms: Date.now() - realAt, realAt });
+      }
     });
     this.#publish();
   }

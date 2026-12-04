@@ -1,6 +1,7 @@
 import type { World, WorldEvent, WorldEventKind } from "../../world/world.ts";
 import type { ClockAnchor } from "../clock-anchor.ts";
-import type { LoopState } from "../heartbeat.ts";
+import type { LoopState, TurnRecord } from "../heartbeat.ts";
+import { createLoop } from "../heartbeat.ts";
 
 /**
  * Pikku's tables in the Durable Object's SQLite database. The Agents SDK
@@ -34,6 +35,26 @@ const MIGRATIONS: readonly string[] = [
     id INTEGER PRIMARY KEY CHECK (id = 1),
     state TEXT NOT NULL
   );
+  `,
+  `
+  CREATE TABLE turns (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    heartbeat INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    real_at INTEGER NOT NULL,
+    ms INTEGER NOT NULL,
+    ok INTEGER NOT NULL,
+    error TEXT,
+    action TEXT,
+    accepted INTEGER,
+    model TEXT,
+    input_tokens INTEGER NOT NULL,
+    cached_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    reasoning_tokens INTEGER NOT NULL,
+    dollars REAL NOT NULL
+  );
+  CREATE INDEX turns_real_at ON turns (real_at);
   `,
 ];
 
@@ -89,8 +110,11 @@ export const saveClock = (sql: SqlStorage, anchor: ClockAnchor): void => {
   saveState(sql, "clock", anchor);
 };
 
-export const loadLoop = (sql: SqlStorage): LoopState | null =>
-  loadState<LoopState>(sql, "loop");
+/** A loop saved before a field was added is given that field's default. */
+export const loadLoop = (sql: SqlStorage): LoopState | null => {
+  const stored = loadState<Partial<LoopState>>(sql, "loop");
+  return stored === null ? null : { ...createLoop(0), ...stored };
+};
 
 export const saveLoop = (sql: SqlStorage, loop: LoopState): void => {
   saveState(sql, "loop", loop);
@@ -126,3 +150,54 @@ export const recentEvents = (sql: SqlStorage, limit: number): WorldEvent[] =>
       limit
     )
     .toArray();
+
+/** When a turn really happened and how long it really took, in milliseconds. */
+export interface Timing {
+  realAt: number;
+  ms: number;
+}
+
+const flag = (value: boolean | null): number | null => {
+  if (value === null) {
+    return null;
+  }
+  return value ? 1 : 0;
+};
+
+/** Writes down how a turn went and what it cost. */
+export const logTurn = (
+  sql: SqlStorage,
+  turn: TurnRecord,
+  timing: Timing
+): void => {
+  const { spend } = turn;
+  sql.exec(
+    `INSERT INTO turns (
+       heartbeat, at, real_at, ms, ok, error, action, accepted, model,
+       input_tokens, cached_tokens, output_tokens, reasoning_tokens, dollars
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    turn.heartbeat,
+    turn.at,
+    timing.realAt,
+    timing.ms,
+    flag(turn.ok),
+    turn.error,
+    turn.action,
+    flag(turn.accepted),
+    spend?.model ?? null,
+    spend?.usage.input ?? 0,
+    spend?.usage.cached ?? 0,
+    spend?.usage.output ?? 0,
+    spend?.usage.reasoning ?? 0,
+    spend?.dollars ?? 0
+  );
+};
+
+/** What the mind has spent, in dollars, since a real time. */
+export const spentSince = (sql: SqlStorage, realAt: number): number =>
+  sql
+    .exec<{ dollars: number | null }>(
+      "SELECT SUM(dollars) AS dollars FROM turns WHERE real_at >= ?",
+      realAt
+    )
+    .one().dollars ?? 0;

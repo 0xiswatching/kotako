@@ -26,6 +26,10 @@
     // World milliseconds per real millisecond. Set it higher in `.dev.vars`
     // to watch a whole day go by in a few minutes.
     "CLOCK_SCALE": "1",
+    // The most the mind may spend in a day, in US dollars. Once it is spent
+    // Pikku goes to bed early and sleeps until the next day begins, at
+    // midnight UTC.
+    "DAILY_BUDGET_DOLLARS": "5",
   },
   "observability": {
     "enabled": true,

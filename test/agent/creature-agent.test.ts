@@ -130,3 +130,58 @@ describe("the loop", () => {
     expect(second).toStrictEqual(first);
   });
 });
+
+describe("the turn log", () => {
+  it("writes down each turn the mind is given", async () => {
+    const morning = nextWakeAt(Date.now());
+    const logged = await runInDurableObject(
+      pikku(),
+      async (agent: CreatureAgent, state) => {
+        await agent.beatAt(morning);
+        return state.storage.sql
+          .exec(
+            "SELECT ok, action, dollars FROM turns ORDER BY id DESC LIMIT 1"
+          )
+          .one();
+      }
+    );
+
+    expect(logged).toMatchObject({ dollars: 0, ok: 1 });
+    expect(logged.action).toBeTypeOf("string");
+  });
+});
+
+describe("the daily budget", () => {
+  it("sends Pikku to bed once the day's money is spent", async () => {
+    const morning = nextWakeAt(Date.now());
+    const MINUTE = 60_000;
+    const result = await runInDurableObject(
+      pikku(),
+      async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        // A turn that cost more than a whole day is allowed.
+        sql.exec(
+          `INSERT INTO turns (
+             heartbeat, at, real_at, ms, ok, input_tokens, cached_tokens,
+             output_tokens, reasoning_tokens, dollars
+           ) VALUES (0, ?, ?, 0, 1, 0, 0, 0, 0, 1000)`,
+          morning,
+          Date.now()
+        );
+        const before = sql.exec("SELECT COUNT(*) AS turns FROM turns").one();
+        // Long enough to finish whatever Pikku was doing and walk home.
+        await agent.beatAt(morning);
+        await agent.beatAt(morning + 5 * MINUTE);
+        await agent.beatAt(morning + 10 * MINUTE);
+        const after = sql.exec("SELECT COUNT(*) AS turns FROM turns").one();
+        return { after, before, state: agent.state };
+      }
+    );
+
+    expect(result.after.turns).toBe(result.before.turns);
+    expect(result.state?.creature.activity.kind).toBe("sleeping");
+    expect(result.state?.events.map((event) => event.text)).toContain(
+      "Pikku was worn out and turned in early."
+    );
+  });
+});
