@@ -7,6 +7,7 @@ import type { PlaceId } from "../../world/map.ts";
 import { MAP_HEIGHT, MAP_WIDTH, PLACES, PLACE_IDS } from "../../world/map.ts";
 import type { ViewerState } from "../../world/viewer.ts";
 import { weatherAt } from "../../world/weather.ts";
+import { GiftMarks } from "./gift-marks.tsx";
 import { createPainter } from "./painter.ts";
 import { stage } from "./staging.ts";
 
@@ -108,6 +109,7 @@ export const IslandMap = ({ state, getNow, activePlace }: IslandMapProps) => {
           </li>
         ))}
       </ul>
+      <GiftMarks gifts={state.gifts ?? []} />
     </div>
   );
 };
