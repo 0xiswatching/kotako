@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { Shape } from "../../scripts/spike/brief.ts";
 import { createBudget } from "../../scripts/spike/budget.ts";
 import { rehearse } from "../../scripts/spike/rehearsal.ts";
-import type { Answer, Asked, FakeOptions } from "./fake-api.ts";
-import { createFakeApi } from "./fake-api.ts";
+import type { Answer, Asked, FakeOptions } from "../fake-agents-api.ts";
+import { createFakeApi } from "../fake-agents-api.ts";
 
 const PRICE = { cached: 0.05, input: 1, output: 5 };
 

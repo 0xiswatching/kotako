@@ -7,12 +7,12 @@ import type {
 import type { SessionCreateParams } from "openai/resources/beta/agents/sessions/sessions";
 
 /**
- * A pretend Agents API, good enough to run the spike against without
- * spending anything. It sends the events the docs describe, in the order
- * they describe them, and keeps a note of everything it was asked.
+ * A pretend Agents API, good enough to run the mind and the paid test
+ * against without spending anything. It sends the events the real API sends,
+ * in the order it sends them, and keeps a note of everything it was asked.
  *
- * It only proves the spike's own logic. Whether the real API behaves like
- * this is what the paid run is for.
+ * It only proves our own logic. Whether the real API behaves like this is
+ * what the paid test is for.
  */
 
 /** What the pretend model is shown each turn. */
@@ -106,7 +106,7 @@ export interface FakeApi {
 const OUTPUT_TOKENS = 40;
 const CACHED_SHARE = 0.9;
 
-/** Events are built from just the fields the spike reads. */
+/** Events are built from just the fields our code reads. */
 export const event = (fields: Record<string, unknown>): AgentSessionEvent =>
   fields as unknown as AgentSessionEvent;
 

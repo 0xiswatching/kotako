@@ -6,9 +6,9 @@ import type {
   ToolResult,
   TurnOutcome,
   TurnReader,
-} from "../../scripts/spike/turn.ts";
-import { followTurn, withUsage } from "../../scripts/spike/turn.ts";
-import { event, toAsync } from "./fake-api.ts";
+} from "../../src/server/mind/turn.ts";
+import { followTurn, withUsage } from "../../src/server/mind/turn.ts";
+import { event, toAsync } from "../fake-agents-api.ts";
 
 const TURN = "turn_1";
 

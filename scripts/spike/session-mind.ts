@@ -6,6 +6,13 @@ import type { Price, Usage } from "../../src/server/mind/cost.ts";
 import { NO_USAGE, addUsage, costOf } from "../../src/server/mind/cost.ts";
 import type { Act, Mind, Turn } from "../../src/server/mind/mind.ts";
 import type { Observation } from "../../src/server/mind/observation.ts";
+import type {
+  ToolCall,
+  ToolReply,
+  ToolResult,
+  TurnOutcome,
+} from "../../src/server/mind/turn.ts";
+import { followTurn, toUsage, withUsage } from "../../src/server/mind/turn.ts";
 import type { Action, ActionResult } from "../../src/world/actions.ts";
 import { labelAction } from "../../src/world/actions.ts";
 import type { Shape } from "./brief.ts";
@@ -20,8 +27,6 @@ import {
   parseThought,
 } from "./brief.ts";
 import type { Budget } from "./budget.ts";
-import type { ToolCall, ToolReply, ToolResult, TurnOutcome } from "./turn.ts";
-import { followTurn, toUsage, withUsage } from "./turn.ts";
 
 /**
  * Pikku's mind as one long session on the Agents API, in either shape, with

@@ -11,8 +11,8 @@ import {
   probeRepeatCreate,
   probeWebSearch,
 } from "../../scripts/spike/probes.ts";
-import type { Answer, Asked, FakeOptions } from "./fake-api.ts";
-import { createFakeApi } from "./fake-api.ts";
+import type { Answer, Asked, FakeOptions } from "../fake-agents-api.ts";
+import { createFakeApi } from "../fake-agents-api.ts";
 
 /** A pretend model that does whatever each probe asks of it. */
 const obliging = (asked: Asked): Answer => {

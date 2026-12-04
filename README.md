@@ -99,4 +99,4 @@ A few things the test turned up that the documentation does not say:
 - `src/server/`: the Worker and the Durable Object. It keeps the world in SQLite, runs the heartbeat and gives the mind its turns.
 - `src/client/`: the viewer. `map/` paints the island on a canvas, `panels/` holds the panels beside it and `live/` follows the server.
 - `scripts/`: the Agents API test. `scripts/spike/` holds its parts, including a first draft of the mind as a session on that API.
-- `test/`: tests for each of these, in matching folders. `test/agent/` runs inside the Workers runtime, and `test/spike/` runs against a pretend Agents API, so it costs nothing.
+- `test/`: tests for each of these, in matching folders. `test/agent/` runs inside the Workers runtime. Anything that talks to the Agents API is tested against a pretend one, so the tests cost nothing.

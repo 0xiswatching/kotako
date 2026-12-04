@@ -16,6 +16,7 @@
     "src/server/mind",
     "test/world",
     "test/server",
-    "test/spike"
+    "test/spike",
+    "test/fake-agents-api.ts"
   ]
 }
