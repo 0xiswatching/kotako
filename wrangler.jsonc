@@ -22,6 +22,11 @@
   "exports": {
     "CreatureAgent": { "type": "durable-object", "storage": "sqlite" },
   },
+  "vars": {
+    // World milliseconds per real millisecond. Set it higher in `.dev.vars`
+    // to watch a whole day go by in a few minutes.
+    "CLOCK_SCALE": "1",
+  },
   "observability": {
     "enabled": true,
   },

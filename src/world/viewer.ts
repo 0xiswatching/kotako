@@ -1,0 +1,31 @@
+import type { Creature } from "./creature.ts";
+import type { Said, WorldEvent } from "./world.ts";
+
+/**
+ * Everything the viewer is sent. It is small on purpose: the whole thing is
+ * re-sent to every viewer on each change. The viewer works out where Pikku is
+ * and how Pikku feels between updates from the snapshot and the shared rules.
+ */
+export interface ViewerState {
+  /** World milliseconds per real millisecond. 1 unless the clock is sped up. */
+  clockScale: number;
+  seed: number;
+  creature: Creature;
+  /** Why Pikku is doing what Pikku is doing, in Pikku's own words. */
+  thought: string | null;
+  said: Said | null;
+  /** The most recent things that happened, newest first. */
+  events: WorldEvent[];
+}
+
+/** How many recent events the viewer is sent. */
+export const VIEWER_EVENTS = 8;
+
+/** Sent to a viewer as it connects, so it can line its clock up with ours. */
+export interface ClockMessage {
+  type: "pikku:clock";
+  /** The world time on the server at the moment of sending. */
+  now: number;
+}
+
+export const CLOCK_MESSAGE = "pikku:clock";

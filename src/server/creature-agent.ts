@@ -1,0 +1,136 @@
+import { Agent } from "agents";
+import type { Connection } from "agents";
+
+import { toWorldTime } from "../world/clock.ts";
+import type { ClockMessage, ViewerState } from "../world/viewer.ts";
+import { CLOCK_MESSAGE, VIEWER_EVENTS } from "../world/viewer.ts";
+import { createWorld } from "../world/world.ts";
+import {
+  appendEvents,
+  loadLoop,
+  loadWorld,
+  migrate,
+  recentEvents,
+  saveLoop,
+  saveWorld,
+} from "./db/store.ts";
+import { beat, createLoop } from "./heartbeat.ts";
+import type { Mind } from "./mind/mind.ts";
+import { createWanderer } from "./mind/wanderer.ts";
+
+/** The name of the one instance of this Durable Object that is ever used. */
+export const CREATURE_NAME = "pikku";
+
+/** How often the loop checks whether a heartbeat is due, in seconds. */
+const TICK_SECONDS = 2;
+/** With the clock sped up for development, check as often as allowed. */
+const FAST_TICK_SECONDS = 1;
+
+const UINT32_RANGE = 4_294_967_296;
+
+/**
+ * The whole of Pikku: the world, the loop that keeps it moving, and the state
+ * viewers watch. There is one instance, and everything it knows is in its
+ * own SQLite database, so it picks up where it left off after a restart.
+ */
+export class CreatureAgent extends Agent<Env, ViewerState | null> {
+  initialState: ViewerState | null = null;
+
+  /** Created on first use, because it needs the world's seed. */
+  #mind: Mind | null = null;
+
+  get #sql(): SqlStorage {
+    return this.ctx.storage.sql;
+  }
+
+  /** How many world milliseconds pass for each real one. */
+  get #clockScale(): number {
+    const scale = Number(this.env.CLOCK_SCALE);
+    return Number.isFinite(scale) && scale > 0 ? scale : 1;
+  }
+
+  #now(): number {
+    return toWorldTime(Date.now(), this.#clockScale);
+  }
+
+  async onStart(): Promise<void> {
+    migrate(this.#sql);
+
+    if (loadWorld(this.#sql) === null) {
+      const at = this.#now();
+      const seed = Math.floor(Math.random() * UINT32_RANGE);
+      this.ctx.storage.transactionSync(() => {
+        saveWorld(this.#sql, createWorld(seed, at));
+        saveLoop(this.#sql, createLoop(at));
+      });
+      this.#publish();
+    }
+
+    // A recurring tick drives the loop, so it can't quietly stop the way a
+    // chain of one-off schedules would if one of them failed.
+    const seconds = this.#clockScale > 1 ? FAST_TICK_SECONDS : TICK_SECONDS;
+    const schedules = await this.listSchedules({ type: "interval" });
+    const stale = schedules.filter(
+      (schedule) =>
+        schedule.callback === "tick" &&
+        schedule.type === "interval" &&
+        schedule.intervalSeconds !== seconds
+    );
+    await Promise.all(
+      stale.map((schedule) => this.cancelSchedule(schedule.id))
+    );
+    await this.scheduleEvery(seconds, "tick");
+  }
+
+  /** Viewers watch. Nothing a viewer sends can change anything. */
+  // oxlint-disable-next-line class-methods-use-this -- overrides an Agent hook.
+  shouldConnectionBeReadonly(): boolean {
+    return true;
+  }
+
+  onConnect(connection: Connection): void {
+    const message: ClockMessage = { now: this.#now(), type: CLOCK_MESSAGE };
+    connection.send(JSON.stringify(message));
+  }
+
+  /** Runs a heartbeat if one is due. Called by the recurring schedule. */
+  async tick(): Promise<void> {
+    await this.beatAt(this.#now());
+  }
+
+  /** Runs a heartbeat as of the given moment, if one is due by then. */
+  async beatAt(at: number): Promise<void> {
+    const world = loadWorld(this.#sql);
+    const loop = loadLoop(this.#sql);
+    if (world === null || loop === null || at < loop.nextBeatAt) {
+      return;
+    }
+
+    this.#mind ??= createWanderer(world.seed);
+    const next = await beat(world, loop, this.#mind, at);
+
+    this.ctx.storage.transactionSync(() => {
+      saveWorld(this.#sql, next.world);
+      saveLoop(this.#sql, next.loop);
+      appendEvents(this.#sql, next.events);
+    });
+    this.#publish();
+  }
+
+  /** Sends viewers the current state of the world. */
+  #publish(): void {
+    const world = loadWorld(this.#sql);
+    const loop = loadLoop(this.#sql);
+    if (world === null || loop === null) {
+      return;
+    }
+    this.setState({
+      clockScale: this.#clockScale,
+      creature: world.creature,
+      events: recentEvents(this.#sql, VIEWER_EVENTS),
+      said: world.said,
+      seed: world.seed,
+      thought: loop.thought,
+    });
+  }
+}

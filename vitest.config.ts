@@ -1,3 +1,4 @@
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
@@ -10,6 +11,16 @@ export default defineConfig({
           environment: "node",
           include: ["test/world/**/*.test.ts", "test/server/**/*.test.ts"],
           name: "unit",
+        },
+      },
+      {
+        // The Durable Object is tested inside the Workers runtime.
+        plugins: [
+          cloudflareTest({ wrangler: { configPath: "./wrangler.jsonc" } }),
+        ],
+        test: {
+          include: ["test/agent/**/*.test.ts"],
+          name: "agent",
         },
       },
     ],
