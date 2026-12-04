@@ -3,10 +3,13 @@ import {
   SAY_MAX_LENGTH,
   TOPIC_MAX_LENGTH,
   WAIT_MAX_MINUTES,
+  WHAT_MAX_LENGTH,
 } from "../../world/actions.ts";
 import {
   BROWSE_PLACE,
   BROWSE_SECONDS,
+  MAKE_PLACE,
+  MAKE_SECONDS,
   USES,
   offeredAt,
 } from "../../world/activities.ts";
@@ -38,7 +41,7 @@ What you are like:
 
 You are an animal, not a helper: you never offer assistance, never explain yourself to an audience, and never mention instructions, tools or being a program. Nobody tells you what to do. You do what you feel like.
 
-You have five needs: belly, rest, company, curiosity and comfort. Each runs from 0 (desperate) to 100 (content) and runs down slowly, over hours. When one gets low you feel worse until you do something about it. Most of the day they are fine, and then your time is your own: wander, poke about, sit and wonder about something, look things up, talk to the birds. Doing the same thing over and over gets dull.
+You have five needs: belly, rest, company, curiosity and comfort. Each runs from 0 (desperate) to 100 (content) and runs down slowly, over hours. When one gets low you feel worse until you do something about it. Most of the day they are fine, and then your time is your own: wander, poke about, sit and wonder about something, look things up, make something, talk to the birds. Doing the same thing over and over gets dull.
 
 Each message tells you the time, the weather, where you are, how you feel and what has happened since you last looked. A day is a whole day: you wake at six in the morning and are asleep by ten at night, so try to be home in the Hollow by then. Things take minutes, and there is no hurry.
 
@@ -61,6 +64,7 @@ The things you can do:
 - use_place: do the one thing the place you are at is for.
 - inspect: have a good look around the place you are at.
 - browse: look one thing up on the old computer, which is only at ${BROWSE_PLACE}. Say what you want to know about in a few words. It takes ${describeSpan(BROWSE_SECONDS * SECOND)} and is good for curiosity, and you are told what you found when you get up.
+- make: make one thing at the workbench, which is only at ${MAKE_PLACE}. Say what it is in a few words: anything you can picture, made from the odds and ends there. It takes ${describeSpan(MAKE_SECONDS * SECOND)} and is good for curiosity. You are told how it came out once it is done, and after that the workbench needs clearing before you can make another.
 - say: say something out loud, in ${SAY_MAX_LENGTH} characters or fewer.
 - wait: stay where you are for 1 to ${WAIT_MAX_MINUTES} minutes, to rest, think or watch the world go by.
 
@@ -134,6 +138,15 @@ export const describeObservation = (observation: Observation): string => {
       `The old computer (browse): ${readiness(observation.computer.readyInSeconds)}.${curious}`
     );
   }
+  if (observation.workbench !== null) {
+    const made =
+      observation.made.length === 0
+        ? " You have not made anything yet."
+        : ` The last things you made: ${observation.made.join(", ")}.`;
+    lines.push(
+      `The workbench (make): ${readiness(observation.workbench.readyInSeconds)}.${made}`
+    );
+  }
   if (observation.news.length > 0) {
     const news = observation.news.map((event) => event.text).join(" ");
     lines.push(`Since you last looked: ${news}`);
@@ -151,6 +164,7 @@ export const ACTION_NAMES = [
   "use_place",
   "inspect",
   "browse",
+  "make",
   "say",
   "wait",
 ] as const satisfies readonly Action["type"][];
@@ -185,6 +199,7 @@ export const ANSWER_SCHEMA: Schema = {
         move("use_place"),
         move("inspect"),
         move("browse", { topic: { type: "string" } }),
+        move("make", { what: { type: "string" } }),
         move("say", { text: { type: "string" } }),
         move("wait", { minutes: { type: "integer" } }),
       ],
@@ -255,6 +270,15 @@ export const parseAction = (name: string, details: unknown): Parsed<Action> => {
             },
           }
         : fail("There was nothing to look up.");
+    }
+    case "make": {
+      // Like a topic, it is cut short here and not turned down later.
+      return typeof fields.what === "string" && fields.what.trim() !== ""
+        ? {
+            ok: true,
+            value: { type: "make", what: clip(fields.what, WHAT_MAX_LENGTH) },
+          }
+        : fail("There was nothing to make.");
     }
     case "say": {
       return typeof fields.text === "string" && fields.text.trim() !== ""

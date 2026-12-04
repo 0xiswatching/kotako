@@ -148,6 +148,7 @@ const NODS: Readonly<Partial<Record<ActivityKind, readonly [number, number]>>> =
   {
     drink: [3, 900],
     eat: [2.4, 380],
+    making: [1.4, 300],
     tinker: [1.4, 300],
   };
 

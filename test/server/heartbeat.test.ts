@@ -436,6 +436,30 @@ describe("checking Pikku's words", () => {
     expect(done.world.creature.activity.kind).toBe("browsing");
   });
 
+  it("never makes what is asked for in words that fail it", async () => {
+    const start = fresh();
+    const world = {
+      ...start.world,
+      creature: {
+        ...start.world.creature,
+        activity: {
+          ...start.world.creature.activity,
+          placeId: "shed" as const,
+        },
+      },
+    };
+    const make: Action = { type: "make", what: "something unkind" };
+    const refused = scripted([make], "Just because.", unfit);
+    const allowed = scripted([make]);
+    const not = await beat(world, start.loop, refused.mind, START);
+    const done = await beat(world, start.loop, allowed.mind, START);
+
+    expect(refused.results[0]).toMatchObject({ ok: false });
+    expect(not.world.creature.activity.kind).toBe("idle");
+    expect(allowed.results[0]).toMatchObject({ ok: true });
+    expect(done.world.creature.activity.kind).toBe("making");
+  });
+
   it("keeps a thought that fails it to Pikku", async () => {
     const { world, loop } = fresh();
     const { mind } = scripted([], "Something unkind.", unfit);

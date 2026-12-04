@@ -1,10 +1,16 @@
 import {
   BROWSE_KEY,
+  MAKE_KEY,
   cooldownKeyFor,
   inspectKeyFor,
 } from "../../world/actions.ts";
 import type { ActivityKind, UseKind } from "../../world/activities.ts";
-import { BROWSE_PLACE, USES, offeredAt } from "../../world/activities.ts";
+import {
+  BROWSE_PLACE,
+  MAKE_PLACE,
+  USES,
+  offeredAt,
+} from "../../world/activities.ts";
 import type { DayPhase } from "../../world/clock.ts";
 import { SECOND, bedtimeAt, dayPhase, formatClock } from "../../world/clock.ts";
 import { dayNumber } from "../../world/creature.ts";
@@ -40,6 +46,8 @@ export interface Observation {
   lookReadyInSeconds: number;
   /** The old computer, if Pikku is where it is, and when it can be used. */
   computer: { readyInSeconds: number } | null;
+  /** The workbench, if Pikku is where it is, and when it can be used. */
+  workbench: { readyInSeconds: number } | null;
   /** Every other place, with how long the walk there takes. */
   elsewhere: { place: PlaceId; walkSeconds: number }[];
   /** What has happened since the mind last looked, oldest first. */
@@ -50,11 +58,13 @@ export interface Observation {
   known: string[];
   /** What Pikku has been reading about lately, keenest first. */
   curious: string[];
+  /** What the last few things Pikku made are called, newest first. */
+  made: string[];
 }
 
 /** What memory adds to an observation. */
 export type Remembered = Pick<Observation, "recalled" | "known"> &
-  Partial<Pick<Observation, "curious">>;
+  Partial<Pick<Observation, "curious" | "made">>;
 
 const toSeconds = (ms: number): number => Math.max(0, Math.ceil(ms / SECOND));
 
@@ -88,6 +98,7 @@ export const observe = (
     energy: energyOf(creature),
     heartbeat,
     known: [],
+    made: [],
     lookReadyInSeconds: toSeconds(
       (world.cooldowns[inspectKeyFor(place)] ?? 0) - at
     ),
@@ -106,5 +117,9 @@ export const observe = (
       serves: USES[kind].serves,
     },
     weather: weatherAt(at, world.seed),
+    workbench:
+      place === MAKE_PLACE
+        ? { readyInSeconds: toSeconds((world.cooldowns[MAKE_KEY] ?? 0) - at) }
+        : null,
   };
 };

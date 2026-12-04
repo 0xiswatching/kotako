@@ -5,6 +5,9 @@ import {
   BROWSE_SECONDS,
   INSPECT_COOLDOWN_SECONDS,
   INSPECT_SECONDS,
+  MAKE_COOLDOWN_SECONDS,
+  MAKE_PLACE,
+  MAKE_SECONDS,
   USES,
   offeredAt,
 } from "./activities.ts";
@@ -31,6 +34,7 @@ export type Action =
   | { type: "use_place" }
   | { type: "inspect" }
   | { type: "browse"; topic: string }
+  | { type: "make"; what: string }
   | { type: "say"; text: string }
   | { type: "wait"; minutes: number };
 
@@ -50,6 +54,10 @@ export const SAY_MAX_LENGTH = 140;
 export const TOPIC_MAX_LENGTH = 80;
 /** The key that using the old computer goes by in the cooldowns. */
 export const BROWSE_KEY = "browse";
+/** The most Pikku may say about the thing to be made. */
+export const WHAT_MAX_LENGTH = 80;
+/** The key that using the workbench goes by in the cooldowns. */
+export const MAKE_KEY = "make";
 const WAIT_MIN_MINUTES = 1;
 export const WAIT_MAX_MINUTES = 15;
 
@@ -72,6 +80,9 @@ export const labelAction = (action: Action): string => {
     }
     case "browse": {
       return `browse "${action.topic}"`;
+    }
+    case "make": {
+      return `make "${action.what}"`;
     }
     case "wait": {
       return `wait ${action.minutes}m`;
@@ -287,6 +298,52 @@ const startBrowse = (world: World, topic: string, at: number): Acted => {
   );
 };
 
+/**
+ * Sets Pikku to work at the workbench. The world knows nothing of how a
+ * thing gets made: it only says whether Pikku may start, and how long the
+ * making takes.
+ */
+const startMake = (world: World, what: string, at: number): Acted => {
+  const here = world.creature.activity.placeId;
+  const shed = PLACES[MAKE_PLACE].name;
+  if (here !== MAKE_PLACE) {
+    return refuse(
+      world,
+      at,
+      `There is nothing to make things with here. The workbench is in ${shed}.`,
+      `Pikku wanted to make something, but the workbench is in ${shed}.`
+    );
+  }
+  const wanted = what.trim();
+  if (wanted.length === 0 || wanted.length > WHAT_MAX_LENGTH) {
+    return refuse(
+      world,
+      at,
+      wanted.length === 0
+        ? "You stood at the workbench with nothing in mind to make."
+        : `That is too much to make at once. Say it in under ${WHAT_MAX_LENGTH} characters.`,
+      "Pikku stood at the workbench and forgot what for."
+    );
+  }
+  const readyAt = world.cooldowns[MAKE_KEY] ?? 0;
+  if (readyAt > at) {
+    return refuse(
+      world,
+      at,
+      `The workbench is still covered in bits from last time. Give it another ${describeSpan(readyAt - at)}.`,
+      "Pikku went to make something else, but the workbench needs clearing first."
+    );
+  }
+  const endsAt = at + MAKE_SECONDS * SECOND;
+  return start(
+    world,
+    // Making a thing is its own reward, however it comes out.
+    { endsAt, kind: "making", placeId: here, rewarding: true, startedAt: at },
+    MAKE_KEY,
+    { key: MAKE_KEY, until: endsAt + MAKE_COOLDOWN_SECONDS * SECOND }
+  );
+};
+
 const say = (world: World, text: string, at: number): Acted => {
   const trimmed = text.trim();
   if (trimmed.length === 0) {
@@ -358,6 +415,8 @@ export const act = (world: World, action: Action, at: number): Acted => {
     acted = startInspect(current, at);
   } else if (action.type === "browse") {
     acted = startBrowse(current, action.topic, at);
+  } else if (action.type === "make") {
+    acted = startMake(current, action.what, at);
   } else {
     acted = startWait(current, action.minutes, at);
   }

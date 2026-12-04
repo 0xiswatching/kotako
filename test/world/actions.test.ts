@@ -10,6 +10,7 @@ import {
 import {
   BROWSE_SECONDS,
   INSPECT_COOLDOWN_SECONDS,
+  MAKE_SECONDS,
   USES,
 } from "../../src/world/activities.ts";
 import {
@@ -364,5 +365,81 @@ describe("bedtime", () => {
     expect(events).toMatchObject([
       { kind: "slept", text: "Pikku was worn out and turned in early." },
     ]);
+  });
+});
+
+describe("making something", () => {
+  const make = { type: "make", what: "a kite out of leaves" } as const;
+
+  it("sets Pikku to work at the workbench for a good while", () => {
+    const bored = worldAt("shed");
+    bored.creature.needs.curiosity = 0.2;
+    const { result, world } = act(bored, make, START);
+    const after = advanceWorld(world, START + MAKE_SECONDS * SECOND);
+
+    expect(result).toStrictEqual({
+      ok: true,
+      summary: "Making something at the workbench in the Shed.",
+    });
+    expect(world.creature.activity).toMatchObject({
+      endsAt: START + MAKE_SECONDS * SECOND,
+      kind: "making",
+      rewarding: true,
+    });
+    expect(after.world.creature.needs.curiosity).toBeCloseTo(0.7);
+    expect(after.events.map((event) => event.text)).toContain(
+      "Pikku put the tools down at the workbench in the Shed."
+    );
+  });
+
+  it("can only be done where the workbench is", () => {
+    const { events, result, world } = act(worldAt("milk-bar"), make, START);
+
+    expect(result).toStrictEqual({
+      ok: false,
+      reason:
+        "There is nothing to make things with here. The workbench is in the Shed.",
+    });
+    expect(events.map((event) => event.kind)).toStrictEqual(["refused"]);
+    expect(world.creature.activity.kind).toBe("idle");
+  });
+
+  it("needs something to make, said in a few words", () => {
+    const nothing = act(worldAt("shed"), { ...make, what: "  " }, START);
+    const tooMuch = act(
+      worldAt("shed"),
+      { ...make, what: "a kite ".repeat(20) },
+      START
+    );
+
+    expect(nothing.result.ok).toBeFalsy();
+    expect(tooMuch.result).toMatchObject({
+      ok: false,
+      reason:
+        "That is too much to make at once. Say it in under 80 characters.",
+    });
+  });
+
+  it("leaves the workbench to be cleared before the next thing", () => {
+    const first = complete(act(worldAt("shed"), make, START).world, START);
+    const soon = act(first.world, make, first.at + 60 * MINUTE);
+    const later = act(first.world, make, first.at + 3 * 60 * MINUTE);
+
+    expect(soon.result).toStrictEqual({
+      ok: false,
+      reason:
+        "The workbench is still covered in bits from last time. Give it another 2 hours.",
+    });
+    expect(later.result.ok).toBeTruthy();
+  });
+
+  it("is a different thing from tinkering, which stays as it was", () => {
+    const made = complete(act(worldAt("shed"), make, START).world, START);
+    const tinkering = act(made.world, { type: "use_place" }, made.at);
+
+    expect(tinkering.result).toStrictEqual({
+      ok: true,
+      summary: "Tinkering in the Shed.",
+    });
   });
 });

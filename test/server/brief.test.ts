@@ -170,6 +170,63 @@ describe("the old computer", () => {
   });
 });
 
+describe("the workbench", () => {
+  const world = createWorld(1, START);
+  const atShed = {
+    ...world,
+    creature: {
+      ...world.creature,
+      activity: { ...world.creature.activity, placeId: "shed" as const },
+    },
+  };
+
+  it("is only mentioned where it is", () => {
+    const home = observe(world, START, 1, []);
+    const there = observe(atShed, START, 1, []);
+
+    expect(home.workbench).toBeNull();
+    expect(describeObservation(home)).not.toContain("workbench");
+    expect(describeObservation(there)).toContain(
+      "The workbench (make): ready now. You have not made anything yet."
+    );
+  });
+
+  it("says when it will be clear, and what Pikku made last", () => {
+    const covered = { ...atShed, cooldowns: { make: START + 2 * 60 * MINUTE } };
+    const seen = {
+      ...observe(covered, START, 1, []),
+      made: ["Tins and Shells", "Leaf Kite"],
+    };
+
+    expect(describeObservation(seen)).toContain(
+      "The workbench (make): ready in 2 hours. The last things you made: Tins and Shells, Leaf Kite."
+    );
+  });
+
+  it("is in the rules", () => {
+    expect(INSTRUCTIONS).toContain("- make: make one thing at the workbench");
+    expect(PERSONA).toContain("make something");
+  });
+
+  it("is asked with a few words, cut short if they run long", () => {
+    expect(
+      parseAction("make", { what: " a kite\nout of leaves " })
+    ).toStrictEqual({
+      ok: true,
+      value: { type: "make", what: "a kite out of leaves" },
+    });
+    const long = parseAction("make", { what: "a kite ".repeat(40) });
+
+    expect(
+      long.ok && long.value.type === "make" && long.value.what.length
+    ).toBeLessThanOrEqual(80);
+    expect(parseAction("make", { what: " " })).toStrictEqual({
+      ok: false,
+      reason: "There was nothing to make.",
+    });
+  });
+});
+
 describe("the form an answer must take", () => {
   it("has a shape for each thing the world can do", () => {
     expect(moves().map((move) => move.properties.action.enum)).toStrictEqual(
@@ -183,6 +240,7 @@ describe("the form an answer must take", () => {
       ["action"],
       ["action"],
       ["action", "topic"],
+      ["action", "what"],
       ["action", "text"],
       ["action", "minutes"],
     ]);

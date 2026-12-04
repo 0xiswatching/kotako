@@ -233,6 +233,9 @@ const wordsOf = (action: Action): string | null => {
   if (action.type === "say") {
     return action.text;
   }
+  if (action.type === "make") {
+    return action.what;
+  }
   return action.type === "browse" ? action.topic : null;
 };
 

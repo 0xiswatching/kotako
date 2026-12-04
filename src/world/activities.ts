@@ -29,6 +29,7 @@ export type ActivityKind =
   | "waiting"
   | "inspecting"
   | "browsing"
+  | "making"
   | "sleeping"
   | UseKind;
 
@@ -129,6 +130,16 @@ export const BROWSE_SECONDS = 5 * MINUTES;
 export const BROWSE_COOLDOWN_SECONDS = 60 * MINUTES;
 const BROWSE_GAIN = 0.4;
 
+/**
+ * The Shed has a second thing to do as well: making one thing, start to
+ * finish, at the workbench. It takes a good while, and the bench needs
+ * clearing afterwards, so Pikku makes a few things a day at most.
+ */
+export const MAKE_PLACE: PlaceId = "shed";
+export const MAKE_SECONDS = 30 * MINUTES;
+export const MAKE_COOLDOWN_SECONDS = 3 * HOURS;
+const MAKE_GAIN = 0.5;
+
 export const INSPECT_SECONDS = 2 * MINUTES;
 export const INSPECT_COOLDOWN_SECONDS = 30 * MINUTES;
 const INSPECT_GAIN = 0.08;
@@ -192,6 +203,9 @@ const activityRates = (activity: Activity): Needs => {
   }
   if (activity.kind === "browsing") {
     rates.curiosity = BROWSE_GAIN / BROWSE_SECONDS;
+  }
+  if (activity.kind === "making") {
+    rates.curiosity = MAKE_GAIN / MAKE_SECONDS;
   }
   if (isUse(activity.kind)) {
     const use = USES[activity.kind];
