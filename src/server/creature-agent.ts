@@ -1,5 +1,6 @@
 import { Agent } from "agents";
 import type { Connection } from "agents";
+import OpenAI from "openai";
 
 import type { ClockMessage, ViewerState } from "../world/viewer.ts";
 import { CLOCK_MESSAGE, VIEWER_EVENTS } from "../world/viewer.ts";
@@ -12,6 +13,7 @@ import {
   findAction,
   loadClock,
   loadLoop,
+  loadMind,
   loadWorld,
   logTurn,
   migrate,
@@ -19,13 +21,17 @@ import {
   recordAction,
   saveClock,
   saveLoop,
+  saveMind,
   saveWorld,
   settleTurn,
   spentSince,
 } from "./db/store.ts";
 import type { Step } from "./heartbeat.ts";
 import { beat, createLoop } from "./heartbeat.ts";
+import { PRICES } from "./mind/cost.ts";
 import type { Mind } from "./mind/mind.ts";
+import { createModerator } from "./mind/moderation.ts";
+import { createSessionMind } from "./mind/session-mind.ts";
 import { createWanderer } from "./mind/wanderer.ts";
 
 /** How often the loop checks whether a heartbeat is due, in seconds. */
@@ -35,6 +41,10 @@ const FAST_TICK_SECONDS = 1;
 
 /** A turn that runs longer than this is given up on. */
 const TURN_LIMIT_MS = 25_000;
+/** No single request to the model's API may take longer than this. */
+const REQUEST_LIMIT_MS = 20_000;
+/** How hard the model thinks: the least that was found to behave. */
+const MIND_EFFORT = "low";
 
 const UINT32_RANGE = 4_294_967_296;
 
@@ -169,6 +179,45 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     await Promise.resolve();
   }
 
+  /**
+   * The mind Pikku runs on: a session on a model if there is a key and a
+   * known model to use it with, and the scripted stand-in if not.
+   */
+  #createMind(seed: number): Mind {
+    // Declared as always there, but in development it may not have been set.
+    const key: string | undefined = this.env.OPENAI_API_KEY;
+    const model: string = this.env.MIND_MODEL;
+    const price = PRICES[model];
+    if (!key || !price) {
+      const why = key
+        ? `no price is known for the model "${model}"`
+        : "no OPENAI_API_KEY is set";
+      console.warn(`Pikku is running on the stand-in mind: ${why}.`);
+      return createWanderer(seed);
+    }
+
+    const client = new OpenAI({
+      apiKey: key,
+      maxRetries: 0,
+      timeout: REQUEST_LIMIT_MS,
+    });
+    return createSessionMind({
+      client,
+      effort: MIND_EFFORT,
+      memory: {
+        load: () => loadMind(this.#sql),
+        save: (state) => {
+          saveMind(this.#sql, state);
+        },
+      },
+      model,
+      moderate: createModerator(client),
+      price,
+      // Tells this world's sessions from any other world's on the same key.
+      world: String(seed),
+    });
+  }
+
   /** Swaps the mind for another one. Only tests do this. */
   useMind(mind: Mind): void {
     this.#mind = mind;
@@ -199,7 +248,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       return;
     }
 
-    this.#mind ??= createWanderer(world.seed);
+    this.#mind ??= this.#createMind(world.seed);
     const realAt = Date.now();
 
     // Each step of the heartbeat is saved whole, then shown to viewers, so

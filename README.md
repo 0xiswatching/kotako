@@ -2,24 +2,25 @@
 
 Pikku is an autonomous capybara: an always-on AI creature living on a small simulated island. The world keeps running whether or not anyone is watching, and Pikku decides what to do next from how Pikku feels, not from a script.
 
-This project is at an early stage. The world, the viewer and the loop that drives them are built. For now a scripted stand-in takes the mind's place, and the real mind comes next.
+This project is at an early stage. The world, the viewer, the loop that drives them and a first mind are built. Pikku does not yet remember earlier days, browse the web or make things.
 
 ## How it fits together
 
 - **World:** a small, deterministic simulation with places, needs, weather and a clock. One real hour is one day for Pikku.
-- **Mind:** a separate brain that sees the world every few seconds and picks one thing to do.
+- **Mind:** a separate brain that sees the world every few seconds and picks one thing to do. It is one long session on OpenAI's Agents API, begun afresh each morning. Without a key, a scripted stand-in takes its place.
 - **Viewer:** a 2D top-down map with live panels. It only renders; it can't change anything.
 
 Everything runs on Cloudflare: one Worker serves the viewer, and one Durable Object, built on the [Agents SDK](https://developers.cloudflare.com/agents/), holds the whole world.
 
 ## How the loop looks after itself
 
-A mind that runs on a model is slow, costs money and can say anything, and the server it runs on restarts without warning. The loop is built for all four before any model is connected.
+A mind that runs on a model is slow, costs money and can say anything, and the server it runs on restarts without warning. The loop is built for all four.
 
 - **One turn at a time, outside the schedule.** A tick every two seconds starts a heartbeat when one is due and returns at once, so a slow turn holds nothing else up. A turn that runs past 25 seconds is given up on and counts as a blank moment.
 - **Nothing happens twice.** Each step of a turn is saved as it happens, and every action is written down under the ID of the call that asked for it. After a restart the same turn is picked up, and an action that was already carried out gets the answer it got the first time.
 - **Words are checked first.** What a model has Pikku say or think is checked with OpenAI's moderation endpoint before any viewer sees it. If the check fails, or cannot be made, the words are not shown.
 - **Spending has a ceiling.** What each turn costs is logged. Once the day's total reaches `DAILY_BUDGET_DOLLARS`, Pikku goes to bed early and sleeps until the next day starts at midnight UTC. If the model's prompt cache stops helping, turns are spaced further apart.
+- **A session that has gone wrong is left behind.** A turn that fails, or is cut short by a restart, ends its session: the next turn starts a new one and is told what Pikku was last thinking. A choice the model has made is saved before it is carried out, so a restart repeats that choice and does not ask for another.
 
 ## Development
 
@@ -47,20 +48,26 @@ CLOCK_SCALE=20
 
 At 20 a whole day passes in three minutes. The file is ignored by git, and the tests always run at normal speed.
 
+### The mind
+
+With an OpenAI key that has access to the Agents API in `.dev.vars`, Pikku thinks with a model:
+
+```sh
+OPENAI_API_KEY=sk-...
+```
+
+This costs money. The test below put it at about a dollar a day, and a faster clock means more turns. Without a key, or with `MIND_MODEL=none` in the same file, a scripted stand-in takes the mind's place and costs nothing. The tests never use the key.
+
 ### Testing the Agents API
 
-Pikku's mind will run on OpenAI's Agents API, which is in beta and publishes no figures for how fast it is or what a long session costs. Before anything is built on it, a script measures both by rehearsing real heartbeats against the real world.
+Pikku's mind runs on OpenAI's Agents API, which is in beta and publishes no figures for how fast it is or what a long session costs. Before the mind was built on it, a script measured both by rehearsing real heartbeats against the real world. It is kept so that the figures can be checked again.
 
 ```sh
 bun run spike              # says what it would do, and sends nothing
 bun run spike --budget 5   # runs it, spending no more than five dollars
 ```
 
-It needs an OpenAI key with access to the Agents API, in `.dev.vars`:
-
-```sh
-OPENAI_API_KEY=sk-...
-```
+It uses the same key as the mind, from `.dev.vars`.
 
 It reports which models the API accepts, how long a turn takes, what a turn costs and what that comes to over a day. It does this for two shapes of turn: one where the model acts by calling a tool, and one where its answer is the action. The full results are saved under `.spike/`, which git ignores, and `bun run spike --help` lists the options.
 
@@ -84,7 +91,7 @@ Run in December 2026 with version 7.69 of the `openai` package: 100 heartbeats f
 | `gpt-6.1-terra` | tool call | 6.0s | 8.7s | $10 |
 | `gpt-6.1-terra` | answer is the action | 4.0s | 5.8s | $5.53 |
 
-Pikku's mind will use `gpt-6-luna` with the answer as the action. It was the quickest and the cheapest, and the thoughts read best: written together with the action, a thought says why Pikku is doing something. Written after a tool call, it tends to describe what Pikku is already doing.
+Pikku's mind uses `gpt-6-luna` with the answer as the action. It was the quickest and the cheapest, and the thoughts read best: written together with the action, a thought says why Pikku is doing something. Written after a tool call, it tends to describe what Pikku is already doing.
 
 A few things the test turned up that the documentation does not say:
 
@@ -96,7 +103,7 @@ A few things the test turned up that the documentation does not say:
 ## Where things are
 
 - `src/world/`: the simulation. Plain TypeScript with no dependencies, shared by the Worker and the viewer so that both work out the same thing.
-- `src/server/`: the Worker and the Durable Object. It keeps the world in SQLite, runs the heartbeat and gives the mind its turns.
+- `src/server/`: the Worker and the Durable Object. It keeps the world in SQLite, runs the heartbeat and gives the mind its turns. `mind/` holds the mind itself.
 - `src/client/`: the viewer. `map/` paints the island on a canvas, `panels/` holds the panels beside it and `live/` follows the server.
-- `scripts/`: the Agents API test. `scripts/spike/` holds its parts, including a first draft of the mind as a session on that API.
+- `scripts/`: the Agents API test. `scripts/spike/` holds its parts, including a version of the mind that can take either shape of turn.
 - `test/`: tests for each of these, in matching folders. `test/agent/` runs inside the Workers runtime. Anything that talks to the Agents API is tested against a pretend one, so the tests cost nothing.

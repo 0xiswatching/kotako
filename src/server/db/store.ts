@@ -4,6 +4,7 @@ import type { ClockAnchor } from "../clock-anchor.ts";
 import type { Done, LoopState, TurnRecord } from "../heartbeat.ts";
 import { createLoop } from "../heartbeat.ts";
 import type { Settled } from "../mind/mind.ts";
+import type { SessionState } from "../mind/session-mind.ts";
 
 /**
  * Pikku's tables in the Durable Object's SQLite database. The Agents SDK
@@ -67,6 +68,12 @@ const MIGRATIONS: readonly string[] = [
     result TEXT NOT NULL
   );
   `,
+  `
+  CREATE TABLE mind (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    state TEXT NOT NULL
+  );
+  `,
 ];
 
 export const migrate = (sql: SqlStorage): void => {
@@ -86,7 +93,7 @@ export const migrate = (sql: SqlStorage): void => {
 };
 
 /** Tables that hold a single row of JSON. */
-type StateTable = "world" | "loop" | "clock";
+type StateTable = "world" | "loop" | "clock" | "mind";
 
 const loadState = <T>(sql: SqlStorage, table: StateTable): T | null => {
   const [row] = sql
@@ -119,6 +126,14 @@ export const loadClock = (sql: SqlStorage): ClockAnchor | null =>
 
 export const saveClock = (sql: SqlStorage, anchor: ClockAnchor): void => {
   saveState(sql, "clock", anchor);
+};
+
+/** What the mind itself needs to keep across a restart, if it keeps anything. */
+export const loadMind = (sql: SqlStorage): SessionState | null =>
+  loadState<SessionState>(sql, "mind");
+
+export const saveMind = (sql: SqlStorage, state: SessionState): void => {
+  saveState(sql, "mind", state);
 };
 
 /** A loop saved before a field was added is given that field's default. */
