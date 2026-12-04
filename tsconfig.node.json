@@ -1,10 +1,19 @@
 {
-  // Tooling configs, scripts and the world tests, all of which run in Node.
+  // Tooling configs, scripts and the unit tests, all of which run in Node. The
+  // server files listed here are the ones with no Workers APIs in them.
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
     "lib": ["ES2023"],
     "types": ["node"]
   },
-  "include": ["*.config.ts", "scripts", "src/world", "test/world"]
+  "include": [
+    "*.config.ts",
+    "scripts",
+    "src/world",
+    "src/server/heartbeat.ts",
+    "src/server/mind",
+    "test/world",
+    "test/server"
+  ]
 }

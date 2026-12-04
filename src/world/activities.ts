@@ -135,7 +135,7 @@ const WALKING_REST_FACTOR = 2;
 
 /** While asleep, rest comes back and everything else slows or pauses. */
 const SLEEPING_RATES: Readonly<Needs> = {
-  belly: -BASE_DRAIN.belly * 0.3,
+  belly: -BASE_DRAIN.belly * 0.2,
   comfort: 1 / 900,
   company: 0,
   curiosity: 0,

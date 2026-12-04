@@ -4,11 +4,12 @@ export default defineConfig({
   test: {
     projects: [
       {
-        // The world is pure TypeScript, so its tests run in plain Node.
+        // The world, the heartbeat and the stand-in mind are plain
+        // TypeScript, so their tests run in Node.
         test: {
           environment: "node",
-          include: ["test/world/**/*.test.ts"],
-          name: "world",
+          include: ["test/world/**/*.test.ts", "test/server/**/*.test.ts"],
+          name: "unit",
         },
       },
     ],

@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+
+import { beat, createLoop } from "../../src/server/heartbeat.ts";
+import { createWanderer } from "../../src/server/mind/wanderer.ts";
+import { isUse } from "../../src/world/activities.ts";
+import {
+  AWAKE_MS,
+  DAY_MS,
+  SECOND,
+  isSleepTime,
+} from "../../src/world/clock.ts";
+import { moodOf } from "../../src/world/feelings.ts";
+import type { NeedId } from "../../src/world/needs.ts";
+import { NEED_IDS } from "../../src/world/needs.ts";
+import type { WorldEvent } from "../../src/world/world.ts";
+import { advanceWorld, createWorld } from "../../src/world/world.ts";
+
+const START = 300 * DAY_MS;
+const DAYS = 4;
+const TICK = 2 * SECOND;
+const SAMPLE_EVERY = 10 * SECOND;
+
+/** Runs the wanderer through whole days the way the real loop would. */
+const live = async (seed: number) => {
+  let world = createWorld(seed, START);
+  let loop = createLoop(START);
+  const mind = createWanderer(seed);
+  const events: WorldEvent[] = [];
+  const uses = new Set<string>();
+  const needTotals = Object.fromEntries(
+    NEED_IDS.map((id) => [id, 0])
+  ) as Record<NeedId, number>;
+  let moodTotal = 0;
+  let samples = 0;
+
+  for (let at = START; at < START + DAYS * DAY_MS; at += TICK) {
+    if (at >= loop.nextBeatAt) {
+      // oxlint-disable-next-line no-await-in-loop -- each beat follows the last.
+      const next = await beat(world, loop, mind, at);
+      ({ world, loop } = next);
+      events.push(...next.events);
+      if (isUse(world.creature.activity.kind)) {
+        uses.add(world.creature.activity.kind);
+      }
+    }
+    if (at % SAMPLE_EVERY === 0 && !isSleepTime(at)) {
+      const { creature } = advanceWorld(world, at).world;
+      samples += 1;
+      moodTotal += moodOf(creature);
+      for (const id of NEED_IDS) {
+        needTotals[id] += creature.needs[id];
+      }
+    }
+  }
+
+  return {
+    averageMood: moodTotal / samples,
+    averageNeeds: NEED_IDS.map((id) => needTotals[id] / samples),
+    events,
+    turns: loop.turns,
+    uses,
+  };
+};
+
+describe.each([1, 2, 3])("the wanderer, seed %i", (seed) => {
+  const lived = live(seed);
+
+  it("never asks for anything the world has to refuse", async () => {
+    const { events } = await lived;
+    expect(events.map((event) => event.kind)).not.toContain("refused");
+  });
+
+  it("goes to bed every night, close to bedtime, and gets up again", async () => {
+    const { events } = await lived;
+    const bedtimes = events.filter((event) => event.kind === "slept");
+    const latest = Math.max(
+      ...bedtimes.map((event) => (event.at % DAY_MS) - AWAKE_MS)
+    );
+    expect(bedtimes).toHaveLength(DAYS);
+    expect(latest).toBeLessThan(60 * SECOND);
+    expect(events.filter((event) => event.kind === "woke")).toHaveLength(
+      DAYS - 1
+    );
+  });
+
+  it("makes use of every place on the island", async () => {
+    const { uses } = await lived;
+    expect(uses.size).toBe(8);
+  });
+
+  it("keeps itself fed, rested and in good spirits", async () => {
+    const { averageMood, averageNeeds } = await lived;
+    expect(Math.min(...averageNeeds)).toBeGreaterThan(0.5);
+    expect(averageMood).toBeGreaterThan(0.4);
+  });
+
+  it("takes a few turns every minute", async () => {
+    const { turns } = await lived;
+    expect(turns / DAYS).toBeGreaterThan(80);
+    expect(turns / DAYS).toBeLessThan(300);
+  });
+});

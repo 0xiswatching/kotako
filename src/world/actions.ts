@@ -1,4 +1,4 @@
-import type { Activity } from "./activities.ts";
+import type { Activity, UseKind } from "./activities.ts";
 import {
   INSPECT_COOLDOWN_SECONDS,
   INSPECT_SECONDS,
@@ -47,6 +47,12 @@ const REPEAT_LIMIT = 3;
 
 /** A below-this need makes meeting it feel good. Above it, it is just habit. */
 const REWARD_BELOW = 0.7;
+
+/** The key a use goes by in the cooldowns and the list of recent actions. */
+export const cooldownKeyFor = (kind: UseKind): string => `use:${kind}`;
+
+/** The key that looking around a place goes by in the cooldowns. */
+export const inspectKeyFor = (place: PlaceId): string => `inspect:${place}`;
 
 const isPlaceId = (value: string): value is PlaceId =>
   PLACE_IDS.includes(value as PlaceId);
@@ -150,7 +156,7 @@ const startUse = (world: World, at: number): Acted => {
   const here = world.creature.activity.placeId;
   const kind = offeredAt(here);
   const use = USES[kind];
-  const key = `use:${kind}`;
+  const key = cooldownKeyFor(kind);
   const readyAt = world.cooldowns[key] ?? 0;
   if (readyAt > at) {
     const seconds = Math.ceil((readyAt - at) / SECOND);
@@ -186,7 +192,7 @@ const startUse = (world: World, at: number): Acted => {
 
 const startInspect = (world: World, at: number): Acted => {
   const here = world.creature.activity.placeId;
-  const key = `inspect:${here}`;
+  const key = inspectKeyFor(here);
   if ((world.cooldowns[key] ?? 0) > at) {
     return refuse(
       world,
