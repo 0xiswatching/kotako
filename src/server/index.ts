@@ -1,6 +1,15 @@
 import { getAgentByName, routeAgentRequest } from "agents";
 
 import { CREATURE_NAME } from "../world/viewer.ts";
+import type { GiftDoor } from "./gift-routes.ts";
+import {
+  leaveGift,
+  pictureIdOf,
+  showGifts,
+  showOwnGifts,
+  showPicture,
+} from "./gift-routes.ts";
+import { keysFor } from "./turnstile.ts";
 
 export { CreatureAgent } from "./creature-agent.ts";
 
@@ -14,14 +23,30 @@ const page = (data: unknown): Response =>
         headers: { "Cache-Control": "public, max-age=5" },
       });
 
-/**
- * Answers the pages beside the map, which only ever read. Anything else under
- * `/api/` is not there.
- */
-const read = async (url: URL, env: Env): Promise<Response> => {
-  const pikku = await getAgentByName(env.CreatureAgent, CREATURE_NAME, {
+const findPikku = async (env: Env) =>
+  await getAgentByName(env.CreatureAgent, CREATURE_NAME, {
     locationHint: "enam",
   });
+
+/**
+ * Answers the pages beside the map. They only ever read, but for the one
+ * that takes what a visitor leaves. Anything else under `/api/` is not there.
+ */
+const answer = async (
+  request: Request,
+  url: URL,
+  env: Env
+): Promise<Response> => {
+  const pikku = await findPikku(env);
+  const door: GiftDoor = {
+    keys: keysFor(
+      env.TURNSTILE_SITE_KEY,
+      env.TURNSTILE_SECRET_KEY,
+      url.hostname
+    ),
+    pictures: env.GIFTS,
+    world: pikku,
+  };
   switch (url.pathname) {
     case "/api/diary": {
       const day = Number(url.searchParams.get("day"));
@@ -35,17 +60,33 @@ const read = async (url: URL, env: Env): Promise<Response> => {
     case "/api/memories": {
       return page(await pikku.readMemories());
     }
+    case "/api/gifts": {
+      return request.method === "POST"
+        ? await leaveGift(request, door)
+        : await showGifts(door);
+    }
+    case "/api/gifts/mine": {
+      return await showOwnGifts(request, door);
+    }
     default: {
-      return notFound();
+      const picture = pictureIdOf(url.pathname);
+      return picture === null ? notFound() : await showPicture(picture, door);
     }
   }
 };
+
+/** Leaving a gift is the one thing a visitor can do that changes anything. */
+const isAllowed = (request: Request, url: URL): boolean =>
+  request.method === "GET" ||
+  (request.method === "POST" && url.pathname === "/api/gifts");
 
 export default {
   fetch: async (request, env) => {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {
-      return request.method === "GET" ? await read(url, env) : notFound();
+      return isAllowed(request, url)
+        ? await answer(request, url, env)
+        : notFound();
     }
 
     const response = await routeAgentRequest(request, env, {
