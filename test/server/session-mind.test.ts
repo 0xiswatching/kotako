@@ -243,6 +243,18 @@ describe("starting a new session", () => {
     expect(api.created.size).toBe(1);
   });
 
+  it("does so when its settings are not the ones the session was given", async () => {
+    const { alter, api, turn } = setUp();
+    await turn();
+    await turn();
+    // As after a change to the persona, or to the model.
+    alter({ settings: "earlier" });
+    await turn();
+
+    expect(api.created.size).toBe(2);
+    expect(api.deleted).toStrictEqual(["sess_1"]);
+  });
+
   it("does so after a turn that went wrong", async () => {
     const { api, turn } = setUp({
       respond: (asked) =>

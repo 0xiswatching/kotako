@@ -56,6 +56,8 @@ export interface SessionState {
   sessionId: string | null;
   /** The day of Pikku's the session was started on. */
   day: number | null;
+  /** A short name for the settings the session was started with. */
+  settings: string | null;
   /**
    * Whether the session is not to be used again. It is set before every turn
    * and cleared when the turn ends well, so a turn that is cut short, however
@@ -79,6 +81,7 @@ const NEW_STATE: SessionState = {
   lastMove: null,
   owed: [],
   sessionId: null,
+  settings: null,
   stale: false,
   thoughts: [],
 };
@@ -167,6 +170,24 @@ export const agentFor = (
   tools: [NO_PROGRAMS],
 });
 
+const HASH_START = 7;
+const HASH_STEP = 31;
+const HASH_SIZE = 2_147_483_647;
+const HEX = 16;
+
+/**
+ * A short name for some settings, which is a different one whenever they
+ * change. A session keeps the instructions it was started with, so a change
+ * to Pikku's persona only takes hold in a new one.
+ */
+export const nameSettings = (settings: unknown): string => {
+  let hash = HASH_START;
+  for (const character of JSON.stringify(settings)) {
+    hash = (hash * HASH_STEP + (character.codePointAt(0) ?? 0)) % HASH_SIZE;
+  }
+  return hash.toString(HEX);
+};
+
 /** The ID an action goes by: one for each heartbeat, however often it is tried. */
 export const callIdFor = (heartbeat: number): string => `beat-${heartbeat}`;
 
@@ -234,6 +255,7 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
   const { client, memory, model } = options;
   const { sessions: api } = client.beta.agents;
   const agent = agentFor(model, options.effort);
+  const settings = nameSettings(agent);
   const rotateAt = options.rotateAtTokens ?? ROTATE_AT_TOKENS;
   const metadata = { purpose: "pikku-mind", world: options.world };
   const log =
@@ -427,6 +449,7 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
       state.sessionId === null ||
       state.stale ||
       newDay ||
+      state.settings !== settings ||
       isFull(state.inputs, rotateAt);
     const old = fresh ? state.sessionId : null;
     const text = messageFor(state, observation, fresh);
@@ -437,7 +460,9 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
     const tidying = fresh ? tidy(old, paying, newDay) : Promise.resolve();
 
     keep({
-      ...(fresh ? { day: observation.day, inputs: [], sessionId: null } : {}),
+      ...(fresh
+        ? { day: observation.day, inputs: [], sessionId: null, settings }
+        : {}),
       stale: true,
     });
 
