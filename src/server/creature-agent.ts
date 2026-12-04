@@ -10,6 +10,7 @@ import {
   GIFTS_PER_VISITOR,
   GIFTS_SHOWN,
   GIFTS_WAITING,
+  PICTURE_TYPE,
   landingPlace,
   noticingAt,
   tidyName,
@@ -121,7 +122,7 @@ import {
 } from "./mind/moderation.ts";
 import { createSessionMind } from "./mind/session-mind.ts";
 import { createWanderer } from "./mind/wanderer.ts";
-import { PICTURE_TYPE, cleanPicture } from "./pictures.ts";
+import { cleanPicture } from "./pictures.ts";
 import { newVisitorId, visitorOf } from "./visitors.ts";
 
 /** How often the loop checks whether a heartbeat is due, in seconds. */

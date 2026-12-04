@@ -1,11 +1,15 @@
 import type { GiftKind } from "../world/gifts.ts";
+import {
+  PICTURE_MAX_BYTES,
+  PICTURE_TYPE,
+  TOKEN_FIELD,
+} from "../world/gifts.ts";
 import type {
   GiftAnswer,
   GiftRefusal,
   GiftsPage,
   OwnGiftsPage,
 } from "../world/pages.ts";
-import { PICTURE_MAX_BYTES, PICTURE_TYPE } from "./pictures.ts";
 import type { TurnstileKeys } from "./turnstile.ts";
 import { checkTurnstile } from "./turnstile.ts";
 import { visitorCookie } from "./visitors.ts";
@@ -46,9 +50,6 @@ export interface GiftDoor {
   /** How to ask Cloudflare. It is here so that the tests need not. */
   send?: typeof fetch;
 }
-
-/** The form field Turnstile's widget puts its token in. */
-export const TOKEN_FIELD = "cf-turnstile-response";
 
 /** A form may be a little bigger than the picture in it. */
 const BODY_MAX_BYTES = PICTURE_MAX_BYTES + 16_384;

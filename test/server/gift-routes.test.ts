@@ -2,15 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type { GiftDoor, GiftWorld } from "../../src/server/gift-routes.ts";
 import {
-  TOKEN_FIELD,
   leaveGift,
   pictureIdOf,
   showGifts,
   showOwnGifts,
   showPicture,
 } from "../../src/server/gift-routes.ts";
-import { PICTURE_MAX_BYTES } from "../../src/server/pictures.ts";
 import { TEST_KEYS } from "../../src/server/turnstile.ts";
+import { PICTURE_MAX_BYTES, TOKEN_FIELD } from "../../src/world/gifts.ts";
 import type { GiftAnswer } from "../../src/world/pages.ts";
 import { tinyJpeg } from "./fixtures/tiny-jpeg.ts";
 

@@ -16,6 +16,16 @@ export const NAME_MAX_LENGTH = 24;
 /** What a visitor who gives no name is called. */
 export const NO_NAME = "a visitor";
 
+/** The form field that carries proof that a visitor is a person. */
+export const TOKEN_FIELD = "cf-turnstile-response";
+
+/** The one kind of picture that is taken. */
+export const PICTURE_TYPE = "image/jpeg";
+/** The most a picture may weigh, in bytes, as it arrives. */
+export const PICTURE_MAX_BYTES = 1_000_000;
+/** The most a picture may measure along either side, in pixels. */
+export const PICTURE_MAX_SIDE = 2048;
+
 /** How many gifts one visitor may leave in a day. */
 export const GIFTS_PER_VISITOR = 3;
 /** How many gifts may be waiting on the island at once. */

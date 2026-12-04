@@ -3,11 +3,11 @@ import { Buffer } from "node:buffer";
 import type { Creature } from "../world/creature.ts";
 import { dayNumber } from "../world/creature.ts";
 import type { GiftFate, GiftKind } from "../world/gifts.ts";
+import { PICTURE_TYPE } from "../world/gifts.ts";
 import type { PlaceId } from "../world/map.ts";
 import { PLACES } from "../world/map.ts";
 import type { KeptGift, OwnGift } from "../world/pages.ts";
 import type { WorldEvent } from "../world/world.ts";
-import { PICTURE_TYPE } from "./pictures.ts";
 
 /**
  * How what visitors leave is told: to Pikku and anyone watching once Pikku

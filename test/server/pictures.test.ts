@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  PICTURE_MAX_BYTES,
-  PICTURE_MAX_SIDE,
-  cleanPicture,
-} from "../../src/server/pictures.ts";
+import { cleanPicture } from "../../src/server/pictures.ts";
+import { PICTURE_MAX_BYTES, PICTURE_MAX_SIDE } from "../../src/world/gifts.ts";
 import { tinyJpeg } from "./fixtures/tiny-jpeg.ts";
 
 const text = (bytes: Uint8Array): string =>

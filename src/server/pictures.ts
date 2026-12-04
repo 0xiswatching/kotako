@@ -1,15 +1,11 @@
+import { PICTURE_MAX_BYTES, PICTURE_MAX_SIDE } from "../world/gifts.ts";
+
 /**
  * A picture from a visitor, made safe to keep. Only JPEGs are taken. Each one
  * is read from end to end, and everything in it that is not needed to show
  * the picture is left out: where and when it was taken, the camera, comments,
  * and anything tacked on after the picture ends.
  */
-
-export const PICTURE_TYPE = "image/jpeg";
-/** The most a picture may weigh, in bytes, as it arrives. */
-export const PICTURE_MAX_BYTES = 1_000_000;
-/** The most a picture may measure along either side, in pixels. */
-export const PICTURE_MAX_SIDE = 2048;
 
 export type Cleaned =
   | { ok: true; bytes: Uint8Array; width: number; height: number }
