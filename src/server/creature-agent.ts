@@ -702,9 +702,20 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    * is running.
    */
   tellMakes(at: number): boolean {
+    const world = loadWorld(this.#sql);
     const loop = loadLoop(this.#sql);
     const over = this.#beating === null ? untoldMakes(this.#sql) : [];
-    if (loop === null || over.length === 0) {
+    if (world === null || loop === null || over.length === 0) {
+      return false;
+    }
+    // The picture is drawn in a minute, but a thing takes Pikku half an hour
+    // to make, so nothing is said of it until the tools are down.
+    const { activity } = world.creature;
+    if (
+      activity.kind === "making" &&
+      activity.endsAt !== null &&
+      activity.endsAt > at
+    ) {
       return false;
     }
     const news = over.map((finished) => newsOfMake(finished, at));

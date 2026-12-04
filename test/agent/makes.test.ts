@@ -150,12 +150,15 @@ describe("something Pikku makes", () => {
           await tend(agent, REAL + 2 * LATER),
         ];
         const hidden = agent.madePicture(1);
+        // Pikku is still at the workbench, so nothing is said of it yet.
+        const early = agent.tellMakes(at + 10 * MINUTE);
         const stored = await env.PICTURES.head("made/1.png");
         const told = agent.tellMakes(at + MAKING_MS);
         await agent.beatAt(at + MAKING_MS + MINUTE);
         return {
           again: agent.tellMakes(at + MAKING_MS + 2 * MINUTE),
           doing: seen.at(-2)?.activity,
+          early,
           hidden,
           makes: state.storage.sql
             .exec(
@@ -178,6 +181,7 @@ describe("something Pikku makes", () => {
     });
     expect(result).toMatchObject({
       again: false,
+      early: false,
       hidden: null,
       shown: "made/1.png",
       stored: { contentType: "image/png" },
