@@ -32,7 +32,7 @@ describe("staging Pikku on the map", () => {
 
     const staged = stage(walking, 10_000);
 
-    expect(staged.stance).toBe("hopping");
+    expect(staged.stance).toBe("walking");
     expect(staged.x).toBeGreaterThan(PLACES.hollow.x);
     expect(staged.x).toBeLessThan(PLACES.patch.x);
   });
@@ -63,8 +63,8 @@ describe("staging Pikku on the map", () => {
   });
 
   it("hops on the way over and on the way back", () => {
-    expect(stage(paddling, SETTLE_MS / 2).stance).toBe("hopping");
-    expect(stage(paddling, 30_000 - SETTLE_MS / 2).stance).toBe("hopping");
+    expect(stage(paddling, SETTLE_MS / 2).stance).toBe("walking");
+    expect(stage(paddling, 30_000 - SETTLE_MS / 2).stance).toBe("walking");
   });
 
   it("is back at the place by the time it finishes", () => {

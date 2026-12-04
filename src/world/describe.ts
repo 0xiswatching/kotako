@@ -19,7 +19,7 @@ const DOING: Readonly<Record<ActivityKind, (place: string) => string>> = {
   sleeping: (place) => `Fast asleep in ${place}`,
   tinker: (place) => `Tinkering in ${place}`,
   waiting: (place) => `Sitting quietly at ${place}`,
-  walking: (place) => `Hopping to ${place}`,
+  walking: (place) => `Walking to ${place}`,
 };
 
 const DID: Readonly<Record<ActivityKind, (place: string) => string | null>> = {
@@ -44,7 +44,7 @@ export const placeOf = (activity: Activity): Place =>
 
 const placeName = (activity: Activity): string => placeOf(activity).name;
 
-/** What Pikku is doing right now, such as "Hopping to the Lookout". */
+/** What Pikku is doing right now, such as "Walking to the Lookout". */
 export const describeDoing = (activity: Activity): string =>
   DOING[activity.kind](placeName(activity));
 

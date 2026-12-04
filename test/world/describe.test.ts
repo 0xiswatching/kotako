@@ -29,7 +29,7 @@ const nap: Activity = {
 describe("describing what Pikku is doing", () => {
   it("names where a walk is heading, not where it began", () => {
     expect(placeOf(walk).id).toBe("lookout");
-    expect(describeDoing(walk)).toBe("Hopping to the Lookout");
+    expect(describeDoing(walk)).toBe("Walking to the Lookout");
     expect(describeDone(walk)).toBe("Pikku reached the Lookout.");
   });
 

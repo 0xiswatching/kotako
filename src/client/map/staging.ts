@@ -10,7 +10,7 @@ import { smoothstep } from "./colours.ts";
  * and curls up in the nest to sleep. None of this changes the world.
  */
 
-export type Stance = "hopping" | "standing" | "curled";
+export type Stance = "walking" | "standing" | "curled";
 
 export interface Staged extends Point {
   /** Which way Pikku faces: 1 is right, -1 is left. */
@@ -41,7 +41,7 @@ export const stage = (creature: Creature, at: number): Staged => {
   const spot = SPOTS[kind];
 
   if (pose.moving) {
-    return { ...pose, kind, stance: "hopping" };
+    return { ...pose, kind, stance: "walking" };
   }
   if (!spot) {
     return { facing: 1, kind, stance: "standing", x: pose.x, y: pose.y };
@@ -57,7 +57,7 @@ export const stage = (creature: Creature, at: number): Staged => {
   return {
     facing: towards < 0 ? -1 : 1,
     kind,
-    stance: settled < 1 ? "hopping" : resting,
+    stance: settled < 1 ? "walking" : resting,
     x: pose.x + (spot.x - pose.x) * settled,
     y: pose.y + (spot.y - pose.y) * settled,
   };

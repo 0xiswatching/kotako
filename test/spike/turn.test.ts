@@ -82,7 +82,7 @@ const follow = (events: AgentSessionEvent[], sessionId: string | null) => {
     onCall: (call) => {
       calls.push(call);
       return call.name === "go_to"
-        ? { ok: true, output: "Hopping to the Leafy Patch." }
+        ? { ok: true, output: "Walking to the Leafy Patch." }
         : { error: "You can't do that.", ok: false };
     },
     reply: async (_id, result) => {
@@ -134,7 +134,7 @@ describe("following a turn", () => {
     expect(replies).toStrictEqual([
       {
         call_id: "call_1",
-        output: "Hopping to the Leafy Patch.",
+        output: "Walking to the Leafy Patch.",
         success: true,
         turn_id: TURN,
         type: "agent.session.input.tool_result",

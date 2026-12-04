@@ -133,10 +133,11 @@ const paintCurled = (ctx: Context, coat: Coat, breath: number): void => {
   ctx.stroke();
 };
 
-/** How long one hop takes, in real milliseconds. */
-const HOP_MS = 430;
-const HOP_HEIGHT = 6.5;
-const HOP_LEAN = 0.1;
+/** How long one step takes, in real milliseconds. */
+const STEP_MS = 430;
+/** How far a step lifts Pikku. A walk is a gentle bob, not a jump. */
+const STEP_HEIGHT = 2.5;
+const STEP_LEAN = 0.04;
 /** How long one breath takes. */
 const BREATH_MS = 2600;
 /** How long Pikku looks each way while having a look around. */
@@ -160,7 +161,7 @@ export interface PikkuLook {
   kind: ActivityKind;
   /** The light over the map, which colours Pikku a little too. */
   tint: Rgb;
-  /** Real milliseconds, for the hop, the breathing and so on. */
+  /** Real milliseconds, for the walk, the breathing and so on. */
   time: number;
 }
 
@@ -176,11 +177,9 @@ const paintShadow = (ctx: Context, look: PikkuLook, lift: number): void => {
 export const paintPikku = (ctx: Context, look: PikkuLook): void => {
   const coat = coatUnder(look.tint);
   const breath = Math.sin((look.time / BREATH_MS) * TAU);
-  const hopping = look.stance === "hopping";
-  const bounce = hopping
-    ? Math.abs(Math.sin((look.time / HOP_MS) * Math.PI))
-    : 0;
-  const lift = bounce * HOP_HEIGHT;
+  const walking = look.stance === "walking";
+  const bob = walking ? Math.abs(Math.sin((look.time / STEP_MS) * Math.PI)) : 0;
+  const lift = bob * STEP_HEIGHT;
 
   const glance = Math.floor(look.time / GLANCE_MS) % 2 === 0 ? 1 : -1;
   const facing = look.kind === "inspecting" ? glance : look.facing;
@@ -196,9 +195,9 @@ export const paintPikku = (ctx: Context, look: PikkuLook): void => {
   ctx.save();
   ctx.translate(look.x, look.y - lift * look.scale);
   ctx.scale(look.scale * facing, look.scale);
-  if (hopping) {
-    ctx.rotate(HOP_LEAN);
-    ctx.scale(1 - bounce * 0.05, 1 + bounce * 0.07);
+  if (walking) {
+    ctx.rotate(STEP_LEAN);
+    ctx.scale(1 - bob * 0.02, 1 + bob * 0.03);
   }
   if (look.stance === "curled") {
     paintCurled(ctx, coat, breath);

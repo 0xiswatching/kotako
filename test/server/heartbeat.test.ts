@@ -418,7 +418,7 @@ describe("saving progress", () => {
       at: START,
       callId: "test-1",
       heartbeat: 1,
-      result: { ok: true, summary: "Hopping to the Leafy Patch." },
+      result: { ok: true, summary: "Walking to the Leafy Patch." },
     });
     expect(steps[1]?.world.creature.activity.kind).toBe("walking");
   });

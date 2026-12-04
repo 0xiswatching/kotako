@@ -77,7 +77,7 @@ export const IslandMap = ({ state, getNow, activePlace }: IslandMapProps) => {
           pikku: stage(current, now),
           weather: weatherAt(now, seed),
         },
-        // Holding the animation clock still stops the hopping, the rain and
+        // Holding the animation clock still stops the walking, the rain and
         // the rest, while Pikku still moves from place to place.
         stillness.matches ? 0 : time
       );

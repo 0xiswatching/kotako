@@ -101,7 +101,7 @@ describe("a rehearsal in the tool shape", () => {
     await rehearsal;
 
     expect(api.results[0]).toMatchObject({
-      output: "Hopping to the Leafy Patch.",
+      output: "Walking to the Leafy Patch.",
       success: true,
     });
     expect(api.messages[1]).toContain("Pikku reached the Leafy Patch.");
@@ -255,7 +255,7 @@ describe("a rehearsal in the structured shape", () => {
 
     expect(api.messages[0]).not.toContain("Your last move");
     expect(api.messages[1]).toContain(
-      "Your last move worked: Hopping to the Leafy Patch."
+      "Your last move worked: Walking to the Leafy Patch."
     );
   });
 
