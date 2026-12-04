@@ -1,0 +1,368 @@
+import { describe, expect, it } from "vitest";
+
+import type { ActionCall, Turn } from "../../src/server/mind/mind.ts";
+import { TurnError } from "../../src/server/mind/mind.ts";
+import { observe } from "../../src/server/mind/observation.ts";
+import type { SessionState } from "../../src/server/mind/session-mind.ts";
+import {
+  callIdFor,
+  createSessionMind,
+} from "../../src/server/mind/session-mind.ts";
+import type { ActionResult } from "../../src/world/actions.ts";
+import { DAY_MS, SECOND } from "../../src/world/clock.ts";
+import { createWorld } from "../../src/world/world.ts";
+import type { Answer, Asked, FakeOptions } from "../fake-agents-api.ts";
+import { createFakeApi } from "../fake-agents-api.ts";
+
+const START = 200 * DAY_MS;
+const PRICE = { cached: 0.01, input: 0.1, output: 0.5 };
+const WORKED: ActionResult = {
+  ok: true,
+  summary: "Walking to the Leafy Patch.",
+};
+const WORLD = "world-1";
+
+/** A pretend Pikku who walks to the patch and says which turn it is. */
+const toThePatch = (asked: Asked): Answer => ({
+  text: JSON.stringify({
+    do: { action: "go_to", place: "patch" },
+    thought: `Thought ${asked.turn + 1}.`,
+  }),
+});
+
+interface TurnOptions {
+  /** How many of Pikku's days after the start this turn is. */
+  day?: number;
+  heartbeat?: number;
+  signal?: AbortSignal;
+  result?: ActionResult;
+}
+
+/** A mind on a pretend API, with what it remembers kept where it can be seen. */
+const setUp = (
+  fake: Partial<FakeOptions> = {},
+  stored: Partial<SessionState> | null = null
+) => {
+  const api = createFakeApi({
+    respond: toThePatch,
+    usageAfterReads: 1,
+    ...fake,
+  });
+  let state = stored;
+  const lines: string[] = [];
+  const mind = createSessionMind({
+    client: api.client,
+    effort: "low",
+    log: (line) => {
+      lines.push(line);
+    },
+    memory: {
+      load: () => state,
+      save: (next) => {
+        state = next;
+      },
+    },
+    model: "gpt-6-luna",
+    moderate: () => Promise.resolve(true),
+    price: PRICE,
+    world: WORLD,
+  });
+
+  const world = createWorld(1, START);
+  const calls: ActionCall[] = [];
+  let beats = 0;
+  const turn = async (options: TurnOptions = {}): Promise<Turn> => {
+    beats = options.heartbeat ?? beats + 1;
+    const at = START + (options.day ?? 0) * DAY_MS + beats * SECOND;
+    return await mind.takeTurn(
+      observe(world, at, beats, []),
+      (call) => {
+        calls.push(call);
+        return options.result ?? WORKED;
+      },
+      options.signal
+    );
+  };
+  /** Changes what the mind remembers, as if it had come to remember it. */
+  const alter = (changes: Partial<SessionState>): void => {
+    state = { ...state, ...changes };
+  };
+  return { alter, api, calls, lines, remembered: () => state, turn };
+};
+
+/** Opens a session on the pretend API as some other program might have. */
+const openStray = async (
+  api: ReturnType<typeof createFakeApi>,
+  world: string
+): Promise<void> => {
+  const events = await api.client.beta.agents.sessions.create({
+    agent: { model: "gpt-6-luna" },
+    environment: { type: "none" },
+    input: "Hello.",
+    metadata: { purpose: "pikku-mind", world },
+    stream: true,
+  });
+  for await (const event of events) {
+    if (event.type === "agent.session.idle") {
+      break;
+    }
+  }
+};
+
+describe("a mind that is a session", () => {
+  it("opens one session and gives it every turn", async () => {
+    const { api, calls, turn } = setUp();
+    const first = await turn();
+    await turn();
+    await turn();
+
+    expect(api.created.size).toBe(1);
+    expect(api.messages).toHaveLength(3);
+    expect(first.thought).toBe("Thought 1.");
+    expect(calls.map((call) => call.id)).toStrictEqual([
+      "beat-1",
+      "beat-2",
+      "beat-3",
+    ]);
+    expect(calls[0]?.action).toStrictEqual({ place: "patch", type: "go_to" });
+  });
+
+  it("gives the session the mind's settings and a spending limit", async () => {
+    const { api, turn } = setUp();
+    await turn();
+    const [params] = api.created.values();
+
+    expect(params).toMatchObject({
+      agent: {
+        model: "gpt-6-luna",
+        multi_agent: { enabled: false },
+        reasoning: { effort: "low" },
+        text: { format: { type: "json_schema" }, verbosity: "low" },
+        tools: [{ enabled: false, type: "programmatic_tool_calling" }],
+      },
+      environment: { type: "none" },
+      metadata: { purpose: "pikku-mind", world: WORLD },
+      spend_control: { limit: 100 },
+      stream: true,
+    });
+  });
+
+  it("tells the model how its last move went", async () => {
+    const { api, turn } = setUp();
+    await turn();
+    await turn({ result: { ok: false, reason: "You are already there." } });
+    await turn();
+
+    expect(api.messages[0]).not.toContain("Your last move");
+    expect(api.messages[1]).toContain(
+      "Your last move worked: Walking to the Leafy Patch."
+    );
+    expect(api.messages[2]).toContain(
+      "Your last move did not work: You are already there."
+    );
+  });
+
+  it("says what a turn cost during the turn after it", async () => {
+    const { turn } = setUp({ baseTokens: 8000, tokensPerTurn: 200 });
+    const first = await turn();
+    const second = await turn();
+    const third = await turn();
+
+    expect(first.settled).toStrictEqual([]);
+    expect(second.settled).toStrictEqual([
+      {
+        heartbeat: 1,
+        spend: {
+          dollars: 0.00082,
+          model: "gpt-6-luna",
+          usage: { cached: 0, input: 8000, output: 40, reasoning: 0 },
+        },
+      },
+    ]);
+    expect(third.settled?.[0]).toMatchObject({
+      heartbeat: 2,
+      spend: { usage: { cached: 7380, input: 8200 } },
+    });
+  });
+
+  it("keeps asking for a cost that is slow to turn up", async () => {
+    const { turn } = setUp({ usageAfterReads: 2 });
+    await turn();
+    const second = await turn();
+    const third = await turn();
+
+    expect(second.settled).toStrictEqual([]);
+    expect(third.settled?.map((settled) => settled.heartbeat)).toStrictEqual([
+      1,
+    ]);
+  });
+});
+
+describe("starting a new session", () => {
+  it("does so each morning, and passes on what Pikku was thinking", async () => {
+    const { api, turn } = setUp();
+    await turn();
+    await turn();
+    await turn({ day: 1 });
+
+    expect(api.created.size).toBe(2);
+    expect(api.deleted).toStrictEqual(["sess_1"]);
+    expect(api.messages[2]).toContain(
+      "Earlier, you were thinking: Thought 1. Thought 2."
+    );
+  });
+
+  it("reads what the old session's turns cost before removing it", async () => {
+    const { api, turn } = setUp();
+    await turn();
+    const next = await turn({ day: 1 });
+
+    expect(api.deleted).toStrictEqual(["sess_1"]);
+    expect(next.settled?.map((settled) => settled.heartbeat)).toStrictEqual([
+      1,
+    ]);
+  });
+
+  it("does so when the session has grown big", async () => {
+    const { alter, api, remembered, turn } = setUp();
+    await turn();
+    alter({ inputs: [21_000, 24_000, 22_000] });
+    await turn();
+
+    expect(api.created.size).toBe(2);
+    expect(api.deleted).toStrictEqual(["sess_1"]);
+    expect(remembered()?.inputs).toStrictEqual([]);
+  });
+
+  it("is not taken in by one turn the API counted twice", async () => {
+    const { alter, api, turn } = setUp();
+    await turn();
+    alter({ inputs: [9000, 24_000, 9400] });
+    await turn();
+
+    expect(api.created.size).toBe(1);
+  });
+
+  it("does so after a turn that went wrong", async () => {
+    const { api, turn } = setUp({
+      respond: (asked) =>
+        asked.turn === 1
+          ? { fail: "server_error", text: "" }
+          : toThePatch(asked),
+    });
+    await turn();
+    await expect(turn()).rejects.toThrow("server_error: It went wrong.");
+    await turn();
+
+    expect(api.created.size).toBe(2);
+    expect(api.deleted).toStrictEqual(["sess_1"]);
+  });
+
+  it("does so after an answer it cannot read", async () => {
+    const { api, calls, turn } = setUp({
+      respond: (asked) =>
+        asked.turn === 0 ? { text: "Off to the patch!" } : toThePatch(asked),
+    });
+
+    await expect(turn()).rejects.toThrow(
+      "The answer was not a JSON object. It was: Off to the patch!"
+    );
+    await turn();
+
+    expect(calls).toHaveLength(1);
+    expect(api.deleted).toStrictEqual(["sess_1"]);
+  });
+});
+
+describe("a turn that fails", () => {
+  it("still says what earlier turns cost", async () => {
+    const { turn } = setUp({
+      respond: (asked) =>
+        asked.turn === 1
+          ? { fail: "server_error", text: "" }
+          : toThePatch(asked),
+    });
+    await turn();
+    const failure = await turn().catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(TurnError);
+    expect(
+      (failure as TurnError).settled.map((settled) => settled.heartbeat)
+    ).toStrictEqual([1]);
+  });
+
+  it("gives up when it runs out of time, and leaves that session", async () => {
+    const { api, turn } = setUp();
+    await turn();
+
+    await expect(turn({ signal: AbortSignal.abort() })).rejects.toThrow(
+      "Timed out."
+    );
+    await turn();
+
+    expect(api.created.size).toBe(2);
+    expect(api.deleted).toStrictEqual(["sess_1"]);
+  });
+});
+
+describe("after a restart", () => {
+  it("carries out a choice already made, without asking again", async () => {
+    const { api, calls, remembered, turn } = setUp(
+      {},
+      {
+        decided: {
+          action: { place: "cove", type: "go_to" },
+          heartbeat: 7,
+          thought: "A paddle, I think.",
+        },
+        sessionId: "sess_before",
+      }
+    );
+    const again = await turn({ heartbeat: 7 });
+
+    expect(again.thought).toBe("A paddle, I think.");
+    expect(calls).toStrictEqual([
+      { action: { place: "cove", type: "go_to" }, id: callIdFor(7) },
+    ]);
+    expect(api.messages).toStrictEqual([]);
+    expect(remembered()?.lastMove).toBe(
+      "Your last move worked: Walking to the Leafy Patch."
+    );
+  });
+
+  it("leaves a session that was part-way through a turn", async () => {
+    const { alter, api, remembered, turn } = setUp();
+    await turn();
+    // The server stopped after the next message went and before any answer.
+    alter({ stale: true });
+    await turn();
+
+    expect(api.created.size).toBe(2);
+    expect(api.deleted).toStrictEqual(["sess_1"]);
+    expect(remembered()?.stale).toBeFalsy();
+  });
+});
+
+describe("sessions nobody is using", () => {
+  it("are removed each morning, if they are this world's", async () => {
+    let longAgo = true;
+    const { api, turn } = setUp({
+      createdAt: () => (longAgo ? 0 : Date.now() / 1000),
+    });
+    await openStray(api, WORLD);
+    await openStray(api, "another-world");
+    longAgo = false;
+    await turn();
+
+    expect(api.deleted).toStrictEqual(["sess_1"]);
+    expect(api.open()).toStrictEqual(["sess_2", "sess_3"]);
+  });
+
+  it("are left alone if they have only just been opened", async () => {
+    const { api, turn } = setUp();
+    await openStray(api, WORLD);
+    await turn();
+
+    expect(api.deleted).toStrictEqual([]);
+  });
+});

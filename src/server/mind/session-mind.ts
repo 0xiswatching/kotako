@@ -1,0 +1,520 @@
+import type OpenAI from "openai";
+import { APIError, APIUserAbortError } from "openai";
+import type { SessionCreateParams } from "openai/resources/beta/agents/sessions/sessions";
+
+import type { Action, ActionResult } from "../../world/actions.ts";
+import {
+  ANSWER_SCHEMA,
+  INSTRUCTIONS,
+  describeObservation,
+  parseAnswer,
+} from "./brief.ts";
+import type { Price, Usage } from "./cost.ts";
+import { costOf } from "./cost.ts";
+import type { Act, Mind, Settled, Spend, Turn } from "./mind.ts";
+import { TurnError } from "./mind.ts";
+import type { Moderate } from "./moderation.ts";
+import type { Observation } from "./observation.ts";
+import type { ToolReply, ToolResult, TurnOutcome } from "./turn.ts";
+import { followTurn, usageOf } from "./turn.ts";
+
+/**
+ * Pikku's mind as a long session on OpenAI's Agents API. Each heartbeat is one
+ * turn of the session: a message saying how things are, and an answer with
+ * the one thing Pikku does next and the thought behind it.
+ *
+ * A session remembers its own turns, so the model sees its recent life
+ * without being told it again. A new session is started each morning, when
+ * one has grown too big to be cheap, and after anything has gone wrong with
+ * one.
+ */
+
+export const EFFORTS = ["none", "minimal", "low", "medium", "high"] as const;
+
+export type Effort = (typeof EFFORTS)[number];
+
+/** A turn whose cost was not known when it ended. */
+interface Owed {
+  heartbeat: number;
+  sessionId: string;
+  turnId: string;
+}
+
+/** A choice the model has made, kept from before it is carried out. */
+interface Decided {
+  heartbeat: number;
+  action: Action;
+  thought: string;
+}
+
+/**
+ * What the mind has to remember between turns, and across a restart of the
+ * server it runs on.
+ */
+export interface SessionState {
+  /** The session in use, if there is one. */
+  sessionId: string | null;
+  /** The day of Pikku's the session was started on. */
+  day: number | null;
+  /**
+   * Whether the session is not to be used again. It is set before every turn
+   * and cleared when the turn ends well, so a turn that is cut short, however
+   * that happens, leaves it set.
+   */
+  stale: boolean;
+  /** How much input the session's last few turns read, newest last. */
+  inputs: number[];
+  /** Pikku's last few thoughts, to hand on to a new session. */
+  thoughts: string[];
+  /** How the last move went, to be told at the start of the next turn. */
+  lastMove: string | null;
+  owed: Owed[];
+  decided: Decided | null;
+}
+
+const NEW_STATE: SessionState = {
+  day: null,
+  decided: null,
+  inputs: [],
+  lastMove: null,
+  owed: [],
+  sessionId: null,
+  stale: false,
+  thoughts: [],
+};
+
+/** Where the mind keeps its state. */
+export interface MindMemory {
+  load: () => Partial<SessionState> | null;
+  save: (state: SessionState) => void;
+}
+
+export interface SessionMindOptions {
+  client: OpenAI;
+  model: string;
+  effort: Effort;
+  price: Price;
+  /**
+   * A name for this world, put on every session it opens, so that it can
+   * find its own sessions among any others the same key has made.
+   */
+  world: string;
+  memory: MindMemory;
+  moderate: Moderate;
+  /** Start a new session once a model call reads more input than this. */
+  rotateAtTokens?: number;
+  log?: (line: string) => void;
+}
+
+/** A model call reading more than this is costing more than it needs to. */
+const ROTATE_AT_TOKENS = 20_000;
+/**
+ * How many turns' input to judge a session's size by. Now and then the API
+ * counts a turn's input twice over, so the smallest of a few is the one that
+ * shows how big the session really is.
+ */
+const INPUTS_KEPT = 3;
+/** How many thoughts a new session is told about. */
+const CARRIED_THOUGHTS = 3;
+/** The most one session may spend, in cents. One normally costs about a cent. */
+const SESSION_LIMIT_CENTS = 100;
+/** How long to wait for a turn's cost when its session is about to go. */
+const LAST_CALL_MS = 5000;
+/** How often to ask for it in that time. */
+const ASK_EVERY_MS = 300;
+/** A cost that has not turned up after this many turns is given up on. */
+const OWED_FOR_TURNS = 20;
+/** A session nobody has a use for is left this long before it is removed. */
+const STRAY_AFTER_SECONDS = 120;
+/** How much of an answer that could not be read to quote in the log. */
+const QUOTED_CHARACTERS = 200;
+
+export const describeError = (error: unknown): string => {
+  // The only thing that aborts a request here is a turn running out of time.
+  if (error instanceof APIUserAbortError) {
+    return "Timed out.";
+  }
+  // The message of an API error already begins with its status.
+  if (error instanceof APIError) {
+    return `${error.code ?? error.type ?? "error"}: ${error.message}`;
+  }
+  if (error instanceof Error) {
+    return error.name === "TimeoutError"
+      ? "Timed out."
+      : `${error.name}: ${error.message}`;
+  }
+  return String(error);
+};
+
+const NO_PROGRAMS = {
+  enabled: false,
+  type: "programmatic_tool_calling",
+} as const;
+
+/** The mind's settings: no tools, no subagents, no code, and few words. */
+export const agentFor = (
+  model: string,
+  effort: Effort
+): SessionCreateParams.Agent => ({
+  instructions: INSTRUCTIONS,
+  model,
+  multi_agent: { enabled: false },
+  reasoning: { effort },
+  text: {
+    format: { schema: ANSWER_SCHEMA, type: "json_schema" },
+    verbosity: "low",
+  },
+  tools: [NO_PROGRAMS],
+});
+
+/** The ID an action goes by: one for each heartbeat, however often it is tried. */
+export const callIdFor = (heartbeat: number): string => `beat-${heartbeat}`;
+
+/** A session has no tools, so any call it makes is turned down. */
+const noTools = (): ToolReply => ({
+  error: "There are no tools here.",
+  ok: false,
+});
+
+const isFull = (inputs: readonly number[], limit: number): boolean =>
+  inputs.length >= INPUTS_KEPT && Math.min(...inputs) > limit;
+
+/** The message for a turn, with anything the session has not been told. */
+const messageFor = (
+  state: SessionState,
+  observation: Observation,
+  fresh: boolean
+): string => {
+  const lines: string[] = [];
+  if (fresh && state.thoughts.length > 0) {
+    lines.push(`Earlier, you were thinking: ${state.thoughts.join(" ")}`);
+  }
+  if (state.lastMove !== null) {
+    lines.push(state.lastMove);
+  }
+  lines.push(describeObservation(observation));
+  return lines.join("\n");
+};
+
+/** What to remember once a move has been made. */
+const afterMove = (
+  state: SessionState,
+  thought: string,
+  result: ActionResult
+): Partial<SessionState> => ({
+  // The model hears how its move went at the start of its next turn.
+  lastMove: result.ok
+    ? `Your last move worked: ${result.summary}`
+    : `Your last move did not work: ${result.reason}`,
+  thoughts:
+    state.thoughts.at(-1) === thought
+      ? state.thoughts
+      : [...state.thoughts, thought].slice(-CARRIED_THOUGHTS),
+});
+
+/** Waits for some work to be over, whether or not it went well. */
+const quietly = async (work: Promise<unknown>): Promise<void> => {
+  try {
+    await work;
+  } catch {
+    // Whoever asked for the work hears how it went.
+  }
+};
+
+/** What became of the turns whose cost was owed. */
+interface Paid {
+  settled: Settled[];
+  /** The input each of those turns read. */
+  inputs: number[];
+  /** The ones whose cost is still not known. */
+  still: Owed[];
+}
+
+export const createSessionMind = (options: SessionMindOptions): Mind => {
+  const { client, memory, model } = options;
+  const { sessions: api } = client.beta.agents;
+  const agent = agentFor(model, options.effort);
+  const rotateAt = options.rotateAtTokens ?? ROTATE_AT_TOKENS;
+  const metadata = { purpose: "pikku-mind", world: options.world };
+  const log =
+    options.log ??
+    ((line: string): void => {
+      console.warn(line);
+    });
+
+  const spendOf = (usage: Usage): Spend => ({
+    dollars: costOf(usage, options.price),
+    model,
+    usage,
+  });
+
+  /**
+   * Finds out what earlier turns cost. The API adds a turn's cost about a
+   * second after the turn ends, so it is asked for during the turn after.
+   */
+  const settle = async (
+    owed: readonly Owed[],
+    heartbeat: number,
+    forMs: number
+  ): Promise<Paid> => {
+    const found = await Promise.all(
+      owed.map((turn) =>
+        usageOf(api.turns, turn, { everyMs: ASK_EVERY_MS, forMs })
+      )
+    );
+    const paid: Paid = { inputs: [], settled: [], still: [] };
+    for (const [index, turn] of owed.entries()) {
+      const usage = found[index] ?? null;
+      if (usage !== null) {
+        paid.inputs.push(usage.input);
+        paid.settled.push({
+          heartbeat: turn.heartbeat,
+          spend: spendOf(usage),
+        });
+      } else if (heartbeat - turn.heartbeat < OWED_FOR_TURNS) {
+        paid.still.push(turn);
+      }
+    }
+    return paid;
+  };
+
+  /** Stops whatever a session is doing and deletes it. */
+  const remove = async (id: string): Promise<void> => {
+    try {
+      const found = await api.retrieve(id);
+      if (found.status !== "idle" && found.status !== "failed") {
+        await api.events.create(id, {
+          events: [{ type: "agent.session.input.cancel" }],
+        });
+      }
+      await api.delete(id);
+    } catch (error) {
+      log(`Could not remove session ${id}: ${describeError(error)}`);
+    }
+  };
+
+  /**
+   * Removes any of this world's sessions that are no longer wanted. A request
+   * to open a session can fail on our side and still open one, and a session
+   * that would not go when asked is still there.
+   */
+  const sweep = async (): Promise<void> => {
+    try {
+      const before = Date.now() / 1000 - STRAY_AFTER_SECONDS;
+      const strays: string[] = [];
+      for await (const session of api.list({ limit: 100, metadata })) {
+        // One just opened may be the one this mind is about to use.
+        if (session.created_at < before) {
+          strays.push(session.id);
+        }
+      }
+      await Promise.all(strays.map((id) => remove(id)));
+    } catch (error) {
+      log(`Could not look for stray sessions: ${describeError(error)}`);
+    }
+  };
+
+  /**
+   * Clears away the session that is being left, once its turns' costs have
+   * been read, and at the start of each day anything else left lying about.
+   */
+  const tidy = async (
+    old: string | null,
+    paying: Promise<Paid>,
+    newDay: boolean
+  ): Promise<void> => {
+    await paying;
+    if (old !== null) {
+      await remove(old);
+    }
+    if (newDay) {
+      await sweep();
+    }
+  };
+
+  const reply = async (id: string, result: ToolResult): Promise<void> => {
+    await api.events.create(id, { events: [result] });
+  };
+
+  /** Sends one message and follows the turn it starts to the end. */
+  const runTurn = async (
+    sessionId: string | null,
+    text: string,
+    signal: AbortSignal | undefined,
+    onSession: (id: string) => void
+  ): Promise<TurnOutcome> => {
+    const sentAt = performance.now();
+    const elapsed = (): number => performance.now() - sentAt;
+
+    if (sessionId === null) {
+      const events = await api.create(
+        {
+          agent,
+          environment: { type: "none" },
+          input: text,
+          metadata,
+          spend_control: { limit: SESSION_LIMIT_CENTS },
+          stream: true,
+          stream_options: { include_obfuscation: false },
+        },
+        { signal }
+      );
+      return await followTurn({
+        elapsed,
+        events,
+        onCall: noTools,
+        onSession,
+        reply,
+        sessionId: null,
+      });
+    }
+
+    // The stream has to be open before the message goes, or the start of the
+    // turn could be missed.
+    const events = await api.events.stream(
+      sessionId,
+      { include_obfuscation: false },
+      { signal }
+    );
+    await api.events.create(
+      sessionId,
+      {
+        events: [
+          {
+            input: [{ content: [{ text, type: "input_text" }], role: "user" }],
+            type: "agent.session.input.message",
+          },
+        ],
+      },
+      { signal }
+    );
+    return await followTurn({
+      elapsed,
+      events,
+      onCall: noTools,
+      reply,
+      sessionId,
+    });
+  };
+
+  const takeTurn = async (
+    observation: Observation,
+    act: Act,
+    signal?: AbortSignal
+  ): Promise<Turn> => {
+    const { heartbeat } = observation;
+    let state: SessionState = { ...NEW_STATE, ...memory.load() };
+    const keep = (changes: Partial<SessionState>): void => {
+      state = { ...state, ...changes };
+      memory.save(state);
+    };
+
+    // The choice for this heartbeat was made before a restart. It is carried
+    // out as it was made: the world's record of actions makes sure that
+    // happens only once.
+    const { decided } = state;
+    if (decided !== null && decided.heartbeat === heartbeat) {
+      const result = await act({
+        action: decided.action,
+        id: callIdFor(heartbeat),
+      });
+      keep(afterMove(state, decided.thought, result));
+      return { thought: decided.thought };
+    }
+
+    const newDay = state.day !== observation.day;
+    const fresh =
+      state.sessionId === null ||
+      state.stale ||
+      newDay ||
+      isFull(state.inputs, rotateAt);
+    const old = fresh ? state.sessionId : null;
+    const text = messageFor(state, observation, fresh);
+
+    // Costs are read, and the old session cleared away, while this turn runs,
+    // so neither holds it up.
+    const paying = settle(state.owed, heartbeat, fresh ? LAST_CALL_MS : 0);
+    const tidying = fresh ? tidy(old, paying, newDay) : Promise.resolve();
+
+    keep({
+      ...(fresh ? { day: observation.day, inputs: [], sessionId: null } : {}),
+      lastMove: null,
+      stale: true,
+    });
+
+    /** Finishes the bookkeeping for a turn, however it went. */
+    const close = async (outcome: TurnOutcome | null): Promise<Paid> => {
+      const paid = await paying;
+      await tidying;
+      const turnId = outcome?.turnId ?? null;
+      keep({
+        inputs: fresh
+          ? []
+          : [...state.inputs, ...paid.inputs].slice(-INPUTS_KEPT),
+        owed:
+          outcome === null || turnId === null
+            ? paid.still
+            : [
+                ...paid.still,
+                { heartbeat, sessionId: outcome.sessionId, turnId },
+              ],
+      });
+      return paid;
+    };
+
+    let outcome: TurnOutcome | null = null;
+    try {
+      outcome = await runTurn(state.sessionId, text, signal, (id) => {
+        keep({ sessionId: id });
+      });
+    } catch (error) {
+      const paid = await close(null);
+      throw new TurnError(describeError(error), null, paid.settled);
+    }
+
+    const paid = await close(outcome);
+    if (outcome.status !== "completed") {
+      throw new TurnError(
+        outcome.error ?? `The turn was ${outcome.status}.`,
+        null,
+        paid.settled
+      );
+    }
+    const answer = parseAnswer(outcome.text);
+    if (!answer.ok) {
+      const quoted = outcome.text.slice(0, QUOTED_CHARACTERS);
+      throw new TurnError(
+        `${answer.reason} It was: ${quoted}`,
+        null,
+        paid.settled
+      );
+    }
+
+    // Kept before it is carried out, so that a restart at this point repeats
+    // this choice and does not ask for another.
+    const { action, thought } = answer.value;
+    keep({ decided: { action, heartbeat, thought }, stale: false });
+    const result = await act({ action, id: callIdFor(heartbeat) });
+    keep(afterMove(state, thought, result));
+    return { settled: paid.settled, thought };
+  };
+
+  // A turn that ran out of time may still be tidying up when the next one is
+  // asked for. They share what is remembered, so the next waits its turn.
+  let previous: Promise<void> = Promise.resolve();
+  const inOrder = (
+    observation: Observation,
+    act: Act,
+    signal?: AbortSignal
+  ): Promise<Turn> => {
+    const before = previous;
+    const turn = (async (): Promise<Turn> => {
+      await before;
+      return await takeTurn(observation, act, signal);
+    })();
+    previous = quietly(turn);
+    return turn;
+  };
+
+  return { moderate: options.moderate, takeTurn: inOrder };
+};

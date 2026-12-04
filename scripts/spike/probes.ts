@@ -10,6 +10,7 @@ import {
   WEB_SEARCH_DOLLARS,
   costOf,
 } from "../../src/server/mind/cost.ts";
+import { describeError } from "../../src/server/mind/session-mind.ts";
 import type {
   ToolCall,
   ToolResult,
@@ -18,7 +19,6 @@ import type {
 import { followTurn, toUsage, withUsage } from "../../src/server/mind/turn.ts";
 import type { FunctionTool } from "./brief.ts";
 import type { Budget } from "./budget.ts";
-import { describeError } from "./session-mind.ts";
 
 /**
  * One-off questions the plan wants answered, each asked with a single short

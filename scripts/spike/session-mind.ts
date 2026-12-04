@@ -1,5 +1,4 @@
 import type OpenAI from "openai";
-import { APIError, APIUserAbortError } from "openai";
 import type { SessionCreateParams } from "openai/resources/beta/agents/sessions/sessions";
 
 import {
@@ -12,6 +11,8 @@ import type { Price, Usage } from "../../src/server/mind/cost.ts";
 import { NO_USAGE, addUsage, costOf } from "../../src/server/mind/cost.ts";
 import type { Act, Mind, Turn } from "../../src/server/mind/mind.ts";
 import type { Observation } from "../../src/server/mind/observation.ts";
+import type { Effort } from "../../src/server/mind/session-mind.ts";
+import { describeError } from "../../src/server/mind/session-mind.ts";
 import type {
   ToolCall,
   ToolReply,
@@ -35,10 +36,6 @@ import type { Budget } from "./budget.ts";
  * a stopwatch on every turn. It is the thing being tested, and a first draft
  * of the mind milestone 2 will build.
  */
-
-export const EFFORTS = ["none", "minimal", "low", "medium", "high"] as const;
-
-export type Effort = (typeof EFFORTS)[number];
 
 export interface MindOptions {
   client: OpenAI;
@@ -112,23 +109,6 @@ export class BudgetSpentError extends Error {
     this.name = "BudgetSpentError";
   }
 }
-
-export const describeError = (error: unknown): string => {
-  // The only thing that aborts a request here is a turn running out of time.
-  if (error instanceof APIUserAbortError) {
-    return "Timed out.";
-  }
-  // The message of an API error already begins with its status.
-  if (error instanceof APIError) {
-    return `${error.code ?? error.type ?? "error"}: ${error.message}`;
-  }
-  if (error instanceof Error) {
-    return error.name === "TimeoutError"
-      ? "Timed out."
-      : `${error.name}: ${error.message}`;
-  }
-  return String(error);
-};
 
 const NO_PROGRAMS = {
   enabled: false,

@@ -1,5 +1,5 @@
 import type OpenAI from "openai";
-import { APIError } from "openai";
+import { APIError, APIUserAbortError } from "openai";
 import type {
   AgentSessionEvent,
   AgentSessionInputParam,
@@ -55,6 +55,14 @@ export interface FakeOptions {
    * API does not do.
    */
   usageAfterReads?: number;
+  /** When a session opened now was created, in seconds. Left out, now. */
+  createdAt?: () => number;
+}
+
+/** What a request may carry besides its body. */
+interface RequestOptions {
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
 }
 
 type InputMessage = Extract<
@@ -77,6 +85,8 @@ interface Waiting {
 
 interface FakeSession {
   id: string;
+  createdAt: number;
+  metadata: Record<string, string>;
   model: string;
   tools: string[];
   limit: number | null;
@@ -101,6 +111,8 @@ export interface FakeApi {
   results: ToolResult[];
   deleted: string[];
   cancelled: string[];
+  /** The sessions that exist now. */
+  open: () => string[];
 }
 
 const OUTPUT_TOKENS = 40;
@@ -123,6 +135,21 @@ const wordsOf = (input: InputMessage): string =>
     .map((part) => (part.type === "input_text" ? part.text : ""))
     .join("");
 
+/** A request that has already been called off fails as the real one does. */
+const checkGoing = (request: RequestOptions | undefined): void => {
+  if (request?.signal?.aborted) {
+    throw new APIUserAbortError();
+  }
+};
+
+const notFound = (what: string): APIError =>
+  APIError.generate(
+    404,
+    { error: { code: "not_found", message: `No ${what}.` } },
+    undefined,
+    new Headers()
+  );
+
 const toInput = (input: SessionCreateParams["input"]): InputMessage =>
   typeof input === "string"
     ? [{ content: [{ text: input, type: "input_text" }], role: "user" }]
@@ -137,8 +164,11 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
     created: new Map(),
     deleted: [],
     messages: [],
+    open: () => [...sessions.keys()],
     results: [],
   };
+  /** The session each turn belongs to. */
+  const turnsOf = new Map<string, string>();
   let turnsRun = 0;
   let opened = 0;
   /** The session each idempotency key made. */
@@ -149,19 +179,16 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
   const find = (id: string): FakeSession => {
     const session = sessions.get(id);
     if (!session) {
-      throw APIError.generate(
-        404,
-        { error: { code: "not_found", message: `No session ${id}.` } },
-        undefined,
-        new Headers()
-      );
+      throw notFound(`session ${id}`);
     }
     return session;
   };
 
   const view = (session: FakeSession): Record<string, unknown> => ({
+    created_at: session.createdAt,
     error: null,
     id: session.id,
+    metadata: session.metadata,
     required_actions:
       session.waiting === null
         ? []
@@ -251,6 +278,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
     session.turns += 1;
     session.status = "in_progress";
     const turnId = `turn_${session.id}_${session.turns}`;
+    turnsOf.set(turnId, session.id);
     const answer = options.respond({
       hasImage: message.some((part) =>
         part.content.some((content) => content.type === "input_image")
@@ -335,9 +363,11 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
     const id = `sess_${opened}`;
     const session: FakeSession = {
       cached: 0,
+      createdAt: options.createdAt?.() ?? Date.now() / 1000,
       id,
       input: 0,
       limit: params.spend_control?.limit ?? null,
+      metadata: params.metadata ?? {},
       model: params.agent?.model ?? "",
       output: 0,
       pending: null,
@@ -388,9 +418,10 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
         sessions: {
           create: async (
             params: SessionCreateParams,
-            request?: { headers?: Record<string, string> }
+            request?: RequestOptions
           ) => {
             await Promise.resolve();
+            checkGoing(request);
             const key = request?.headers?.["Idempotency-Key"] ?? "";
             const before = options.honoursKeys ? keyed.get(key) : undefined;
             if (before !== undefined) {
@@ -429,18 +460,39 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
           events: {
             create: async (
               id: string,
-              params: { events: AgentSessionInputParam[] }
+              params: { events: AgentSessionInputParam[] },
+              request?: RequestOptions
             ) => {
               await Promise.resolve();
+              checkGoing(request);
               const session = find(id);
               for (const input of params.events) {
                 take(session, input);
               }
             },
-            stream: async (id: string) => {
+            stream: async (
+              id: string,
+              _params?: unknown,
+              request?: RequestOptions
+            ) => {
               await Promise.resolve();
+              checkGoing(request);
               return toAsync(listen(find(id)));
             },
+          },
+          // Every session whose metadata has all the pairs asked for.
+          list: async function* list(params?: {
+            metadata?: Record<string, string>;
+          }) {
+            await Promise.resolve();
+            const wanted = Object.entries(params?.metadata ?? {});
+            for (const session of sessions.values()) {
+              if (
+                wanted.every(([key, value]) => session.metadata[key] === value)
+              ) {
+                yield view(session);
+              }
+            }
           },
           retrieve: async (id: string) => {
             await Promise.resolve();
@@ -449,6 +501,10 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
           turns: {
             retrieve: async (turnId: string) => {
               await Promise.resolve();
+              // A turn goes when its session does.
+              if (!sessions.has(turnsOf.get(turnId) ?? "")) {
+                throw notFound(`turn ${turnId}`);
+              }
               const waiting = late.get(turnId);
               if (!waiting) {
                 return { usage: null };

@@ -7,6 +7,8 @@ import { parseArgs } from "node:util";
 import OpenAI from "openai";
 
 import { PRICES } from "../src/server/mind/cost.ts";
+import type { Effort } from "../src/server/mind/session-mind.ts";
+import { EFFORTS } from "../src/server/mind/session-mind.ts";
 import type { Shape } from "./spike/brief.ts";
 import { SHAPES } from "./spike/brief.ts";
 import type { Budget } from "./spike/budget.ts";
@@ -24,8 +26,6 @@ import {
 import { rehearse } from "./spike/rehearsal.ts";
 import type { Results } from "./spike/report.ts";
 import { renderReport } from "./spike/report.ts";
-import type { Effort } from "./spike/session-mind.ts";
-import { EFFORTS } from "./spike/session-mind.ts";
 
 /**
  * Milestone 0: a paid test of OpenAI's Agents API, to find out whether it is

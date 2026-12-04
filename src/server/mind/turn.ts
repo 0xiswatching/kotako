@@ -109,11 +109,37 @@ export interface UsageWait {
 const USAGE_WAIT: UsageWait = { everyMs: 300, forMs: 10_000 };
 
 /**
- * A turn with its token usage filled in. The event stream does not carry the
- * usage: the API adds it to the turn about a second after the turn ends, so
- * this reads the turn back until it is there, or gives up and leaves it empty.
- * It has to be done before the session is deleted.
+ * A turn's token usage, read back from the API, or null if it cannot be had.
+ * The event stream does not carry the usage: the API adds it to the turn
+ * about a second after the turn ends, so this reads the turn back until it
+ * is there or the wait is over. It has to be done before the session is
+ * deleted.
  */
+export const usageOf = async (
+  turns: TurnReader,
+  turn: { sessionId: string; turnId: string },
+  wait: UsageWait = USAGE_WAIT
+): Promise<Usage | null> => {
+  const until = performance.now() + wait.forMs;
+  const read = async (): Promise<Usage | null> => {
+    const found = await turns.retrieve(turn.turnId, {
+      session_id: turn.sessionId,
+    });
+    const usage = toUsage(found.usage);
+    if (usage !== null || performance.now() >= until) {
+      return usage;
+    }
+    await sleep(wait.everyMs);
+    return await read();
+  };
+  try {
+    return await read();
+  } catch {
+    return null;
+  }
+};
+
+/** A turn with its token usage filled in, if the API will give it. */
 export const withUsage = async (
   turns: TurnReader,
   outcome: TurnOutcome,
@@ -123,21 +149,8 @@ export const withUsage = async (
   if (outcome.usage !== null || turnId === null) {
     return outcome;
   }
-  const until = performance.now() + wait.forMs;
-  const read = async (): Promise<Usage | null> => {
-    const turn = await turns.retrieve(turnId, { session_id: sessionId });
-    const usage = toUsage(turn.usage);
-    if (usage !== null || performance.now() >= until) {
-      return usage;
-    }
-    await sleep(wait.everyMs);
-    return await read();
-  };
-  try {
-    return { ...outcome, usage: await read() };
-  } catch {
-    return outcome;
-  }
+  const usage = await usageOf(turns, { sessionId, turnId }, wait);
+  return usage === null ? outcome : { ...outcome, usage };
 };
 
 interface Progress {
