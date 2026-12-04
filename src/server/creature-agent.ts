@@ -2,9 +2,10 @@ import { Agent } from "agents";
 import type { Connection } from "agents";
 import OpenAI from "openai";
 
-import { dayStartAt, isSleepTime } from "../world/clock.ts";
+import { DAY_MS, dayIndex, dayStartAt, isSleepTime } from "../world/clock.ts";
 import { dayNumber } from "../world/creature.ts";
 import { energyOf, moodOf } from "../world/feelings.ts";
+import type { BrainPage, DiaryPage, MemoriesPage } from "../world/pages.ts";
 import type { ClockMessage, ViewerState } from "../world/viewer.ts";
 import { CLOCK_MESSAGE, VIEWER_EVENTS } from "../world/viewer.ts";
 import { createWorld } from "../world/world.ts";
@@ -38,12 +39,14 @@ import {
   spentSince,
   thoughtsOn,
 } from "./db/store.ts";
+import { diaryOf } from "./diary.ts";
 import type { Step } from "./heartbeat.ts";
 import { beat, createLoop } from "./heartbeat.ts";
 import type { Sleeper } from "./jobs/sleep.ts";
 import { composeDay, createSleeper, fitOnly } from "./jobs/sleep.ts";
 import { remember } from "./memory/cue.ts";
-import { consolidate } from "./memory/memory.ts";
+import { SLOTS, consolidate, strengthOn } from "./memory/memory.ts";
+import { PERSONA } from "./mind/brief.ts";
 import { PRICES } from "./mind/cost.ts";
 import type { Mind } from "./mind/mind.ts";
 import { TurnError } from "./mind/mind.ts";
@@ -501,6 +504,65 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       place: creature.activity.placeId,
       text: turn.thought,
     });
+  }
+
+  /**
+   * One day of the diary, for its page: today's, unless another is asked
+   * for. Null if there is no such day.
+   */
+  readDiary(day: number | null): DiaryPage | null {
+    const world = loadWorld(this.#sql);
+    if (world === null) {
+      return null;
+    }
+    const today = dayNumber(world.creature, this.#now());
+    const wanted = day ?? today;
+    if (wanted < 1 || wanted > today) {
+      return null;
+    }
+    const from = (dayIndex(world.creature.bornAt) + wanted - 1) * DAY_MS;
+    return {
+      day: wanted,
+      entries: diaryOf(
+        thoughtsOn(this.#sql, wanted),
+        eventsBetween(this.#sql, from, from + DAY_MS)
+      ),
+      today,
+    };
+  }
+
+  /** Who Pikku is: the persona, and what Pikku has added to it. */
+  readBrain(): BrainPage {
+    const { skills, traits } = loadMemory(this.#sql);
+    return {
+      persona: PERSONA,
+      skills: skills.map(({ madeOn, text }) => ({ madeOn, text })),
+      traits: traits.map(({ madeOn, text }) => ({ madeOn, text })),
+    };
+  }
+
+  /** What Pikku remembers, with how firmly each memory is held today. */
+  readMemories(): MemoriesPage | null {
+    const world = loadWorld(this.#sql);
+    if (world === null) {
+      return null;
+    }
+    const today = dayNumber(world.creature, this.#now());
+    const memories = loadMemory(this.#sql).memories.map((memory) => ({
+      id: memory.id,
+      madeOn: memory.madeOn,
+      recalls: memory.recalls,
+      strength: strengthOn(memory, today),
+      text: memory.text,
+      tier: memory.tier,
+    }));
+    return {
+      memories: memories.toSorted(
+        (first, second) => second.strength - first.strength
+      ),
+      slots: SLOTS,
+      today,
+    };
   }
 
   /** Sends viewers the current state of the world. */

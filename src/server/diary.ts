@@ -1,3 +1,6 @@
+import type { DiaryEntry } from "../world/pages.ts";
+import type { WorldEvent } from "../world/world.ts";
+
 /**
  * One thing Pikku thought, with what Pikku did about it and how Pikku felt
  * then. The diary is these, in order.
@@ -18,3 +21,28 @@ export type Thought = {
   mood: number;
   energy: number;
 };
+
+/**
+ * A day as the diary page shows it: what happened and what Pikku thought, in
+ * order. Where the times are the same, what happened comes first.
+ */
+export const diaryOf = (
+  thoughts: readonly Thought[],
+  events: readonly WorldEvent[]
+): DiaryEntry[] =>
+  [
+    ...events.map((event): DiaryEntry => ({
+      at: event.at,
+      kind: event.kind,
+      mood: null,
+      place: null,
+      text: event.text,
+    })),
+    ...thoughts.map((thought): DiaryEntry => ({
+      at: thought.at,
+      kind: "thought",
+      mood: thought.mood,
+      place: thought.place,
+      text: thought.text,
+    })),
+  ].toSorted((first, second) => first.at - second.at);

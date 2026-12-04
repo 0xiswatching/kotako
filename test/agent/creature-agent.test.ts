@@ -65,6 +65,54 @@ describe("the Worker", () => {
   });
 });
 
+const read = async (path: string, method = "GET") => {
+  const response = await exports.default.fetch(
+    new Request(`${ORIGIN}${path}`, { method })
+  );
+  return {
+    body: response.ok
+      ? ((await response.json()) as Record<string, unknown>)
+      : null,
+    status: response.status,
+  };
+};
+
+describe("the pages beside the map", () => {
+  it("are given today's diary, or another day's", async () => {
+    const today = await read("/api/diary");
+    const first = await read("/api/diary?day=1");
+
+    expect(today.body).toMatchObject({ day: today.body?.today });
+    expect(Array.isArray(today.body?.entries)).toBeTruthy();
+    expect(first.body).toMatchObject({ day: 1 });
+  });
+
+  it("are given who Pikku is and what Pikku remembers", async () => {
+    const brain = await read("/api/brain");
+    const memories = await read("/api/memories");
+
+    expect(String(brain.body?.persona)).toContain("You are Pikku, a capybara.");
+    expect(brain.body).toMatchObject({ skills: [], traits: [] });
+    expect(memories.body).toMatchObject({
+      memories: [],
+      slots: { long: 32, short: 16 },
+    });
+  });
+
+  it("are given nothing else, and can change nothing", async () => {
+    const statuses = await Promise.all([
+      read("/api/diary?day=9999"),
+      read("/api/secrets"),
+      read("/api/memories", "POST"),
+      read("/api/memories", "DELETE"),
+    ]);
+
+    expect(statuses.map((answer) => answer.status)).toStrictEqual([
+      404, 404, 404, 404,
+    ]);
+  });
+});
+
 describe("a viewer", () => {
   it("is sent the world and the time as it connects", async () => {
     const { frames, socket } = await connect();
