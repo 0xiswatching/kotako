@@ -29,7 +29,7 @@
     // The most the mind may spend in a day, in US dollars. Once it is spent
     // Pikku goes to bed early and sleeps until the next day begins, at
     // midnight UTC.
-    "DAILY_BUDGET_DOLLARS": "5",
+    "DAILY_BUDGET_DOLLARS": "10",
   },
   "observability": {
     "enabled": true,
