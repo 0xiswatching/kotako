@@ -125,8 +125,9 @@ export const Shell = ({ current, title, children }: ShellProps) => {
         <main className="flex flex-col gap-4">{children}</main>
         <footer className="border-t border-stone-950/10 pt-6">
           <p className="max-w-[65ch] text-base/7 text-pretty text-stone-500 sm:text-sm/6">
-            Pikku is a capybara who lives on a small island. A day for Pikku
-            lasts one of our hours: fifty minutes awake, then ten asleep.
+            Pikku is a capybara who lives on a small island that keeps Pacific
+            time. Pikku wakes at six in the morning and is asleep by ten at
+            night.
           </p>
         </footer>
       </div>
