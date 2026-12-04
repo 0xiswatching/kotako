@@ -40,8 +40,12 @@ export const accessFor = async (
     return "denied";
   }
   const [mine, theirs] = await Promise.all([digest(secret), digest(given)]);
-  const same = mine.every((byte, index) => byte === theirs[index]);
-  return same ? "allowed" : "denied";
+  // Every byte is looked at, wherever the first difference is.
+  let different = 0;
+  for (const [index, byte] of mine.entries()) {
+    different += byte === theirs[index] ? 0 : 1;
+  }
+  return different === 0 ? "allowed" : "denied";
 };
 
 /** What an admin asked to happen, as one line, or null if it is nothing. */
