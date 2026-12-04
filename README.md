@@ -64,8 +64,8 @@ Pikku's mind can only think and choose. To make something it says what, and some
 - **A separate session draws it.** It is given a small computer of its own with no network, writes a short program there and saves one picture of the thing. It is told to draw like a paper cut-out, with no words in the picture.
 - **Nobody waits for it.** Drawing takes about a minute, so the session is started and then looked in on every few seconds. Which session it is gets written down, so a thing is still collected if the server restarts in the middle, and one that takes more than five minutes is given up on.
 - **Only a plain picture and two short lines come back.** The picture has to be a PNG of a sensible size. It is read from end to end and stripped to the picture alone, then checked with the moderation endpoint, as a visitor's is. The session's name for the thing and its one line on what the picture shows are cut to length and checked like anything else that is shown.
-- **It arrives as news.** Pikku hears what the thing is called and what it looks like at the next turn, or that it would not come together. The mind never sees the picture.
-- **It goes in the gallery.** Everything Pikku has made is shown there, newest first, with what Pikku set out to make.
+- **It arrives as news.** Once Pikku's half hour at the workbench is up, Pikku hears what the thing is called and what it looks like, or that it would not come together. The mind never sees the picture.
+- **It goes in the gallery.** Everything Pikku has made is shown there, newest first, with what Pikku set out to make. Nothing is shown before Pikku has been told of it.
 
 ## How visitors leave gifts
 
@@ -174,6 +174,6 @@ A few things the test turned up that the documentation does not say:
 
 - `src/world/`: the simulation. Plain TypeScript with no dependencies, shared by the Worker and the viewer so that both work out the same thing.
 - `src/server/`: the Worker and the Durable Object. It keeps the world in SQLite, runs the heartbeat and gives the mind its turns. `mind/` holds the mind itself, `memory/` the rules for what is remembered and `jobs/` the work done beside the mind: going over the day while Pikku sleeps, judging what visitors leave, making things, and reading the web.
-- `src/client/`: the viewer. `map/` paints the island on a canvas, `panels/` holds the panels beside it, `pages/` holds each page, `gifts/` the form a visitor leaves something with, and `live/` follows the server.
+- `src/client/`: the viewer. `map/` paints the island on a canvas, `panels/` holds the panels beside it, `pages/` holds each page, `gifts/` the form a visitor leaves something with, `gallery/` the words beside what Pikku has made, and `live/` follows the server.
 - `scripts/`: the Agents API test. `scripts/spike/` holds its parts, including a version of the mind that can take either shape of turn.
 - `test/`: tests for each of these, in matching folders. `test/agent/` runs inside the Workers runtime. Anything that talks to the Agents API is tested against a pretend one, so the tests cost nothing.
