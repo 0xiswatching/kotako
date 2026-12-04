@@ -15,6 +15,7 @@
     "src/server/heartbeat.ts",
     "src/server/mind",
     "test/world",
-    "test/server"
+    "test/server",
+    "test/spike"
   ]
 }
