@@ -21,7 +21,7 @@ import {
 } from "./brief.ts";
 import type { Budget } from "./budget.ts";
 import type { ToolCall, ToolReply, ToolResult, TurnOutcome } from "./turn.ts";
-import { followTurn, toUsage } from "./turn.ts";
+import { followTurn, toUsage, withUsage } from "./turn.ts";
 
 /**
  * Pikku's mind as one long session on the Agents API, in either shape, with
@@ -334,21 +334,6 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
     return { acted: { action, result }, outcome, problem: null, thought };
   };
 
-  /** Finds the turn's usage if the stream did not carry it. */
-  const usageOf = async (outcome: TurnOutcome): Promise<Usage | null> => {
-    if (outcome.usage !== null || outcome.turnId === null) {
-      return outcome.usage;
-    }
-    try {
-      const turn = await api.turns.retrieve(outcome.turnId, {
-        session_id: outcome.sessionId,
-      });
-      return toUsage(turn.usage);
-    } catch {
-      return null;
-    }
-  };
-
   const record = (sample: TurnSample): void => {
     samples.push(sample);
     const seconds =
@@ -444,7 +429,7 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
           ? await takeToolTurn(text, act)
           : await takeStructuredTurn(text, act);
       const { outcome } = taken;
-      const usage = await usageOf(outcome);
+      const { usage } = await withUsage(api.turns, outcome);
       const dollars = usage === null ? 0 : costOf(usage, options.price);
       budget.spend(dollars);
 

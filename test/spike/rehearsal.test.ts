@@ -165,6 +165,21 @@ describe("a rehearsal in the tool shape", () => {
     expect(samples[0]?.dollars).toBeCloseTo(0.0022, 10);
     expect(samples[1]?.dollars).toBeCloseTo(0.000635, 10);
   });
+
+  it("still counts them when the stream leaves the usage out", async () => {
+    // The real API only adds the usage to a turn after the turn has ended.
+    const { rehearsal } = run("tool", 2, {
+      baseTokens: 1000,
+      tokensPerTurn: 500,
+      usageAfterReads: 1,
+    });
+    const { samples, sessions } = await rehearsal;
+
+    expect(samples.map((sample) => sample.usage?.input)).toStrictEqual([
+      2000, 3000,
+    ]);
+    expect(sessions[0]?.dollars).toBeCloseTo(0.002835, 10);
+  });
 });
 
 describe("a rehearsal's sessions", () => {

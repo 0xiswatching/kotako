@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from "node:timers/promises";
+
 import type {
   AgentSessionEvent,
   AgentSessionInputParam,
@@ -89,6 +91,54 @@ export const toUsage = (usage: TokenUsage | null): Usage | null =>
         output: usage.output_tokens,
         reasoning: usage.output_tokens_details.reasoning_tokens,
       };
+
+/** The part of the client that reads a turn back. */
+export interface TurnReader {
+  retrieve: (
+    turnId: string,
+    params: { session_id: string }
+  ) => Promise<{ usage: TokenUsage | null }>;
+}
+
+/** How long to keep asking for a turn's usage, and how often to ask. */
+export interface UsageWait {
+  forMs: number;
+  everyMs: number;
+}
+
+const USAGE_WAIT: UsageWait = { everyMs: 300, forMs: 10_000 };
+
+/**
+ * A turn with its token usage filled in. The event stream does not carry the
+ * usage: the API adds it to the turn about a second after the turn ends, so
+ * this reads the turn back until it is there, or gives up and leaves it empty.
+ * It has to be done before the session is deleted.
+ */
+export const withUsage = async (
+  turns: TurnReader,
+  outcome: TurnOutcome,
+  wait: UsageWait = USAGE_WAIT
+): Promise<TurnOutcome> => {
+  const { sessionId, turnId } = outcome;
+  if (outcome.usage !== null || turnId === null) {
+    return outcome;
+  }
+  const until = performance.now() + wait.forMs;
+  const read = async (): Promise<Usage | null> => {
+    const turn = await turns.retrieve(turnId, { session_id: sessionId });
+    const usage = toUsage(turn.usage);
+    if (usage !== null || performance.now() >= until) {
+      return usage;
+    }
+    await sleep(wait.everyMs);
+    return await read();
+  };
+  try {
+    return { ...outcome, usage: await read() };
+  } catch {
+    return outcome;
+  }
+};
 
 interface Progress {
   sessionId: string | null;

@@ -14,7 +14,7 @@ import type { FunctionTool } from "./brief.ts";
 import type { Budget } from "./budget.ts";
 import { describeError } from "./session-mind.ts";
 import type { ToolCall, ToolResult, TurnOutcome } from "./turn.ts";
-import { followTurn, toUsage } from "./turn.ts";
+import { followTurn, toUsage, withUsage } from "./turn.ts";
 
 /**
  * One-off questions the plan wants answered, each asked with a single short
@@ -103,6 +103,9 @@ const ask = async (
     asked.error = describeError(error);
   }
   asked.ms = Math.round(elapsed());
+  if (asked.outcome !== null) {
+    asked.outcome = await withUsage(api.turns, asked.outcome);
+  }
 
   const { usage } = asked.outcome ?? {};
   const price = PRICES[agent.model ?? ""];
@@ -348,7 +351,7 @@ export const answerHeldCall = async (
         },
       ],
     });
-    const outcome = await followTurn({
+    const followed = await followTurn({
       answered: [call.callId],
       elapsed: () => 0,
       events,
@@ -359,6 +362,7 @@ export const answerHeldCall = async (
       sessionId,
       turnId: call.turnId,
     });
+    const outcome = await withUsage(api.turns, followed);
     probe.accepted = outcome.status === "completed";
     probe.error = outcome.error;
     probe.text = outcome.text;
@@ -400,7 +404,8 @@ const settle = async (
   try {
     let found = await api.retrieve(sessionId);
     for (let check = 0; check < SETTLE_CHECKS; check += 1) {
-      if (found.status !== "in_progress") {
+      // The usage turns up a moment after the turn itself has finished.
+      if (found.status !== "in_progress" && found.usage !== null) {
         break;
       }
       // oxlint-disable-next-line no-await-in-loop -- waiting is the point.

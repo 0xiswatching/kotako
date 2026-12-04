@@ -1,8 +1,13 @@
 import type { AgentSessionEvent } from "openai/resources/beta/agents/agents";
 import { describe, expect, it } from "vitest";
 
-import type { ToolCall, ToolResult } from "../../scripts/spike/turn.ts";
-import { followTurn } from "../../scripts/spike/turn.ts";
+import type {
+  ToolCall,
+  ToolResult,
+  TurnOutcome,
+  TurnReader,
+} from "../../scripts/spike/turn.ts";
+import { followTurn, withUsage } from "../../scripts/spike/turn.ts";
 import { event, toAsync } from "./fake-api.ts";
 
 const TURN = "turn_1";
@@ -278,5 +283,71 @@ describe("following a turn", () => {
     await expect(outcome).rejects.toThrow(
       "The event stream ended before the turn did."
     );
+  });
+});
+
+/** A turn as it comes off the stream, which never carries the usage. */
+const ENDED: TurnOutcome = {
+  calls: 0,
+  error: null,
+  items: {},
+  marks: { answer: 5, created: 1, ended: 6, firstCall: null, idle: 7 },
+  sessionId: "sess_1",
+  status: "completed",
+  text: "Done.",
+  turnId: TURN,
+  usage: null,
+};
+
+/** Reads a turn back, giving its usage only from the given read onwards. */
+const readerFrom = (read: number) => {
+  let reads = 0;
+  const turns: TurnReader = {
+    retrieve: () => {
+      reads += 1;
+      return Promise.resolve({ usage: reads >= read ? USAGE : null });
+    },
+  };
+  return { reads: () => reads, turns };
+};
+
+const QUICK = { everyMs: 1, forMs: 1000 };
+
+describe("a turn's usage", () => {
+  it("is read back once the API has added it", async () => {
+    const { reads, turns } = readerFrom(3);
+    const outcome = await withUsage(turns, ENDED, QUICK);
+
+    expect(outcome.usage).toStrictEqual({
+      cached: 1000,
+      input: 1200,
+      output: 30,
+      reasoning: 12,
+    });
+    expect(reads()).toBe(3);
+  });
+
+  it("is not asked for when it is already known", async () => {
+    const { reads, turns } = readerFrom(1);
+    const known = { cached: 1, input: 2, output: 3, reasoning: 0 };
+    const outcome = await withUsage(turns, { ...ENDED, usage: known }, QUICK);
+
+    expect(outcome.usage).toBe(known);
+    expect(reads()).toBe(0);
+  });
+
+  it("is left empty if it never turns up", async () => {
+    const { turns } = readerFrom(Number.POSITIVE_INFINITY);
+    const outcome = await withUsage(turns, ENDED, { everyMs: 1, forMs: 10 });
+
+    expect(outcome.usage).toBeNull();
+  });
+
+  it("is left empty if the turn cannot be read", async () => {
+    const turns: TurnReader = {
+      retrieve: () => Promise.reject(new Error("Gone.")),
+    };
+
+    await expect(withUsage(turns, ENDED, QUICK)).resolves.toStrictEqual(ENDED);
   });
 });

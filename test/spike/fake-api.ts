@@ -49,6 +49,12 @@ export interface FakeOptions {
   baseTokens?: number;
   /** How many more each later turn reads. */
   tokensPerTurn?: number;
+  /**
+   * How many times a turn has to be read back before its usage is there, as
+   * with the real API. Left out, the stream carries the usage, which the real
+   * API does not do.
+   */
+  usageAfterReads?: number;
 }
 
 type InputMessage = Extract<
@@ -137,6 +143,8 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
   let opened = 0;
   /** The session each idempotency key made. */
   const keyed = new Map<string, string>();
+  /** Usage that is not handed over until the turn has been read back. */
+  const late = new Map<string, { reads: number; usage: unknown }>();
 
   const find = (id: string): FakeSession => {
     const session = sessions.get(id);
@@ -199,6 +207,10 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
     session.output += OUTPUT_TOKENS;
     session.status = "idle";
     session.waiting = null;
+    const shown = options.usageAfterReads === undefined ? usage : null;
+    if (shown === null) {
+      late.set(turnId, { reads: options.usageAfterReads ?? 0, usage });
+    }
 
     const failed = answer.fail !== undefined;
     if (!failed) {
@@ -220,13 +232,13 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
         error: failed ? { code: answer.fail, message: "It went wrong." } : null,
         id: turnId,
         subagent_id: null,
-        usage,
+        usage: shown,
       },
       turn_id: turnId,
       type: failed
         ? "agent.session.turn.failed"
         : "agent.session.turn.completed",
-      usage,
+      usage: shown,
     });
     yield event({ session: view(session), type: "agent.session.idle" });
   };
@@ -435,9 +447,14 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
             return view(find(id));
           },
           turns: {
-            retrieve: async () => {
+            retrieve: async (turnId: string) => {
               await Promise.resolve();
-              return { usage: null };
+              const waiting = late.get(turnId);
+              if (!waiting) {
+                return { usage: null };
+              }
+              waiting.reads -= 1;
+              return { usage: waiting.reads <= 0 ? waiting.usage : null };
             },
           },
         },
