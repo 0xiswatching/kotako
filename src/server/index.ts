@@ -95,10 +95,12 @@ export default {
   fetch: async (request, env) => {
     const url = new URL(request.url);
     if (isAdminPath(url.pathname)) {
+      // Declared as always there, but in development it may not have been set.
+      const secret: string | undefined = env.ADMIN_SECRET;
       return await answerAdmin(
         request,
         url.pathname,
-        env.ADMIN_SECRET,
+        secret,
         async () => await findPikku(env)
       );
     }

@@ -1,3 +1,4 @@
+import { Admin } from "./pages/admin.tsx";
 import { Brain } from "./pages/brain.tsx";
 import { Diary } from "./pages/diary.tsx";
 import { Gallery } from "./pages/gallery.tsx";
@@ -9,6 +10,7 @@ import type { PageId } from "./routes.ts";
 import { Note, Shell } from "./shell.tsx";
 
 const TITLES: Readonly<Record<PageId, string | null>> = {
+  admin: "Admin",
   brain: "Who Pikku is",
   diary: "Diary",
   gallery: "Gallery",
@@ -18,6 +20,7 @@ const TITLES: Readonly<Record<PageId, string | null>> = {
 };
 
 const PAGE: Readonly<Record<PageId, () => React.JSX.Element>> = {
+  admin: Admin,
   brain: Brain,
   diary: Diary,
   gallery: Gallery,

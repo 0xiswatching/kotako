@@ -9,9 +9,4 @@ interface Env {
    * left for Pikku.
    */
   TURNSTILE_SECRET_KEY?: string;
-  /**
-   * The secret that opens the admin page. Without one of at least sixteen
-   * characters there is no admin page.
-   */
-  ADMIN_SECRET?: string;
 }

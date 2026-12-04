@@ -15,7 +15,8 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/agents/*", "/api/*"],
   },
-  // Pictures visitors leave for Pikku. Only the ones Pikku keeps stay here.
+  // Pictures: the ones visitors leave for Pikku, of which only those Pikku
+  // keeps stay here, and the ones of what Pikku makes.
   "r2_buckets": [{ "binding": "PICTURES", "bucket_name": "pikku-pictures" }],
   "durable_objects": {
     "bindings": [{ "name": "CreatureAgent", "class_name": "CreatureAgent" }],
@@ -55,9 +56,15 @@
     // testing keys are used.
     "TURNSTILE_SITE_KEY": "",
   },
-  // The key for OpenAI's API. Set it with `wrangler secret put`, and for
-  // local development in `.dev.vars`. Without it Pikku runs on the stand-in.
-  "secrets": { "required": ["OPENAI_API_KEY"] },
+  // Both are set with `wrangler secret put`, and for local development in
+  // `.dev.vars`, which only hands over the secrets named here.
+  //
+  // OPENAI_API_KEY is the key for OpenAI's API. Without it Pikku runs on the
+  // stand-in.
+  //
+  // ADMIN_SECRET opens the admin page, where Pikku can be paused. Make it
+  // long and random: one shorter than sixteen characters opens nothing.
+  "secrets": { "required": ["OPENAI_API_KEY", "ADMIN_SECRET"] },
   "observability": {
     "enabled": true,
   },

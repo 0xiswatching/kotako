@@ -15,6 +15,11 @@ describe("which page an address is for", () => {
     expect(pageFor("/gallery")).toBe("gallery");
   });
 
+  it("is the admin page for its address, which the menu does not list", () => {
+    expect(pageFor("/admin")).toBe("admin");
+    expect(PAGES.map((page) => page.href)).not.toContain("/admin");
+  });
+
   it("is no page for anything else", () => {
     expect(pageFor("/diary/yesterday")).toBeNull();
     expect(pageFor("/Diary")).toBeNull();
