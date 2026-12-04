@@ -8,6 +8,7 @@ import { advanceWorld } from "../world/world.ts";
 import type { ActionCall, Mind, Settled, Spend, Turn } from "./mind/mind.ts";
 import { TurnError } from "./mind/mind.ts";
 import { isFitToShow } from "./mind/moderation.ts";
+import type { Observation, Remembered } from "./mind/observation.ts";
 import { observe } from "./mind/observation.ts";
 
 /**
@@ -149,6 +150,8 @@ export interface BeatOptions {
    * is how the day's spending limit stops the mind.
    */
   restUntil?: number | null;
+  /** Finds what an observation brings to mind. Without it, nothing does. */
+  remember?: (observation: Observation) => Remembered;
 }
 
 /** The gap between turns when Pikku is full of energy, and when worn out. */
@@ -325,7 +328,7 @@ const takeTurn = async (
   mind: Mind,
   at: number,
   progress: Progress,
-  signal: AbortSignal | undefined
+  { remember, signal }: BeatOptions
 ): Promise<Beat> => {
   const { events, loop } = start;
   let current = start.world;
@@ -443,8 +446,10 @@ const takeTurn = async (
   };
 
   try {
+    const seen = observe(current, at, heartbeat, inbox);
+    const shown = { ...seen, ...remember?.(seen) };
     const turn = await withinTime(
-      mind.takeTurn(observe(current, at, heartbeat, inbox), perform, signal),
+      mind.takeTurn(shown, perform, signal),
       signal
     );
     const spend = turn.spend ?? null;
@@ -502,6 +507,6 @@ export const beat = async (
     mind,
     at,
     progress,
-    options.signal
+    options
   );
 };

@@ -198,6 +198,47 @@ describe("the diary", () => {
   });
 });
 
+describe("memory", () => {
+  it("brings to mind what Pikku remembers about where Pikku is", async () => {
+    const seen: string[][] = [];
+    const watching: Mind = {
+      moderate: trustWords,
+      takeTurn: (observation) => {
+        seen.push(observation.recalled);
+        return Promise.resolve({ thought: null });
+      },
+    };
+    const kept = await runInDurableObject(
+      env.CreatureAgent.getByName("rememberer"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(watching);
+        const { sql } = state.storage;
+        const memory = {
+          id: "m1",
+          madeOn: 1,
+          recalls: 0,
+          strength: 0.5,
+          text: "The Hollow is snug when it rains.",
+          tier: "short",
+          touchedOn: 1,
+        };
+        sql.exec(
+          "INSERT INTO memory (id, state) VALUES (1, ?)",
+          JSON.stringify({ made: 1, memories: [memory] })
+        );
+        await agent.beatAt(nextWakeAt(Date.now()));
+        return JSON.parse(
+          String(sql.exec("SELECT state FROM memory").one().state)
+        ) as { memories: { recalls: number }[] };
+      }
+    );
+
+    expect(seen).toStrictEqual([["The Hollow is snug when it rains."]]);
+    expect(kept.memories[0]?.recalls).toBe(1);
+  });
+});
+
 /** A mind that only finds out what a turn cost during the turn after it. */
 const payingLate = (): Mind => {
   let last: number | null = null;

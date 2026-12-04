@@ -38,7 +38,14 @@ export interface Observation {
   elsewhere: { place: PlaceId; walkSeconds: number }[];
   /** What has happened since the mind last looked, oldest first. */
   news: WorldEvent[];
+  /** Memories that what is going on brings to mind. */
+  recalled: string[];
+  /** What Pikku remembers best, for a mind that is starting afresh. */
+  known: string[];
 }
+
+/** What memory adds to an observation. */
+export type Remembered = Pick<Observation, "recalled" | "known">;
 
 const toSeconds = (ms: number): number => Math.max(0, Math.ceil(ms / SECOND));
 
@@ -64,6 +71,7 @@ export const observe = (
     })),
     energy: energyOf(creature),
     heartbeat,
+    known: [],
     lookReadyInSeconds: toSeconds(
       (world.cooldowns[inspectKeyFor(place)] ?? 0) - at
     ),
@@ -72,6 +80,7 @@ export const observe = (
     news,
     phase: dayPhase(at),
     place,
+    recalled: [],
     secondsUntilBedtime: toSeconds(bedtimeAt(at) - at),
     use: {
       kind,

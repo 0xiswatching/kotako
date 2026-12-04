@@ -126,6 +126,22 @@ describe("heartbeat", () => {
     expect(arrived.loop.inbox).toStrictEqual([]);
   });
 
+  it("shows the mind what the moment brings to mind", async () => {
+    const { world, loop } = fresh();
+    const { mind, seen } = scripted([]);
+    await beat(world, loop, mind, START, {
+      remember: (observation) => ({
+        known: ["The ferry is often late."],
+        recalled: [`Day ${observation.day} at ${observation.place}.`],
+      }),
+    });
+
+    expect(seen[0]).toMatchObject({
+      known: ["The ferry is often late."],
+      recalled: ["Day 1 at hollow."],
+    });
+  });
+
   it("comes back sooner when Pikku is lively than when Pikku is worn out", async () => {
     const lively = fresh();
     lively.world.creature.needs.rest = 1;

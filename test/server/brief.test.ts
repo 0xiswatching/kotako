@@ -4,7 +4,9 @@ import {
   ACTION_NAMES,
   ANSWER_SCHEMA,
   INSTRUCTIONS,
+  PERSONA,
   describeObservation,
+  instructionsWith,
   parseAction,
   parseAnswer,
 } from "../../src/server/mind/brief.ts";
@@ -46,6 +48,44 @@ describe("what the model is told", () => {
     expect(text).toContain("belly 80, rest 80, company 80");
     expect(text).toContain("Using this place (nap, for rest): ready now.");
     expect(text).toContain("Since you last looked: Pikku woke up.");
+  });
+});
+
+describe("what Pikku has added to the instructions", () => {
+  const grown = instructionsWith({
+    skills: ["A nap only works when I am tired."],
+    traits: ["You have grown fond of rainy mornings."],
+  });
+
+  it("comes after the persona, which is always there whole", () => {
+    expect(grown.startsWith(`${PERSONA}\n\n`)).toBeTruthy();
+    expect(grown).toContain(
+      "Since you came to the island, you have also become:\n- You have grown fond of rainy mornings."
+    );
+  });
+
+  it("ends with what Pikku has worked out", () => {
+    expect(
+      grown.endsWith(
+        "Things you have worked out:\n- A nap only works when I am tired."
+      )
+    ).toBeTruthy();
+  });
+
+  it("is left out altogether while there is none of it", () => {
+    expect(INSTRUCTIONS).not.toContain("you have also become");
+    expect(INSTRUCTIONS).not.toContain("worked out");
+  });
+});
+
+describe("a memory that comes to mind", () => {
+  it("is told with the turn it came to mind in", () => {
+    const seen = observe(createWorld(1, START), START, 1, []);
+
+    expect(describeObservation(seen)).not.toContain("brings to mind");
+    expect(
+      describeObservation({ ...seen, recalled: ["The ferry was late."] })
+    ).toContain("This brings to mind: The ferry was late.");
   });
 });
 

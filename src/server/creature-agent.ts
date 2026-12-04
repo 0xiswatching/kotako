@@ -15,6 +15,7 @@ import {
   findAction,
   loadClock,
   loadLoop,
+  loadMemory,
   loadMind,
   loadWorld,
   logThought,
@@ -24,6 +25,7 @@ import {
   recordAction,
   saveClock,
   saveLoop,
+  saveMemory,
   saveMind,
   saveWorld,
   settleTurn,
@@ -31,6 +33,7 @@ import {
 } from "./db/store.ts";
 import type { Step } from "./heartbeat.ts";
 import { beat, createLoop } from "./heartbeat.ts";
+import { remember } from "./memory/cue.ts";
 import { PRICES } from "./mind/cost.ts";
 import type { Mind } from "./mind/mind.ts";
 import { createModerator } from "./mind/moderation.ts";
@@ -207,6 +210,14 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     return createSessionMind({
       client,
       effort: MIND_EFFORT,
+      // What Pikku has become and worked out goes into the instructions.
+      growth: () => {
+        const { skills, traits } = loadMemory(this.#sql);
+        return {
+          skills: skills.map((note) => note.text),
+          traits: traits.map((note) => note.text),
+        };
+      },
       memory: {
         load: () => loadMind(this.#sql),
         save: (state) => {
@@ -287,6 +298,15 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       progress: {
         resultOf: (callId) => findAction(this.#sql, callId),
         save,
+      },
+      // Whatever comes to mind is held a little more firmly for it.
+      remember: (observation) => {
+        const memory = loadMemory(this.#sql);
+        const found = remember(memory, observation);
+        if (found.state !== memory) {
+          saveMemory(this.#sql, found.state);
+        }
+        return found.remembered;
       },
       restUntil: this.#restUntil(realAt),
       signal: AbortSignal.timeout(TURN_LIMIT_MS),

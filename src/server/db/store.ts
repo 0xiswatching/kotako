@@ -3,6 +3,8 @@ import type { World, WorldEvent, WorldEventKind } from "../../world/world.ts";
 import type { ClockAnchor } from "../clock-anchor.ts";
 import type { Done, LoopState, TurnRecord } from "../heartbeat.ts";
 import { createLoop } from "../heartbeat.ts";
+import type { MemoryState } from "../memory/memory.ts";
+import { emptyMemory } from "../memory/memory.ts";
 import type { Settled } from "../mind/mind.ts";
 import type { SessionState } from "../mind/session-mind.ts";
 
@@ -89,6 +91,18 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX thoughts_day ON thoughts (day, id);
   `,
+  `
+  CREATE TABLE memory (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    state TEXT NOT NULL
+  );
+  CREATE TABLE memory_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    day INTEGER NOT NULL,
+    real_at INTEGER NOT NULL,
+    state TEXT NOT NULL
+  );
+  `,
 ];
 
 export const migrate = (sql: SqlStorage): void => {
@@ -108,7 +122,7 @@ export const migrate = (sql: SqlStorage): void => {
 };
 
 /** Tables that hold a single row of JSON. */
-type StateTable = "world" | "loop" | "clock" | "mind";
+type StateTable = "world" | "loop" | "clock" | "mind" | "memory";
 
 const loadState = <T>(sql: SqlStorage, table: StateTable): T | null => {
   const [row] = sql
@@ -149,6 +163,58 @@ export const loadMind = (sql: SqlStorage): SessionState | null =>
 
 export const saveMind = (sql: SqlStorage, state: SessionState): void => {
   saveState(sql, "mind", state);
+};
+
+/** What Pikku remembers. Before the first sleep, that is nothing. */
+export const loadMemory = (sql: SqlStorage): MemoryState => ({
+  ...emptyMemory(),
+  ...loadState<Partial<MemoryState>>(sql, "memory"),
+});
+
+export const saveMemory = (sql: SqlStorage, state: MemoryState): void => {
+  saveState(sql, "memory", state);
+};
+
+/** How many copies of memory are kept to go back to. */
+const SNAPSHOTS_KEPT = 48;
+
+/**
+ * Keeps a copy of memory as it stands, so that a sleep which rewrites it
+ * badly can be undone. Only the latest copies are kept.
+ */
+export const snapshotMemory = (
+  sql: SqlStorage,
+  day: number,
+  realAt: number,
+  state: MemoryState
+): void => {
+  sql.exec(
+    "INSERT INTO memory_snapshots (day, real_at, state) VALUES (?, ?, ?)",
+    day,
+    realAt,
+    JSON.stringify(state)
+  );
+  sql.exec(
+    `DELETE FROM memory_snapshots WHERE id NOT IN (
+       SELECT id FROM memory_snapshots ORDER BY id DESC LIMIT ?
+     )`,
+    SNAPSHOTS_KEPT
+  );
+};
+
+/** Puts memory back as it was in the latest copy, and says if there was one. */
+export const restoreMemory = (sql: SqlStorage): boolean => {
+  const [row] = sql
+    .exec<{ id: number; state: string }>(
+      "SELECT id, state FROM memory_snapshots ORDER BY id DESC LIMIT 1"
+    )
+    .toArray();
+  if (!row) {
+    return false;
+  }
+  saveState(sql, "memory", JSON.parse(row.state));
+  sql.exec("DELETE FROM memory_snapshots WHERE id = ?", row.id);
+  return true;
 };
 
 /** A loop saved before a field was added is given that field's default. */

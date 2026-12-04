@@ -52,8 +52,38 @@ The things you can do:
 - say: say something out loud, in ${SAY_MAX_LENGTH} characters or fewer.
 - wait: stay where you are for 1 to ${WAIT_MAX_SECONDS} seconds.`;
 
-/** The instructions for a session, which never change while it lasts. */
-export const INSTRUCTIONS = [PERSONA, PLACE_LIST, RULES].join("\n\n");
+/** What Pikku has added to the persona and the rules, in Pikku's own life. */
+export interface Growth {
+  /** Ways Pikku has changed. */
+  traits: readonly string[];
+  /** Things Pikku has worked out. */
+  skills: readonly string[];
+}
+
+const listed = (heading: string, lines: readonly string[]): string[] =>
+  lines.length === 0
+    ? []
+    : [`${heading}\n${lines.map((line) => `- ${line}`).join("\n")}`];
+
+/**
+ * The instructions for a session, which never change while it lasts. The
+ * persona always comes first and whole: what Pikku has become is added after
+ * it, and never in its place.
+ */
+export const instructionsWith = (growth: Growth): string =>
+  [
+    PERSONA,
+    ...listed(
+      "Since you came to the island, you have also become:",
+      growth.traits
+    ),
+    PLACE_LIST,
+    RULES,
+    ...listed("Things you have worked out:", growth.skills),
+  ].join("\n\n");
+
+/** The instructions Pikku starts life with. */
+export const INSTRUCTIONS = instructionsWith({ skills: [], traits: [] });
 
 const MINUTE_SECONDS = 60;
 
@@ -87,6 +117,9 @@ export const describeObservation = (observation: Observation): string => {
   if (observation.news.length > 0) {
     const news = observation.news.map((event) => event.text).join(" ");
     lines.push(`Since you last looked: ${news}`);
+  }
+  if (observation.recalled.length > 0) {
+    lines.push(`This brings to mind: ${observation.recalled.join(" ")}`);
   }
   return lines.join("\n");
 };

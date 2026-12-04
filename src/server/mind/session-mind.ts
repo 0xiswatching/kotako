@@ -3,10 +3,12 @@ import { APIError, APIUserAbortError } from "openai";
 import type { SessionCreateParams } from "openai/resources/beta/agents/sessions/sessions";
 
 import type { Action, ActionResult } from "../../world/actions.ts";
+import type { Growth } from "./brief.ts";
 import {
   ANSWER_SCHEMA,
   INSTRUCTIONS,
   describeObservation,
+  instructionsWith,
   parseAnswer,
 } from "./brief.ts";
 import type { Price, Usage } from "./cost.ts";
@@ -103,6 +105,12 @@ export interface SessionMindOptions {
    */
   world: string;
   memory: MindMemory;
+  /**
+   * What Pikku has become and worked out so far, which goes into the
+   * instructions. It is asked for every turn, and a change starts a new
+   * session.
+   */
+  growth?: () => Growth;
   moderate: Moderate;
   /** Start a new session once a model call reads more input than this. */
   rotateAtTokens?: number;
@@ -159,9 +167,10 @@ const NO_PROGRAMS = {
 /** The mind's settings: no tools, no subagents, no code, and few words. */
 export const agentFor = (
   model: string,
-  effort: Effort
+  effort: Effort,
+  instructions: string = INSTRUCTIONS
 ): SessionCreateParams.Agent => ({
-  instructions: INSTRUCTIONS,
+  instructions,
   model,
   multi_agent: { enabled: false },
   reasoning: { effort },
@@ -209,6 +218,9 @@ const messageFor = (
   fresh: boolean
 ): string => {
   const lines: string[] = [];
+  if (fresh && observation.known.length > 0) {
+    lines.push(`What you remember best: ${observation.known.join(" ")}`);
+  }
   if (fresh && state.thoughts.length > 0) {
     lines.push(`Earlier, you were thinking: ${state.thoughts.join(" ")}`);
   }
@@ -256,8 +268,6 @@ interface Paid {
 export const createSessionMind = (options: SessionMindOptions): Mind => {
   const { client, memory, model } = options;
   const { sessions: api } = client.beta.agents;
-  const agent = agentFor(model, options.effort);
-  const settings = nameSettings(agent);
   const rotateAt = options.rotateAtTokens ?? ROTATE_AT_TOKENS;
   const metadata = { purpose: "pikku-mind", world: options.world };
   const log =
@@ -365,6 +375,7 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
 
   /** Sends one message and follows the turn it starts to the end. */
   const runTurn = async (
+    agent: SessionCreateParams.Agent,
     sessionId: string | null,
     text: string,
     signal: AbortSignal | undefined,
@@ -449,6 +460,12 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
       return { thought: decided.thought };
     }
 
+    const agent = agentFor(
+      model,
+      options.effort,
+      options.growth ? instructionsWith(options.growth()) : INSTRUCTIONS
+    );
+    const settings = nameSettings(agent);
     const newDay = state.day !== observation.day;
     const fresh =
       state.sessionId === null ||
@@ -493,7 +510,7 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
 
     let outcome: TurnOutcome | null = null;
     try {
-      outcome = await runTurn(state.sessionId, text, signal, (id) => {
+      outcome = await runTurn(agent, state.sessionId, text, signal, (id) => {
         keep({ sessionId: id });
       });
     } catch (error) {

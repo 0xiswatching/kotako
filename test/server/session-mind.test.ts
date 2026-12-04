@@ -33,6 +33,8 @@ const toThePatch = (asked: Asked): Answer => ({
 interface TurnOptions {
   /** How many of Pikku's days after the start this turn is. */
   day?: number;
+  /** What Pikku remembers best, as memory would have it. */
+  known?: string[];
   heartbeat?: number;
   signal?: AbortSignal;
   result?: ActionResult;
@@ -49,10 +51,12 @@ const setUp = (
     ...fake,
   });
   let state = stored;
+  let traits: string[] = [];
   const lines: string[] = [];
   const mind = createSessionMind({
     client: api.client,
     effort: "low",
+    growth: () => ({ skills: [], traits }),
     log: (line) => {
       lines.push(line);
     },
@@ -75,7 +79,7 @@ const setUp = (
     beats = options.heartbeat ?? beats + 1;
     const at = START + (options.day ?? 0) * DAY_MS + beats * SECOND;
     return await mind.takeTurn(
-      observe(world, at, beats, []),
+      { ...observe(world, at, beats, []), known: options.known ?? [] },
       (call) => {
         calls.push(call);
         return options.result ?? WORKED;
@@ -87,7 +91,11 @@ const setUp = (
   const alter = (changes: Partial<SessionState>): void => {
     state = { ...state, ...changes };
   };
-  return { alter, api, calls, lines, remembered: () => state, turn };
+  /** Changes Pikku, as a night's sleep might. */
+  const become = (trait: string): void => {
+    traits = [trait];
+  };
+  return { alter, api, become, calls, lines, remembered: () => state, turn };
 };
 
 /** Opens a session on the pretend API as some other program might have. */
@@ -253,6 +261,31 @@ describe("starting a new session", () => {
 
     expect(api.created.size).toBe(2);
     expect(api.deleted).toStrictEqual(["sess_1"]);
+  });
+
+  it("does so when Pikku has changed, with the change in its instructions", async () => {
+    const { api, become, turn } = setUp();
+    await turn();
+    become("You have grown fond of rainy mornings.");
+    await turn();
+    const [, second] = api.created.values();
+
+    expect(api.created.size).toBe(2);
+    expect(api.deleted).toStrictEqual(["sess_1"]);
+    expect(second?.agent?.instructions).toContain(
+      "- You have grown fond of rainy mornings."
+    );
+  });
+
+  it("reminds a new session of what Pikku remembers best", async () => {
+    const { api, turn } = setUp();
+    await turn({ known: ["The ferry is often late."] });
+    await turn({ known: ["The ferry is often late."] });
+
+    expect(api.messages[0]).toContain(
+      "What you remember best: The ferry is often late."
+    );
+    expect(api.messages[1]).not.toContain("What you remember best");
   });
 
   it("does so after a turn that went wrong", async () => {
