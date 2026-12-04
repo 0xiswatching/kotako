@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import type { ModerationClient } from "../../src/server/mind/moderation.ts";
 import {
   createModerator,
+  createPictureModerator,
   isFitToShow,
   trustWords,
 } from "../../src/server/mind/moderation.ts";
 
 /** A pretend moderation endpoint that gives the verdicts it is told to. */
 const pretend = (flags: boolean[]) => {
-  const asked: { input: string; model: string }[] = [];
+  const asked: { input: unknown; model: string }[] = [];
   const client: ModerationClient = {
     moderations: {
       create: (body) => {
@@ -30,6 +31,23 @@ describe("the check on Pikku's words", () => {
     await expect(createModerator(client)("G'day!")).resolves.toBeTruthy();
     expect(asked).toStrictEqual([
       { input: "G'day!", model: "omni-moderation-latest" },
+    ]);
+  });
+
+  it("checks a picture the same way, given as a data URL", async () => {
+    const { asked, client } = pretend([false]);
+    const flagged = pretend([true]);
+    const picture = "data:image/jpeg;base64,AAAA";
+
+    await expect(createPictureModerator(client)(picture)).resolves.toBeTruthy();
+    await expect(
+      createPictureModerator(flagged.client)(picture)
+    ).resolves.toBeFalsy();
+    expect(asked).toStrictEqual([
+      {
+        input: [{ image_url: { url: picture }, type: "image_url" }],
+        model: "omni-moderation-latest",
+      },
     ]);
   });
 

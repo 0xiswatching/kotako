@@ -14,7 +14,8 @@ import { followTurn, usageOf } from "./turn.ts";
 export interface AskOptions {
   client: OpenAI;
   agent: SessionCreateParams.Agent;
-  input: string;
+  /** The question: plain text, or messages that may carry a picture. */
+  input: NonNullable<SessionCreateParams["input"]>;
   /** Says what the session is for, so that a stray one can be found. */
   metadata: Record<string, string>;
   /** The most the session may spend, in cents. */
