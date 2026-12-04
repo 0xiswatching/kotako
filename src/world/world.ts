@@ -27,6 +27,7 @@ export interface Said {
 export type WorldEventKind =
   | "arrived"
   | "finished"
+  | "gift"
   | "read"
   | "refused"
   | "said"

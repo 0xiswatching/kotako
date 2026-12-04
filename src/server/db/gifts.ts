@@ -1,0 +1,280 @@
+import type { GiftFate, GiftKind, GiftOnMap } from "../../world/gifts.ts";
+import type { PlaceId } from "../../world/map.ts";
+import type { Found, KeptRow, Opened, OwnRow } from "../gifts.ts";
+import type { Judged } from "../jobs/gifts.ts";
+import type { Spend } from "../mind/mind.ts";
+import { spendColumns } from "./store.ts";
+
+/**
+ * What visitors have left for Pikku, and what became of each thing. A gift
+ * waits where it landed until Pikku comes across it, is judged once, and is
+ * then told to Pikku and to anyone watching.
+ */
+
+/** A gift as it arrives, already checked. */
+export interface NewGift {
+  id: string;
+  /** The visitor's ID from their cookie. It is never shown to anyone. */
+  visitor: string;
+  name: string;
+  kind: GiftKind;
+  note: string | null;
+  /** Where a picture is kept, by its key in the bucket. */
+  picture: string | null;
+  place: PlaceId;
+  /** The world time it landed. */
+  at: number;
+  realAt: number;
+}
+
+export const addGift = (sql: SqlStorage, gift: NewGift): void => {
+  sql.exec(
+    `INSERT INTO gifts (
+       id, visitor, name, kind, note, picture, place, left_at, real_at, status
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting')`,
+    gift.id,
+    gift.visitor,
+    gift.name,
+    gift.kind,
+    gift.note,
+    gift.picture,
+    gift.place,
+    gift.at,
+    gift.realAt
+  );
+};
+
+/**
+ * Notes that a visitor tried to leave something that did not pass the check.
+ * Nothing of what it was is kept: only that it happened, so that it counts
+ * towards how many things that visitor may leave in a day.
+ */
+export const addRefused = (
+  sql: SqlStorage,
+  refused: Pick<NewGift, "id" | "visitor" | "kind" | "at" | "realAt">
+): void => {
+  sql.exec(
+    `INSERT INTO gifts (
+       id, visitor, name, kind, left_at, real_at, status, outcome, told_at
+     ) VALUES (?, ?, '', ?, ?, ?, 'judged', 'unfit', ?)`,
+    refused.id,
+    refused.visitor,
+    refused.kind,
+    refused.at,
+    refused.realAt,
+    refused.at
+  );
+};
+
+const count = (sql: SqlStorage, query: string, ...values: unknown[]): number =>
+  sql.exec<{ total: number }>(query, ...values).one().total;
+
+/** How many things one visitor has left, or tried to, since a real time. */
+export const leftBy = (
+  sql: SqlStorage,
+  visitor: string,
+  sinceRealAt: number
+): number =>
+  count(
+    sql,
+    "SELECT COUNT(*) AS total FROM gifts WHERE visitor = ? AND real_at >= ?",
+    visitor,
+    sinceRealAt
+  );
+
+/** How many things have ever been left, or tried. */
+export const giftCount = (sql: SqlStorage): number =>
+  count(sql, "SELECT COUNT(*) AS total FROM gifts");
+
+/** Where each gift that Pikku has not looked at yet is. */
+export const waitingPlaces = (sql: SqlStorage): PlaceId[] =>
+  sql
+    .exec<{ place: PlaceId }>(
+      "SELECT place FROM gifts WHERE status != 'judged' ORDER BY left_at"
+    )
+    .toArray()
+    .map((row) => row.place);
+
+/**
+ * The gift that has waited longest at a place, if one is waiting there. One
+ * that could not be looked at a moment ago is left alone for a while first.
+ */
+export const waitingAt = (
+  sql: SqlStorage,
+  place: PlaceId,
+  at: number,
+  retryAfterMs: number
+): Found | null =>
+  sql
+    .exec<Found>(
+      `SELECT id, name, kind, note, picture, place FROM gifts
+       WHERE status = 'waiting' AND place = ?
+         AND (tried_at IS NULL OR tried_at <= ?)
+       ORDER BY left_at LIMIT 1`,
+      place,
+      at - retryAfterMs
+    )
+    .toArray()[0] ?? null;
+
+/** Notes that a gift has been found and is being looked at. */
+export const beginJudging = (sql: SqlStorage, id: string, at: number): void => {
+  sql.exec(
+    `UPDATE gifts
+     SET status = 'judging', attempts = attempts + 1, tried_at = ?,
+         found_at = COALESCE(found_at, ?)
+     WHERE id = ?`,
+    at,
+    at,
+    id
+  );
+};
+
+export interface JudgingEnd {
+  ms: number;
+  realAt: number;
+  /** What went wrong, if the gift could not be judged. */
+  error: string | null;
+  /** Null if it could not be judged this time. */
+  judged: Judged | null;
+  spend: Spend | null;
+  /** How many tries a gift gets before it is given up on. */
+  attempts: number;
+}
+
+/**
+ * Notes how looking at a gift went, and returns what became of it. One that
+ * could not be judged goes back to waiting, to be come across another time,
+ * until its tries run out: then it is lost. What each try cost is added to
+ * what the tries before it cost.
+ */
+export const endJudging = (
+  sql: SqlStorage,
+  id: string,
+  end: JudgingEnd
+): GiftFate | null => {
+  const [row] = sql
+    .exec<{ attempts: number }>("SELECT attempts FROM gifts WHERE id = ?", id)
+    .toArray();
+  const spent = (row?.attempts ?? 0) >= end.attempts;
+  const fate: GiftFate | null = end.judged?.outcome ?? (spent ? "lost" : null);
+  const [, input, cached, output, reasoning, dollars] = spendColumns(end.spend);
+  sql.exec(
+    `UPDATE gifts
+     SET status = ?, outcome = ?, caption = ?, ms = ?, error = ?,
+         judged_real_at = ?, model = COALESCE(?, model),
+         input_tokens = input_tokens + ?, cached_tokens = cached_tokens + ?,
+         output_tokens = output_tokens + ?,
+         reasoning_tokens = reasoning_tokens + ?, dollars = dollars + ?
+     WHERE id = ?`,
+    fate === null ? "waiting" : "judged",
+    fate,
+    end.judged?.caption ?? null,
+    end.ms,
+    end.error,
+    end.realAt,
+    end.spend?.model ?? null,
+    input,
+    cached,
+    output,
+    reasoning,
+    dollars,
+    id
+  );
+  return fate;
+};
+
+/**
+ * Puts back any gift that was being looked at. It is called when the server
+ * starts, by which time whatever was looking has gone. The try is not
+ * counted against the gift, which did nothing wrong.
+ */
+export const abandonJudging = (sql: SqlStorage): void => {
+  sql.exec(
+    `UPDATE gifts SET status = 'waiting', attempts = MAX(attempts - 1, 0)
+     WHERE status = 'judging'`
+  );
+};
+
+/** Notes that a gift's picture is no longer kept anywhere. */
+export const forgetPicture = (sql: SqlStorage, id: string): void => {
+  sql.exec("UPDATE gifts SET picture = NULL WHERE id = ?", id);
+};
+
+/** Gifts that have been judged and not yet told, in the order found. */
+export const untoldGifts = (sql: SqlStorage): Opened[] =>
+  sql
+    .exec<Opened>(
+      `SELECT id, name, kind, note, place, outcome, caption FROM gifts
+       WHERE status = 'judged' AND told_at IS NULL ORDER BY found_at, left_at`
+    )
+    .toArray();
+
+export const markGiftTold = (sql: SqlStorage, id: string, at: number): void => {
+  sql.exec("UPDATE gifts SET told_at = ? WHERE id = ?", at, id);
+};
+
+// oxlint-disable-next-line typescript/consistent-type-definitions
+type MapRow = { id: string; place: PlaceId; kind: GiftKind };
+
+/**
+ * The gifts to draw on the map: every one still to be found, and the last
+ * few Pikku kept, where they were found.
+ */
+export const giftsOnMap = (sql: SqlStorage, kept: number): GiftOnMap[] => [
+  ...sql
+    .exec<MapRow>(
+      `SELECT id, place, kind FROM gifts
+       WHERE status != 'judged' ORDER BY left_at`
+    )
+    .toArray()
+    .map((row) => ({ ...row, state: "waiting" as const })),
+  ...sql
+    .exec<MapRow>(
+      `SELECT id, place, kind FROM gifts
+       WHERE outcome = 'kept' AND told_at IS NOT NULL
+       ORDER BY told_at DESC LIMIT ?`,
+      kept
+    )
+    .toArray()
+    .map((row) => ({ ...row, state: "kept" as const })),
+];
+
+/** What Pikku has kept, newest first. Only what has been told is shown. */
+export const keptGifts = (sql: SqlStorage, limit: number): KeptRow[] =>
+  sql
+    .exec<KeptRow>(
+      `SELECT id, name, kind, note, caption, place, told_at FROM gifts
+       WHERE outcome = 'kept' AND told_at IS NOT NULL
+       ORDER BY told_at DESC LIMIT ?`,
+      limit
+    )
+    .toArray();
+
+/**
+ * Where the picture Pikku kept is, by its key in the bucket. Null unless the
+ * gift is a picture that was kept and has been told, so that nothing can be
+ * seen before it has been looked at.
+ */
+export const shownPicture = (sql: SqlStorage, id: string): string | null =>
+  sql
+    .exec<{ picture: string }>(
+      `SELECT picture FROM gifts
+       WHERE id = ? AND outcome = 'kept' AND told_at IS NOT NULL
+         AND picture IS NOT NULL`,
+      id
+    )
+    .toArray()[0]?.picture ?? null;
+
+export const giftsOf = (
+  sql: SqlStorage,
+  visitor: string,
+  limit: number
+): OwnRow[] =>
+  sql
+    .exec<OwnRow>(
+      `SELECT id, kind, place, real_at, outcome, told_at FROM gifts
+       WHERE visitor = ? ORDER BY real_at DESC, rowid DESC LIMIT ?`,
+      visitor,
+      limit
+    )
+    .toArray();

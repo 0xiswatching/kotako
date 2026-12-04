@@ -2,17 +2,54 @@ import { Agent } from "agents";
 import type { Connection } from "agents";
 import OpenAI from "openai";
 
-import { DAY_MS, dayStartAt, isSleepTime } from "../world/clock.ts";
+import { DAY_MS, MINUTE, dayStartAt, isSleepTime } from "../world/clock.ts";
 import { dayBeganAt, dayNumber } from "../world/creature.ts";
 import { energyOf, moodOf } from "../world/feelings.ts";
-import type { BrainPage, DiaryPage, MemoriesPage } from "../world/pages.ts";
+import type { GiftKind } from "../world/gifts.ts";
+import {
+  GIFTS_PER_VISITOR,
+  GIFTS_SHOWN,
+  GIFTS_WAITING,
+  landingPlace,
+  noticingAt,
+  tidyName,
+  tidyNote,
+} from "../world/gifts.ts";
+import type { PlaceId } from "../world/map.ts";
+import type {
+  BrainPage,
+  DiaryPage,
+  GiftAnswer,
+  GiftRefusal,
+  GiftsPage,
+  MemoriesPage,
+  OwnGiftsPage,
+} from "../world/pages.ts";
 import type { ClockMessage, ViewerState } from "../world/viewer.ts";
 import { CLOCK_MESSAGE, VIEWER_EVENTS } from "../world/viewer.ts";
-import type { WorldEvent } from "../world/world.ts";
+import type { World, WorldEvent } from "../world/world.ts";
 import { createWorld } from "../world/world.ts";
 import { readBudget, restUntil, spendingDayStart } from "./budget.ts";
 import type { ClockAnchor } from "./clock-anchor.ts";
 import { anchorFor, readClock } from "./clock-anchor.ts";
+import {
+  abandonJudging,
+  addGift,
+  addRefused,
+  beginJudging,
+  endJudging,
+  forgetPicture,
+  giftCount,
+  giftsOf,
+  giftsOnMap,
+  keptGifts,
+  leftBy,
+  markGiftTold,
+  shownPicture,
+  untoldGifts,
+  waitingAt,
+  waitingPlaces,
+} from "./db/gifts.ts";
 import {
   abandonReads,
   abandonSleeps,
@@ -27,6 +64,7 @@ import {
   loadLoop,
   loadMemory,
   loadMind,
+  loadSeal,
   loadWorld,
   logThought,
   logTurn,
@@ -37,6 +75,7 @@ import {
   saveLoop,
   saveMemory,
   saveMind,
+  saveSeal,
   saveWorld,
   loadInterests,
   markTold,
@@ -51,8 +90,18 @@ import {
 } from "./db/store.ts";
 import type { Looked } from "./db/store.ts";
 import { diaryOf } from "./diary.ts";
+import type { Found } from "./gifts.ts";
+import {
+  keptView,
+  newsOfGift,
+  ownView,
+  pictureKey,
+  pictureUrl,
+} from "./gifts.ts";
 import type { Step } from "./heartbeat.ts";
 import { beat, createLoop } from "./heartbeat.ts";
+import type { Judge, Judged } from "./jobs/gifts.ts";
+import { createJudge, fitJudged } from "./jobs/gifts.ts";
 import type { Reader } from "./jobs/reader.ts";
 import { createReader, fitReading } from "./jobs/reader.ts";
 import type { Sleeper } from "./jobs/sleep.ts";
@@ -65,9 +114,15 @@ import { PRICES } from "./mind/cost.ts";
 import type { Mind, Spend } from "./mind/mind.ts";
 import { TurnError } from "./mind/mind.ts";
 import type { Moderate } from "./mind/moderation.ts";
-import { createModerator } from "./mind/moderation.ts";
+import {
+  createModerator,
+  createPictureModerator,
+  isFitToShow,
+} from "./mind/moderation.ts";
 import { createSessionMind } from "./mind/session-mind.ts";
 import { createWanderer } from "./mind/wanderer.ts";
+import { PICTURE_TYPE, cleanPicture } from "./pictures.ts";
+import { newVisitorId, visitorOf } from "./visitors.ts";
 
 /** How often the loop checks whether a heartbeat is due, in seconds. */
 const TICK_SECONDS = 2;
@@ -88,6 +143,65 @@ const READ_LIMIT_MS = 30_000;
 const READER_EFFORT = "low";
 /** How many of the things Pikku has been curious about the mind is told. */
 const CURIOUS_SHOWN = 3;
+/** Looking at a gift is given up on if it takes longer than this. */
+const JUDGE_LIMIT_MS = 30_000;
+const JUDGE_EFFORT = "low";
+/** A gift that could not be looked at is tried this many times in all. */
+const JUDGE_ATTEMPTS = 3;
+/** How long a gift that could not be looked at is left alone, in world time. */
+const JUDGE_RETRY_MS = 10 * MINUTE;
+/** How many of the things Pikku has kept the gifts page shows. */
+const KEPT_SHOWN = 48;
+/** How many of their own gifts a visitor is shown. */
+const OWN_SHOWN = 12;
+
+/** The checks a gift has to pass before anything of it is stored. */
+export interface GiftChecks {
+  /** For a note, and the name a visitor goes by. */
+  words: Moderate;
+  /** For a picture, given as a data URL. */
+  picture: Moderate;
+}
+
+/** What a visitor is asking to leave, as it came from their browser. */
+export interface Offer {
+  /** The request's `Cookie` header, which says who the visitor is. */
+  cookie: string | null;
+  name: string;
+  kind: GiftKind;
+  note: string | null;
+  picture: Uint8Array | null;
+}
+
+/** A visitor's cookie, for a visitor who has not been given one yet. */
+interface Sealed {
+  /** The value to keep in the cookie, or null if they have one already. */
+  sealed: string | null;
+}
+
+const refuse = (why: GiftRefusal): GiftAnswer => ({ ok: false, why });
+
+/** What a visitor offered, made tidy and safe to keep. */
+interface Tidy {
+  kind: GiftKind;
+  name: string;
+  note: string | null;
+  /** A picture with everything but the picture itself taken out. */
+  bytes: Uint8Array | null;
+}
+
+/** Tidies what was offered, or says why it cannot be taken. */
+const tidyOffer = (offer: Offer): Tidy | GiftRefusal => {
+  const name = tidyName(offer.name);
+  if (offer.kind === "note") {
+    const note = tidyNote(offer.note ?? "");
+    return note === null ? "empty" : { bytes: null, kind: "note", name, note };
+  }
+  const cleaned = cleanPicture(offer.picture ?? new Uint8Array());
+  return cleaned.ok
+    ? { bytes: cleaned.bytes, kind: "picture", name, note: null }
+    : "picture";
+};
 
 /** What Pikku is told, and viewers are shown, when a look is over. */
 const newsOf = (looked: Looked, at: number): WorldEvent => {
@@ -147,6 +261,15 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** The look that is under way now, if one is. */
   #reading: Promise<void> | null = null;
 
+  /** What looks at gifts, once it is known if anything does. */
+  #judge: Judge | null | undefined;
+
+  /** The checks on gifts as they arrive, once it is known if there are any. */
+  #checks: GiftChecks | null | undefined;
+
+  /** The gift that is being looked at now, if one is. */
+  #judging: Promise<void> | null = null;
+
   get #sql(): SqlStorage {
     return this.ctx.storage.sql;
   }
@@ -187,10 +310,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   async onStart(): Promise<void> {
     migrate(this.#sql);
-    // Whatever was going over a day, or looking something up, when the
-    // server stopped has gone with it.
+    // Whatever was going over a day, looking something up or looking at a
+    // gift when the server stopped has gone with it.
     abandonSleeps(this.#sql);
     abandonReads(this.#sql);
+    abandonJudging(this.#sql);
 
     if (loadWorld(this.#sql) === null) {
       const at = this.#now();
@@ -199,8 +323,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         saveWorld(this.#sql, createWorld(seed, at));
         saveLoop(this.#sql, createLoop(at));
       });
-      this.#publish();
     }
+    // Viewers are sent the world as this version of the code describes it.
+    this.#publish();
 
     // A recurring tick drives the loop, so it can't quietly stop the way a
     // chain of one-off schedules would if one of them failed.
@@ -233,7 +358,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   tick(): void {
     const at = this.#now();
     this.tellReads(at);
+    this.tellGifts(at);
     this.startRead();
+    this.startJudging(at);
     this.startSleep(at);
     this.startBeat(at);
   }
@@ -349,6 +476,326 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     });
     this.#publish();
     return true;
+  }
+
+  /**
+   * Who a request comes from, by its cookie. The world keeps the secret its
+   * cookies are sealed with, and makes one the first time it is needed.
+   */
+  async #visitor(
+    cookie: string | null
+  ): Promise<{ id: string; sealed: string | null }> {
+    let secret = loadSeal(this.#sql);
+    if (secret === null) {
+      secret = `${newVisitorId()}${newVisitorId()}`;
+      saveSeal(this.#sql, secret);
+    }
+    return await visitorOf(secret, cookie);
+  }
+
+  /** Why a visitor may leave nothing just now, or null if they may. */
+  #turnedAway(visitor: string, realAt: number): GiftRefusal | null {
+    if (leftBy(this.#sql, visitor, realAt - DAY_MS) >= GIFTS_PER_VISITOR) {
+      return "limit";
+    }
+    return waitingPlaces(this.#sql).length >= GIFTS_WAITING ? "full" : null;
+  }
+
+  /** Where the next gift lands: somewhere Pikku is not, and is not headed. */
+  #landing(world: World): PlaceId {
+    const { activity } = world.creature;
+    return landingPlace(
+      activity.route?.at(-1) ?? activity.placeId,
+      waitingPlaces(this.#sql),
+      world.seed,
+      giftCount(this.#sql)
+    );
+  }
+
+  /**
+   * Takes something a visitor wants to leave for Pikku, if it passes every
+   * check, and puts it somewhere on the island to be found. The answer comes
+   * with a cookie for a visitor who had none.
+   */
+  async leaveGift(offer: Offer): Promise<{ answer: GiftAnswer } & Sealed> {
+    const visitor = await this.#visitor(offer.cookie);
+    return {
+      answer: await this.#accept(visitor.id, offer),
+      sealed: visitor.sealed,
+    };
+  }
+
+  async #accept(visitor: string, offer: Offer): Promise<GiftAnswer> {
+    const world = loadWorld(this.#sql);
+    const checks = this.#giftChecks();
+    if (
+      world === null ||
+      checks === null ||
+      this.#judgeFor(world.seed) === null
+    ) {
+      return refuse("closed");
+    }
+    // The cheap reasons to say no come before anything is sent anywhere.
+    const tidy = this.#turnedAway(visitor, Date.now()) ?? tidyOffer(offer);
+    if (typeof tidy === "string") {
+      return refuse(tidy);
+    }
+
+    const [words, picture] = await Promise.all([
+      isFitToShow(checks.words, `${tidy.name}\n${tidy.note ?? ""}`.trim()),
+      tidy.bytes === null ||
+        isFitToShow(checks.picture, pictureUrl(tidy.bytes)),
+    ]);
+    const id = crypto.randomUUID();
+    const stamp = {
+      at: this.#now(),
+      id,
+      kind: tidy.kind,
+      realAt: Date.now(),
+      visitor,
+    };
+    if (!words || !picture) {
+      addRefused(this.#sql, stamp);
+      return refuse("unfit");
+    }
+
+    const key = tidy.bytes === null ? null : pictureKey(id);
+    if (tidy.bytes !== null && key !== null) {
+      await this.env.GIFTS.put(key, tidy.bytes, {
+        httpMetadata: { contentType: PICTURE_TYPE },
+      });
+    }
+    // Others may have left things while this one was being checked.
+    const late = this.#turnedAway(visitor, stamp.realAt);
+    if (late !== null) {
+      if (key !== null) {
+        await this.env.GIFTS.delete(key);
+      }
+      return refuse(late);
+    }
+    const place = this.#landing(loadWorld(this.#sql) ?? world);
+    addGift(this.#sql, {
+      ...stamp,
+      name: tidy.name,
+      note: tidy.note,
+      picture: key,
+      place,
+    });
+    this.#publish();
+    return {
+      gift: { fate: null, id, kind: tidy.kind, leftAt: stamp.realAt, place },
+      ok: true,
+    };
+  }
+
+  /**
+   * Starts looking at a gift, if Pikku is somewhere one is waiting, and
+   * returns without waiting for it.
+   */
+  startJudging(at: number): boolean {
+    const world = loadWorld(this.#sql);
+    const place =
+      world === null || this.#judging !== null
+        ? null
+        : noticingAt(world.creature.activity);
+    const found =
+      place === null ? null : waitingAt(this.#sql, place, at, JUDGE_RETRY_MS);
+    if (world === null || found === null) {
+      return false;
+    }
+    const judge = this.#judgeFor(world.seed);
+    // It costs money, so the gift waits once the day's is spent.
+    if (judge === null || this.#restUntil(Date.now()) !== null) {
+      return false;
+    }
+    beginJudging(this.#sql, found.id, at);
+    this.#mind ??= this.#createMind(world.seed);
+    const { moderate } = this.#mind;
+    this.#judging = this.#settleJudging(
+      this.runFiber("gift", () => this.#open(judge, moderate, found))
+    );
+    return true;
+  }
+
+  /** Waits for the gift that is being looked at, if one is. */
+  async whenJudged(): Promise<void> {
+    await this.#judging;
+  }
+
+  async #settleJudging(work: Promise<void>): Promise<void> {
+    try {
+      await work;
+    } catch (error) {
+      console.error("Looking at a gift failed.", error);
+    } finally {
+      this.#judging = null;
+    }
+  }
+
+  /** A gift's picture as the judge is shown it, or null for a note. */
+  async #pictureOf(found: Found): Promise<string | null> {
+    if (found.picture === null) {
+      return null;
+    }
+    const kept = await this.env.GIFTS.get(found.picture);
+    if (kept === null) {
+      throw new Error("The picture has gone missing.");
+    }
+    return pictureUrl(new Uint8Array(await kept.arrayBuffer()));
+  }
+
+  /**
+   * Looks at one gift and notes what becomes of it. A picture is only kept
+   * for as long as its gift might be: once Pikku lets one go, it is deleted.
+   */
+  async #open(judge: Judge, moderate: Moderate, found: Found): Promise<void> {
+    const startedAt = Date.now();
+    // What looking cost is kept even if what follows the looking fails.
+    let spend: Spend | null = null;
+    let judged: Judged | null = null;
+    let why: string | null = null;
+    try {
+      const judging = await judge(
+        {
+          from: found.name,
+          kind: found.kind,
+          note: found.note,
+          picture: await this.#pictureOf(found),
+        },
+        AbortSignal.timeout(JUDGE_LIMIT_MS)
+      );
+      ({ spend } = judging);
+      judged = await fitJudged(judging.judged, moderate);
+    } catch (error) {
+      why = error instanceof Error ? error.message : String(error);
+      console.warn(`Looking at a gift failed: ${why}`);
+      spend = error instanceof TurnError ? error.spend : spend;
+    }
+    const fate = endJudging(this.#sql, found.id, {
+      attempts: JUDGE_ATTEMPTS,
+      error: why,
+      judged,
+      ms: Date.now() - startedAt,
+      realAt: Date.now(),
+      spend,
+    });
+    if (fate !== null && fate !== "kept" && found.picture !== null) {
+      await this.env.GIFTS.delete(found.picture);
+      forgetPicture(this.#sql, found.id);
+    }
+  }
+
+  /**
+   * Tells Pikku, and viewers, what became of any gift that has been looked
+   * at. Like what Pikku reads, it is told as news, and never while a
+   * heartbeat is running.
+   */
+  tellGifts(at: number): boolean {
+    const loop = loadLoop(this.#sql);
+    const over = this.#beating === null ? untoldGifts(this.#sql) : [];
+    if (loop === null || over.length === 0) {
+      return false;
+    }
+    const news = over.map((opened) => newsOfGift(opened, at));
+    this.ctx.storage.transactionSync(() => {
+      appendEvents(this.#sql, news);
+      saveLoop(this.#sql, { ...loop, inbox: [...loop.inbox, ...news] });
+      for (const opened of over) {
+        markGiftTold(this.#sql, opened.id, at);
+      }
+    });
+    this.#publish();
+    return true;
+  }
+
+  /** The checks on what visitors leave, or null if there is no key for them. */
+  #giftChecks(): GiftChecks | null {
+    if (this.#checks === undefined) {
+      const client = this.#openai();
+      this.#checks = client
+        ? {
+            picture: createPictureModerator(client),
+            words: createModerator(client),
+          }
+        : null;
+    }
+    return this.#checks;
+  }
+
+  /**
+   * What looks at gifts: a model that can see, if the mind is on a model and
+   * there is a known one for this too. Otherwise nothing does, and nothing
+   * can be left.
+   */
+  #judgeFor(seed: number): Judge | null {
+    if (this.#judge === undefined) {
+      const client = this.#openai();
+      const model: string = this.env.JUDGE_MODEL;
+      const price = PRICES[model];
+      const awake = PRICES[this.env.MIND_MODEL as string] !== undefined;
+      this.#judge =
+        client && price && awake
+          ? createJudge({
+              client,
+              effort: JUDGE_EFFORT,
+              log: (line) => {
+                console.warn(line);
+              },
+              model,
+              price,
+              world: String(seed),
+            })
+          : null;
+    }
+    return this.#judge;
+  }
+
+  /** Swaps what looks at gifts for something else. Only tests do this. */
+  useJudge(judge: Judge): void {
+    this.#judge = judge;
+  }
+
+  /** Swaps the checks on gifts for others. Only tests do this. */
+  useGiftChecks(checks: GiftChecks): void {
+    this.#checks = checks;
+  }
+
+  /** What Pikku has kept, and whether anything can be left at the moment. */
+  readGifts(): Omit<GiftsPage, "siteKey"> | null {
+    const world = loadWorld(this.#sql);
+    if (world === null) {
+      return null;
+    }
+    return {
+      kept: keptGifts(this.#sql, KEPT_SHOWN).map((row) =>
+        keptView(row, world.creature)
+      ),
+      open: this.#giftChecks() !== null && this.#judgeFor(world.seed) !== null,
+      waiting: waitingPlaces(this.#sql).length,
+    };
+  }
+
+  /** A visitor's own gifts, by their cookie, and how many more they may leave. */
+  async readOwnGifts(cookie: string | null): Promise<OwnGiftsPage> {
+    const visitor = await this.#visitor(cookie);
+    const since = Date.now() - DAY_MS;
+    return {
+      gifts: giftsOf(this.#sql, visitor.id, OWN_SHOWN).map((row) =>
+        ownView(row)
+      ),
+      left: Math.max(
+        0,
+        GIFTS_PER_VISITOR - leftBy(this.#sql, visitor.id, since)
+      ),
+    };
+  }
+
+  /**
+   * Where a picture is, by its key in the bucket, if it is one Pikku kept.
+   * Null for anything else, so nothing is seen before it has been looked at.
+   */
+  giftPicture(id: string): string | null {
+    return shownPicture(this.#sql, id);
   }
 
   /**
@@ -806,6 +1253,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       clockScale: this.#clockScale,
       creature: world.creature,
       events: recentEvents(this.#sql, VIEWER_EVENTS),
+      gifts: giftsOnMap(this.#sql, GIFTS_SHOWN),
       said: world.said,
       seed: world.seed,
       thought: loop.thought,

@@ -1,4 +1,5 @@
 import type { Creature } from "./creature.ts";
+import type { GiftOnMap } from "./gifts.ts";
 import type { Said, WorldEvent } from "./world.ts";
 
 /**
@@ -16,6 +17,11 @@ export interface ViewerState {
   said: Said | null;
   /** The most recent things that happened, newest first. */
   events: WorldEvent[];
+  /**
+   * What visitors have left that is still to be found, and the last few
+   * things Pikku kept. A world from before there were gifts has none.
+   */
+  gifts?: GiftOnMap[];
 }
 
 /** The name of the one world there is. Viewers connect to it by this name. */

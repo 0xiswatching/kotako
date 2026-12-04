@@ -15,6 +15,8 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/agents/*", "/api/*"],
   },
+  // Pictures visitors leave for Pikku. Only the ones Pikku keeps stay here.
+  "r2_buckets": [{ "binding": "GIFTS", "bucket_name": "pikku-gifts" }],
   "durable_objects": {
     "bindings": [{ "name": "CreatureAgent", "class_name": "CreatureAgent" }],
   },
@@ -39,6 +41,16 @@
     // The model that searches the web when Pikku looks something up. It only
     // reads and sums up, so a small one does.
     "READER_MODEL": "gpt-6-luna",
+    // The model that looks at what a visitor has left, and decides whether
+    // Pikku keeps it. It answers a few yes-or-no questions, so a small one
+    // does, but it must be able to see pictures.
+    "JUDGE_MODEL": "gpt-6-luna",
+    // The site key of the Turnstile widget that checks a visitor is a person
+    // before they leave anything. It is public. Its secret key is set with
+    // `wrangler secret put TURNSTILE_SECRET_KEY`. Until both are set nothing
+    // can be left, except on a developer's own machine, where Cloudflare's
+    // testing keys are used.
+    "TURNSTILE_SITE_KEY": "",
   },
   // The key for OpenAI's API. Set it with `wrangler secret put`, and for
   // local development in `.dev.vars`. Without it Pikku runs on the stand-in.

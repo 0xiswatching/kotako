@@ -1,8 +1,11 @@
+import type { GiftFate, GiftKind } from "./gifts.ts";
+import type { PlaceId } from "./map.ts";
 import type { WorldEventKind } from "./world.ts";
 
 /**
  * What the pages beside the map are sent: the diary, what Pikku remembers,
- * and who Pikku is. Each is asked for when its page is opened.
+ * who Pikku is, and what visitors have left. Each is asked for when its page
+ * is opened.
  */
 
 /** One line of a day: a thought of Pikku's, or something that happened. */
@@ -62,3 +65,69 @@ export interface MemoriesPage {
   /** Firmest first. */
   memories: MemoryView[];
 }
+
+/** Something a visitor left that Pikku kept, as anyone may see it. */
+export interface KeptGift {
+  id: string;
+  /** The name the visitor goes by. */
+  from: string;
+  kind: GiftKind;
+  /** What a note says. Null for a picture. */
+  note: string | null;
+  /** What a picture shows, in a line. Null for a note. */
+  caption: string | null;
+  /** Where Pikku found it. */
+  place: PlaceId;
+  /** The day of Pikku's life it was found on. */
+  day: number;
+  at: number;
+}
+
+export interface GiftsPage {
+  /** Whether anything can be left at the moment. */
+  open: boolean;
+  /** The public key for the check that a visitor is a person, when open. */
+  siteKey: string | null;
+  /** How many gifts are waiting on the island to be found. */
+  waiting: number;
+  /** Newest first. */
+  kept: KeptGift[];
+}
+
+/** One of a visitor's own gifts, as only that visitor is shown it. */
+export interface OwnGift {
+  id: string;
+  kind: GiftKind;
+  /** Where it landed. Null for one that was turned away at the door. */
+  place: PlaceId | null;
+  /** When it was left, in real time. */
+  leftAt: number;
+  /** What became of it, once Pikku has come across it. Null until then. */
+  fate: GiftFate | null;
+}
+
+export interface OwnGiftsPage {
+  /** Newest first. */
+  gifts: OwnGift[];
+  /** How many more things this visitor may leave today. */
+  left: number;
+}
+
+/**
+ * Why something could not be left: gifts are closed, the visitor has left
+ * all they may today, the island has all it can hold, there was nothing in
+ * it, the picture could not be used, it did not pass the check for what is
+ * fit, or the check that the visitor is a person did not pass.
+ */
+export type GiftRefusal =
+  | "closed"
+  | "limit"
+  | "full"
+  | "empty"
+  | "picture"
+  | "unfit"
+  | "person";
+
+export type GiftAnswer =
+  | { ok: true; gift: OwnGift }
+  | { ok: false; why: GiftRefusal };

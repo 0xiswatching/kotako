@@ -159,6 +159,42 @@ const MIGRATIONS: readonly string[] = [
   );
   ALTER TABLE events ADD COLUMN link TEXT;
   `,
+  `
+  CREATE TABLE gifts (
+    id TEXT PRIMARY KEY,
+    visitor TEXT NOT NULL,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    note TEXT,
+    picture TEXT,
+    place TEXT,
+    left_at INTEGER NOT NULL,
+    real_at INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    tried_at INTEGER,
+    found_at INTEGER,
+    judged_real_at INTEGER,
+    outcome TEXT,
+    caption TEXT,
+    told_at INTEGER,
+    ms INTEGER,
+    error TEXT,
+    model TEXT,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    cached_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    reasoning_tokens INTEGER NOT NULL DEFAULT 0,
+    dollars REAL NOT NULL DEFAULT 0
+  );
+  CREATE INDEX gifts_status ON gifts (status, left_at);
+  CREATE INDEX gifts_visitor ON gifts (visitor, real_at);
+  CREATE INDEX gifts_real_at ON gifts (real_at);
+  CREATE TABLE seal (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    state TEXT NOT NULL
+  );
+  `,
 ];
 
 export const migrate = (sql: SqlStorage): void => {
@@ -178,7 +214,14 @@ export const migrate = (sql: SqlStorage): void => {
 };
 
 /** Tables that hold a single row of JSON. */
-type StateTable = "world" | "loop" | "clock" | "mind" | "memory" | "interests";
+type StateTable =
+  | "world"
+  | "loop"
+  | "clock"
+  | "mind"
+  | "memory"
+  | "interests"
+  | "seal";
 
 const loadState = <T>(sql: SqlStorage, table: StateTable): T | null => {
   const [row] = sql
@@ -211,6 +254,17 @@ export const loadClock = (sql: SqlStorage): ClockAnchor | null =>
 
 export const saveClock = (sql: SqlStorage, anchor: ClockAnchor): void => {
   saveState(sql, "clock", anchor);
+};
+
+/**
+ * The secret that visitors' cookies are sealed with. The world makes its own
+ * the first time one is needed, and it never leaves this database.
+ */
+export const loadSeal = (sql: SqlStorage): string | null =>
+  loadState<string>(sql, "seal");
+
+export const saveSeal = (sql: SqlStorage, secret: string): void => {
+  saveState(sql, "seal", secret);
 };
 
 /** What the mind itself needs to keep across a restart, if it keeps anything. */
@@ -431,8 +485,12 @@ export const spentSince = (sql: SqlStorage, realAt: number): number =>
       `SELECT
          COALESCE((SELECT SUM(dollars) FROM turns WHERE real_at >= ?), 0) +
          COALESCE((SELECT SUM(dollars) FROM sleeps WHERE real_at >= ?), 0) +
-         COALESCE((SELECT SUM(dollars) FROM reads WHERE real_at >= ?), 0)
+         COALESCE((SELECT SUM(dollars) FROM reads WHERE real_at >= ?), 0) +
+         COALESCE(
+           (SELECT SUM(dollars) FROM gifts WHERE judged_real_at >= ?), 0
+         )
          AS dollars`,
+      realAt,
       realAt,
       realAt,
       realAt
@@ -597,7 +655,7 @@ export interface ReadEnd {
 }
 
 /** A spend as the columns that hold one: the model, the tokens, the dollars. */
-const spendColumns = (spend: Spend | null): (string | number | null)[] =>
+export const spendColumns = (spend: Spend | null): (string | number | null)[] =>
   spend === null
     ? [null, 0, 0, 0, 0, 0]
     : [
