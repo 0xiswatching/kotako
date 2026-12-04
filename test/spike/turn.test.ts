@@ -1,0 +1,282 @@
+import type { AgentSessionEvent } from "openai/resources/beta/agents/agents";
+import { describe, expect, it } from "vitest";
+
+import type { ToolCall, ToolResult } from "../../scripts/spike/turn.ts";
+import { followTurn } from "../../scripts/spike/turn.ts";
+import { event, toAsync } from "./fake-api.ts";
+
+const TURN = "turn_1";
+
+const USAGE = {
+  input_tokens: 1200,
+  input_tokens_details: { cached_tokens: 1000 },
+  output_tokens: 30,
+  output_tokens_details: { reasoning_tokens: 12 },
+  total_tokens: 1230,
+};
+
+const created = event({
+  session: { id: "sess_1" },
+  type: "agent.session.created",
+});
+const turnCreated = event({
+  turn: { id: TURN, subagent_id: null },
+  turn_id: TURN,
+  type: "agent.session.turn.created",
+});
+const callAdded = event({
+  item: {
+    arguments: { place: "patch" },
+    call_id: "call_1",
+    name: "go_to",
+    turn_id: TURN,
+    type: "function_call",
+  },
+  type: "agent.session.turn.item.added",
+});
+const actionRequired = event({
+  session: {
+    id: "sess_1",
+    required_actions: [
+      {
+        arguments: { place: "patch" },
+        call_id: "call_1",
+        name: "go_to",
+        turn_id: TURN,
+        type: "function_call",
+      },
+    ],
+  },
+  type: "agent.session.requires_action",
+});
+const message = (text: string, phase: string | null): AgentSessionEvent =>
+  event({
+    item: {
+      content: [{ text, type: "output_text" }],
+      phase,
+      role: "assistant",
+      turn_id: TURN,
+      type: "message",
+    },
+    type: "agent.session.turn.item.done",
+  });
+const completed = event({
+  turn: { error: null, id: TURN, usage: USAGE },
+  turn_id: TURN,
+  type: "agent.session.turn.completed",
+  usage: USAGE,
+});
+const idle = event({ session: { id: "sess_1" }, type: "agent.session.idle" });
+
+/** Follows the given events, noting every call and every reply. */
+const follow = (events: AgentSessionEvent[], sessionId: string | null) => {
+  const calls: ToolCall[] = [];
+  const replies: ToolResult[] = [];
+  let clock = 0;
+  const outcome = followTurn({
+    elapsed: () => {
+      clock += 100;
+      return clock;
+    },
+    events: toAsync(events),
+    onCall: (call) => {
+      calls.push(call);
+      return call.name === "go_to"
+        ? { ok: true, output: "Hopping to the Leafy Patch." }
+        : { error: "You can't do that.", ok: false };
+    },
+    reply: async (_id, result) => {
+      await Promise.resolve();
+      replies.push(result);
+    },
+    sessionId,
+  });
+  return { calls, outcome, replies };
+};
+
+describe("following a turn", () => {
+  it("answers the tool call and returns the closing answer", async () => {
+    const { calls, outcome, replies } = follow(
+      [
+        created,
+        turnCreated,
+        callAdded,
+        message('{"thought":"Breakfast."}', "final_answer"),
+        completed,
+        idle,
+      ],
+      null
+    );
+    const turn = await outcome;
+
+    expect(turn).toMatchObject({
+      calls: 1,
+      error: null,
+      sessionId: "sess_1",
+      status: "completed",
+      text: '{"thought":"Breakfast."}',
+      turnId: TURN,
+    });
+    expect(turn.usage).toStrictEqual({
+      cached: 1000,
+      input: 1200,
+      output: 30,
+      reasoning: 12,
+    });
+    expect(calls).toStrictEqual([
+      {
+        args: { place: "patch" },
+        callId: "call_1",
+        name: "go_to",
+        turnId: TURN,
+      },
+    ]);
+    expect(replies).toStrictEqual([
+      {
+        call_id: "call_1",
+        output: "Hopping to the Leafy Patch.",
+        success: true,
+        turn_id: TURN,
+        type: "agent.session.input.tool_result",
+      },
+    ]);
+  });
+
+  it("answers a call once, however many times it is announced", async () => {
+    const { outcome, replies } = follow(
+      [turnCreated, callAdded, actionRequired, callAdded, completed, idle],
+      "sess_1"
+    );
+
+    await expect(outcome).resolves.toMatchObject({ calls: 1 });
+    expect(replies).toHaveLength(1);
+  });
+
+  it("sends a refusal back as a failed call with its reason", async () => {
+    const refused = event({
+      item: {
+        arguments: {},
+        call_id: "call_2",
+        name: "fly",
+        turn_id: TURN,
+        type: "function_call",
+      },
+      type: "agent.session.turn.item.added",
+    });
+    const { outcome, replies } = follow(
+      [turnCreated, refused, completed, idle],
+      "sess_1"
+    );
+    await outcome;
+
+    expect(replies).toStrictEqual([
+      {
+        call_id: "call_2",
+        error: "You can't do that.",
+        success: false,
+        turn_id: TURN,
+        type: "agent.session.input.tool_result",
+      },
+    ]);
+  });
+
+  it("notes when each thing happened", async () => {
+    const { outcome } = follow(
+      [turnCreated, callAdded, message("Done.", null), completed, idle],
+      "sess_1"
+    );
+    const { marks } = await outcome;
+
+    expect(marks).toStrictEqual({
+      answer: 300,
+      created: 100,
+      ended: 400,
+      firstCall: 200,
+      idle: 500,
+    });
+  });
+
+  it("does not take commentary for the answer", async () => {
+    const { outcome } = follow(
+      [
+        turnCreated,
+        message("Let me think.", "commentary"),
+        message("Off we go.", "final_answer"),
+        message("Still thinking.", "commentary"),
+        completed,
+        idle,
+      ],
+      "sess_1"
+    );
+
+    await expect(outcome).resolves.toMatchObject({ text: "Off we go." });
+  });
+
+  it("is not ended by the session being idle before the turn starts", async () => {
+    const { outcome } = follow(
+      [idle, turnCreated, message("Hello.", null), completed, idle],
+      "sess_1"
+    );
+
+    await expect(outcome).resolves.toMatchObject({
+      status: "completed",
+      text: "Hello.",
+    });
+  });
+
+  it("reports a turn that failed, and why", async () => {
+    const failed = event({
+      turn: {
+        error: { code: "server_overloaded", message: "Try again later." },
+        id: TURN,
+        usage: null,
+      },
+      turn_id: TURN,
+      type: "agent.session.turn.failed",
+      usage: null,
+    });
+    const { outcome } = follow([turnCreated, failed, idle], "sess_1");
+
+    await expect(outcome).resolves.toMatchObject({
+      error: "server_overloaded: Try again later.",
+      status: "failed",
+      usage: null,
+    });
+  });
+
+  it("ignores the end of a turn that is not the one it is following", async () => {
+    const other = event({
+      turn: { error: null, id: "turn_0", usage: USAGE },
+      turn_id: "turn_0",
+      type: "agent.session.turn.completed",
+      usage: USAGE,
+    });
+    const { outcome } = follow(
+      [turnCreated, other, idle, message("Mine.", null), completed, idle],
+      "sess_1"
+    );
+
+    await expect(outcome).resolves.toMatchObject({ text: "Mine." });
+  });
+
+  it("stops when the session itself fails", async () => {
+    const failed = event({
+      session: { error: "Something broke.", id: "sess_1" },
+      type: "agent.session.failed",
+    });
+    const { outcome } = follow([turnCreated, failed], "sess_1");
+
+    await expect(outcome).resolves.toMatchObject({
+      error: "Something broke.",
+      status: "failed",
+    });
+  });
+
+  it("throws if the stream ends before the turn does", async () => {
+    const { outcome } = follow([turnCreated, callAdded], "sess_1");
+
+    await expect(outcome).rejects.toThrow(
+      "The event stream ended before the turn did."
+    );
+  });
+});

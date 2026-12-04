@@ -1,0 +1,348 @@
+import type {
+  AgentSessionEvent,
+  AgentSessionInputParam,
+  TokenUsage,
+} from "openai/resources/beta/agents/agents";
+
+import type { Usage } from "./cost.ts";
+
+/**
+ * Follows one turn of a session from its event stream to the end, answering
+ * tool calls on the way and noting when each thing happened.
+ *
+ * This is done by hand, rather than with the package's `sessions.stream`
+ * helper, for three reasons. The helper makes three requests before each
+ * turn starts. It does not pass the call ID to a tool handler, and the plan
+ * keys its ledger of applied actions on that ID. And it cannot report a
+ * refused action as a failed call with a reason.
+ */
+
+export interface ToolCall {
+  turnId: string;
+  callId: string;
+  name: string;
+  args: unknown;
+}
+
+export type ToolReply =
+  | { ok: true; output: string }
+  | { ok: false; error: string };
+
+export type ToolResult =
+  AgentSessionInputParam.SessionInputParamAgentSessionInputToolResult;
+
+export type TurnStatus = "completed" | "failed" | "cancelled";
+
+/** How long after the turn was sent each thing happened, in milliseconds. */
+export interface Marks {
+  /** The turn was created. Before this is network and queueing. */
+  created: number | null;
+  /** The first tool call arrived. */
+  firstCall: number | null;
+  /** The closing answer arrived in full. */
+  answer: number | null;
+  /** The turn ended. */
+  ended: number | null;
+  /** The session went idle and could take another turn. */
+  idle: number | null;
+}
+
+export interface TurnOutcome {
+  sessionId: string;
+  turnId: string | null;
+  status: TurnStatus;
+  /** Why it failed or was cancelled, if it was. */
+  error: string | null;
+  /** The closing answer. */
+  text: string;
+  usage: Usage | null;
+  /** How many tool calls were answered. */
+  calls: number;
+  /** How many items of each type the turn produced. */
+  items: Record<string, number>;
+  marks: Marks;
+}
+
+export interface FollowOptions {
+  events: AsyncIterable<AgentSessionEvent>;
+  /** The session, if it exists. A new one gives its ID in its first event. */
+  sessionId: string | null;
+  /** The turn to follow, when picking up one that is already under way. */
+  turnId?: string;
+  /** Calls that have been answered already and must not be answered twice. */
+  answered?: readonly string[];
+  onCall: (call: ToolCall) => ToolReply | Promise<ToolReply>;
+  /** Sends a tool's result back to the session. */
+  reply: (sessionId: string, result: ToolResult) => Promise<void>;
+  /** Told the session's ID as soon as it is known. */
+  onSession?: (sessionId: string) => void;
+  /** Milliseconds since the turn was sent. */
+  elapsed: () => number;
+}
+
+export const toUsage = (usage: TokenUsage | null): Usage | null =>
+  usage === null
+    ? null
+    : {
+        cached: usage.input_tokens_details.cached_tokens,
+        input: usage.input_tokens,
+        output: usage.output_tokens,
+        reasoning: usage.output_tokens_details.reasoning_tokens,
+      };
+
+interface Progress {
+  sessionId: string | null;
+  turnId: string | null;
+  status: TurnStatus | null;
+  error: string | null;
+  text: string;
+  usage: Usage | null;
+  answered: Set<string>;
+  calls: number;
+  items: Record<string, number>;
+  marks: Marks;
+}
+
+const finish = (progress: Progress, status: TurnStatus): TurnOutcome => {
+  if (progress.sessionId === null) {
+    throw new Error("The stream ended a turn without naming its session.");
+  }
+  return {
+    calls: progress.calls,
+    error: progress.error,
+    items: progress.items,
+    marks: progress.marks,
+    sessionId: progress.sessionId,
+    status,
+    text: progress.text,
+    turnId: progress.turnId,
+    usage: progress.usage,
+  };
+};
+
+const answer = async (
+  progress: Progress,
+  options: FollowOptions,
+  call: ToolCall
+): Promise<void> => {
+  const belongs = progress.turnId === null || call.turnId === progress.turnId;
+  if (!belongs || progress.answered.has(call.callId)) {
+    return;
+  }
+  if (progress.sessionId === null) {
+    throw new Error("A tool call arrived before the session was named.");
+  }
+  progress.answered.add(call.callId);
+  progress.marks.firstCall ??= options.elapsed();
+
+  const reply = await options.onCall(call);
+  await options.reply(progress.sessionId, {
+    ...(reply.ok
+      ? { output: reply.output, success: true }
+      : { error: reply.error, success: false }),
+    call_id: call.callId,
+    turn_id: call.turnId,
+    type: "agent.session.input.tool_result",
+  });
+  progress.calls += 1;
+};
+
+type ItemEvent = Extract<
+  AgentSessionEvent,
+  { type: "agent.session.turn.item.done" }
+>;
+
+const noteItem = (
+  progress: Progress,
+  options: FollowOptions,
+  event: ItemEvent
+): void => {
+  const { item } = event;
+  if (item.turn_id !== progress.turnId) {
+    return;
+  }
+  progress.items[item.type] = (progress.items[item.type] ?? 0) + 1;
+  // Commentary is the agent talking while it works. The answer comes last.
+  if (item.type === "message" && item.phase !== "commentary") {
+    progress.text = item.content.map((part) => part.text).join("");
+    progress.marks.answer = options.elapsed();
+  }
+};
+
+type EndEvent = Extract<
+  AgentSessionEvent,
+  {
+    type:
+      | "agent.session.turn.completed"
+      | "agent.session.turn.failed"
+      | "agent.session.turn.cancelled";
+  }
+>;
+
+const STATUSES: Readonly<Record<EndEvent["type"], TurnStatus>> = {
+  "agent.session.turn.cancelled": "cancelled",
+  "agent.session.turn.completed": "completed",
+  "agent.session.turn.failed": "failed",
+};
+
+const noteEnd = (
+  progress: Progress,
+  options: FollowOptions,
+  event: EndEvent
+): void => {
+  if (event.turn_id !== progress.turnId) {
+    return;
+  }
+  const { error } = event.turn;
+  progress.status = STATUSES[event.type];
+  progress.usage = toUsage(event.usage ?? event.turn.usage);
+  progress.error = error === null ? null : `${error.code}: ${error.message}`;
+  progress.marks.ended = options.elapsed();
+};
+
+type CallSource =
+  | Extract<AgentSessionEvent, { type: "agent.session.turn.item.added" }>
+  | Extract<AgentSessionEvent, { type: "agent.session.requires_action" }>;
+
+/**
+ * The tool calls an event asks for. A call is announced twice, as an item
+ * added to the turn and as an action the session requires. Whichever comes
+ * first is answered, and the other is recognised by its call ID.
+ */
+const callsIn = (event: CallSource): ToolCall[] => {
+  if (event.type === "agent.session.turn.item.added") {
+    const { item } = event;
+    return item.type === "function_call"
+      ? [
+          {
+            args: item.arguments,
+            callId: item.call_id,
+            name: item.name,
+            turnId: item.turn_id,
+          },
+        ]
+      : [];
+  }
+  return event.session.required_actions
+    .filter((action) => action.type === "function_call")
+    .map((action) => ({
+      args: action.arguments,
+      callId: action.call_id,
+      name: action.name,
+      turnId: action.turn_id,
+    }));
+};
+
+/** Takes in an event about the turn itself. */
+const stepTurn = async (
+  progress: Progress,
+  options: FollowOptions,
+  event: AgentSessionEvent
+): Promise<void> => {
+  switch (event.type) {
+    case "agent.session.turn.created": {
+      if (progress.turnId === null && event.turn.subagent_id === null) {
+        progress.turnId = event.turn_id;
+        progress.marks.created = options.elapsed();
+      }
+      break;
+    }
+    case "agent.session.turn.item.added":
+    case "agent.session.requires_action": {
+      for (const call of callsIn(event)) {
+        // oxlint-disable-next-line no-await-in-loop -- answered in order.
+        await answer(progress, options, call);
+      }
+      break;
+    }
+    case "agent.session.turn.item.done": {
+      noteItem(progress, options, event);
+      break;
+    }
+    case "agent.session.turn.completed":
+    case "agent.session.turn.failed":
+    case "agent.session.turn.cancelled": {
+      noteEnd(progress, options, event);
+      break;
+    }
+    default: {
+      break;
+    }
+  }
+};
+
+/**
+ * Takes in an event about the session as a whole. Returns the outcome if the
+ * turn is over and the session can take another, and null if there is more
+ * to come.
+ */
+const stepSession = (
+  progress: Progress,
+  options: FollowOptions,
+  event: AgentSessionEvent
+): TurnOutcome | null => {
+  switch (event.type) {
+    case "agent.session.created": {
+      progress.sessionId = event.session.id;
+      options.onSession?.(event.session.id);
+      return null;
+    }
+    case "agent.session.idle": {
+      if (progress.status === null) {
+        return null;
+      }
+      progress.marks.idle = options.elapsed();
+      return finish(progress, progress.status);
+    }
+    case "agent.session.failed": {
+      progress.sessionId ??= event.session.id;
+      progress.error ??= event.session.error ?? "The session failed.";
+      return finish(progress, "failed");
+    }
+    case "agent.session.budget_reached": {
+      progress.sessionId ??= event.session.id;
+      progress.error ??= "The session reached its spending limit.";
+      return finish(progress, progress.status ?? "failed");
+    }
+    case "error": {
+      const { error } = event;
+      progress.error = `${error.code ?? error.type}: ${error.message}`;
+      return null;
+    }
+    default: {
+      return null;
+    }
+  }
+};
+
+export const followTurn = async (
+  options: FollowOptions
+): Promise<TurnOutcome> => {
+  const progress: Progress = {
+    answered: new Set(options.answered),
+    calls: 0,
+    error: null,
+    items: {},
+    marks: {
+      answer: null,
+      created: null,
+      ended: null,
+      firstCall: null,
+      idle: null,
+    },
+    sessionId: options.sessionId,
+    status: null,
+    text: "",
+    turnId: options.turnId ?? null,
+    usage: null,
+  };
+
+  for await (const event of options.events) {
+    await stepTurn(progress, options, event);
+    const outcome = stepSession(progress, options, event);
+    if (outcome !== null) {
+      return outcome;
+    }
+  }
+  throw new Error("The event stream ended before the turn did.");
+};
