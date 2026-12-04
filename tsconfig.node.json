@@ -11,6 +11,7 @@
     "*.config.ts",
     "scripts",
     "src/world",
+    "src/server/clock-anchor.ts",
     "src/server/heartbeat.ts",
     "src/server/mind",
     "test/world",

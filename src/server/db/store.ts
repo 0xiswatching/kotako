@@ -1,4 +1,5 @@
 import type { World, WorldEvent, WorldEventKind } from "../../world/world.ts";
+import type { ClockAnchor } from "../clock-anchor.ts";
 import type { LoopState } from "../heartbeat.ts";
 
 /**
@@ -28,6 +29,12 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX events_at ON events (at);
   `,
+  `
+  CREATE TABLE clock (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    state TEXT NOT NULL
+  );
+  `,
 ];
 
 export const migrate = (sql: SqlStorage): void => {
@@ -46,7 +53,10 @@ export const migrate = (sql: SqlStorage): void => {
   }
 };
 
-const loadState = <T>(sql: SqlStorage, table: "world" | "loop"): T | null => {
+/** Tables that hold a single row of JSON. */
+type StateTable = "world" | "loop" | "clock";
+
+const loadState = <T>(sql: SqlStorage, table: StateTable): T | null => {
   const [row] = sql
     .exec<{ state: string }>(`SELECT state FROM ${table} WHERE id = 1`)
     .toArray();
@@ -55,7 +65,7 @@ const loadState = <T>(sql: SqlStorage, table: "world" | "loop"): T | null => {
 
 const saveState = (
   sql: SqlStorage,
-  table: "world" | "loop",
+  table: StateTable,
   state: unknown
 ): void => {
   sql.exec(
@@ -70,6 +80,13 @@ export const loadWorld = (sql: SqlStorage): World | null =>
 
 export const saveWorld = (sql: SqlStorage, world: World): void => {
   saveState(sql, "world", world);
+};
+
+export const loadClock = (sql: SqlStorage): ClockAnchor | null =>
+  loadState<ClockAnchor>(sql, "clock");
+
+export const saveClock = (sql: SqlStorage, anchor: ClockAnchor): void => {
+  saveState(sql, "clock", anchor);
 };
 
 export const loadLoop = (sql: SqlStorage): LoopState | null =>

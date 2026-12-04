@@ -1,16 +1,19 @@
 import { Agent } from "agents";
 import type { Connection } from "agents";
 
-import { toWorldTime } from "../world/clock.ts";
 import type { ClockMessage, ViewerState } from "../world/viewer.ts";
 import { CLOCK_MESSAGE, VIEWER_EVENTS } from "../world/viewer.ts";
 import { createWorld } from "../world/world.ts";
+import type { ClockAnchor } from "./clock-anchor.ts";
+import { anchorFor, readClock } from "./clock-anchor.ts";
 import {
   appendEvents,
+  loadClock,
   loadLoop,
   loadWorld,
   migrate,
   recentEvents,
+  saveClock,
   saveLoop,
   saveWorld,
 } from "./db/store.ts";
@@ -36,6 +39,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** Created on first use, because it needs the world's seed. */
   #mind: Mind | null = null;
 
+  /** Read from storage on first use, then kept for as long as we're awake. */
+  #anchor: ClockAnchor | null = null;
+
   get #sql(): SqlStorage {
     return this.ctx.storage.sql;
   }
@@ -46,8 +52,17 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     return Number.isFinite(scale) && scale > 0 ? scale : 1;
   }
 
+  /** The world time right now. */
   #now(): number {
-    return toWorldTime(Date.now(), this.#clockScale);
+    const real = Date.now();
+    if (this.#anchor === null) {
+      const stored = loadClock(this.#sql);
+      this.#anchor = anchorFor(stored, this.#clockScale, real);
+      if (this.#anchor !== stored) {
+        saveClock(this.#sql, this.#anchor);
+      }
+    }
+    return readClock(this.#anchor, real);
   }
 
   async onStart(): Promise<void> {

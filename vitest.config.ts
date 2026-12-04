@@ -14,9 +14,13 @@ export default defineConfig({
         },
       },
       {
-        // The Durable Object is tested inside the Workers runtime.
+        // The Durable Object is tested inside the Workers runtime. The clock
+        // is pinned to real time, whatever a local .dev.vars has set it to.
         plugins: [
-          cloudflareTest({ wrangler: { configPath: "./wrangler.jsonc" } }),
+          cloudflareTest({
+            miniflare: { bindings: { CLOCK_SCALE: "1" } },
+            wrangler: { configPath: "./wrangler.jsonc" },
+          }),
         ],
         test: {
           include: ["test/agent/**/*.test.ts"],
