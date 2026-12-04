@@ -438,7 +438,6 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
 
     keep({
       ...(fresh ? { day: observation.day, inputs: [], sessionId: null } : {}),
-      lastMove: null,
       stale: true,
     });
 
@@ -493,7 +492,12 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
     // Kept before it is carried out, so that a restart at this point repeats
     // this choice and does not ask for another.
     const { action, thought } = answer.value;
-    keep({ decided: { action, heartbeat, thought }, stale: false });
+    // The model has now heard how its last move went.
+    keep({
+      decided: { action, heartbeat, thought },
+      lastMove: null,
+      stale: false,
+    });
     const result = await act({ action, id: callIdFor(heartbeat) });
     keep(afterMove(state, thought, result));
     return { settled: paid.settled, thought };

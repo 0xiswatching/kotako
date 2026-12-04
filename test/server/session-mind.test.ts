@@ -291,6 +291,22 @@ describe("a turn that fails", () => {
     ).toStrictEqual([1]);
   });
 
+  it("leaves the news of the last move for the turn after", async () => {
+    const { api, turn } = setUp({
+      respond: (asked) =>
+        asked.turn === 1
+          ? { fail: "server_error", text: "" }
+          : toThePatch(asked),
+    });
+    await turn();
+    await expect(turn()).rejects.toThrow("server_error");
+    await turn();
+
+    expect(api.messages[2]).toContain(
+      "Your last move worked: Walking to the Leafy Patch."
+    );
+  });
+
   it("gives up when it runs out of time, and leaves that session", async () => {
     const { api, turn } = setUp();
     await turn();
