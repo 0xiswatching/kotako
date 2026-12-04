@@ -7,6 +7,7 @@ import type { Weather } from "./weather.ts";
 /** Plain-English descriptions of what Pikku is doing, for people watching. */
 
 const DOING: Readonly<Record<ActivityKind, (place: string) => string>> = {
+  browsing: (place) => `Looking something up on the old computer at ${place}`,
   drink: (place) => `Having a drink at ${place}`,
   eat: (place) => `Having a feed at ${place}`,
   gaze: (place) => `Taking in the view from ${place}`,
@@ -23,6 +24,7 @@ const DOING: Readonly<Record<ActivityKind, (place: string) => string>> = {
 };
 
 const DID: Readonly<Record<ActivityKind, (place: string) => string | null>> = {
+  browsing: (place) => `Pikku got up from the old computer at ${place}.`,
   drink: (place) => `Pikku had a long drink at ${place}.`,
   eat: (place) => `Pikku had a feed at ${place}.`,
   gaze: (place) => `Pikku took in the view from ${place}.`,

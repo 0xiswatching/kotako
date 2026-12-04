@@ -27,6 +27,7 @@ export interface Said {
 export type WorldEventKind =
   | "arrived"
   | "finished"
+  | "read"
   | "refused"
   | "said"
   | "slept"
@@ -37,6 +38,8 @@ export interface WorldEvent {
   at: number;
   kind: WorldEventKind;
   text: string;
+  /** The page it is about, for something Pikku read on the web. */
+  link?: string;
 }
 
 /** How content Pikku starts out on each need. */

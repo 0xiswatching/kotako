@@ -217,6 +217,71 @@ describe("looking, talking and waiting", () => {
   });
 });
 
+describe("looking something up", () => {
+  const browse = { topic: "why the tide goes out", type: "browse" } as const;
+
+  it("sits Pikku at the old computer for a while, which feeds curiosity", () => {
+    const hungry = worldAt("milk-bar");
+    hungry.creature.needs.curiosity = 0.2;
+    const { result, world } = act(hungry, browse, START);
+    const after = complete(world, START);
+
+    expect(result).toStrictEqual({
+      ok: true,
+      summary: "Looking something up on the old computer at the Milk Bar.",
+    });
+    expect(world.creature.activity).toMatchObject({
+      endsAt: START + 45 * SECOND,
+      kind: "browsing",
+    });
+    expect(after.world.creature.needs.curiosity).toBeCloseTo(0.6);
+  });
+
+  it("can only be done where the computer is", () => {
+    const { events, result, world } = act(worldAt("shed"), browse, START);
+
+    expect(result).toStrictEqual({
+      ok: false,
+      reason:
+        "There is nothing to look things up on here. The old computer is at the Milk Bar.",
+    });
+    expect(events.map((event) => event.kind)).toStrictEqual(["refused"]);
+    expect(world.creature.activity.kind).toBe("idle");
+  });
+
+  it("needs something to look up, and not too much of it", () => {
+    const nothing = act(worldAt("milk-bar"), { ...browse, topic: "  " }, START);
+    const tooMuch = act(
+      worldAt("milk-bar"),
+      { ...browse, topic: "tides ".repeat(20) },
+      START
+    );
+
+    expect(nothing.result.ok).toBeFalsy();
+    expect(tooMuch.result).toMatchObject({
+      ok: false,
+      reason:
+        "That is too much to look up at once. Keep it under 80 characters.",
+    });
+  });
+
+  it("gives the old computer a long rest between goes", () => {
+    const first = complete(
+      act(worldAt("milk-bar"), browse, START).world,
+      START
+    );
+    const soon = act(first.world, browse, first.at + 5 * MINUTE);
+    const later = act(first.world, browse, first.at + 15 * MINUTE);
+
+    expect(soon.result).toStrictEqual({
+      ok: false,
+      reason:
+        "The old computer is having a rest after last time. Give it another 600 seconds.",
+    });
+    expect(later.result.ok).toBeTruthy();
+  });
+});
+
 describe("bedtime", () => {
   const bedtime = START + AWAKE_MS;
 

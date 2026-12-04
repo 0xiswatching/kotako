@@ -1,5 +1,8 @@
 import type { Activity, UseKind } from "./activities.ts";
 import {
+  BROWSE_COOLDOWN_SECONDS,
+  BROWSE_PLACE,
+  BROWSE_SECONDS,
   INSPECT_COOLDOWN_SECONDS,
   INSPECT_SECONDS,
   USES,
@@ -21,6 +24,7 @@ export type Action =
   | { type: "go_to"; place: PlaceId }
   | { type: "use_place" }
   | { type: "inspect" }
+  | { type: "browse"; topic: string }
   | { type: "say"; text: string }
   | { type: "wait"; seconds: number };
 
@@ -37,6 +41,9 @@ interface Acted {
 export const HOME: PlaceId = "hollow";
 
 export const SAY_MAX_LENGTH = 140;
+export const TOPIC_MAX_LENGTH = 80;
+/** The key that using the old computer goes by in the cooldowns. */
+export const BROWSE_KEY = "browse";
 const WAIT_MIN_SECONDS = 1;
 export const WAIT_MAX_SECONDS = 60;
 
@@ -56,6 +63,9 @@ export const labelAction = (action: Action): string => {
     }
     case "say": {
       return `say "${action.text}"`;
+    }
+    case "browse": {
+      return `browse "${action.topic}"`;
     }
     case "wait": {
       return `wait ${action.seconds}s`;
@@ -228,6 +238,51 @@ const startInspect = (world: World, at: number): Acted => {
   );
 };
 
+/**
+ * Sits Pikku down at the old computer. The world knows nothing of the web:
+ * it only says whether Pikku may look, and how long the looking takes.
+ */
+const startBrowse = (world: World, topic: string, at: number): Acted => {
+  const here = world.creature.activity.placeId;
+  const computer = PLACES[BROWSE_PLACE].name;
+  if (here !== BROWSE_PLACE) {
+    return refuse(
+      world,
+      at,
+      `There is nothing to look things up on here. The old computer is at ${computer}.`,
+      `Pikku wanted to look something up, but the old computer is at ${computer}.`
+    );
+  }
+  const wanted = topic.trim();
+  if (wanted.length === 0 || wanted.length > TOPIC_MAX_LENGTH) {
+    return refuse(
+      world,
+      at,
+      wanted.length === 0
+        ? "You sat down at the old computer with nothing to look up."
+        : `That is too much to look up at once. Keep it under ${TOPIC_MAX_LENGTH} characters.`,
+      "Pikku sat down at the old computer and forgot what for."
+    );
+  }
+  const readyAt = world.cooldowns[BROWSE_KEY] ?? 0;
+  if (readyAt > at) {
+    const seconds = Math.ceil((readyAt - at) / SECOND);
+    return refuse(
+      world,
+      at,
+      `The old computer is having a rest after last time. Give it another ${seconds} seconds.`,
+      "Pikku tried the old computer again, but it needs a rest."
+    );
+  }
+  const endsAt = at + BROWSE_SECONDS * SECOND;
+  return start(
+    world,
+    { endsAt, kind: "browsing", placeId: here, startedAt: at },
+    BROWSE_KEY,
+    { key: BROWSE_KEY, until: endsAt + BROWSE_COOLDOWN_SECONDS * SECOND }
+  );
+};
+
 const say = (world: World, text: string, at: number): Acted => {
   const trimmed = text.trim();
   if (trimmed.length === 0) {
@@ -297,6 +352,8 @@ export const act = (world: World, action: Action, at: number): Acted => {
     acted = startUse(current, at);
   } else if (action.type === "inspect") {
     acted = startInspect(current, at);
+  } else if (action.type === "browse") {
+    acted = startBrowse(current, action.topic, at);
   } else {
     acted = startWait(current, action.seconds, at);
   }

@@ -28,6 +28,7 @@ export type ActivityKind =
   | "walking"
   | "waiting"
   | "inspecting"
+  | "browsing"
   | "sleeping"
   | UseKind;
 
@@ -114,6 +115,16 @@ export const USES: Readonly<Record<UseKind, Use>> = {
   },
 };
 
+/**
+ * The Milk Bar has a second thing to do, beside the one it is for: looking
+ * something up on the old computer out the back.
+ */
+export const BROWSE_PLACE: PlaceId = "milk-bar";
+export const BROWSE_SECONDS = 45;
+/** The old computer needs a long rest between goes. */
+export const BROWSE_COOLDOWN_SECONDS = 900;
+const BROWSE_GAIN = 0.4;
+
 export const INSPECT_SECONDS = 8;
 export const INSPECT_COOLDOWN_SECONDS = 40;
 const INSPECT_GAIN = 0.08;
@@ -171,6 +182,9 @@ const activityRates = (activity: Activity): Needs => {
   }
   if (activity.kind === "inspecting") {
     rates.curiosity = INSPECT_GAIN / INSPECT_SECONDS;
+  }
+  if (activity.kind === "browsing") {
+    rates.curiosity = BROWSE_GAIN / BROWSE_SECONDS;
   }
   if (isUse(activity.kind)) {
     const use = USES[activity.kind];
