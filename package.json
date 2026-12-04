@@ -10,6 +10,8 @@
     "preview": "vite preview",
     "deploy": "vite build && wrangler deploy",
     "types": "wrangler types && tsc --build",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "check": "ultracite check",
     "fix": "ultracite fix",
     "prepare": "husky && wrangler types"
