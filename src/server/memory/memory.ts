@@ -79,7 +79,7 @@ export const SKILL_SLOTS = 6;
 /** Pikku may grow by this many traits beyond the persona, and no more. */
 export const TRAIT_SLOTS = 2;
 /** At least this many days must pass between one new trait and the next. */
-export const TRAIT_EVERY_DAYS = 24;
+export const TRAIT_EVERY_DAYS = 7;
 
 /** The longest a memory, a thing learnt and a trait may be, in characters. */
 export const MAX_LENGTH = { memory: 160, skill: 120, trait: 100 } as const;

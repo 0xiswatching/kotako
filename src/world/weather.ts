@@ -1,14 +1,14 @@
-import { MINUTE, dayPhase } from "./clock.ts";
+import { HOUR, dayPhase } from "./clock.ts";
 import { hashUnit } from "./random.ts";
 
 /**
  * Weather is a pure function of the time and the world's seed, so nothing has
- * to be stored or ticked. It holds for ten minutes, then may change.
+ * to be stored or ticked. It holds for two hours, then may change.
  */
 
 export type Weather = "clear" | "breezy" | "rain" | "hot";
 
-export const WEATHER_SLOT_MS = 10 * MINUTE;
+export const WEATHER_SLOT_MS = 2 * HOUR;
 
 /** The chance of each kind of weather, in the order they are tried. */
 const CHANCES: readonly (readonly [Weather, number])[] = [

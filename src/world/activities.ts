@@ -45,6 +45,10 @@ export interface Activity {
   rewarding?: boolean;
 }
 
+/** Activities are measured in minutes, and kept in seconds. */
+const MINUTES = 60;
+const HOURS = 60 * MINUTES;
+
 interface Use {
   place: PlaceId;
   seconds: number;
@@ -58,59 +62,59 @@ interface Use {
 
 export const USES: Readonly<Record<UseKind, Use>> = {
   drink: {
-    cooldownSeconds: 45,
+    cooldownSeconds: 20 * MINUTES,
     gains: { belly: 0.08, comfort: 0.45 },
     place: "soak",
-    seconds: 18,
+    seconds: 3 * MINUTES,
     serves: "comfort",
   },
   eat: {
-    cooldownSeconds: 60,
+    cooldownSeconds: 45 * MINUTES,
     gains: { belly: 0.6 },
     place: "patch",
-    seconds: 24,
+    seconds: 10 * MINUTES,
     serves: "belly",
   },
   gaze: {
-    cooldownSeconds: 90,
+    cooldownSeconds: 60 * MINUTES,
     gains: { curiosity: 0.5 },
     place: "lookout",
-    seconds: 28,
+    seconds: 8 * MINUTES,
     serves: "curiosity",
   },
   greet: {
-    cooldownSeconds: 60,
+    cooldownSeconds: 60 * MINUTES,
     gains: { company: 0.55 },
     place: "jetty",
-    seconds: 30,
+    seconds: 10 * MINUTES,
     serves: "company",
   },
   listen: {
-    cooldownSeconds: 60,
+    cooldownSeconds: 45 * MINUTES,
     gains: { company: 0.3, curiosity: 0.15 },
     place: "milk-bar",
-    seconds: 30,
+    seconds: 10 * MINUTES,
     serves: "company",
   },
   nap: {
-    cooldownSeconds: 120,
+    cooldownSeconds: 2 * HOURS,
     gains: { comfort: 0.15, rest: 0.3 },
     place: "hollow",
-    seconds: 45,
+    seconds: 30 * MINUTES,
     serves: "rest",
   },
   paddle: {
-    cooldownSeconds: 60,
+    cooldownSeconds: 45 * MINUTES,
     gains: { comfort: 0.4, curiosity: 0.1 },
     place: "cove",
-    seconds: 30,
+    seconds: 10 * MINUTES,
     serves: "comfort",
   },
   tinker: {
-    cooldownSeconds: 90,
+    cooldownSeconds: 60 * MINUTES,
     gains: { curiosity: 0.45 },
     place: "shed",
-    seconds: 36,
+    seconds: 15 * MINUTES,
     serves: "curiosity",
   },
 };
@@ -120,13 +124,13 @@ export const USES: Readonly<Record<UseKind, Use>> = {
  * something up on the old computer out the back.
  */
 export const BROWSE_PLACE: PlaceId = "milk-bar";
-export const BROWSE_SECONDS = 45;
+export const BROWSE_SECONDS = 5 * MINUTES;
 /** The old computer needs a long rest between goes. */
-export const BROWSE_COOLDOWN_SECONDS = 900;
+export const BROWSE_COOLDOWN_SECONDS = 60 * MINUTES;
 const BROWSE_GAIN = 0.4;
 
-export const INSPECT_SECONDS = 8;
-export const INSPECT_COOLDOWN_SECONDS = 40;
+export const INSPECT_SECONDS = 2 * MINUTES;
+export const INSPECT_COOLDOWN_SECONDS = 30 * MINUTES;
 const INSPECT_GAIN = 0.08;
 
 /** The use a place offers. Every place has exactly one. */
@@ -144,13 +148,16 @@ export const isUse = (kind: ActivityKind): kind is UseKind =>
 /** Walking is tiring. */
 const WALKING_REST_FACTOR = 2;
 
-/** While asleep, rest comes back and everything else slows or pauses. */
+/**
+ * While asleep, rest comes back and everything else slows or pauses. A night
+ * is eight hours, so Pikku wakes rested and comfortable, and a bit peckish.
+ */
 const SLEEPING_RATES: Readonly<Needs> = {
   belly: -BASE_DRAIN.belly * 0.2,
-  comfort: 1 / 900,
+  comfort: 1 / (6 * HOURS),
   company: 0,
   curiosity: 0,
-  rest: 1 / 420,
+  rest: 1 / (5 * HOURS),
 };
 
 /** How much faster comfort runs down in each kind of weather. */

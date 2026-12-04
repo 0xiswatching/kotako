@@ -12,6 +12,7 @@ import type { Mind } from "../../src/server/mind/mind.ts";
 import { TurnError } from "../../src/server/mind/mind.ts";
 import { trustWords } from "../../src/server/mind/moderation.ts";
 import type { Observation } from "../../src/server/mind/observation.ts";
+import { BROWSE_SECONDS } from "../../src/world/activities.ts";
 import { AWAKE_MS, DAY_MS, nextWakeAt } from "../../src/world/clock.ts";
 import { CREATURE_NAME } from "../../src/world/viewer.ts";
 import type { ViewerState } from "../../src/world/viewer.ts";
@@ -292,7 +293,7 @@ describe("memory", () => {
 });
 
 /** Longer than it takes Pikku to walk home to bed from anywhere. */
-const WALK_HOME_MS = 2 * 60_000;
+const WALK_HOME_MS = 5 * 60_000;
 
 const SLEEP_SPEND = {
   dollars: 0.03,
@@ -501,6 +502,8 @@ const found: Read = {
 
 /** Longer than the walk from anywhere to the Milk Bar. */
 const WALK_MS = 5 * 60_000;
+/** A little longer than Pikku sits at the old computer for. */
+const BROWSE_MS = BROWSE_SECONDS * 1000 + 5000;
 const READ_TEXT =
   "Pikku read \u201CWhat lives in a tide pool\u201D on example.org: Tide pools fill when the sea goes out.";
 
@@ -526,7 +529,7 @@ describe("looking something up", () => {
         await agent.whenRead();
         const told = agent.tellReads(there + 10_000);
         const again = agent.tellReads(there + 11_000);
-        await agent.beatAt(there + 50_000);
+        await agent.beatAt(there + BROWSE_MS);
         const { sql } = state.storage;
         return {
           again,
@@ -580,7 +583,7 @@ describe("looking something up", () => {
       async (agent: CreatureAgent) => {
         agent.useMind(bookish(seen));
         // Long enough after the tests above for a turn to be due.
-        await agent.beatAt(nextWakeAt(Date.now()) + 2 * WALK_MS);
+        await agent.beatAt(nextWakeAt(Date.now()) + 2 * WALK_MS + BROWSE_MS);
         return seen.at(-1);
       }
     );
@@ -602,7 +605,7 @@ describe("looking something up", () => {
         await agent.beatAt(there);
         const started = agent.startRead();
         const told = agent.tellReads(there + 10_000);
-        await agent.beatAt(there + 50_000);
+        await agent.beatAt(there + BROWSE_MS);
         const { sql } = state.storage;
         return {
           events: sql
@@ -669,7 +672,7 @@ describe("a cost that is known late", () => {
         agent.useMind(payingLate());
         const morning = nextWakeAt(Date.now());
         await agent.beatAt(morning);
-        await agent.beatAt(morning + MINUTE);
+        await agent.beatAt(morning + 5 * MINUTE);
         return state.storage.sql
           .exec(
             "SELECT heartbeat, model, input_tokens, cached_tokens, dollars FROM turns ORDER BY heartbeat"
@@ -729,7 +732,7 @@ const slow = (ms: number): Mind => ({
   moderate: trustWords,
   takeTurn: async (_observation, act) => {
     await sleep(ms);
-    await act({ action: { seconds: 5, type: "wait" }, id: "slow-1" });
+    await act({ action: { minutes: 5, type: "wait" }, id: "slow-1" });
     return { thought: "Took my time." };
   },
 });
@@ -790,8 +793,8 @@ describe("the daily budget", () => {
         const before = sql.exec("SELECT COUNT(*) AS turns FROM turns").one();
         // Long enough to finish whatever Pikku was doing and walk home.
         await agent.beatAt(morning);
-        await agent.beatAt(morning + 5 * MINUTE);
-        await agent.beatAt(morning + 10 * MINUTE);
+        await agent.beatAt(morning + 40 * MINUTE);
+        await agent.beatAt(morning + 50 * MINUTE);
         const after = sql.exec("SELECT COUNT(*) AS turns FROM turns").one();
         return { after, before, state: agent.state };
       }

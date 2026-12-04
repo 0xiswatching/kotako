@@ -38,7 +38,7 @@ const World = ({ state, connected, getNow }: WorldProps) => {
             Day {dayNumber(creature, now)}
           </span>
           <span aria-hidden="true"> · </span>
-          {formatClock(now)}
+          {formatClock(now)} on the island
           <span aria-hidden="true"> · </span>
           {sky}
         </p>

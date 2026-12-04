@@ -4,9 +4,11 @@ import { beat, createLoop } from "../../src/server/heartbeat.ts";
 import { createWanderer } from "../../src/server/mind/wanderer.ts";
 import { isUse } from "../../src/world/activities.ts";
 import {
-  AWAKE_MS,
   DAY_MS,
+  MINUTE,
   SECOND,
+  bedtimeAt,
+  dayStartAt,
   isSleepTime,
 } from "../../src/world/clock.ts";
 import { moodOf } from "../../src/world/feelings.ts";
@@ -15,10 +17,11 @@ import { NEED_IDS } from "../../src/world/needs.ts";
 import type { WorldEvent } from "../../src/world/world.ts";
 import { advanceWorld, createWorld } from "../../src/world/world.ts";
 
-const START = 300 * DAY_MS;
+/** A morning, as Pikku wakes. */
+const START = dayStartAt(300 * DAY_MS);
 const DAYS = 4;
-const TICK = 2 * SECOND;
-const SAMPLE_EVERY = 10 * SECOND;
+const TICK = 10 * SECOND;
+const SAMPLE_EVERY = 5 * MINUTE;
 
 /** Runs the wanderer through whole days the way the real loop would. */
 const live = async (seed: number) => {
@@ -43,7 +46,7 @@ const live = async (seed: number) => {
         uses.add(world.creature.activity.kind);
       }
     }
-    if (at % SAMPLE_EVERY === 0 && !isSleepTime(at)) {
+    if ((at - START) % SAMPLE_EVERY === 0 && !isSleepTime(at)) {
       const { creature } = advanceWorld(world, at).world;
       samples += 1;
       moodTotal += moodOf(creature);
@@ -74,10 +77,10 @@ describe.each([1, 2, 3])("the wanderer, seed %i", (seed) => {
     const { events } = await lived;
     const bedtimes = events.filter((event) => event.kind === "slept");
     const latest = Math.max(
-      ...bedtimes.map((event) => (event.at % DAY_MS) - AWAKE_MS)
+      ...bedtimes.map((event) => event.at - bedtimeAt(event.at))
     );
     expect(bedtimes).toHaveLength(DAYS);
-    expect(latest).toBeLessThan(60 * SECOND);
+    expect(latest).toBeLessThan(3 * MINUTE);
     expect(events.filter((event) => event.kind === "woke")).toHaveLength(
       DAYS - 1
     );
@@ -94,7 +97,7 @@ describe.each([1, 2, 3])("the wanderer, seed %i", (seed) => {
     expect(averageMood).toBeGreaterThan(0.4);
   });
 
-  it("takes a few turns every minute", async () => {
+  it("takes a turn every few minutes", async () => {
     const { turns } = await lived;
     expect(turns / DAYS).toBeGreaterThan(80);
     expect(turns / DAYS).toBeLessThan(300);

@@ -154,9 +154,13 @@ export interface BeatOptions {
   remember?: (observation: Observation) => Remembered;
 }
 
-/** The gap between turns when Pikku is full of energy, and when worn out. */
-const QUICKEST_BEAT_MS = 4 * SECOND;
-const SLOWEST_BEAT_MS = 15 * SECOND;
+/**
+ * The gap between turns when Pikku is full of energy, and when worn out. It
+ * only matters when Pikku is at a loose end: most turns come as something
+ * Pikku was doing ends, and those take minutes.
+ */
+const QUICKEST_BEAT_MS = 20 * SECOND;
+const SLOWEST_BEAT_MS = 90 * SECOND;
 
 /** After a failed turn, wait this long, doubling each time up to the cap. */
 const FAILURE_BACKOFF_MS = 5 * SECOND;

@@ -13,7 +13,7 @@ export interface Interest {
 }
 
 /** A subject loses half its pull in this many days. */
-export const INTEREST_HALF_LIFE_DAYS = 8;
+export const INTEREST_HALF_LIFE_DAYS = 3;
 /** How many subjects are kept at most. */
 export const INTEREST_SLOTS = 24;
 /** A subject fainter than this is dropped. */

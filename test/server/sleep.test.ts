@@ -13,13 +13,14 @@ import {
 import type { MemoryState } from "../../src/server/memory/memory.ts";
 import { emptyMemory } from "../../src/server/memory/memory.ts";
 import { TurnError } from "../../src/server/mind/mind.ts";
-import { DAY_MS, MINUTE } from "../../src/world/clock.ts";
+import { DAY_MS, MINUTE, dayStartAt } from "../../src/world/clock.ts";
 import { describeMood } from "../../src/world/describe.ts";
 import type { WorldEvent } from "../../src/world/world.ts";
 import type { Answer } from "../fake-agents-api.ts";
 import { createFakeApi } from "../fake-agents-api.ts";
 
-const START = 200 * DAY_MS;
+/** A morning, as Pikku wakes. */
+const START = dayStartAt(200 * DAY_MS);
 const PRICE = { cached: 0.05, input: 1, output: 5 };
 
 /** The word for the mood these thoughts are given unless they say otherwise. */
@@ -68,10 +69,10 @@ describe("the diary of a day", () => {
     );
 
     expect(diary.split("\n")).toStrictEqual([
-      "6:48 am: Pikku woke up.",
-      `6:48 am, at the Leafy Patch, feeling ${USUAL}: "A good nibble." Did: use_place.`,
-      "8:00 am: Pikku arrived at the Soak.",
-      '10:00 am, at the Soak: "Thirsty work." Did: use_place.',
+      "6:02 am: Pikku woke up.",
+      `6:02 am, at the Leafy Patch, feeling ${USUAL}: "A good nibble." Did: use_place.`,
+      "6:05 am: Pikku arrived at the Soak.",
+      '6:10 am, at the Soak: "Thirsty work." Did: use_place.',
     ]);
   });
 

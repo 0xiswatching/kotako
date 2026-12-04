@@ -10,12 +10,19 @@ import type { Moderate } from "../../src/server/mind/moderation.ts";
 import { trustWords } from "../../src/server/mind/moderation.ts";
 import type { Observation } from "../../src/server/mind/observation.ts";
 import type { Action, ActionResult } from "../../src/world/actions.ts";
-import { AWAKE_MS, DAY_MS, MINUTE, SECOND } from "../../src/world/clock.ts";
+import {
+  AWAKE_MS,
+  DAY_MS,
+  MINUTE,
+  SECOND,
+  dayStartAt,
+} from "../../src/world/clock.ts";
 import type { World } from "../../src/world/world.ts";
 import { createWorld } from "../../src/world/world.ts";
 
 const SEED = 5;
-const START = 200 * DAY_MS;
+/** A morning, as Pikku wakes. */
+const START = dayStartAt(200 * DAY_MS);
 
 /** A mind that does as it is told and keeps a record of what it was shown. */
 const scripted = (
@@ -151,8 +158,8 @@ describe("heartbeat", () => {
 
     const quick = await beat(lively.world, lively.loop, mind, START);
     const slow = await beat(tired.world, tired.loop, mind, START);
-    expect(quick.loop.nextBeatAt - START).toBeLessThan(6 * SECOND);
-    expect(slow.loop.nextBeatAt - START).toBeGreaterThan(12 * SECOND);
+    expect(quick.loop.nextBeatAt - START).toBeLessThan(25 * SECOND);
+    expect(slow.loop.nextBeatAt - START).toBeGreaterThan(75 * SECOND);
   });
 
   it("lets the mind do only one thing each turn", async () => {

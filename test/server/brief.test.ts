@@ -11,11 +11,13 @@ import {
   parseAnswer,
 } from "../../src/server/mind/brief.ts";
 import { observe } from "../../src/server/mind/observation.ts";
-import { DAY_MS } from "../../src/world/clock.ts";
+import { cooldownKeyFor } from "../../src/world/actions.ts";
+import { DAY_MS, MINUTE, dayStartAt } from "../../src/world/clock.ts";
 import { PLACE_IDS } from "../../src/world/map.ts";
 import { createWorld } from "../../src/world/world.ts";
 
-const START = 200 * DAY_MS;
+/** A morning, as Pikku wakes. */
+const START = dayStartAt(200 * DAY_MS);
 
 interface Move {
   properties: { action: { enum: string[] } };
@@ -44,10 +46,27 @@ describe("what the model is told", () => {
     const news = [{ at: START, kind: "woke" as const, text: "Pikku woke up." }];
     const text = describeObservation(observe(world, START, 1, news));
 
+    expect(text).toContain("6:00 am (dawn). Weather: ");
+    expect(text).toContain("Bedtime in 16 hours.");
     expect(text).toContain("You are at hollow, idle.");
     expect(text).toContain("belly 80, rest 80, company 80");
-    expect(text).toContain("Using this place (nap, for rest): ready now.");
     expect(text).toContain("Since you last looked: Pikku woke up.");
+  });
+
+  it("says how long things take in plain words", () => {
+    const rested = {
+      ...createWorld(1, START),
+      cooldowns: { [cooldownKeyFor("nap")]: START + 40 * MINUTE },
+    };
+    const before = describeObservation(observe(rested, START, 1, []));
+    const after = describeObservation(
+      observe(rested, START + 40 * MINUTE, 1, [])
+    );
+
+    expect(before).toContain("(nap, for rest): ready in 40 minutes.");
+    expect(before).toMatch(/Walks from here: patch \d+ seconds, /u);
+    expect(after).toContain("(nap, for rest): ready now.");
+    expect(INSTRUCTIONS).toContain("and takes 10 minutes.");
   });
 });
 
@@ -113,7 +132,7 @@ describe("the old computer", () => {
   it("says when it will be ready, and what Pikku has been curious about", () => {
     const resting = {
       ...atMilkBar,
-      cooldowns: { browse: START + 90_000 },
+      cooldowns: { browse: START + 25 * MINUTE },
     };
     const seen = {
       ...observe(resting, START, 1, []),
@@ -121,7 +140,7 @@ describe("the old computer", () => {
     };
 
     expect(describeObservation(seen)).toContain(
-      "The old computer (browse): ready in 90s. Lately you have been curious about: tides, crabs."
+      "The old computer (browse): ready in 25 minutes. Lately you have been curious about: tides, crabs."
     );
   });
 
@@ -165,7 +184,7 @@ describe("the form an answer must take", () => {
       ["action"],
       ["action", "topic"],
       ["action", "text"],
-      ["action", "seconds"],
+      ["action", "minutes"],
     ]);
   });
 });
@@ -180,9 +199,9 @@ describe("reading what the model asked for", () => {
       ok: true,
       value: { text: "Morning.", type: "say" },
     });
-    expect(parseAction("wait", { seconds: 20 })).toStrictEqual({
+    expect(parseAction("wait", { minutes: 5 })).toStrictEqual({
       ok: true,
-      value: { seconds: 20, type: "wait" },
+      value: { minutes: 5, type: "wait" },
     });
     expect(parseAction("use_place", {})).toStrictEqual({
       ok: true,
@@ -200,7 +219,7 @@ describe("reading what the model asked for", () => {
   it("turns down what makes no sense", () => {
     expect(parseAction("go_to", { place: "the moon" }).ok).toBeFalsy();
     expect(parseAction("say", { text: "  " }).ok).toBeFalsy();
-    expect(parseAction("wait", { seconds: "a bit" }).ok).toBeFalsy();
+    expect(parseAction("wait", { minutes: "a bit" }).ok).toBeFalsy();
     expect(parseAction("fly", {}).ok).toBeFalsy();
   });
 
@@ -230,7 +249,7 @@ describe("reading what the model asked for", () => {
 
     expect(parseAnswer(text)).toStrictEqual({
       ok: false,
-      reason: "Waiting needs a number of seconds.",
+      reason: "Waiting needs a number of minutes.",
     });
   });
 });

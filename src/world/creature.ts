@@ -1,6 +1,6 @@
 import type { Activity } from "./activities.ts";
 import { needRates } from "./activities.ts";
-import { dayIndex } from "./clock.ts";
+import { DAY_MS, dayIndex, dayStartAt } from "./clock.ts";
 import type { Point } from "./map.ts";
 import { PLACES, pointAlong, routeLine } from "./map.ts";
 import type { Needs } from "./needs.ts";
@@ -33,8 +33,8 @@ export const SUCCESS_LIFT = 0.04;
 export const REFUSAL_HIT = SUCCESS_LIFT * 7;
 export const MOOD_BUMP_MAX = 0.3;
 export const MOOD_BUMP_MIN = -0.8;
-/** How much of the mood bump fades each second. */
-const MOOD_BUMP_FADE = 0.002;
+/** How much of the mood bump fades each second. A refusal stings for about 20 minutes. */
+const MOOD_BUMP_FADE = 0.00025;
 
 export const clampMoodBump = (value: number): number =>
   Math.min(MOOD_BUMP_MAX, Math.max(MOOD_BUMP_MIN, value));
@@ -139,3 +139,10 @@ export const poseAt = (creature: Creature, at: number): Pose => {
 /** Which day of Pikku's life it is, starting from 1. */
 export const dayNumber = (creature: Creature, at: number): number =>
   dayIndex(at) - dayIndex(creature.bornAt) + 1;
+
+/**
+ * When a day of Pikku's life began, by its number. The first is the day
+ * Pikku was born on, which began before Pikku did.
+ */
+export const dayBeganAt = (creature: Creature, day: number): number =>
+  dayStartAt(creature.bornAt) + (day - 1) * DAY_MS;

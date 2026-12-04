@@ -2,8 +2,8 @@ import { Agent } from "agents";
 import type { Connection } from "agents";
 import OpenAI from "openai";
 
-import { DAY_MS, dayIndex, dayStartAt, isSleepTime } from "../world/clock.ts";
-import { dayNumber } from "../world/creature.ts";
+import { DAY_MS, dayStartAt, isSleepTime } from "../world/clock.ts";
+import { dayBeganAt, dayNumber } from "../world/creature.ts";
 import { energyOf, moodOf } from "../world/feelings.ts";
 import type { BrainPage, DiaryPage, MemoriesPage } from "../world/pages.ts";
 import type { ClockMessage, ViewerState } from "../world/viewer.ts";
@@ -750,7 +750,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     if (wanted < 1 || wanted > today) {
       return null;
     }
-    const from = (dayIndex(world.creature.bornAt) + wanted - 1) * DAY_MS;
+    const from = dayBeganAt(world.creature, wanted);
     return {
       day: wanted,
       entries: diaryOf(

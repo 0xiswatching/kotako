@@ -24,18 +24,34 @@ export const NEED_LABELS: Readonly<Record<NeedId, string>> = {
 };
 
 const MS_PER_SECOND = 1000;
+const SECONDS_PER_HOUR = 3600;
 
 /**
- * How much of each need is lost per second while Pikku is awake and not doing
- * anything about it. Pikku gets hungry and lonely quickly; tiredness builds
- * slowly over the whole day.
+ * How many hours each need takes to run from content to desperate while Pikku
+ * is awake and not doing anything about it. A need starts to weigh on Pikku
+ * at about half way. Curiosity and hunger come round soonest, and tiredness
+ * builds slowly over the whole day.
+ *
+ * These are long on purpose. Looking after all five takes a few hours of a
+ * sixteen-hour day, and the rest of the day is Pikku's own.
  */
+export const HOURS_TO_EMPTY: Readonly<Needs> = {
+  belly: 6,
+  comfort: 10,
+  company: 8,
+  curiosity: 5,
+  rest: 20,
+};
+
+const perSecond = (hours: number): number => 1 / (hours * SECONDS_PER_HOUR);
+
+/** How much of each need is lost per second, from the hours above. */
 export const BASE_DRAIN: Readonly<Needs> = {
-  belly: 1 / 700,
-  comfort: 1 / 2400,
-  company: 1 / 900,
-  curiosity: 1 / 800,
-  rest: 1 / 4000,
+  belly: perSecond(HOURS_TO_EMPTY.belly),
+  comfort: perSecond(HOURS_TO_EMPTY.comfort),
+  company: perSecond(HOURS_TO_EMPTY.company),
+  curiosity: perSecond(HOURS_TO_EMPTY.curiosity),
+  rest: perSecond(HOURS_TO_EMPTY.rest),
 };
 
 export const clampUnit = (value: number): number =>

@@ -72,8 +72,11 @@ export const SLEEP_SCHEMA: Schema = {
   type: "object",
 };
 
-/** A day's diary is cut to its last lines if it runs longer than this. */
-const DIARY_LINES = 200;
+/**
+ * A day's diary is cut to its last lines if it runs longer than this. A full
+ * day is a few hundred thoughts and as many things happening.
+ */
+const DIARY_LINES = 1500;
 
 interface Line {
   at: number;

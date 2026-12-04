@@ -17,10 +17,13 @@ import type { Observation } from "./observation.ts";
 
 /** A need below this is worth doing something about. */
 const ACT_BELOW = 0.45;
-/** Start for home when bedtime is this close. */
-const HOME_MARGIN_SECONDS = 150;
+/**
+ * Start for home when bedtime is this close. It is longer than anything
+ * Pikku might be in the middle of, plus the longest walk home.
+ */
+const HOME_MARGIN_SECONDS = 30 * 60;
 /** With bedtime this close, a belly less full than this wants supper. */
-const SUPPER_MARGIN_SECONDS = 420;
+const SUPPER_MARGIN_SECONDS = 60 * 60;
 const SUPPER_BELOW = 0.7;
 
 const THOUGHTS: Readonly<Record<NeedId | "bed" | "wander" | "idle", string[]>> =
@@ -49,7 +52,7 @@ const thoughtFor = (motive: keyof typeof THOUGHTS, random: Random): string =>
   pick(THOUGHTS[motive], random) ?? "";
 
 /** Makes a close place more likely to be picked without ruling out a far one. */
-const NEARNESS_SECONDS = 15;
+const NEARNESS_SECONDS = 60;
 
 /**
  * Somewhere else that is for the given need. Closer places are more likely,
@@ -94,7 +97,7 @@ const lowestNeed = (observation: Observation): NeedId => {
 const headHome = (observation: Observation, random: Random): Choice =>
   observation.place === HOME
     ? {
-        action: { seconds: 20, type: "wait" },
+        action: { minutes: 2, type: "wait" },
         thought: thoughtFor("bed", random),
       }
     : {
@@ -121,8 +124,8 @@ const tendTo = (
 const WANDER_CHANCE = 0.4;
 const ENJOY_CHANCE = 0.25;
 const LOOK_CHANCE = 0.15;
-const WAIT_MIN_SECONDS = 5;
-const WAIT_SPREAD_SECONDS = 10;
+const WAIT_MIN_MINUTES = 2;
+const WAIT_SPREAD_MINUTES = 8;
 
 const passTheTime = (observation: Observation, random: Random): Choice => {
   const roll = random();
@@ -153,7 +156,7 @@ const passTheTime = (observation: Observation, random: Random): Choice => {
   }
   return {
     action: {
-      seconds: WAIT_MIN_SECONDS + Math.floor(random() * WAIT_SPREAD_SECONDS),
+      minutes: WAIT_MIN_MINUTES + Math.floor(random() * WAIT_SPREAD_MINUTES),
       type: "wait",
     },
     thought: thoughtFor("idle", random),

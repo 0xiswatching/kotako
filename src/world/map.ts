@@ -7,8 +7,11 @@
 export const MAP_WIDTH = 1000;
 export const MAP_HEIGHT = 680;
 
-/** How far Pikku travels in one second, in map units. */
-export const WALK_SPEED = 16;
+/**
+ * How far Pikku travels in one second, in map units. It is an amble: the
+ * longest walk on the island takes a little over three minutes.
+ */
+export const WALK_SPEED = 4;
 
 export const PLACE_IDS = [
   "hollow",

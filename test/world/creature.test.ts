@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { DAY_MS, MINUTE, SECOND } from "../../src/world/clock.ts";
+import { USES } from "../../src/world/activities.ts";
+import {
+  DAY_MS,
+  HOUR,
+  MINUTE,
+  SECOND,
+  SLEEP_MS,
+  dayStartAt,
+} from "../../src/world/clock.ts";
 import type { Creature } from "../../src/world/creature.ts";
 import {
   SUCCESS_LIFT,
   advanceCreature,
+  dayBeganAt,
   dayNumber,
   poseAt,
 } from "../../src/world/creature.ts";
@@ -12,7 +21,8 @@ import { PLACES, findRoute, routeDuration } from "../../src/world/map.ts";
 import { NEED_IDS } from "../../src/world/needs.ts";
 
 const SEED = 7;
-const START = 100 * DAY_MS;
+/** A morning, as Pikku wakes. */
+const START = dayStartAt(100 * DAY_MS);
 
 const idleAt = (overrides: Partial<Creature> = {}): Creature => ({
   activity: { endsAt: null, kind: "idle", placeId: "hollow", startedAt: START },
@@ -38,12 +48,13 @@ const walking = (): Creature => {
 
 describe("creature", () => {
   it("lets every need run down while idle", () => {
-    const { creature } = advanceCreature(idleAt(), START + MINUTE, SEED);
+    const later = START + 30 * MINUTE;
+    const { creature } = advanceCreature(idleAt(), later, SEED);
     for (const id of NEED_IDS) {
       expect(creature.needs[id]).toBeLessThan(0.8);
       expect(creature.needs[id]).toBeGreaterThan(0.6);
     }
-    expect(creature.at).toBe(START + MINUTE);
+    expect(creature.at).toBe(later);
   });
 
   it("never lets a need drop below empty", () => {
@@ -57,7 +68,7 @@ describe("creature", () => {
     const end = START + 3 * DAY_MS;
     const once = advanceCreature(walking(), end, SEED).creature;
     let stepped = walking();
-    for (let at = START; at <= end; at += 7 * SECOND) {
+    for (let at = START; at <= end; at += 97 * SECOND) {
       stepped = advanceCreature(stepped, at, SEED).creature;
     }
     stepped = advanceCreature(stepped, end, SEED).creature;
@@ -120,14 +131,18 @@ describe("creature", () => {
   it("lifts mood when something rewarding is finished", () => {
     const eating = idleAt({
       activity: {
-        endsAt: START + 24 * SECOND,
+        endsAt: START + USES.eat.seconds * SECOND,
         kind: "eat",
         placeId: "patch",
         rewarding: true,
         startedAt: START,
       },
     });
-    const { creature } = advanceCreature(eating, START + 24 * SECOND, SEED);
+    const { creature } = advanceCreature(
+      eating,
+      START + USES.eat.seconds * SECOND,
+      SEED
+    );
     expect(creature.moodBump).toBeCloseTo(SUCCESS_LIFT);
     expect(creature.needs.belly).toBeGreaterThan(0.8);
   });
@@ -137,14 +152,14 @@ describe("creature", () => {
     const soon = advanceCreature(upset, START + 30 * SECOND, SEED).creature;
     expect(soon.moodBump).toBeGreaterThan(-0.28);
     expect(soon.moodBump).toBeLessThan(0);
-    const later = advanceCreature(upset, START + 10 * MINUTE, SEED).creature;
+    const later = advanceCreature(upset, START + 30 * MINUTE, SEED).creature;
     expect(later.moodBump).toBe(0);
   });
 
   it("restores rest overnight", () => {
     const asleep = idleAt({
       activity: {
-        endsAt: START + 10 * MINUTE,
+        endsAt: START + SLEEP_MS,
         kind: "sleeping",
         placeId: "hollow",
         startedAt: START,
@@ -159,7 +174,7 @@ describe("creature", () => {
     });
     const { creature, finished } = advanceCreature(
       asleep,
-      START + 10 * MINUTE,
+      START + SLEEP_MS,
       SEED
     );
     expect(creature.needs.rest).toBe(1);
@@ -174,5 +189,15 @@ describe("creature", () => {
     const creature = idleAt();
     expect(dayNumber(creature, START)).toBe(1);
     expect(dayNumber(creature, START + DAY_MS)).toBe(2);
+  });
+
+  it("knows when each day of Pikku's life began", () => {
+    // Born in the afternoon, part of the way through a day.
+    const creature = idleAt({ bornAt: START + 9 * HOUR });
+
+    expect(dayNumber(creature, START + 9 * HOUR)).toBe(1);
+    expect(dayBeganAt(creature, 1)).toBe(START);
+    expect(dayBeganAt(creature, 3)).toBe(START + 2 * DAY_MS);
+    expect(dayNumber(creature, dayBeganAt(creature, 3))).toBe(3);
   });
 });

@@ -8,7 +8,13 @@ import {
   USES,
   offeredAt,
 } from "./activities.ts";
-import { SECOND, isSleepTime, nextWakeAt } from "./clock.ts";
+import {
+  MINUTE,
+  SECOND,
+  describeSpan,
+  isSleepTime,
+  nextWakeAt,
+} from "./clock.ts";
 import { REFUSAL_HIT, clampMoodBump } from "./creature.ts";
 import { describeDoing } from "./describe.ts";
 import type { PlaceId } from "./map.ts";
@@ -26,7 +32,7 @@ export type Action =
   | { type: "inspect" }
   | { type: "browse"; topic: string }
   | { type: "say"; text: string }
-  | { type: "wait"; seconds: number };
+  | { type: "wait"; minutes: number };
 
 export type ActionResult =
   | { ok: true; summary: string }
@@ -44,8 +50,8 @@ export const SAY_MAX_LENGTH = 140;
 export const TOPIC_MAX_LENGTH = 80;
 /** The key that using the old computer goes by in the cooldowns. */
 export const BROWSE_KEY = "browse";
-const WAIT_MIN_SECONDS = 1;
-export const WAIT_MAX_SECONDS = 60;
+const WAIT_MIN_MINUTES = 1;
+export const WAIT_MAX_MINUTES = 15;
 
 /** How many recent actions are remembered when looking for repetition. */
 const RECENT_ACTIONS = 6;
@@ -68,7 +74,7 @@ export const labelAction = (action: Action): string => {
       return `browse "${action.topic}"`;
     }
     case "wait": {
-      return `wait ${action.seconds}s`;
+      return `wait ${action.minutes}m`;
     }
     default: {
       return action.type;
@@ -187,11 +193,10 @@ const startUse = (world: World, at: number): Acted => {
   const key = cooldownKeyFor(kind);
   const readyAt = world.cooldowns[key] ?? 0;
   if (readyAt > at) {
-    const seconds = Math.ceil((readyAt - at) / SECOND);
     return refuse(
       world,
       at,
-      `You did that a moment ago. Give it another ${seconds} seconds.`,
+      `You did that not long ago. Give it another ${describeSpan(readyAt - at)}.`,
       `Pikku went to do the same thing again at ${PLACES[here].name}, too soon.`
     );
   }
@@ -266,11 +271,10 @@ const startBrowse = (world: World, topic: string, at: number): Acted => {
   }
   const readyAt = world.cooldowns[BROWSE_KEY] ?? 0;
   if (readyAt > at) {
-    const seconds = Math.ceil((readyAt - at) / SECOND);
     return refuse(
       world,
       at,
-      `The old computer is having a rest after last time. Give it another ${seconds} seconds.`,
+      `The old computer is having a rest after last time. Give it another ${describeSpan(readyAt - at)}.`,
       "Pikku tried the old computer again, but it needs a rest."
     );
   }
@@ -308,15 +312,15 @@ const say = (world: World, text: string, at: number): Acted => {
   };
 };
 
-const startWait = (world: World, seconds: number, at: number): Acted => {
+const startWait = (world: World, minutes: number, at: number): Acted => {
   const clamped = Math.min(
-    WAIT_MAX_SECONDS,
-    Math.max(WAIT_MIN_SECONDS, Number.isFinite(seconds) ? seconds : 0)
+    WAIT_MAX_MINUTES,
+    Math.max(WAIT_MIN_MINUTES, Number.isFinite(minutes) ? minutes : 0)
   );
   return start(
     world,
     {
-      endsAt: at + Math.round(clamped * SECOND),
+      endsAt: at + Math.round(clamped * MINUTE),
       kind: "waiting",
       placeId: world.creature.activity.placeId,
       startedAt: at,
@@ -355,7 +359,7 @@ export const act = (world: World, action: Action, at: number): Acted => {
   } else if (action.type === "browse") {
     acted = startBrowse(current, action.topic, at);
   } else {
-    acted = startWait(current, action.seconds, at);
+    acted = startWait(current, action.minutes, at);
   }
 
   return { ...acted, events: [...advanced.events, ...acted.events] };

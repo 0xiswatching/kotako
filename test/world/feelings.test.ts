@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { DAY_MS, MINUTE } from "../../src/world/clock.ts";
+import { DAY_MS, HOUR, dayStartAt } from "../../src/world/clock.ts";
 import type { Creature } from "../../src/world/creature.ts";
 import { REFUSAL_HIT, SUCCESS_LIFT } from "../../src/world/creature.ts";
 import { RESTING_MOOD, energyOf, moodOf } from "../../src/world/feelings.ts";
 import type { Needs } from "../../src/world/needs.ts";
 
-const START = 100 * DAY_MS;
+/** A morning, as Pikku wakes. */
+const START = dayStartAt(100 * DAY_MS);
 
 const content: Needs = {
   belly: 1,
@@ -63,8 +64,8 @@ describe("feelings", () => {
   });
 
   it("has more energy when rested, and more again after dark", () => {
-    const morning = START + 5 * MINUTE;
-    const night = START + 40 * MINUTE;
+    const morning = START + 2 * HOUR;
+    const night = START + 15 * HOUR;
     expect(energyOf(creatureWith({ rest: 0.9 }, 0, morning))).toBeGreaterThan(
       energyOf(creatureWith({ rest: 0.3 }, 0, morning))
     );

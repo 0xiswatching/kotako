@@ -3,17 +3,30 @@ import { describe, expect, it } from "vitest";
 import {
   HOME,
   SAY_MAX_LENGTH,
+  WAIT_MAX_MINUTES,
   act,
   putToBed,
 } from "../../src/world/actions.ts";
-import { AWAKE_MS, DAY_MS, MINUTE, SECOND } from "../../src/world/clock.ts";
+import {
+  BROWSE_SECONDS,
+  INSPECT_COOLDOWN_SECONDS,
+  USES,
+} from "../../src/world/activities.ts";
+import {
+  AWAKE_MS,
+  DAY_MS,
+  MINUTE,
+  SECOND,
+  dayStartAt,
+} from "../../src/world/clock.ts";
 import { REFUSAL_HIT } from "../../src/world/creature.ts";
 import type { PlaceId } from "../../src/world/map.ts";
 import type { World } from "../../src/world/world.ts";
 import { advanceWorld, createWorld } from "../../src/world/world.ts";
 
 const SEED = 11;
-const START = 100 * DAY_MS;
+/** A morning, as Pikku wakes. */
+const START = dayStartAt(100 * DAY_MS);
 
 const worldAt = (placeId: PlaceId, at = START): World => {
   const world = createWorld(SEED, at);
@@ -97,7 +110,7 @@ describe("going somewhere", () => {
     ).toBeFalsy();
     expect(act(world, { type: "use_place" }, soon).result.ok).toBeFalsy();
     expect(
-      act(world, { seconds: 5, type: "wait" }, soon).result.ok
+      act(world, { minutes: 5, type: "wait" }, soon).result.ok
     ).toBeFalsy();
 
     const said = act(world, { text: "Nearly there.", type: "say" }, soon);
@@ -137,13 +150,17 @@ describe("using a place", () => {
     const tooSoon = act(
       first.world,
       { type: "use_place" },
-      first.at + 10 * SECOND
+      first.at + 10 * MINUTE
     );
     expect(tooSoon.result).toStrictEqual({
       ok: false,
-      reason: "You did that a moment ago. Give it another 50 seconds.",
+      reason: "You did that not long ago. Give it another 35 minutes.",
     });
-    const later = act(first.world, { type: "use_place" }, first.at + MINUTE);
+    const later = act(
+      first.world,
+      { type: "use_place" },
+      first.at + USES.eat.cooldownSeconds * SECOND
+    );
     expect(later.result.ok).toBeTruthy();
   });
 
@@ -156,7 +173,7 @@ describe("using a place", () => {
       outcomes.push(attempt.result.ok);
       const done = complete(attempt.world, at);
       ({ world } = done);
-      at = done.at + 2 * MINUTE;
+      at = done.at + USES.eat.cooldownSeconds * SECOND;
     }
     expect(outcomes).toStrictEqual([true, true, true, false]);
   });
@@ -171,7 +188,11 @@ describe("looking, talking and waiting", () => {
       act(done.world, { type: "inspect" }, done.at + SECOND).result.ok
     ).toBeFalsy();
     expect(
-      act(done.world, { type: "inspect" }, done.at + MINUTE).result.ok
+      act(
+        done.world,
+        { type: "inspect" },
+        done.at + INSPECT_COOLDOWN_SECONDS * SECOND
+      ).result.ok
     ).toBeTruthy();
   });
 
@@ -201,11 +222,11 @@ describe("looking, talking and waiting", () => {
   it("waits for a sensible length of time, and can be interrupted", () => {
     const waiting = act(
       worldAt("cove"),
-      { seconds: 5000, type: "wait" },
+      { minutes: 5000, type: "wait" },
       START
     ).world;
     expect(waiting.creature.activity).toMatchObject({
-      endsAt: START + MINUTE,
+      endsAt: START + WAIT_MAX_MINUTES * MINUTE,
       kind: "waiting",
     });
     const moved = act(
@@ -231,7 +252,7 @@ describe("looking something up", () => {
       summary: "Looking something up on the old computer at the Milk Bar.",
     });
     expect(world.creature.activity).toMatchObject({
-      endsAt: START + 45 * SECOND,
+      endsAt: START + BROWSE_SECONDS * SECOND,
       kind: "browsing",
     });
     expect(after.world.creature.needs.curiosity).toBeCloseTo(0.6);
@@ -270,13 +291,13 @@ describe("looking something up", () => {
       act(worldAt("milk-bar"), browse, START).world,
       START
     );
-    const soon = act(first.world, browse, first.at + 5 * MINUTE);
-    const later = act(first.world, browse, first.at + 15 * MINUTE);
+    const soon = act(first.world, browse, first.at + 15 * MINUTE);
+    const later = act(first.world, browse, first.at + 60 * MINUTE);
 
     expect(soon.result).toStrictEqual({
       ok: false,
       reason:
-        "The old computer is having a rest after last time. Give it another 600 seconds.",
+        "The old computer is having a rest after last time. Give it another 45 minutes.",
     });
     expect(later.result.ok).toBeTruthy();
   });
