@@ -1,0 +1,12 @@
+/**
+ * For `bun run spike:worker` only: runs the Agents API test inside the local
+ * Workers runtime. It is not part of Pikku and is never deployed.
+ */
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pikku-spike",
+  "main": "scripts/spike/worker.ts",
+  "compatibility_date": "2026-11-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "dev": { "port": 8799 },
+}
