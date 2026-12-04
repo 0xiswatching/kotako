@@ -224,6 +224,14 @@ const backoff = (failures: number): number =>
 const isUnderWay = (activity: Activity, at: number): boolean =>
   activity.endsAt !== null && activity.endsAt > at;
 
+/** The words an action carries that are Pikku's own, if it carries any. */
+const wordsOf = (action: Action): string | null => {
+  if (action.type === "say") {
+    return action.text;
+  }
+  return action.type === "browse" ? action.topic : null;
+};
+
 /** What the mind is told when its words did not pass the check. */
 const UNSAYABLE =
   "The words would not come out. Say something else, or nothing.";
@@ -424,11 +432,10 @@ const takeTurn = async (
     pending = { ...pending, accepted: false, action: labelAction(action) };
 
     let result: ActionResult = { ok: false, reason: UNSAYABLE };
-    // Words that fail the check are never said, so nobody sees them.
-    if (
-      action.type !== "say" ||
-      (await isFitToShow(mind.moderate, action.text))
-    ) {
+    // Words that fail the check are never said or looked up, so nobody sees
+    // them and they are sent nowhere.
+    const words = wordsOf(action);
+    if (words === null || (await isFitToShow(mind.moderate, words))) {
       const outcome = act(current, action, at);
       current = outcome.world;
       events.push(...outcome.events);

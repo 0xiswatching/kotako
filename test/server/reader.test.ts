@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   READER_INSTRUCTIONS,
   READING_MAX,
-  clip,
   createReader,
   fitReading,
   parseReading,
   tidyAddress,
 } from "../../src/server/jobs/reader.ts";
 import { TurnError } from "../../src/server/mind/mind.ts";
+import { clip } from "../../src/server/text.ts";
 import type { Answer } from "../fake-agents-api.ts";
 import { createFakeApi } from "../fake-agents-api.ts";
 

@@ -1,5 +1,6 @@
 import type OpenAI from "openai";
 
+import { TOPIC_MAX_LENGTH } from "../../world/actions.ts";
 import { tidySubject } from "../memory/interests.ts";
 import { askOnce } from "../mind/ask-once.ts";
 import type { Parsed, Schema } from "../mind/brief.ts";
@@ -12,6 +13,7 @@ import type { Moderate } from "../mind/moderation.ts";
 import { isFitToShow } from "../mind/moderation.ts";
 import type { Effort } from "../mind/session-mind.ts";
 import { NO_PROGRAMS } from "../mind/session-mind.ts";
+import { clip } from "../text.ts";
 
 /**
  * What happens when Pikku looks something up on the old computer. A session
@@ -21,7 +23,7 @@ import { NO_PROGRAMS } from "../mind/session-mind.ts";
  */
 
 /** The longest each part of a reading may be. */
-export const READING_MAX = { address: 200, summary: 240, title: 80, topic: 80 };
+export const READING_MAX = { address: 200, summary: 240, title: 80 };
 const SUBJECTS_MAX = 3;
 
 export const READER_INSTRUCTIONS = `You look things up on the web for Pikku, a capybara who lives alone on a small island. Pikku is sitting at an old computer and wants to know about one thing. Search for it, choose the one page a curious capybara would most enjoy, and answer with four things.
@@ -56,25 +58,8 @@ export interface Reading {
   subjects: string[];
 }
 
-const ELLIPSIS = "…";
-
-/** One line of plain text, no longer than it may be. */
-export const clip = (text: string, max: number): string => {
-  const line = text
-    .replaceAll(/\p{Cc}+/gu, " ")
-    .replaceAll(/\s+/gu, " ")
-    .trim();
-  if (line.length <= max) {
-    return line;
-  }
-  const cut = line.slice(0, max - 1);
-  const space = cut.lastIndexOf(" ");
-  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}${ELLIPSIS}`;
-};
-
 /** What Pikku asked to look up, as it is sent on and shown. */
-export const tidyTopic = (text: string): string =>
-  clip(text, READING_MAX.topic);
+export const tidyTopic = (text: string): string => clip(text, TOPIC_MAX_LENGTH);
 
 const TRACKING = /^utm_/u;
 

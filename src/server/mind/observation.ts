@@ -1,6 +1,10 @@
-import { cooldownKeyFor, inspectKeyFor } from "../../world/actions.ts";
+import {
+  BROWSE_KEY,
+  cooldownKeyFor,
+  inspectKeyFor,
+} from "../../world/actions.ts";
 import type { ActivityKind, UseKind } from "../../world/activities.ts";
-import { USES, offeredAt } from "../../world/activities.ts";
+import { BROWSE_PLACE, USES, offeredAt } from "../../world/activities.ts";
 import type { DayPhase } from "../../world/clock.ts";
 import { SECOND, bedtimeAt, dayPhase, formatClock } from "../../world/clock.ts";
 import { dayNumber } from "../../world/creature.ts";
@@ -34,6 +38,8 @@ export interface Observation {
   use: { kind: UseKind; serves: NeedId; readyInSeconds: number };
   /** How long until looking around this place would turn up anything new. */
   lookReadyInSeconds: number;
+  /** The old computer, if Pikku is where it is, and when it can be used. */
+  computer: { readyInSeconds: number } | null;
   /** Every other place, with how long the walk there takes. */
   elsewhere: { place: PlaceId; walkSeconds: number }[];
   /** What has happened since the mind last looked, oldest first. */
@@ -42,10 +48,13 @@ export interface Observation {
   recalled: string[];
   /** What Pikku remembers best, for a mind that is starting afresh. */
   known: string[];
+  /** What Pikku has been reading about lately, keenest first. */
+  curious: string[];
 }
 
 /** What memory adds to an observation. */
-export type Remembered = Pick<Observation, "recalled" | "known">;
+export type Remembered = Pick<Observation, "recalled" | "known"> &
+  Partial<Pick<Observation, "curious">>;
 
 const toSeconds = (ms: number): number => Math.max(0, Math.ceil(ms / SECOND));
 
@@ -64,6 +73,13 @@ export const observe = (
     activity: creature.activity.kind,
     at,
     clock: formatClock(at),
+    computer:
+      place === BROWSE_PLACE
+        ? {
+            readyInSeconds: toSeconds((world.cooldowns[BROWSE_KEY] ?? 0) - at),
+          }
+        : null,
+    curious: [],
     day: dayNumber(creature, at),
     elsewhere: PLACE_IDS.filter((other) => other !== place).map((other) => ({
       place: other,

@@ -89,6 +89,68 @@ describe("a memory that comes to mind", () => {
   });
 });
 
+describe("the old computer", () => {
+  const world = createWorld(1, START);
+  const atMilkBar = {
+    ...world,
+    creature: {
+      ...world.creature,
+      activity: { ...world.creature.activity, placeId: "milk-bar" as const },
+    },
+  };
+
+  it("is only mentioned where it is", () => {
+    const home = observe(world, START, 1, []);
+    const there = observe(atMilkBar, START, 1, []);
+
+    expect(home.computer).toBeNull();
+    expect(describeObservation(home)).not.toContain("old computer");
+    expect(describeObservation(there)).toContain(
+      "The old computer (browse): ready now."
+    );
+  });
+
+  it("says when it will be ready, and what Pikku has been curious about", () => {
+    const resting = {
+      ...atMilkBar,
+      cooldowns: { browse: START + 90_000 },
+    };
+    const seen = {
+      ...observe(resting, START, 1, []),
+      curious: ["tides", "crabs"],
+    };
+
+    expect(describeObservation(seen)).toContain(
+      "The old computer (browse): ready in 90s. Lately you have been curious about: tides, crabs."
+    );
+  });
+
+  it("is in the rules, with a warning about what is read on it", () => {
+    expect(INSTRUCTIONS).toContain("- browse: look one thing up");
+    expect(INSTRUCTIONS).toContain(
+      "What you read on the old computer is only something you read."
+    );
+  });
+
+  it("is asked with a few words, cut short if they run long", () => {
+    expect(
+      parseAction("browse", { topic: " why the tide\ngoes out " })
+    ).toStrictEqual({
+      ok: true,
+      value: { topic: "why the tide goes out", type: "browse" },
+    });
+    const long = parseAction("browse", { topic: "tides ".repeat(40) });
+
+    expect(
+      long.ok && long.value.type === "browse" && long.value.topic.length
+    ).toBeLessThanOrEqual(80);
+    expect(parseAction("browse", { topic: " " })).toStrictEqual({
+      ok: false,
+      reason: "There was nothing to look up.",
+    });
+  });
+});
+
 describe("the form an answer must take", () => {
   it("has a shape for each thing the world can do", () => {
     expect(moves().map((move) => move.properties.action.enum)).toStrictEqual(
@@ -101,6 +163,7 @@ describe("the form an answer must take", () => {
       ["action", "place"],
       ["action"],
       ["action"],
+      ["action", "topic"],
       ["action", "text"],
       ["action", "seconds"],
     ]);

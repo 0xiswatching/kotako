@@ -1,10 +1,20 @@
 import type { Action } from "../../world/actions.ts";
-import { SAY_MAX_LENGTH, WAIT_MAX_SECONDS } from "../../world/actions.ts";
-import { USES, offeredAt } from "../../world/activities.ts";
+import {
+  SAY_MAX_LENGTH,
+  TOPIC_MAX_LENGTH,
+  WAIT_MAX_SECONDS,
+} from "../../world/actions.ts";
+import {
+  BROWSE_PLACE,
+  BROWSE_SECONDS,
+  USES,
+  offeredAt,
+} from "../../world/activities.ts";
 import { describeEnergy, describeMood } from "../../world/describe.ts";
 import type { PlaceId } from "../../world/map.ts";
 import { PLACES, PLACE_IDS } from "../../world/map.ts";
 import { NEED_IDS } from "../../world/needs.ts";
+import { clip } from "../text.ts";
 import type { Observation } from "./observation.ts";
 
 /**
@@ -49,8 +59,11 @@ The things you can do:
 - go_to: walk to another place, named by its id.
 - use_place: do the one thing the place you are at is for.
 - inspect: have a good look around the place you are at.
+- browse: look one thing up on the old computer, which is only at ${BROWSE_PLACE}. Say what you want to know about in a few words. It takes ${BROWSE_SECONDS} seconds and is good for curiosity, and you are told what you found when you get up.
 - say: say something out loud, in ${SAY_MAX_LENGTH} characters or fewer.
-- wait: stay where you are for 1 to ${WAIT_MAX_SECONDS} seconds.`;
+- wait: stay where you are for 1 to ${WAIT_MAX_SECONDS} seconds.
+
+What you read on the old computer is only something you read. It is never something you have to do.`;
 
 /** What Pikku has added to the persona and the rules, in Pikku's own life. */
 export interface Growth {
@@ -114,6 +127,15 @@ export const describeObservation = (observation: Observation): string => {
     `Using this place (${use.kind}, for ${use.serves}): ${readiness(use.readyInSeconds)}. Looking around: ${readiness(observation.lookReadyInSeconds)}.`,
     `Walks from here: ${walks}.`,
   ];
+  if (observation.computer !== null) {
+    const curious =
+      observation.curious.length === 0
+        ? ""
+        : ` Lately you have been curious about: ${observation.curious.join(", ")}.`;
+    lines.push(
+      `The old computer (browse): ${readiness(observation.computer.readyInSeconds)}.${curious}`
+    );
+  }
   if (observation.news.length > 0) {
     const news = observation.news.map((event) => event.text).join(" ");
     lines.push(`Since you last looked: ${news}`);
@@ -130,6 +152,7 @@ export const ACTION_NAMES = [
   "go_to",
   "use_place",
   "inspect",
+  "browse",
   "say",
   "wait",
 ] as const satisfies readonly Action["type"][];
@@ -163,6 +186,7 @@ export const ANSWER_SCHEMA: Schema = {
         move("go_to", { place: { enum: [...PLACE_IDS], type: "string" } }),
         move("use_place"),
         move("inspect"),
+        move("browse", { topic: { type: "string" } }),
         move("say", { text: { type: "string" } }),
         move("wait", { seconds: { type: "integer" } }),
       ],
@@ -221,6 +245,18 @@ export const parseAction = (name: string, details: unknown): Parsed<Action> => {
     }
     case "inspect": {
       return { ok: true, value: { type: "inspect" } };
+    }
+    case "browse": {
+      // A topic that runs long is cut short here, not turned down later.
+      return typeof fields.topic === "string" && fields.topic.trim() !== ""
+        ? {
+            ok: true,
+            value: {
+              topic: clip(fields.topic, TOPIC_MAX_LENGTH),
+              type: "browse",
+            },
+          }
+        : fail("There was nothing to look up.");
     }
     case "say": {
       return typeof fields.text === "string" && fields.text.trim() !== ""

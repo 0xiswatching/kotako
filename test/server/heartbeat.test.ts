@@ -405,6 +405,30 @@ describe("checking Pikku's words", () => {
     expect(next.turn).toMatchObject({ accepted: false, ok: true });
   });
 
+  it("never looks up words that fail it either", async () => {
+    const start = fresh();
+    const world = {
+      ...start.world,
+      creature: {
+        ...start.world.creature,
+        activity: {
+          ...start.world.creature.activity,
+          placeId: "milk-bar" as const,
+        },
+      },
+    };
+    const look: Action = { topic: "something unkind", type: "browse" };
+    const refused = scripted([look], "Just because.", unfit);
+    const allowed = scripted([look]);
+    const not = await beat(world, start.loop, refused.mind, START);
+    const done = await beat(world, start.loop, allowed.mind, START);
+
+    expect(refused.results[0]).toMatchObject({ ok: false });
+    expect(not.world.creature.activity.kind).toBe("idle");
+    expect(allowed.results[0]).toMatchObject({ ok: true });
+    expect(done.world.creature.activity.kind).toBe("browsing");
+  });
+
   it("keeps a thought that fails it to Pikku", async () => {
     const { world, loop } = fresh();
     const { mind } = scripted([], "Something unkind.", unfit);
