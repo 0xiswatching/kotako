@@ -40,7 +40,10 @@ export interface WorldEvent {
   at: number;
   kind: WorldEventKind;
   text: string;
-  /** The page it is about, for something Pikku read on the web. */
+  /**
+   * The page it is about, for something Pikku read on the web, or the page
+   * of this site that shows it, for something Pikku made.
+   */
   link?: string;
 }
 

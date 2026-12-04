@@ -48,6 +48,9 @@ export type MadeRow = {
   told_at: number;
 };
 
+/** The page that shows what Pikku has made. */
+export const GALLERY_PATH = "/gallery";
+
 /** Where in the bucket the picture of a made thing is kept. */
 export const madeKey = (id: number): string => `made/${id}.png`;
 
@@ -57,13 +60,18 @@ export const madeKey = (id: number): string => `made/${id}.png`;
  */
 export const newsOfMake = (finished: Finished, at: number): WorldEvent => {
   const shed = PLACES[MAKE_PLACE].name;
+  if (finished.status !== "done" || finished.title === null) {
+    return {
+      at,
+      kind: "made",
+      text: `Pikku tried to make ${finished.what} at the workbench in ${shed}, but it would not come together.`,
+    };
+  }
   return {
     at,
     kind: "made",
-    text:
-      finished.status === "done" && finished.title !== null
-        ? `Pikku made “${finished.title}” at the workbench in ${shed}. ${finished.shows ?? ""}`.trim()
-        : `Pikku tried to make ${finished.what} at the workbench in ${shed}, but it would not come together.`,
+    link: GALLERY_PATH,
+    text: `Pikku made “${finished.title}” at the workbench in ${shed}. ${finished.shows ?? ""}`.trim(),
   };
 };
 
