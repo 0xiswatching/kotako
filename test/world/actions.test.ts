@@ -1,0 +1,266 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  HOME,
+  SAY_MAX_LENGTH,
+  act,
+  putToBed,
+} from "../../src/world/actions.ts";
+import { AWAKE_MS, DAY_MS, MINUTE, SECOND } from "../../src/world/clock.ts";
+import { REFUSAL_HIT } from "../../src/world/creature.ts";
+import type { PlaceId } from "../../src/world/map.ts";
+import type { World } from "../../src/world/world.ts";
+import { advanceWorld, createWorld } from "../../src/world/world.ts";
+
+const SEED = 11;
+const START = 100 * DAY_MS;
+
+const worldAt = (placeId: PlaceId, at = START): World => {
+  const world = createWorld(SEED, at);
+  return {
+    ...world,
+    creature: {
+      ...world.creature,
+      activity: { endsAt: null, kind: "idle", placeId, startedAt: at },
+    },
+  };
+};
+
+/** Does the action and returns the world once the activity has finished. */
+const complete = (world: World, at: number) => {
+  const endsAt = world.creature.activity.endsAt ?? at;
+  return { at: endsAt, world: advanceWorld(world, endsAt).world };
+};
+
+describe("going somewhere", () => {
+  it("starts a walk that takes time", () => {
+    const { result, world } = act(
+      worldAt("hollow"),
+      { place: "patch", type: "go_to" },
+      START
+    );
+    expect(result.ok).toBeTruthy();
+    expect(world.creature.activity).toMatchObject({
+      kind: "walking",
+      placeId: "hollow",
+      route: ["hollow", "patch"],
+    });
+    expect(world.creature.activity.endsAt).toBeGreaterThan(START + 5 * SECOND);
+  });
+
+  it("reports the arrival once the walk is over", () => {
+    const { world } = act(
+      worldAt("hollow"),
+      { place: "patch", type: "go_to" },
+      START
+    );
+    const { events } = advanceWorld(world, START + 5 * MINUTE);
+    expect(events).toMatchObject([
+      { kind: "arrived", text: "Pikku reached the Leafy Patch." },
+    ]);
+  });
+
+  it("refuses a place Pikku is already at, and that stings", () => {
+    const before = worldAt("soak");
+    const { result, world, events } = act(
+      before,
+      { place: "soak", type: "go_to" },
+      START
+    );
+    expect(result).toStrictEqual({
+      ok: false,
+      reason: "You are already at the Soak.",
+    });
+    expect(world.creature.moodBump).toBeCloseTo(-REFUSAL_HIT);
+    expect(world.creature.activity).toStrictEqual(before.creature.activity);
+    expect(events.map((event) => event.kind)).toStrictEqual(["refused"]);
+  });
+
+  it("refuses a place that doesn't exist", () => {
+    const action = {
+      place: "the moon",
+      type: "go_to",
+    } as unknown as Parameters<typeof act>[1];
+    const { result } = act(worldAt("soak"), action, START);
+    expect(result.ok).toBeFalsy();
+  });
+
+  it("refuses anything new while Pikku is busy, except talking", () => {
+    const { world } = act(
+      worldAt("hollow"),
+      { place: "patch", type: "go_to" },
+      START
+    );
+    const soon = START + SECOND;
+    expect(
+      act(world, { place: "cove", type: "go_to" }, soon).result.ok
+    ).toBeFalsy();
+    expect(act(world, { type: "use_place" }, soon).result.ok).toBeFalsy();
+    expect(
+      act(world, { seconds: 5, type: "wait" }, soon).result.ok
+    ).toBeFalsy();
+
+    const said = act(world, { text: "Nearly there.", type: "say" }, soon);
+    expect(said.result.ok).toBeTruthy();
+    expect(said.world.creature.activity.kind).toBe("walking");
+  });
+});
+
+describe("using a place", () => {
+  it("fills the need the place is for", () => {
+    const hungry = worldAt("patch");
+    hungry.creature.needs.belly = 0.2;
+    const started = act(hungry, { type: "use_place" }, START);
+    expect(started.world.creature.activity).toMatchObject({
+      kind: "eat",
+      rewarding: true,
+    });
+    const done = complete(started.world, START);
+    expect(done.world.creature.needs.belly).toBeCloseTo(0.8);
+    expect(done.world.creature.moodBump).toBeGreaterThan(0);
+  });
+
+  it("gives no lift for eating on a full belly", () => {
+    const full = worldAt("patch");
+    full.creature.needs.belly = 0.95;
+    const started = act(full, { type: "use_place" }, START);
+    expect(started.result.ok).toBeTruthy();
+    expect(started.world.creature.activity.rewarding).toBeFalsy();
+    expect(complete(started.world, START).world.creature.moodBump).toBe(0);
+  });
+
+  it("makes Pikku wait before doing the same thing again", () => {
+    const first = complete(
+      act(worldAt("patch"), { type: "use_place" }, START).world,
+      START
+    );
+    const tooSoon = act(
+      first.world,
+      { type: "use_place" },
+      first.at + 10 * SECOND
+    );
+    expect(tooSoon.result).toStrictEqual({
+      ok: false,
+      reason: "You did that a moment ago. Give it another 50 seconds.",
+    });
+    const later = act(first.world, { type: "use_place" }, first.at + MINUTE);
+    expect(later.result.ok).toBeTruthy();
+  });
+
+  it("stops Pikku doing the same thing over and over", () => {
+    let world = worldAt("patch");
+    let at = START;
+    const outcomes: boolean[] = [];
+    for (let round = 0; round < 4; round += 1) {
+      const attempt = act(world, { type: "use_place" }, at);
+      outcomes.push(attempt.result.ok);
+      const done = complete(attempt.world, at);
+      ({ world } = done);
+      at = done.at + 2 * MINUTE;
+    }
+    expect(outcomes).toStrictEqual([true, true, true, false]);
+  });
+});
+
+describe("looking, talking and waiting", () => {
+  it("looks around a place once, then finds nothing new for a while", () => {
+    const first = act(worldAt("shed"), { type: "inspect" }, START);
+    expect(first.world.creature.activity.kind).toBe("inspecting");
+    const done = complete(first.world, START);
+    expect(
+      act(done.world, { type: "inspect" }, done.at + SECOND).result.ok
+    ).toBeFalsy();
+    expect(
+      act(done.world, { type: "inspect" }, done.at + MINUTE).result.ok
+    ).toBeTruthy();
+  });
+
+  it("remembers what Pikku said", () => {
+    const { world, events } = act(
+      worldAt("jetty"),
+      { text: "  G'day!  ", type: "say" },
+      START
+    );
+    expect(world.said).toStrictEqual({ at: START, text: "G'day!" });
+    expect(events).toMatchObject([
+      { kind: "said", text: "Pikku said: “G'day!”" },
+    ]);
+  });
+
+  it("refuses to say nothing, or too much", () => {
+    const world = worldAt("jetty");
+    expect(
+      act(world, { text: "   ", type: "say" }, START).result.ok
+    ).toBeFalsy();
+    const long = "a".repeat(SAY_MAX_LENGTH + 1);
+    expect(
+      act(world, { text: long, type: "say" }, START).result.ok
+    ).toBeFalsy();
+  });
+
+  it("waits for a sensible length of time, and can be interrupted", () => {
+    const waiting = act(
+      worldAt("cove"),
+      { seconds: 5000, type: "wait" },
+      START
+    ).world;
+    expect(waiting.creature.activity).toMatchObject({
+      endsAt: START + MINUTE,
+      kind: "waiting",
+    });
+    const moved = act(
+      waiting,
+      { place: "soak", type: "go_to" },
+      START + SECOND
+    );
+    expect(moved.result.ok).toBeTruthy();
+  });
+});
+
+describe("bedtime", () => {
+  const bedtime = START + AWAKE_MS;
+
+  it("walks Pikku home, then sleeps until the next day", () => {
+    const walkingHome = putToBed(worldAt("soak", bedtime), bedtime).world;
+    expect(walkingHome.creature.activity).toMatchObject({
+      kind: "walking",
+      route: ["soak", "patch", HOME],
+    });
+
+    const arrival = walkingHome.creature.activity.endsAt ?? 0;
+    const asleep = putToBed(walkingHome, arrival);
+    expect(asleep.world.creature.activity).toStrictEqual({
+      endsAt: START + DAY_MS,
+      kind: "sleeping",
+      placeId: HOME,
+      startedAt: arrival,
+    });
+    expect(asleep.events.map((event) => event.kind)).toStrictEqual([
+      "arrived",
+      "slept",
+    ]);
+  });
+
+  it("changes nothing when Pikku is already asleep or still busy", () => {
+    const asleep = putToBed(worldAt(HOME, bedtime), bedtime).world;
+    expect(
+      putToBed(asleep, bedtime + MINUTE).world.creature.activity
+    ).toStrictEqual(asleep.creature.activity);
+
+    const eating = act(
+      worldAt("patch", bedtime),
+      { type: "use_place" },
+      bedtime
+    ).world;
+    expect(
+      putToBed(eating, bedtime + SECOND).world.creature.activity.kind
+    ).toBe("eat");
+  });
+
+  it("wakes Pikku when the next day starts", () => {
+    const asleep = putToBed(worldAt(HOME, bedtime), bedtime).world;
+    const { world, events } = advanceWorld(asleep, START + DAY_MS);
+    expect(world.creature.activity.kind).toBe("idle");
+    expect(events).toMatchObject([{ kind: "woke", text: "Pikku woke up." }]);
+  });
+});

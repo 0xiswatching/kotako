@@ -1,0 +1,92 @@
+import type { Activity } from "./activities.ts";
+import type { Creature } from "./creature.ts";
+import { advanceCreature } from "./creature.ts";
+import { describeDone } from "./describe.ts";
+
+/**
+ * Everything that is true about the world at one moment. The server keeps
+ * exactly one of these and replaces it whenever something happens.
+ */
+export interface World {
+  /** Fixed when the world is made. It decides the weather. */
+  seed: number;
+  creature: Creature;
+  /** When each thing with a cooldown may next be done, by key. */
+  cooldowns: Record<string, number>;
+  /** Keys of the last few actions, newest last, to spot repetition. */
+  recentActions: string[];
+  /** The last thing Pikku said out loud. */
+  said: Said | null;
+}
+
+export interface Said {
+  at: number;
+  text: string;
+}
+
+export type WorldEventKind =
+  | "arrived"
+  | "finished"
+  | "refused"
+  | "said"
+  | "slept"
+  | "woke";
+
+/** Something that happened, written for people watching. */
+export interface WorldEvent {
+  at: number;
+  kind: WorldEventKind;
+  text: string;
+}
+
+/** How content Pikku starts out on each need. */
+const STARTING_NEED = 0.8;
+
+export const createWorld = (seed: number, at: number): World => ({
+  cooldowns: {},
+  creature: {
+    activity: { endsAt: null, kind: "idle", placeId: "hollow", startedAt: at },
+    at,
+    bornAt: at,
+    moodBump: 0,
+    needs: {
+      belly: STARTING_NEED,
+      comfort: STARTING_NEED,
+      company: STARTING_NEED,
+      curiosity: STARTING_NEED,
+      rest: STARTING_NEED,
+    },
+  },
+  recentActions: [],
+  said: null,
+  seed,
+});
+
+const eventKindFor = (activity: Activity): WorldEventKind => {
+  if (activity.kind === "walking") {
+    return "arrived";
+  }
+  return activity.kind === "sleeping" ? "woke" : "finished";
+};
+
+interface AdvancedWorld {
+  world: World;
+  events: WorldEvent[];
+}
+
+/** The world as it is at a later moment, with what happened on the way. */
+export const advanceWorld = (world: World, to: number): AdvancedWorld => {
+  const { creature, finished } = advanceCreature(
+    world.creature,
+    to,
+    world.seed
+  );
+  const events: WorldEvent[] = [];
+  for (const activity of finished) {
+    const text = describeDone(activity);
+    if (text !== null && activity.endsAt !== null) {
+      events.push({ at: activity.endsAt, kind: eventKindFor(activity), text });
+    }
+  }
+  return { events, world: { ...world, creature } };
+};
