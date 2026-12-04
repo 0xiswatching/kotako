@@ -13,8 +13,8 @@ const clampFeeling = (value: number): number =>
   Math.min(1, Math.max(-1, value));
 
 /**
- * Where mood sits when every need is met. It is high on purpose: Pikku is a
- * sunny animal, so a dip stands out.
+ * Where mood sits when every need is met. It is high on purpose: Pikku is an
+ * optimistic animal, so a dip stands out.
  */
 export const RESTING_MOOD = 0.6;
 
