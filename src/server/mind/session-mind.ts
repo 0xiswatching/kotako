@@ -159,10 +159,35 @@ export const describeError = (error: unknown): string => {
   return String(error);
 };
 
-const NO_PROGRAMS = {
+/** The setting that stops a session writing programs to call tools with. */
+export const NO_PROGRAMS = {
   enabled: false,
   type: "programmatic_tool_calling",
 } as const;
+
+type SessionsApi = OpenAI["beta"]["agents"]["sessions"];
+
+/** Stops whatever a session is doing and deletes it. It never throws. */
+export const removeSession = async (
+  api: SessionsApi,
+  id: string,
+  log: (line: string) => void
+): Promise<void> => {
+  try {
+    const found = await api.retrieve(id);
+    if (found.status !== "idle" && found.status !== "failed") {
+      await api.events.create(id, {
+        events: [{ type: "agent.session.input.cancel" }],
+      });
+    }
+    await api.delete(id);
+  } catch (error) {
+    // One that has already gone is as removed as it can be.
+    if (!(error instanceof APIError && error.status === NOT_FOUND)) {
+      log(`Could not remove session ${id}: ${describeError(error)}`);
+    }
+  }
+};
 
 /** The mind's settings: no tools, no subagents, no code, and few words. */
 export const agentFor = (
@@ -203,7 +228,7 @@ export const nameSettings = (settings: unknown): string => {
 export const callIdFor = (heartbeat: number): string => `beat-${heartbeat}`;
 
 /** A session has no tools, so any call it makes is turned down. */
-const noTools = (): ToolReply => ({
+export const noTools = (): ToolReply => ({
   error: "There are no tools here.",
   ok: false,
 });
@@ -312,23 +337,7 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
     return paid;
   };
 
-  /** Stops whatever a session is doing and deletes it. */
-  const remove = async (id: string): Promise<void> => {
-    try {
-      const found = await api.retrieve(id);
-      if (found.status !== "idle" && found.status !== "failed") {
-        await api.events.create(id, {
-          events: [{ type: "agent.session.input.cancel" }],
-        });
-      }
-      await api.delete(id);
-    } catch (error) {
-      // One that has already gone is as removed as it can be.
-      if (!(error instanceof APIError && error.status === NOT_FOUND)) {
-        log(`Could not remove session ${id}: ${describeError(error)}`);
-      }
-    }
-  };
+  const remove = (id: string): Promise<void> => removeSession(api, id, log);
 
   /**
    * Removes any of this world's sessions that are no longer wanted. A request

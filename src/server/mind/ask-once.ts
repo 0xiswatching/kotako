@@ -1,0 +1,79 @@
+import type OpenAI from "openai";
+import type { SessionCreateParams } from "openai/resources/beta/agents/sessions/sessions";
+
+import { noTools, removeSession } from "./session-mind.ts";
+import type { ToolResult, TurnOutcome } from "./turn.ts";
+import { followTurn, usageOf } from "./turn.ts";
+
+/**
+ * Asks a model one question in a session of its own, and removes the session
+ * once it has answered. It is for jobs beside the mind, such as the one that
+ * goes over the day while Pikku sleeps.
+ */
+
+export interface AskOptions {
+  client: OpenAI;
+  agent: SessionCreateParams.Agent;
+  input: string;
+  /** Says what the session is for, so that a stray one can be found. */
+  metadata: Record<string, string>;
+  /** The most the session may spend, in cents. */
+  limitCents: number;
+  signal?: AbortSignal;
+  log: (line: string) => void;
+}
+
+/** How long to wait for the answer's cost, which the API adds afterwards. */
+const COST_WAIT = { everyMs: 300, forMs: 8000 };
+
+/**
+ * The model's answer, with what it cost if that could be found out. It throws
+ * if the question could not be asked at all.
+ */
+export const askOnce = async (options: AskOptions): Promise<TurnOutcome> => {
+  const { client, log, signal } = options;
+  const { sessions: api } = client.beta.agents;
+  const sentAt = performance.now();
+  let opened: string | null = null;
+
+  try {
+    const events = await api.create(
+      {
+        agent: options.agent,
+        environment: { type: "none" },
+        input: options.input,
+        metadata: options.metadata,
+        spend_control: { limit: options.limitCents },
+        stream: true,
+        stream_options: { include_obfuscation: false },
+      },
+      { signal }
+    );
+    const outcome = await followTurn({
+      elapsed: () => performance.now() - sentAt,
+      events,
+      onCall: noTools,
+      onSession: (id) => {
+        opened = id;
+      },
+      reply: async (id: string, result: ToolResult) => {
+        await api.events.create(id, { events: [result] });
+      },
+      sessionId: null,
+    });
+    if (outcome.turnId === null) {
+      return outcome;
+    }
+    // The cost has to be read before the session goes, and its turns with it.
+    const usage = await usageOf(
+      api.turns,
+      { sessionId: outcome.sessionId, turnId: outcome.turnId },
+      COST_WAIT
+    );
+    return { ...outcome, usage };
+  } finally {
+    if (opened !== null) {
+      await removeSession(api, opened, log);
+    }
+  }
+};
