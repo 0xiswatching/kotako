@@ -38,9 +38,36 @@ CLOCK_SCALE=20
 
 At 20 a whole day passes in three minutes. The file is ignored by git, and the tests always run at normal speed.
 
+### Testing the Agents API
+
+Pikku's mind will run on OpenAI's Agents API, which is in beta and publishes no figures for how fast it is or what a long session costs. Before anything is built on it, a script measures both by rehearsing real heartbeats against the real world.
+
+```sh
+bun run spike              # says what it would do, and sends nothing
+bun run spike --budget 5   # runs it, spending no more than five dollars
+```
+
+It needs an OpenAI key with access to the Agents API, in `.dev.vars`:
+
+```sh
+OPENAI_API_KEY=sk-...
+```
+
+It reports which models the API accepts, how long a turn takes, what a turn costs and what that comes to over a day. It does this for two shapes of turn: one where the model acts by calling a tool, and one where its answer is the action. The full results are saved under `.spike/`, which git ignores, and `bun run spike --help` lists the options.
+
+The script keeps its own count of what it has spent and stops at the budget. Every session it opens also carries what is left of the budget as a spending limit of its own.
+
+To run a short rehearsal inside the local Workers runtime instead of Node:
+
+```sh
+bun run spike:worker
+curl "http://localhost:8799/run?budget=0.5"
+```
+
 ## Where things are
 
 - `src/world/`: the simulation. Plain TypeScript with no dependencies, shared by the Worker and the viewer so that both work out the same thing.
 - `src/server/`: the Worker and the Durable Object. It keeps the world in SQLite, runs the heartbeat and gives the mind its turns.
 - `src/client/`: the viewer. `map/` paints the island on a canvas, `panels/` holds the panels beside it and `live/` follows the server.
-- `test/`: tests for each of the three, in matching folders. `test/agent/` runs inside the Workers runtime.
+- `scripts/`: the Agents API test. `scripts/spike/` holds its parts, including a first draft of the mind as a session on that API.
+- `test/`: tests for each of these, in matching folders. `test/agent/` runs inside the Workers runtime, and `test/spike/` runs against a pretend Agents API, so it costs nothing.
