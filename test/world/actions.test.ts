@@ -6,6 +6,7 @@ import {
   WAIT_MAX_MINUTES,
   act,
   putToBed,
+  rouse,
 } from "../../src/world/actions.ts";
 import {
   BROWSE_SECONDS,
@@ -356,6 +357,45 @@ describe("bedtime", () => {
     const asleep = putToBed(worldAt(HOME, bedtime), bedtime, until).world;
 
     expect(asleep.creature.activity.endsAt).toBe(START + 4 * DAY_MS);
+  });
+
+  it("lets Pikku up at once from a long sleep, if it is day", () => {
+    const midday = START + AWAKE_MS / 2;
+    const kept = putToBed(worldAt(HOME, START), START, START + 9 * DAY_MS);
+    const { world, events } = rouse(kept.world, midday);
+
+    expect(kept.world.creature.activity.endsAt).toBe(START + 10 * DAY_MS);
+    expect(world.creature.activity).toMatchObject({
+      kind: "idle",
+      placeId: HOME,
+    });
+    expect(events).toStrictEqual([
+      { at: midday, kind: "woke", text: "Pikku woke up." },
+    ]);
+  });
+
+  it("lets a long sleep end on the coming morning, if it is night", () => {
+    const night = bedtime + 2 * 60 * MINUTE;
+    const kept = putToBed(worldAt(HOME, START), START, START + 9 * DAY_MS);
+    const { world, events } = rouse(kept.world, night);
+
+    expect(world.creature.activity).toMatchObject({
+      endsAt: START + DAY_MS,
+      kind: "sleeping",
+    });
+    expect(events).toStrictEqual([]);
+  });
+
+  it("leaves an ordinary night's sleep, and a Pikku who is up, alone", () => {
+    const asleep = putToBed(worldAt(HOME, bedtime), bedtime).world;
+    const up = worldAt("cove", START);
+
+    expect(
+      rouse(asleep, bedtime + MINUTE).world.creature.activity
+    ).toStrictEqual(asleep.creature.activity);
+    expect(rouse(up, START + MINUTE).world.creature.activity).toStrictEqual(
+      up.creature.activity
+    );
   });
 
   it("says so when Pikku turns in before bedtime", () => {

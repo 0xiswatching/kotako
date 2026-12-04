@@ -473,3 +473,32 @@ export const putToBed = (
     world: { ...current, creature: { ...current.creature, activity: sleep } },
   };
 };
+
+/**
+ * Lets Pikku up from a sleep that was to last longer than a night, such as
+ * one Pikku was kept in. By day Pikku wakes at once. By night Pikku sleeps on
+ * until the morning, as on any other night. It changes nothing if Pikku is
+ * not asleep.
+ */
+export const rouse = (
+  world: World,
+  at: number
+): { world: World; events: WorldEvent[] } => {
+  const advanced = advanceWorld(world, at);
+  const current = advanced.world;
+  const { activity } = current.creature;
+  const wakeAt = isSleepTime(at) ? nextWakeAt(at) : at;
+  if (
+    activity.kind !== "sleeping" ||
+    activity.endsAt === null ||
+    activity.endsAt <= wakeAt
+  ) {
+    return advanced;
+  }
+  const sooner: Activity = { ...activity, endsAt: wakeAt };
+  const woken = advanceWorld(
+    { ...current, creature: { ...current.creature, activity: sooner } },
+    at
+  );
+  return { events: [...advanced.events, ...woken.events], world: woken.world };
+};
