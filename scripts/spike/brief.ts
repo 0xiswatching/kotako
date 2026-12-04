@@ -5,7 +5,7 @@ import {
   readRecord,
 } from "../../src/server/mind/brief.ts";
 import type { Schema, ACTION_NAMES } from "../../src/server/mind/brief.ts";
-import { SAY_MAX_LENGTH } from "../../src/world/actions.ts";
+import { SAY_MAX_LENGTH, WAIT_MAX_MINUTES } from "../../src/world/actions.ts";
 import { PLACE_IDS } from "../../src/world/map.ts";
 
 /**
@@ -69,9 +69,9 @@ export const TOOLS: readonly FunctionTool[] = [
     `Say something out loud, in ${SAY_MAX_LENGTH} characters or fewer.`,
     { text: { description: "What to say.", type: "string" } }
   ),
-  tool("wait", "Stay where you are for a little while.", {
-    seconds: {
-      description: "How long to stay, from 1 to 60 seconds.",
+  tool("wait", "Stay where you are for a while.", {
+    minutes: {
+      description: `How long to stay, from 1 to ${WAIT_MAX_MINUTES} minutes.`,
       type: "integer",
     },
   }),
