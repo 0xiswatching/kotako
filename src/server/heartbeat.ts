@@ -5,7 +5,7 @@ import { MINUTE, SECOND, isSleepTime } from "../world/clock.ts";
 import { energyOf } from "../world/feelings.ts";
 import type { World, WorldEvent } from "../world/world.ts";
 import { advanceWorld } from "../world/world.ts";
-import type { ActionCall, Mind, Spend } from "./mind/mind.ts";
+import type { ActionCall, Mind, Spend, Turn } from "./mind/mind.ts";
 import { TurnError } from "./mind/mind.ts";
 import { isFitToShow } from "./mind/moderation.ts";
 import { observe } from "./mind/observation.ts";
@@ -136,6 +136,11 @@ export interface BeatOptions {
   /** Where to save each step. Without it, nothing is saved along the way. */
   progress?: Progress;
   /**
+   * Aborts when the turn has run out of time. The turn then counts as a
+   * blank moment, whatever the mind goes on to do.
+   */
+  signal?: AbortSignal;
+  /**
    * Pikku must stay in bed until this moment, whatever the time of day. It
    * is how the day's spending limit stops the mind.
    */
@@ -215,6 +220,37 @@ const shownThought = async (
 const describe = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+/** Rejects once the signal aborts, and never does anything else. */
+const whenAborted = (signal: AbortSignal): Promise<never> =>
+  // oxlint-disable-next-line promise/avoid-new -- a signal has no promise of its own.
+  new Promise((_resolve, reject) => {
+    const stop = (): void => {
+      reject(new TurnError("The turn took too long."));
+    };
+    if (signal.aborted) {
+      stop();
+    } else {
+      signal.addEventListener("abort", stop, { once: true });
+    }
+  });
+
+/** The mind's turn, or a failure if the signal aborts before it is done. */
+const withinTime = async (
+  thinking: Promise<Turn>,
+  signal: AbortSignal | undefined
+): Promise<Turn> => {
+  if (!signal) {
+    return await thinking;
+  }
+  try {
+    return await Promise.race([thinking, whenAborted(signal)]);
+  } finally {
+    // A mind that is still going is left to it. What it does next is ignored.
+    // oxlint-disable-next-line promise/prefer-await-to-then -- nobody waits for it.
+    thinking.catch(() => null);
+  }
+};
+
 /** A turn that is started this many times without ending is given up on. */
 const MAX_ATTEMPTS = 3;
 
@@ -271,10 +307,12 @@ const takeTurn = async (
   start: Beat,
   mind: Mind,
   at: number,
-  progress: Progress
+  progress: Progress,
+  signal: AbortSignal | undefined
 ): Promise<Beat> => {
   const { events, loop } = start;
   let current = start.world;
+  let over = false;
   const inbox = [...loop.inbox, ...events].slice(-INBOX_LIMIT);
 
   // A turn already begun is picked up where it was. Otherwise this is a new one.
@@ -302,6 +340,7 @@ const takeTurn = async (
   };
 
   const end = (state: LoopState, turn: TurnRecord): Beat => {
+    over = true;
     save(state, null, turn);
     return { events, loop: state, turn, world: current };
   };
@@ -343,6 +382,9 @@ const takeTurn = async (
     if (before !== null) {
       return before;
     }
+    if (over) {
+      return { ok: false, reason: "That turn is over." };
+    }
     if (pending.action !== null) {
       return { ok: false, reason: "You can only do one thing each turn." };
     }
@@ -372,9 +414,9 @@ const takeTurn = async (
   };
 
   try {
-    const turn = await mind.takeTurn(
-      observe(current, at, heartbeat, inbox),
-      perform
+    const turn = await withinTime(
+      mind.takeTurn(observe(current, at, heartbeat, inbox), perform, signal),
+      signal
     );
     const spend = turn.spend ?? null;
     const cache = tally(loop.cache, spend);
@@ -429,6 +471,7 @@ export const beat = async (
     { events, loop, turn: null, world: advanced.world },
     mind,
     at,
-    progress
+    progress,
+    options.signal
   );
 };

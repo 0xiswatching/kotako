@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from "node:timers/promises";
+
 import { describe, expect, it } from "vitest";
 
 import type { LoopState, Progress, Step } from "../../src/server/heartbeat.ts";
@@ -517,5 +519,63 @@ describe("a restart part-way through a turn", () => {
     expect(seen).toHaveLength(0);
     expect(next.loop).toMatchObject({ failures: 1, pending: null });
     expect(next.turn).toMatchObject({ ok: false });
+  });
+});
+
+/** A mind that thinks for a while, then tries to act. */
+const slow = (ms: number) => {
+  const results: ActionResult[] = [];
+  const signals: (AbortSignal | undefined)[] = [];
+  const mind: Mind = {
+    moderate: trustWords,
+    takeTurn: async (_observation, act, signal) => {
+      signals.push(signal);
+      await sleep(ms);
+      results.push(await act({ action: { type: "inspect" }, id: "slow-1" }));
+      return { thought: "Sorry, miles away." };
+    },
+  };
+  return { mind, results, signals };
+};
+
+describe("a turn that takes too long", () => {
+  it("counts as a blank moment", async () => {
+    const { world, loop } = fresh();
+    const { mind } = slow(200);
+    const signal = AbortSignal.timeout(10);
+    const next = await beat(world, loop, mind, START, { signal });
+
+    expect(next.turn).toMatchObject({
+      error: "The turn took too long.",
+      ok: false,
+    });
+    expect(next.loop).toMatchObject({ failures: 1, pending: null });
+    expect(next.loop.thought).toBeNull();
+  });
+
+  it("ignores whatever the mind does afterwards", async () => {
+    const { world, loop } = fresh();
+    const { progress, steps } = remembering();
+    const { mind, results } = slow(40);
+    const signal = AbortSignal.timeout(5);
+    const next = await beat(world, loop, mind, START, { progress, signal });
+    const saved = steps.length;
+    await sleep(80);
+
+    expect(results).toStrictEqual([
+      { ok: false, reason: "That turn is over." },
+    ]);
+    expect(steps).toHaveLength(saved);
+    expect(next.world.creature.activity.kind).toBe("idle");
+  });
+
+  it("tells the mind when its time is up", async () => {
+    const { world, loop } = fresh();
+    const { mind, signals } = slow(1);
+    const signal = AbortSignal.timeout(1000);
+    const next = await beat(world, loop, mind, START, { signal });
+
+    expect(signals).toStrictEqual([signal]);
+    expect(next.turn).toMatchObject({ action: "inspect", ok: true });
   });
 });

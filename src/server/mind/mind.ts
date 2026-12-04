@@ -46,7 +46,15 @@ export class TurnError extends Error {
  * decides, so one mind can be swapped for another.
  */
 export interface Mind {
-  takeTurn: (observation: Observation, act: Act) => Promise<Turn>;
+  /**
+   * Takes one turn. The signal aborts when the turn has run out of time: a
+   * mind that waits on anything should stop waiting when it does.
+   */
+  takeTurn: (
+    observation: Observation,
+    act: Act,
+    signal?: AbortSignal
+  ) => Promise<Turn>;
   /**
    * Checks this mind's words before anyone sees them. Every mind has to say
    * how its words are checked, so that none can be shown unchecked by default.
