@@ -18,9 +18,6 @@ import { beat, createLoop } from "./heartbeat.ts";
 import type { Mind } from "./mind/mind.ts";
 import { createWanderer } from "./mind/wanderer.ts";
 
-/** The name of the one instance of this Durable Object that is ever used. */
-export const CREATURE_NAME = "pikku";
-
 /** How often the loop checks whether a heartbeat is due, in seconds. */
 const TICK_SECONDS = 2;
 /** With the clock sped up for development, check as often as allowed. */

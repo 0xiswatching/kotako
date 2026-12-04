@@ -2,9 +2,9 @@ import { runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
-import { CREATURE_NAME } from "../../src/server/creature-agent.ts";
 import type { CreatureAgent } from "../../src/server/creature-agent.ts";
 import { nextWakeAt } from "../../src/world/clock.ts";
+import { CREATURE_NAME } from "../../src/world/viewer.ts";
 import type { ViewerState } from "../../src/world/viewer.ts";
 
 const ORIGIN = "http://pikku.test";

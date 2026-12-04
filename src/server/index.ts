@@ -1,6 +1,6 @@
 import { routeAgentRequest } from "agents";
 
-import { CREATURE_NAME } from "./creature-agent.ts";
+import { CREATURE_NAME } from "../world/viewer.ts";
 
 export { CreatureAgent } from "./creature-agent.ts";
 

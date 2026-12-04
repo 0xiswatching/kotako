@@ -18,6 +18,9 @@ export interface ViewerState {
   events: WorldEvent[];
 }
 
+/** The name of the one world there is. Viewers connect to it by this name. */
+export const CREATURE_NAME = "pikku";
+
 /** How many recent events the viewer is sent. */
 export const VIEWER_EVENTS = 8;
 
