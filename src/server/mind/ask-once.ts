@@ -1,7 +1,7 @@
 import type OpenAI from "openai";
 import type { SessionCreateParams } from "openai/resources/beta/agents/sessions/sessions";
 
-import { noTools, removeSession } from "./session-mind.ts";
+import { noTools, removeSession, removeStrays } from "./session-mind.ts";
 import type { ToolResult, TurnOutcome } from "./turn.ts";
 import { followTurn, usageOf } from "./turn.ts";
 
@@ -22,6 +22,13 @@ export interface AskOptions {
   signal?: AbortSignal;
   log: (line: string) => void;
 }
+
+/**
+ * A session with the same labels that is older than this was left behind by
+ * an earlier question, and is removed. It is far longer than a question is
+ * given, so one that is still being answered is never taken for a stray.
+ */
+const STRAY_AFTER_SECONDS = 600;
 
 /** How long to wait for the answer's cost, which the API adds afterwards. */
 const COST_WAIT = { everyMs: 300, forMs: 8000 };
@@ -75,5 +82,6 @@ export const askOnce = async (options: AskOptions): Promise<TurnOutcome> => {
     if (opened !== null) {
       await removeSession(api, opened, log);
     }
+    await removeStrays(api, options.metadata, STRAY_AFTER_SECONDS, log);
   }
 };

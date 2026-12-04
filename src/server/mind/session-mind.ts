@@ -189,6 +189,32 @@ export const removeSession = async (
   }
 };
 
+/**
+ * Removes the sessions that carry these labels and were opened longer ago
+ * than a number of seconds. A request to open a session can fail on our side
+ * and still open one, and a session whose owner was stopped half-way is still
+ * there. It never throws.
+ */
+export const removeStrays = async (
+  api: SessionsApi,
+  metadata: Record<string, string>,
+  olderThanSeconds: number,
+  log: (line: string) => void
+): Promise<void> => {
+  try {
+    const before = Date.now() / 1000 - olderThanSeconds;
+    const strays: string[] = [];
+    for await (const session of api.list({ limit: 100, metadata })) {
+      if (session.created_at < before) {
+        strays.push(session.id);
+      }
+    }
+    await Promise.all(strays.map((id) => removeSession(api, id, log)));
+  } catch (error) {
+    log(`Could not look for stray sessions: ${describeError(error)}`);
+  }
+};
+
 /** The mind's settings: no tools, no subagents, no code, and few words. */
 export const agentFor = (
   model: string,
@@ -340,25 +366,11 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
   const remove = (id: string): Promise<void> => removeSession(api, id, log);
 
   /**
-   * Removes any of this world's sessions that are no longer wanted. A request
-   * to open a session can fail on our side and still open one, and a session
-   * that would not go when asked is still there.
+   * Removes any of this world's sessions that are no longer wanted. One just
+   * opened is left, as it may be the one this mind is about to use.
    */
-  const sweep = async (): Promise<void> => {
-    try {
-      const before = Date.now() / 1000 - STRAY_AFTER_SECONDS;
-      const strays: string[] = [];
-      for await (const session of api.list({ limit: 100, metadata })) {
-        // One just opened may be the one this mind is about to use.
-        if (session.created_at < before) {
-          strays.push(session.id);
-        }
-      }
-      await Promise.all(strays.map((id) => remove(id)));
-    } catch (error) {
-      log(`Could not look for stray sessions: ${describeError(error)}`);
-    }
-  };
+  const sweep = (): Promise<void> =>
+    removeStrays(api, metadata, STRAY_AFTER_SECONDS, log);
 
   /**
    * Clears away the session that is being left, once its turns' costs have

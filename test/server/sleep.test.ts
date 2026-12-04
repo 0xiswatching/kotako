@@ -290,6 +290,47 @@ describe("going over a night with a model", () => {
     expect(api.open()).toStrictEqual([]);
   });
 
+  it("clears away a session that an earlier night left behind", async () => {
+    let longAgo = true;
+    const api = createFakeApi({
+      createdAt: () => (longAgo ? 0 : Date.now() / 1000),
+      respond: dreaming,
+      usageAfterReads: 1,
+    });
+    const leftBy = async (purpose: string): Promise<void> => {
+      const events = await api.client.beta.agents.sessions.create({
+        agent: { model: "gpt-6.1-terra" },
+        environment: { type: "none" },
+        input: "Hello.",
+        metadata: { purpose, world: "world-1" },
+        stream: true,
+      });
+      for await (const event of events) {
+        if (event.type === "agent.session.idle") {
+          break;
+        }
+      }
+    };
+    await leftBy("pikku-sleep");
+    await leftBy("pikku-mind");
+    longAgo = false;
+    const sleeper = createSleeper({
+      client: api.client,
+      effort: "low",
+      log: () => {
+        // Nothing is expected to be said.
+      },
+      model: "gpt-6.1-terra",
+      price: PRICE,
+      world: "world-1",
+    });
+    await sleeper(night);
+
+    // The mind's own session is not this job's to remove.
+    expect(api.deleted.toSorted()).toStrictEqual(["sess_1", "sess_3"]);
+    expect(api.open()).toStrictEqual(["sess_2"]);
+  });
+
   it("fails if the model's turn does", async () => {
     const { api, sleeper } = setUp(() => ({ fail: "server_error", text: "" }));
 
