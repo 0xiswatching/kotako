@@ -2,7 +2,7 @@
 
 Pikku is an autonomous capybara: an always-on AI creature living on a small simulated island. The world keeps running whether or not anyone is watching, and Pikku decides what to do next from how Pikku feels, not from a script.
 
-This project is at an early stage. The world, the viewer, the loop that drives them, a mind, its memory, a way to read the web, gifts from visitors and a workbench to make things at are built. It has not been deployed yet.
+This project is at an early stage. The world, the viewer, the loop that drives them, a mind, its memory, a way to read the web, gifts from visitors, a workbench to make things at and an admin page are built. It has not been deployed yet.
 
 ## How it fits together
 
@@ -34,6 +34,8 @@ A mind that runs on a model is slow, costs money and can say anything, and the s
 - **Nothing happens twice.** Each step of a turn is saved as it happens, and every action is written down under the ID of the call that asked for it. After a restart the same turn is picked up, and an action that was already carried out gets the answer it got the first time.
 - **Words are checked first.** What a model has Pikku say or think is checked with OpenAI's moderation endpoint before any viewer sees it. If the check fails, or cannot be made, the words are not shown.
 - **Spending has a ceiling.** What each turn costs is logged. Once the day's total reaches `DAILY_BUDGET_DOLLARS`, Pikku goes to bed early and sleeps until the next day starts at midnight UTC. If the model's prompt cache stops helping, turns are spaced further apart.
+- **It can be stopped by hand.** Whoever holds the admin secret can pause Pikku from the admin page. A paused Pikku finishes what Pikku is doing, goes home and sleeps, and nothing that costs money is started until Pikku is resumed.
+- **The log does not grow for ever.** Turns leave the log after a week, with what they cost kept by the day. The diary, the memories and everything Pikku has made or been given stay.
 - **A session that has gone wrong is left behind.** A turn that fails, or is cut short by a restart, ends its session: the next turn starts a new one and is told what Pikku was last thinking. A choice the model has made is saved before it is carried out, so a restart repeats that choice and does not ask for another.
 
 ## How Pikku remembers
@@ -128,6 +130,18 @@ A deployed Pikku needs an R2 bucket named `pikku-pictures` whether or not it tak
 
 Until then the Gifts page says that Pikku is not taking any. The testing keys are refused anywhere but on a developer's own machine.
 
+### The admin page
+
+The page at `/admin` is for whoever runs Pikku. It shows how the loop is doing, what has been spent each day and which sessions and models are in use, and from it Pikku can be paused and resumed. It can also make something happen on the island, in a sentence: the sentence goes in the diary for everyone to read, and Pikku is told of it at the next turn.
+
+The page opens with the admin secret, which is checked on every request. To use it locally, add one of at least sixteen characters to `.dev.vars`:
+
+```sh
+ADMIN_SECRET=something-long-and-random
+```
+
+A deployed Pikku has to have one, set with `wrangler secret put ADMIN_SECRET`, so that there is always a way to pause it. Make it long and random, such as the output of `openssl rand -base64 32`. Without a secret, or with a short one, there is no admin page at all. The browser keeps the secret only for as long as the tab stays open.
+
 ### Testing the Agents API
 
 Pikku's mind runs on OpenAI's Agents API, which is in beta and publishes no figures for how fast it is or what a long session costs. Before the mind was built on it, a script measured both by rehearsing real heartbeats against the real world. It is kept so that the figures can be checked again.
@@ -174,6 +188,6 @@ A few things the test turned up that the documentation does not say:
 
 - `src/world/`: the simulation. Plain TypeScript with no dependencies, shared by the Worker and the viewer so that both work out the same thing.
 - `src/server/`: the Worker and the Durable Object. It keeps the world in SQLite, runs the heartbeat and gives the mind its turns. `mind/` holds the mind itself, `memory/` the rules for what is remembered and `jobs/` the work done beside the mind: going over the day while Pikku sleeps, judging what visitors leave, making things, and reading the web.
-- `src/client/`: the viewer. `map/` paints the island on a canvas, `panels/` holds the panels beside it, `pages/` holds each page, `gifts/` the form a visitor leaves something with, `gallery/` the words beside what Pikku has made, and `live/` follows the server.
+- `src/client/`: the viewer. `map/` paints the island on a canvas, `panels/` holds the panels beside it, `pages/` holds each page, `gifts/` the form a visitor leaves something with, `gallery/` the words beside what Pikku has made, `admin/` what the admin page needs, and `live/` follows the server.
 - `scripts/`: the Agents API test. `scripts/spike/` holds its parts, including a version of the mind that can take either shape of turn.
 - `test/`: tests for each of these, in matching folders. `test/agent/` runs inside the Workers runtime. Anything that talks to the Agents API is tested against a pretend one, so the tests cost nothing.
