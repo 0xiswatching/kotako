@@ -386,6 +386,14 @@ describe("sessions nobody is using", () => {
     expect(api.open()).toStrictEqual(["sess_2", "sess_3"]);
   });
 
+  it("are no trouble if they have already gone", async () => {
+    const { api, lines, turn } = setUp({}, { sessionId: "sess_gone" });
+    await turn();
+
+    expect(api.created.size).toBe(1);
+    expect(lines).toStrictEqual([]);
+  });
+
   it("are left alone if they have only just been opened", async () => {
     const { api, turn } = setUp();
     await openStray(api, WORLD);

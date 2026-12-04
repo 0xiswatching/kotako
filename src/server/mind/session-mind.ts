@@ -129,6 +129,8 @@ const ASK_EVERY_MS = 300;
 const OWED_FOR_TURNS = 20;
 /** A session nobody has a use for is left this long before it is removed. */
 const STRAY_AFTER_SECONDS = 120;
+/** The status the API gives for something that is not there. */
+const NOT_FOUND = 404;
 /** How much of an answer that could not be read to quote in the log. */
 const QUOTED_CHARACTERS = 200;
 
@@ -311,7 +313,10 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
       }
       await api.delete(id);
     } catch (error) {
-      log(`Could not remove session ${id}: ${describeError(error)}`);
+      // One that has already gone is as removed as it can be.
+      if (!(error instanceof APIError && error.status === NOT_FOUND)) {
+        log(`Could not remove session ${id}: ${describeError(error)}`);
+      }
     }
   };
 
