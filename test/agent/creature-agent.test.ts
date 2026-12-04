@@ -1,8 +1,13 @@
+import { setTimeout as sleep } from "node:timers/promises";
+
 import { runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
 import type { CreatureAgent } from "../../src/server/creature-agent.ts";
+import type { PendingTurn } from "../../src/server/heartbeat.ts";
+import type { Mind } from "../../src/server/mind/mind.ts";
+import { trustWords } from "../../src/server/mind/moderation.ts";
 import { nextWakeAt } from "../../src/world/clock.ts";
 import { CREATURE_NAME } from "../../src/world/viewer.ts";
 import type { ViewerState } from "../../src/world/viewer.ts";
@@ -175,6 +180,50 @@ describe("the record of actions", () => {
     expect(action?.call_id).toBe(`wanderer-${String(turn?.heartbeat)}`);
     expect(action?.heartbeat).toBe(turn?.heartbeat);
     expect(JSON.parse(String(action?.result))).toMatchObject({ ok: true });
+  });
+});
+
+/** A mind that thinks for a while before it does anything. */
+const slow = (ms: number): Mind => ({
+  moderate: trustWords,
+  takeTurn: async (_observation, act) => {
+    await sleep(ms);
+    await act({ action: { seconds: 5, type: "wait" }, id: "slow-1" });
+    return { thought: "Took my time." };
+  },
+});
+
+const pendingIn = (sql: SqlStorage): PendingTurn | null => {
+  const { state } = sql
+    .exec<{ state: string }>("SELECT state FROM loop WHERE id = 1")
+    .one();
+  return (JSON.parse(state) as { pending: PendingTurn | null }).pending;
+};
+
+describe("a mind that takes its time", () => {
+  it("does not keep the schedule waiting, and takes one turn at a time", async () => {
+    // A world of its own, so the wait does not get in the other tests' way.
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("slow-thinker"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(slow(150));
+        const morning = nextWakeAt(Date.now());
+
+        const started = agent.startBeat(morning);
+        const again = agent.startBeat(morning);
+        await sleep(30);
+        const during = pendingIn(state.storage.sql);
+        await agent.whenIdle();
+        const after = pendingIn(state.storage.sql);
+        return { after, again, during, started, thought: agent.state?.thought };
+      }
+    );
+
+    expect(result).toMatchObject({ again: false, started: true });
+    expect(result.during).toMatchObject({ action: null, heartbeat: 1 });
+    expect(result.after).toBeNull();
+    expect(result.thought).toBe("Took my time.");
   });
 });
 

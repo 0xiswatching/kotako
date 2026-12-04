@@ -32,6 +32,9 @@ const TICK_SECONDS = 2;
 /** With the clock sped up for development, check as often as allowed. */
 const FAST_TICK_SECONDS = 1;
 
+/** A turn that runs longer than this is given up on. */
+const TURN_LIMIT_MS = 25_000;
+
 const UINT32_RANGE = 4_294_967_296;
 
 /**
@@ -47,6 +50,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   /** Read from storage on first use, then kept for as long as we're awake. */
   #anchor: ClockAnchor | null = null;
+
+  /** The heartbeat that is running now, if one is. There is only ever one. */
+  #beating: Promise<void> | null = null;
 
   get #sql(): SqlStorage {
     return this.ctx.storage.sql;
@@ -126,9 +132,62 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     connection.send(JSON.stringify(message));
   }
 
-  /** Runs a heartbeat if one is due. Called by the recurring schedule. */
-  async tick(): Promise<void> {
-    await this.beatAt(this.#now());
+  /** Starts a heartbeat if one is due. Called by the recurring schedule. */
+  tick(): void {
+    this.startBeat(this.#now());
+  }
+
+  /**
+   * Starts a heartbeat as of the given moment, if one is due and none is
+   * running, and returns without waiting for it. A turn on a model takes
+   * seconds, and scheduled jobs run one at a time, so a heartbeat run inside
+   * the schedule would hold every other job up.
+   */
+  startBeat(at: number): boolean {
+    if (this.#beating !== null || !this.#isDue(at)) {
+      return false;
+    }
+    // A fiber keeps this object awake until the heartbeat is done.
+    this.#beating = this.#settle(
+      this.runFiber("heartbeat", () => this.beatAt(at))
+    );
+    return true;
+  }
+
+  /** Waits for the heartbeat that is running, if one is. */
+  async whenIdle(): Promise<void> {
+    await this.#beating;
+  }
+
+  /**
+   * A heartbeat cut short by a restart needs nothing done here. Each step of
+   * it was saved as it happened, and the next tick picks the turn up.
+   */
+  // oxlint-disable-next-line class-methods-use-this -- overrides an Agent hook.
+  override async onFiberRecovered(): Promise<void> {
+    await Promise.resolve();
+  }
+
+  /** Swaps the mind for another one. Only tests do this. */
+  useMind(mind: Mind): void {
+    this.#mind = mind;
+  }
+
+  /** Waits for a heartbeat, then makes room for the next one. */
+  async #settle(heartbeat: Promise<void>): Promise<void> {
+    try {
+      await heartbeat;
+    } catch (error) {
+      // The loop carries on at the next tick. This is here to be noticed.
+      console.error("A heartbeat failed.", error);
+    } finally {
+      this.#beating = null;
+    }
+  }
+
+  #isDue(at: number): boolean {
+    const loop = loadLoop(this.#sql);
+    return loop !== null && at >= loop.nextBeatAt;
   }
 
   /** Runs a heartbeat as of the given moment, if one is due by then. */
@@ -166,6 +225,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         save,
       },
       restUntil: this.#restUntil(realAt),
+      signal: AbortSignal.timeout(TURN_LIMIT_MS),
     });
   }
 
