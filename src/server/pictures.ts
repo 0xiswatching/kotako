@@ -4,7 +4,8 @@ import { PICTURE_MAX_BYTES, PICTURE_MAX_SIDE } from "../world/gifts.ts";
  * A picture from a visitor, made safe to keep. Only JPEGs are taken. Each one
  * is read from end to end, and everything in it that is not needed to show
  * the picture is left out: where and when it was taken, the camera, comments,
- * and anything tacked on after the picture ends.
+ * any small copy of the picture tucked inside it, and anything tacked on
+ * after the picture ends.
  */
 
 export type Cleaned =
@@ -15,10 +16,12 @@ const MARKER = 0xff;
 const START_OF_IMAGE = 0xd8;
 const END_OF_IMAGE = 0xd9;
 const START_OF_SCAN = 0xda;
-/** The marker that says a file is a plain JPEG (JFIF). */
-const APP0 = 0xe0;
-/** The marker that says how the colours are stored. Without it some pictures change colour. */
+/**
+ * The marker that says how the colours are stored. Without it some pictures
+ * change colour. It is always this long, and is only kept if it is.
+ */
 const APP14 = 0xee;
+const APP14_LENGTH = 14;
 const APP_FIRST = 0xe0;
 const APP_LAST = 0xef;
 const COMMENT = 0xfe;
@@ -33,12 +36,42 @@ const BYTE = 256;
 
 const bad = (why: string): Cleaned => ({ ok: false, why });
 
-const isDropped = (marker: number): boolean =>
+/**
+ * Whether a segment is left out. Every segment an application adds is, but
+ * for the one that says how the colours are stored.
+ */
+const isDropped = (marker: number, length: number): boolean =>
   marker === COMMENT ||
   (marker >= APP_FIRST &&
     marker <= APP_LAST &&
-    marker !== APP0 &&
-    marker !== APP14);
+    !(marker === APP14 && length === APP14_LENGTH));
+
+/**
+ * What every picture that is kept begins with: the mark of a plain JPEG
+ * (JFIF 1.1), with nothing said about its density and no small copy inside.
+ */
+const HEADER = Uint8Array.of(
+  0xff,
+  0xd8,
+  0xff,
+  0xe0,
+  0x00,
+  0x10,
+  0x4a,
+  0x46,
+  0x49,
+  0x46,
+  0x00,
+  0x01,
+  0x01,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x01,
+  0x00,
+  0x00
+);
 
 const isFrame = (marker: number): boolean =>
   marker >= FRAME_FIRST && marker <= FRAME_LAST && !NOT_FRAMES.has(marker);
@@ -91,7 +124,7 @@ const walk = (bytes: Uint8Array): Walk | string => {
       found.width = (bytes[at + 7] ?? 0) * BYTE + (bytes[at + 8] ?? 0);
     }
     const scanEnd = marker === START_OF_SCAN ? endOfScan(bytes, end) : end;
-    if (!isDropped(marker)) {
+    if (!isDropped(marker, length)) {
       found.kept.push(bytes.subarray(at, scanEnd));
     }
     at = scanEnd;
@@ -135,11 +168,7 @@ export const cleanPicture = (bytes: Uint8Array): Cleaned => {
     return bad("It is too large across.");
   }
   return {
-    bytes: join([
-      Uint8Array.of(MARKER, START_OF_IMAGE),
-      ...found.kept,
-      Uint8Array.of(MARKER, END_OF_IMAGE),
-    ]),
+    bytes: join([HEADER, ...found.kept, Uint8Array.of(MARKER, END_OF_IMAGE)]),
     height: found.height,
     ok: true,
     width: found.width,

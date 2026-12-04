@@ -56,9 +56,60 @@ describe("a picture from a visitor", () => {
     expect(text(after)).not.toContain("Exif");
     expect(text(after)).not.toContain("Photoshop");
     expect(markers(before)).toContain(0xe1);
+    // What is left starts with the plain header, then the picture's own parts.
     expect(markers(after)).toStrictEqual(
       markers(before).filter((marker) => marker !== 0xe1 && marker !== 0xed)
     );
+  });
+
+  it("loses a small copy of itself, and anything dressed up as colour notes", () => {
+    const original = tinyJpeg();
+    // A second header with room for a thumbnail, and an oversized colour note.
+    const thumbnail = Uint8Array.of(
+      0xff,
+      0xe0,
+      0,
+      8,
+      0x4a,
+      0x46,
+      0x58,
+      0x58,
+      0,
+      0x10
+    );
+    const stuffed = Uint8Array.of(0xff, 0xee, 0, 6, 0x53, 0x50, 0x59, 0x21);
+    const adobe = Uint8Array.of(
+      0xff,
+      0xee,
+      0,
+      14,
+      0x41,
+      0x64,
+      0x6f,
+      0x62,
+      0x65,
+      0,
+      100,
+      0,
+      0,
+      0,
+      0,
+      1
+    );
+    const padded = new Uint8Array([
+      ...original.subarray(0, 2),
+      ...thumbnail,
+      ...stuffed,
+      ...adobe,
+      ...original.subarray(2),
+    ]);
+    const cleaned = cleanPicture(padded);
+    const after = cleaned.ok ? cleaned.bytes : new Uint8Array();
+
+    expect(text(after)).not.toContain("JFXX");
+    expect(text(after)).not.toContain("SPY!");
+    expect(text(after)).toContain("Adobe");
+    expect(markers(after).slice(0, 2)).toStrictEqual([0xe0, 0xee]);
   });
 
   it("comes out the same when it is cleaned twice", () => {
