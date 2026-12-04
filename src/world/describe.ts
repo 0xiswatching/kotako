@@ -1,5 +1,8 @@
 import type { Activity, ActivityKind } from "./activities.ts";
+import type { DayPhase } from "./clock.ts";
+import type { Place } from "./map.ts";
 import { PLACES } from "./map.ts";
+import type { Weather } from "./weather.ts";
 
 /** Plain-English descriptions of what Pikku is doing, for people watching. */
 
@@ -35,8 +38,11 @@ const DID: Readonly<Record<ActivityKind, (place: string) => string | null>> = {
   walking: (place) => `Pikku reached ${place}.`,
 };
 
-const placeName = (activity: Activity): string =>
-  PLACES[activity.route?.at(-1) ?? activity.placeId].name;
+/** The place an activity is about: where it happens, or where a walk ends. */
+export const placeOf = (activity: Activity): Place =>
+  PLACES[activity.route?.at(-1) ?? activity.placeId];
+
+const placeName = (activity: Activity): string => placeOf(activity).name;
 
 /** What Pikku is doing right now, such as "Hopping to the Lookout". */
 export const describeDoing = (activity: Activity): string =>
@@ -45,3 +51,43 @@ export const describeDoing = (activity: Activity): string =>
 /** What Pikku just finished, or null if it isn't worth a mention. */
 export const describeDone = (activity: Activity): string | null =>
   DID[activity.kind](placeName(activity));
+
+/** A word for each stretch of a feeling, with the lowest value it covers. */
+type Scale = readonly (readonly [number, string])[];
+
+const MOOD_WORDS: Scale = [
+  [0.75, "Delighted"],
+  [0.45, "Cheerful"],
+  [0.15, "Content"],
+  [-0.15, "A bit flat"],
+  [-0.5, "Glum"],
+];
+
+const ENERGY_WORDS: Scale = [
+  [0.6, "Full of beans"],
+  [0.25, "Lively"],
+  [-0.15, "Steady"],
+  [-0.5, "Tired"],
+];
+
+const wordFor = (value: number, scale: Scale, lowest: string): string =>
+  scale.find(([from]) => value >= from)?.[1] ?? lowest;
+
+/** A word for a mood from -1 to 1, such as "Cheerful". */
+export const describeMood = (mood: number): string =>
+  wordFor(mood, MOOD_WORDS, "Miserable");
+
+/** A word for an energy from -1 to 1, such as "Lively". */
+export const describeEnergy = (energy: number): string =>
+  wordFor(energy, ENERGY_WORDS, "Worn out");
+
+const WEATHER_WORDS: Readonly<Record<Weather, string>> = {
+  breezy: "Breezy",
+  clear: "Clear",
+  hot: "Hot",
+  rain: "Rainy",
+};
+
+/** The weather and the time of day together, such as "Breezy afternoon". */
+export const describeSky = (weather: Weather, phase: DayPhase): string =>
+  `${WEATHER_WORDS[weather]} ${phase}`;
