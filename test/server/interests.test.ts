@@ -18,6 +18,7 @@ describe("a subject Pikku is curious about", () => {
 
   it("is not kept if nothing usable is left of it", () => {
     expect(tidySubject("42")).toBeNull();
+    expect(tidySubject("1920s music")).toBeNull();
     expect(tidySubject("ok")).toBeNull();
     expect(tidySubject("https://example.com/")).toBeNull();
     expect(

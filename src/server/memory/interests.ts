@@ -36,8 +36,8 @@ export const weightOn = (interest: Interest, day: number): number =>
 export const tidySubject = (text: string): string | null => {
   const bare = text
     .toLowerCase()
-    .replace(/^[^\p{L}]+/u, "")
-    .replace(/[^\p{L}]+$/u, "");
+    .replace(/^[^\p{L}\p{N}]+/u, "")
+    .replace(/[^\p{L}\p{N}]+$/u, "");
   // Anything but words is not a subject: an address, say, or a sum.
   if (!/^[\p{L}\s-]+$/u.test(bare)) {
     return null;
