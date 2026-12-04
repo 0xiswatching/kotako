@@ -12,6 +12,7 @@ describe("which page an address is for", () => {
     expect(pageFor("/memories/")).toBe("memories");
     expect(pageFor("/brain")).toBe("brain");
     expect(pageFor("/gifts")).toBe("gifts");
+    expect(pageFor("/gallery")).toBe("gallery");
   });
 
   it("is no page for anything else", () => {

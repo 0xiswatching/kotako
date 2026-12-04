@@ -3,6 +3,7 @@ export const PAGES = [
   { href: "/", id: "island", label: "Island" },
   { href: "/diary", id: "diary", label: "Diary" },
   { href: "/memories", id: "memories", label: "Memories" },
+  { href: "/gallery", id: "gallery", label: "Gallery" },
   { href: "/gifts", id: "gifts", label: "Gifts" },
   { href: "/brain", id: "brain", label: "Brain" },
 ] as const;
