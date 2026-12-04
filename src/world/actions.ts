@@ -5,7 +5,7 @@ import {
   USES,
   offeredAt,
 } from "./activities.ts";
-import { SECOND, nextWakeAt } from "./clock.ts";
+import { SECOND, isSleepTime, nextWakeAt } from "./clock.ts";
 import { REFUSAL_HIT, clampMoodBump } from "./creature.ts";
 import { describeDoing } from "./describe.ts";
 import type { PlaceId } from "./map.ts";
@@ -47,6 +47,24 @@ const REPEAT_LIMIT = 3;
 
 /** A below-this need makes meeting it feel good. Above it, it is just habit. */
 const REWARD_BELOW = 0.7;
+
+/** A few words for an action, for logs and reports. */
+export const labelAction = (action: Action): string => {
+  switch (action.type) {
+    case "go_to": {
+      return `go_to ${action.place}`;
+    }
+    case "say": {
+      return `say "${action.text}"`;
+    }
+    case "wait": {
+      return `wait ${action.seconds}s`;
+    }
+    default: {
+      return action.type;
+    }
+  }
+};
 
 /** The key a use goes by in the cooldowns and the list of recent actions. */
 export const cooldownKeyFor = (kind: UseKind): string => `use:${kind}`;
@@ -289,10 +307,14 @@ export const act = (world: World, action: Action, at: number): Acted => {
 /**
  * Sends Pikku to bed. Safe to call again and again: it lets whatever Pikku is
  * doing finish, then walks home, then sleeps until the next day starts.
+ *
+ * Pikku can be kept in bed for longer by giving a later moment as `until`:
+ * the sleep then lasts to the first morning after it.
  */
 export const putToBed = (
   world: World,
-  at: number
+  at: number,
+  until = at
 ): { world: World; events: WorldEvent[] } => {
   const advanced = advanceWorld(world, at);
   const current = advanced.world;
@@ -318,16 +340,16 @@ export const putToBed = (
   }
 
   const sleep: Activity = {
-    endsAt: nextWakeAt(at),
+    endsAt: nextWakeAt(Math.max(at, until)),
     kind: "sleeping",
     placeId: HOME,
     startedAt: at,
   };
+  const text = isSleepTime(at)
+    ? `Pikku curled up in ${PLACES[HOME].name}.`
+    : "Pikku was worn out and turned in early.";
   return {
-    events: [
-      ...advanced.events,
-      { at, kind: "slept", text: `Pikku curled up in ${PLACES[HOME].name}.` },
-    ],
+    events: [...advanced.events, { at, kind: "slept", text }],
     world: { ...current, creature: { ...current.creature, activity: sleep } },
   };
 };

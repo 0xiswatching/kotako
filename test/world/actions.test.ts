@@ -263,4 +263,20 @@ describe("bedtime", () => {
     expect(world.creature.activity.kind).toBe("idle");
     expect(events).toMatchObject([{ kind: "woke", text: "Pikku woke up." }]);
   });
+
+  it("keeps Pikku in bed for as long as asked, waking on a morning", () => {
+    const until = bedtime + 2.5 * DAY_MS;
+    const asleep = putToBed(worldAt(HOME, bedtime), bedtime, until).world;
+
+    expect(asleep.creature.activity.endsAt).toBe(START + 4 * DAY_MS);
+  });
+
+  it("says so when Pikku turns in before bedtime", () => {
+    const midday = START + AWAKE_MS / 2;
+    const { events } = putToBed(worldAt(HOME, midday), midday, midday + 1);
+
+    expect(events).toMatchObject([
+      { kind: "slept", text: "Pikku was worn out and turned in early." },
+    ]);
+  });
 });

@@ -7,6 +7,7 @@ import { NO_USAGE, addUsage, costOf } from "../../src/server/mind/cost.ts";
 import type { Act, Mind, Turn } from "../../src/server/mind/mind.ts";
 import type { Observation } from "../../src/server/mind/observation.ts";
 import type { Action, ActionResult } from "../../src/world/actions.ts";
+import { labelAction } from "../../src/world/actions.ts";
 import type { Shape } from "./brief.ts";
 import {
   DECISION_SCHEMA,
@@ -14,7 +15,6 @@ import {
   TOOLS,
   describeObservation,
   instructionsFor,
-  labelAction,
   parseAction,
   parseDecision,
   parseThought,

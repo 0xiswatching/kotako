@@ -273,21 +273,3 @@ export const parseThought = (text: string): string | null => {
   const fields = readRecord(text);
   return typeof fields?.thought === "string" ? fields.thought : null;
 };
-
-/** A few words for an action, for the log and the report. */
-export const labelAction = (action: Action): string => {
-  switch (action.type) {
-    case "go_to": {
-      return `go_to ${action.place}`;
-    }
-    case "say": {
-      return `say "${action.text}"`;
-    }
-    case "wait": {
-      return `wait ${action.seconds}s`;
-    }
-    default: {
-      return action.type;
-    }
-  }
-};
