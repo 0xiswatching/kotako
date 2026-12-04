@@ -3,6 +3,7 @@ import type { World, WorldEvent, WorldEventKind } from "../../world/world.ts";
 import type { ClockAnchor } from "../clock-anchor.ts";
 import type { Done, LoopState, TurnRecord } from "../heartbeat.ts";
 import { createLoop } from "../heartbeat.ts";
+import type { Settled } from "../mind/mind.ts";
 
 /**
  * Pikku's tables in the Durable Object's SQLite database. The Agents SDK
@@ -200,6 +201,24 @@ export const logTurn = (
     spend?.usage.output ?? 0,
     spend?.usage.reasoning ?? 0,
     spend?.dollars ?? 0
+  );
+};
+
+/** Fills in what a turn cost, once that is known. */
+export const settleTurn = (sql: SqlStorage, settled: Settled): void => {
+  const { spend } = settled;
+  sql.exec(
+    `UPDATE turns
+     SET model = ?, input_tokens = ?, cached_tokens = ?, output_tokens = ?,
+         reasoning_tokens = ?, dollars = ?
+     WHERE heartbeat = ?`,
+    spend.model,
+    spend.usage.input,
+    spend.usage.cached,
+    spend.usage.output,
+    spend.usage.reasoning,
+    spend.dollars,
+    settled.heartbeat
   );
 };
 

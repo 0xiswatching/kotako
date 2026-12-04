@@ -5,7 +5,7 @@ import { MINUTE, SECOND, isSleepTime } from "../world/clock.ts";
 import { energyOf } from "../world/feelings.ts";
 import type { World, WorldEvent } from "../world/world.ts";
 import { advanceWorld } from "../world/world.ts";
-import type { ActionCall, Mind, Spend, Turn } from "./mind/mind.ts";
+import type { ActionCall, Mind, Settled, Spend, Turn } from "./mind/mind.ts";
 import { TurnError } from "./mind/mind.ts";
 import { isFitToShow } from "./mind/moderation.ts";
 import { observe } from "./mind/observation.ts";
@@ -110,6 +110,8 @@ export interface Step {
   done: Done | null;
   /** How the turn went, on the step that ends one. */
   turn: TurnRecord | null;
+  /** What earlier turns turned out to cost, to be added to their records. */
+  settled: readonly Settled[];
 }
 
 /**
@@ -182,6 +184,19 @@ const tally = (cache: CacheTally, spend: Spend | null): CacheTally =>
         cached: cache.cached * CACHE_MEMORY + spend.usage.cached,
         input: cache.input * CACHE_MEMORY + spend.usage.input,
       };
+
+/** The tally with a turn's own cost, and any earlier costs it brought. */
+const tallyAll = (
+  cache: CacheTally,
+  spend: Spend | null,
+  settled: readonly Settled[]
+): CacheTally => {
+  let sum = tally(cache, spend);
+  for (const earlier of settled) {
+    sum = tally(sum, earlier.spend);
+  }
+  return sum;
+};
 
 /**
  * How much longer than usual to leave between turns: 1 when the prompt cache
@@ -327,21 +342,27 @@ const takeTurn = async (
   const save = (
     state: LoopState,
     done: Done | null,
-    turn: TurnRecord | null
+    turn: TurnRecord | null,
+    settled: readonly Settled[] = []
   ) => {
     progress.save({
       done,
       events: events.slice(saved),
       loop: state,
+      settled,
       turn,
       world: current,
     });
     saved = events.length;
   };
 
-  const end = (state: LoopState, turn: TurnRecord): Beat => {
+  const end = (
+    state: LoopState,
+    turn: TurnRecord,
+    settled: readonly Settled[]
+  ): Beat => {
     over = true;
-    save(state, null, turn);
+    save(state, null, turn, settled);
     return { events, loop: state, turn, world: current };
   };
 
@@ -356,22 +377,27 @@ const takeTurn = async (
   });
 
   /** A turn that goes wrong is a blank moment. Wait longer each time. */
-  const fail = (error: string, spend: Spend | null): Beat => {
+  const fail = (
+    error: string,
+    spend: Spend | null,
+    settled: readonly Settled[]
+  ): Beat => {
     const failures = loop.failures + 1;
     return end(
       {
         ...begun,
-        cache: tally(loop.cache, spend),
+        cache: tallyAll(loop.cache, spend, settled),
         failures,
         nextBeatAt: at + backoff(failures),
         pending: null,
       },
-      { ...record(), error, spend }
+      { ...record(), error, spend },
+      settled
     );
   };
 
   if (pending.attempts > MAX_ATTEMPTS) {
-    return fail("The turn was interrupted too many times.", null);
+    return fail("The turn was interrupted too many times.", null, []);
   }
   // Saved before the mind is asked, so a restart knows a turn was under way.
   save(begun, null, null);
@@ -419,7 +445,8 @@ const takeTurn = async (
       signal
     );
     const spend = turn.spend ?? null;
-    const cache = tally(loop.cache, spend);
+    const settled = turn.settled ?? [];
+    const cache = tallyAll(loop.cache, spend, settled);
     const thought = await shownThought(mind, turn.thought);
     const next = current.creature.activity;
     const delay = beatDelay(energyOf(current.creature));
@@ -437,13 +464,13 @@ const takeTurn = async (
         thought: thought ?? loop.thought,
         turns: heartbeat,
       },
-      { ...record(), ok: true, spend }
+      { ...record(), ok: true, spend },
+      settled
     );
   } catch (error) {
-    return fail(
-      describe(error),
-      error instanceof TurnError ? error.spend : null
-    );
+    return error instanceof TurnError
+      ? fail(error.message, error.spend, error.settled)
+      : fail(describe(error), null, []);
   }
 };
 
@@ -464,7 +491,7 @@ export const beat = async (
       ? settle(advanced.world, loop, events, at, options.restUntil ?? null)
       : null;
   if (settled !== null) {
-    progress.save({ ...settled, done: null });
+    progress.save({ ...settled, done: null, settled: [] });
     return settled;
   }
   return await takeTurn(

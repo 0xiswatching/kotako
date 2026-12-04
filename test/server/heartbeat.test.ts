@@ -252,6 +252,36 @@ describe("the record of a turn", () => {
     expect(turn).toMatchObject({ error: "It timed out.", ok: false, spend });
   });
 
+  it("passes on what an earlier turn turned out to cost", async () => {
+    const { world, loop } = fresh();
+    const { progress, steps } = remembering();
+    const settled = [{ heartbeat: 4, spend: spendOf(30_000, 27_000) }];
+    const late: Mind = {
+      moderate: trustWords,
+      takeTurn: () => Promise.resolve({ settled, thought: null }),
+    };
+    const after = await beat(world, loop, late, START, { progress });
+
+    expect(steps.at(-1)?.settled).toStrictEqual(settled);
+    // It counts towards how well the cache is doing, as a turn's own cost does.
+    expect(after.loop.cache).toStrictEqual({ cached: 27_000, input: 30_000 });
+    expect(after.turn?.spend).toBeNull();
+  });
+
+  it("passes it on from a turn that went wrong, too", async () => {
+    const { world, loop } = fresh();
+    const { progress, steps } = remembering();
+    const settled = [{ heartbeat: 4, spend: spendOf(30_000, 27_000) }];
+    const broken: Mind = {
+      moderate: trustWords,
+      takeTurn: () => Promise.reject(new TurnError("It broke.", null, settled)),
+    };
+    const { turn } = await beat(world, loop, broken, START, { progress });
+
+    expect(turn).toMatchObject({ error: "It broke.", ok: false });
+    expect(steps.at(-1)?.settled).toStrictEqual(settled);
+  });
+
   it("is left out when the mind was not asked", async () => {
     const bedtime = START + AWAKE_MS;
     const { world, loop } = fresh(bedtime);

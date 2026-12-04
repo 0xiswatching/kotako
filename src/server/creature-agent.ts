@@ -20,6 +20,7 @@ import {
   saveClock,
   saveLoop,
   saveWorld,
+  settleTurn,
   spentSince,
 } from "./db/store.ts";
 import type { Step } from "./heartbeat.ts";
@@ -214,6 +215,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         }
         if (step.turn !== null) {
           logTurn(this.#sql, step.turn, { ms: Date.now() - realAt, realAt });
+        }
+        for (const settled of step.settled) {
+          settleTurn(this.#sql, settled);
         }
       });
       this.#publish();

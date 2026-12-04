@@ -19,24 +19,46 @@ export interface Spend {
   dollars: number;
 }
 
+/**
+ * What an earlier turn cost, learned after that turn was over. A model may
+ * not say what a turn cost until a moment after it ends, and the next turn
+ * does not wait for it.
+ */
+export interface Settled {
+  heartbeat: number;
+  spend: Spend;
+}
+
 export interface Turn {
   /** Why Pikku did what Pikku did, in a few of Pikku's own words. */
   thought: string | null;
-  /** What the turn cost. A mind that costs nothing leaves this out. */
+  /**
+   * What the turn cost, if that is known by the time it ends. A mind that
+   * costs nothing leaves this out.
+   */
   spend?: Spend | null;
+  /** What earlier turns cost, where that has only now become known. */
+  settled?: readonly Settled[];
 }
 
 /**
  * A turn that went wrong. A mind throws this, rather than any other error,
- * when the turn had already cost something, so that the cost is still counted.
+ * when there is a cost to count: this turn's, or an earlier one's that has
+ * only now become known.
  */
 export class TurnError extends Error {
   readonly spend: Spend | null;
+  readonly settled: readonly Settled[];
 
-  constructor(message: string, spend: Spend | null = null) {
+  constructor(
+    message: string,
+    spend: Spend | null = null,
+    settled: readonly Settled[] = []
+  ) {
     super(message);
     this.name = "TurnError";
     this.spend = spend;
+    this.settled = settled;
   }
 }
 

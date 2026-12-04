@@ -156,6 +156,70 @@ describe("the turn log", () => {
   });
 });
 
+/** A mind that only finds out what a turn cost during the turn after it. */
+const payingLate = (): Mind => {
+  let last: number | null = null;
+  return {
+    moderate: trustWords,
+    takeTurn: (observation) => {
+      const settled =
+        last === null
+          ? []
+          : [
+              {
+                heartbeat: last,
+                spend: {
+                  dollars: 0.5,
+                  model: "late-model",
+                  usage: { cached: 900, input: 1000, output: 20, reasoning: 0 },
+                },
+              },
+            ];
+      last = observation.heartbeat;
+      return Promise.resolve({ settled, thought: null });
+    },
+  };
+};
+
+describe("a cost that is known late", () => {
+  it("is added to the turn it belongs to", async () => {
+    const MINUTE = 60_000;
+    // A world of its own, so its spending is not counted against the others.
+    const rows = await runInDurableObject(
+      env.CreatureAgent.getByName("late-payer"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(payingLate());
+        const morning = nextWakeAt(Date.now());
+        await agent.beatAt(morning);
+        await agent.beatAt(morning + MINUTE);
+        return state.storage.sql
+          .exec(
+            "SELECT heartbeat, model, input_tokens, cached_tokens, dollars FROM turns ORDER BY heartbeat"
+          )
+          .toArray();
+      }
+    );
+
+    expect(rows).toStrictEqual([
+      {
+        cached_tokens: 900,
+        dollars: 0.5,
+        heartbeat: 1,
+        input_tokens: 1000,
+        model: "late-model",
+      },
+      {
+        cached_tokens: 0,
+        dollars: 0,
+        heartbeat: 2,
+        input_tokens: 0,
+        model: null,
+      },
+    ]);
+  });
+});
+
 describe("the record of actions", () => {
   it("keeps each action by the ID of the call that asked for it", async () => {
     const morning = nextWakeAt(Date.now());
