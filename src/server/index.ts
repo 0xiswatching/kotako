@@ -1,6 +1,7 @@
 import { getAgentByName, routeAgentRequest } from "agents";
 
 import { CREATURE_NAME } from "../world/viewer.ts";
+import { answerAdmin, isAdminPath } from "./admin-routes.ts";
 import { madeIdOf, showMade } from "./gallery-routes.ts";
 import type { GiftDoor } from "./gift-routes.ts";
 import {
@@ -93,6 +94,14 @@ const isAllowed = (request: Request, url: URL): boolean =>
 export default {
   fetch: async (request, env) => {
     const url = new URL(request.url);
+    if (isAdminPath(url.pathname)) {
+      return await answerAdmin(
+        request,
+        url.pathname,
+        env.ADMIN_SECRET,
+        async () => await findPikku(env)
+      );
+    }
     if (url.pathname.startsWith("/api/")) {
       return isAllowed(request, url)
         ? await answer(request, url, env)

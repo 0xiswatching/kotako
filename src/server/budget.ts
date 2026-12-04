@@ -6,7 +6,7 @@ import { readClock } from "./clock-anchor.ts";
  * midnight to midnight UTC, however fast the world's own clock is running.
  */
 
-const REAL_DAY_MS = 24 * 60 * 60 * 1000;
+export const REAL_DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The real time at which the spending day containing `realNow` began. */
 export const spendingDayStart = (realNow: number): number =>

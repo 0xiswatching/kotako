@@ -22,11 +22,13 @@ export default defineConfig({
       {
         // The Durable Object is tested inside the Workers runtime. The clock
         // is pinned to real time and the mind to the stand-in, whatever a
-        // local .dev.vars has set, so that no test can spend money.
+        // local .dev.vars has set, so that no test can spend money. The
+        // admin secret is one made up for the tests.
         plugins: [
           cloudflareTest({
             miniflare: {
               bindings: {
+                ADMIN_SECRET: "a-secret-only-the-tests-know",
                 CLOCK_SCALE: "1",
                 MIND_MODEL: "none",
                 OPENAI_API_KEY: "",

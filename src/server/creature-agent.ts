@@ -2,8 +2,12 @@ import { Agent } from "agents";
 import type { Connection } from "agents";
 import OpenAI from "openai";
 
+import { rouse } from "../world/actions.ts";
+import type { AdminPage, Busy, HappeningAnswer } from "../world/admin.ts";
+import { FAILURES_SHOWN, SPEND_DAYS_SHOWN } from "../world/admin.ts";
 import { DAY_MS, MINUTE, dayStartAt, isSleepTime } from "../world/clock.ts";
 import { dayBeganAt, dayNumber } from "../world/creature.ts";
+import { describeDoing } from "../world/describe.ts";
 import { energyOf, moodOf } from "../world/feelings.ts";
 import type { GiftKind } from "../world/gifts.ts";
 import {
@@ -32,9 +36,24 @@ import type { ClockMessage, ViewerState } from "../world/viewer.ts";
 import { CLOCK_MESSAGE, VIEWER_EVENTS } from "../world/viewer.ts";
 import type { World, WorldEvent } from "../world/world.ts";
 import { createWorld } from "../world/world.ts";
-import { readBudget, restUntil, spendingDayStart } from "./budget.ts";
+import { happening, spendDays, tidyHappening } from "./admin.ts";
+import {
+  REAL_DAY_MS,
+  readBudget,
+  restUntil,
+  spendingDayStart,
+} from "./budget.ts";
 import type { ClockAnchor } from "./clock-anchor.ts";
 import { anchorFor, readClock } from "./clock-anchor.ts";
+import {
+  clearPaused,
+  latestTurns,
+  pausedSince,
+  pruneTurns,
+  setPaused,
+  spendSince,
+  spentEver,
+} from "./db/admin.ts";
 import {
   abandonJudging,
   addGift,
@@ -113,7 +132,7 @@ import {
   pictureKey,
   pictureUrl,
 } from "./gifts.ts";
-import type { Step } from "./heartbeat.ts";
+import type { LoopState, Step } from "./heartbeat.ts";
 import { beat, createLoop } from "./heartbeat.ts";
 import type { Judge, Judged } from "./jobs/gifts.ts";
 import { createJudge, fitJudged } from "./jobs/gifts.ts";
@@ -178,6 +197,13 @@ const MAKE_CHECK_MS = 5000;
 const MAKE_CHECK_LIMIT_MS = 30_000;
 /** A thing that is not made within this long, in real time, is given up on. */
 const MAKE_LIMIT_MS = 5 * 60_000;
+/**
+ * How long a paused Pikku is sent to bed for, in Pikku's time. Resuming ends
+ * it sooner, and a pause that outlasts it sends Pikku back to bed.
+ */
+const PAUSE_REST_MS = 30 * DAY_MS;
+/** How many real days of turns the log keeps. */
+const TURN_LOG_DAYS = 7;
 /** How many of the things Pikku has made the gallery shows. */
 const MADE_SHOWN = 60;
 /** How many of the things Pikku has kept the gifts page shows. */
@@ -318,6 +344,12 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** When the thing being made was last looked in on, in real time. */
   #madeCheckedAt = 0;
 
+  /** The real time of the last tick, if there has been one since a restart. */
+  #tickedAt: number | null = null;
+
+  /** The real day the turn log was last pruned on, by when it began. */
+  #prunedOn: number | null = null;
+
   get #sql(): SqlStorage {
     return this.ctx.storage.sql;
   }
@@ -350,10 +382,21 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    * The world time until which Pikku must stay in bed because the mind has
    * spent its money for the day, or null if it has not.
    */
-  #restUntil(real: number): number | null {
+  #spentUntil(real: number): number | null {
     const budget = readBudget(this.env.DAILY_BUDGET_DOLLARS);
     const spent = spentSince(this.#sql, spendingDayStart(real));
     return restUntil(budget, spent, real, this.#clock(real));
+  }
+
+  /**
+   * The world time until which Pikku must stay in bed, or null if Pikku
+   * need not. A paused Pikku is kept there just as one out of money is, and
+   * for the same reason nothing that costs money is started.
+   */
+  #restUntil(real: number): number | null {
+    return pausedSince(this.#sql) === null
+      ? this.#spentUntil(real)
+      : readClock(this.#clock(real), real) + PAUSE_REST_MS;
   }
 
   async onStart(): Promise<void> {
@@ -404,7 +447,10 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   /** Starts whatever is due. Called by the recurring schedule. */
   tick(): void {
-    const at = this.#now();
+    const real = Date.now();
+    this.#tickedAt = real;
+    this.prune(real);
+    const at = readClock(this.#clock(real), real);
     this.tellReads(at);
     this.tellGifts(at);
     this.tellMakes(at);
@@ -1561,6 +1607,187 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       ),
       slots: SLOTS,
       today,
+    };
+  }
+
+  /**
+   * Removes turns from the log once they are a week old, the first time it
+   * is asked on each real day. What they cost stays on record. It answers
+   * with how many went.
+   */
+  prune(real: number = Date.now()): number {
+    const today = spendingDayStart(real);
+    if (this.#prunedOn === today) {
+      return 0;
+    }
+    this.#prunedOn = today;
+    return pruneTurns(this.#sql, today - TURN_LOG_DAYS * REAL_DAY_MS);
+  }
+
+  /**
+   * Pauses Pikku: nothing that costs money is started, and Pikku finishes
+   * what Pikku is doing, goes home and sleeps until resumed.
+   */
+  pause(): AdminPage | null {
+    setPaused(this.#sql, Date.now());
+    return this.readAdmin();
+  }
+
+  /**
+   * Resumes Pikku, and wakes a Pikku who was sent to bed: at once by day,
+   * and in the morning by night. One whose money is spent stays in bed.
+   *
+   * It goes by real time, which is given so that the tests can choose it.
+   */
+  async resume(real: number = Date.now()): Promise<AdminPage | null> {
+    // A heartbeat that is running holds the world as it was when it began.
+    await this.#beating;
+    clearPaused(this.#sql);
+    const world = loadWorld(this.#sql);
+    const loop = loadLoop(this.#sql);
+    if (
+      world !== null &&
+      loop !== null &&
+      world.creature.activity.kind === "sleeping" &&
+      this.#restUntil(real) === null
+    ) {
+      const at = readClock(this.#clock(real), real);
+      const roused = rouse(world, at);
+      const { activity } = roused.world.creature;
+      this.ctx.storage.transactionSync(() => {
+        saveWorld(this.#sql, roused.world);
+        appendEvents(this.#sql, roused.events);
+        saveLoop(this.#sql, {
+          ...loop,
+          inbox: [...loop.inbox, ...roused.events],
+          nextBeatAt:
+            activity.kind === "sleeping" ? (activity.endsAt ?? at) : at,
+        });
+      });
+      this.#publish();
+    }
+    return this.readAdmin();
+  }
+
+  /**
+   * Makes something happen on the island, in an admin's words. It is told
+   * to Pikku as news and shown to viewers, so it is checked as anything
+   * else that is shown is, wherever there is something to check it with.
+   */
+  async placeEvent(text: string): Promise<HappeningAnswer> {
+    const line = tidyHappening(text);
+    if (line === null) {
+      return { ok: false, why: "empty" };
+    }
+    const checks = this.#giftChecks();
+    if (checks !== null && !(await isFitToShow(checks.words, line))) {
+      return { ok: false, why: "unfit" };
+    }
+    await this.#beating;
+    const loop = loadLoop(this.#sql);
+    if (loop === null) {
+      return { ok: false, why: "empty" };
+    }
+    const news = happening(line, this.#now());
+    this.ctx.storage.transactionSync(() => {
+      appendEvents(this.#sql, [news]);
+      saveLoop(this.#sql, { ...loop, inbox: [...loop.inbox, news] });
+    });
+    this.#publish();
+    return { ok: true, text: line };
+  }
+
+  /** What is under way beside the world itself. */
+  #busy(): Busy[] {
+    const under: [Busy, Promise<void> | null][] = [
+      ["heartbeat", this.#beating],
+      ["sleep", this.#sleeping],
+      ["read", this.#reading],
+      ["gift", this.#judging],
+      ["make", this.#making],
+    ];
+    return under.flatMap(([name, work]) => (work === null ? [] : [name]));
+  }
+
+  /** How the loop is doing, for the admin page. */
+  #loopSeen(loop: LoopState): AdminPage["loop"] {
+    const [lastTurn = null] = latestTurns(this.#sql, 1, "any");
+    return {
+      busy: this.#busy(),
+      cachedShare:
+        loop.cache.input > 0 ? loop.cache.cached / loop.cache.input : null,
+      failed: latestTurns(this.#sql, FAILURES_SHOWN, "failed"),
+      failures: loop.failures,
+      lastTurn,
+      nextBeatAt: loop.nextBeatAt,
+      pending:
+        loop.pending === null
+          ? null
+          : {
+              attempts: loop.pending.attempts,
+              heartbeat: loop.pending.heartbeat,
+            },
+      standIn:
+        this.#openai() === null || PRICES[this.env.MIND_MODEL] === undefined,
+      tickedAt: this.#tickedAt,
+      turns: loop.turns,
+    };
+  }
+
+  /** What has been spent, for the admin page. */
+  #moneySeen(real: number): AdminPage["money"] {
+    const today = spendingDayStart(real);
+    const since = today - (SPEND_DAYS_SHOWN - 1) * REAL_DAY_MS;
+    return {
+      budget: readBudget(this.env.DAILY_BUDGET_DOLLARS),
+      dayEndsAt: today + REAL_DAY_MS,
+      days: spendDays(spendSince(this.#sql, since)),
+      ever: spentEver(this.#sql),
+      spent: this.#spentUntil(real) !== null,
+      spentToday: spentSince(this.#sql, today),
+    };
+  }
+
+  /** Everything the admin page shows. Null until there is a world. */
+  readAdmin(): AdminPage | null {
+    const world = loadWorld(this.#sql);
+    const loop = loadLoop(this.#sql);
+    if (world === null || loop === null) {
+      return null;
+    }
+    const real = Date.now();
+    const at = readClock(this.#clock(real), real);
+    const paused = pausedSince(this.#sql);
+    const mind = loadMind(this.#sql);
+    const making = nextMake(this.#sql);
+    return {
+      island: {
+        at,
+        clockScale: this.#clockScale,
+        day: dayNumber(world.creature, at),
+        doing: describeDoing(world.creature.activity),
+      },
+      loop: this.#loopSeen(loop),
+      models: {
+        judge: this.env.JUDGE_MODEL,
+        maker: this.env.MAKER_MODEL,
+        mind: this.env.MIND_MODEL,
+        reader: this.env.READER_MODEL,
+        sleep: this.env.SLEEP_MODEL,
+      },
+      money: this.#moneySeen(real),
+      now: real,
+      paused: paused === null ? null : { since: paused },
+      sessions: {
+        making:
+          making === null || making.session === null
+            ? null
+            : { id: making.session, what: making.what },
+        mind:
+          mind === null || mind.sessionId === null
+            ? null
+            : { day: mind.day, id: mind.sessionId, stale: mind.stale },
+      },
     };
   }
 

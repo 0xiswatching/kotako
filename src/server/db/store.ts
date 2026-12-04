@@ -224,6 +224,21 @@ const MIGRATIONS: readonly string[] = [
   CREATE INDEX makes_status ON makes (status, id);
   CREATE INDEX makes_real_at ON makes (real_at);
   `,
+  `
+  CREATE TABLE pause (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    real_at INTEGER NOT NULL
+  );
+  CREATE TABLE turn_days (
+    day_start INTEGER PRIMARY KEY,
+    turns INTEGER NOT NULL,
+    failed INTEGER NOT NULL,
+    input_tokens INTEGER NOT NULL,
+    cached_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    dollars REAL NOT NULL
+  );
+  `,
 ];
 
 export const migrate = (sql: SqlStorage): void => {

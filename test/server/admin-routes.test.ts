@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+
+import type { AdminWorld } from "../../src/server/admin-routes.ts";
+import { answerAdmin, isAdminPath } from "../../src/server/admin-routes.ts";
+import type { AdminPage } from "../../src/world/admin.ts";
+
+const SECRET = "a-long-enough-secret";
+const ORIGIN = "http://pikku.test";
+
+/** A page with only what these tests look at in it. */
+const pageWith = (paused: boolean): AdminPage =>
+  ({ paused: paused ? { since: 1 } : null }) as AdminPage;
+
+/** A pretend world that keeps a note of what it was asked. */
+const pretend = () => {
+  const asked: string[] = [];
+  const world: AdminWorld = {
+    pause: () => {
+      asked.push("pause");
+      return Promise.resolve(pageWith(true));
+    },
+    placeEvent: (text) => {
+      asked.push(`event: ${text}`);
+      return Promise.resolve(
+        text === "" ? { ok: false, why: "empty" } : { ok: true, text }
+      );
+    },
+    readAdmin: () => {
+      asked.push("read");
+      return Promise.resolve(pageWith(false));
+    },
+    resume: () => {
+      asked.push("resume");
+      return Promise.resolve(pageWith(false));
+    },
+  };
+  return { asked, find: () => Promise.resolve(world) };
+};
+
+interface Asking {
+  method?: string;
+  secret?: string | null;
+  body?: string;
+}
+
+const ask = (path: string, asking: Asking = {}): Request =>
+  new Request(`${ORIGIN}${path}`, {
+    body: asking.body,
+    headers:
+      asking.secret === null
+        ? {}
+        : { Authorization: `Bearer ${asking.secret ?? SECRET}` },
+    method: asking.method ?? "GET",
+  });
+
+describe("the admin page's requests", () => {
+  it("are the ones under its own path", () => {
+    expect(isAdminPath("/api/admin")).toBeTruthy();
+    expect(isAdminPath("/api/admin/pause")).toBeTruthy();
+    expect(isAdminPath("/api/administrator")).toBeFalsy();
+    expect(isAdminPath("/api/gifts")).toBeFalsy();
+  });
+
+  it("are answered for whoever carries the secret, and never kept", async () => {
+    const { asked, find } = pretend();
+    const path = "/api/admin";
+    const shown = await answerAdmin(ask(path), path, SECRET, find);
+
+    expect(shown.status).toBe(200);
+    expect(shown.headers.get("Cache-Control")).toBe("no-store");
+    await expect(shown.json()).resolves.toStrictEqual({ paused: null });
+    expect(asked).toStrictEqual(["read"]);
+  });
+
+  it("are turned away without it, before the world is looked for", async () => {
+    const { asked, find } = pretend();
+    const path = "/api/admin/pause";
+    const none = ask(path, { method: "POST", secret: null });
+    const wrong = ask(path, {
+      method: "POST",
+      secret: "not-the-secret-at-all",
+    });
+    const answers = await Promise.all([
+      answerAdmin(none, path, SECRET, find),
+      answerAdmin(wrong, path, SECRET, find),
+    ]);
+
+    expect(answers.map((answer) => answer.status)).toStrictEqual([401, 401]);
+    expect(answers[0]?.headers.get("WWW-Authenticate")).toBe("Bearer");
+    expect(asked).toStrictEqual([]);
+  });
+
+  it("are not there at all when no secret is set", async () => {
+    const { asked, find } = pretend();
+    const path = "/api/admin";
+    const answers = await Promise.all([
+      answerAdmin(ask(path), path, undefined, find),
+      answerAdmin(ask(path, { secret: "short" }), path, "short", find),
+    ]);
+
+    expect(answers.map((answer) => answer.status)).toStrictEqual([404, 404]);
+    expect(asked).toStrictEqual([]);
+  });
+});
+
+describe("what the admin page can ask for", () => {
+  it("is to pause and to resume", async () => {
+    const { asked, find } = pretend();
+    const post = { method: "POST" };
+    const paused = await answerAdmin(
+      ask("/api/admin/pause", post),
+      "/api/admin/pause",
+      SECRET,
+      find
+    );
+    const resumed = await answerAdmin(
+      ask("/api/admin/resume", post),
+      "/api/admin/resume",
+      SECRET,
+      find
+    );
+
+    await expect(paused.json()).resolves.toStrictEqual({
+      paused: { since: 1 },
+    });
+    await expect(resumed.json()).resolves.toStrictEqual({ paused: null });
+    expect(asked).toStrictEqual(["pause", "resume"]);
+  });
+
+  it("is for something to happen, in words", async () => {
+    const { asked, find } = pretend();
+    const path = "/api/admin/event";
+    const said = ask(path, {
+      body: JSON.stringify({ text: "A crate washed up." }),
+      method: "POST",
+    });
+    const unsaid = ask(path, { body: "not json", method: "POST" });
+    const done = await answerAdmin(said, path, SECRET, find);
+    const refused = await answerAdmin(unsaid, path, SECRET, find);
+
+    expect([done.status, refused.status]).toStrictEqual([200, 422]);
+    await expect(done.json()).resolves.toStrictEqual({
+      ok: true,
+      text: "A crate washed up.",
+    });
+    expect(asked).toStrictEqual(["event: A crate washed up.", "event: "]);
+  });
+
+  it("is nothing else", async () => {
+    const { asked, find } = pretend();
+    const answers = await Promise.all([
+      answerAdmin(ask("/api/admin/pause"), "/api/admin/pause", SECRET, find),
+      answerAdmin(
+        ask("/api/admin", { method: "POST" }),
+        "/api/admin",
+        SECRET,
+        find
+      ),
+      answerAdmin(
+        ask("/api/admin/delete", { method: "POST" }),
+        "/api/admin/delete",
+        SECRET,
+        find
+      ),
+    ]);
+
+    expect(answers.map((answer) => answer.status)).toStrictEqual([
+      404, 404, 404,
+    ]);
+    expect(asked).toStrictEqual([]);
+  });
+});
