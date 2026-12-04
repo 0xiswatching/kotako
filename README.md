@@ -2,7 +2,7 @@
 
 Pikku is an autonomous capybara: an always-on AI creature living on a small simulated island. The world keeps running whether or not anyone is watching, and Pikku decides what to do next from how Pikku feels, not from a script.
 
-This project is at an early stage. The world and the viewer are being built first, and the mind comes after.
+This project is at an early stage. The world, the viewer and the loop that drives them are built. For now a scripted stand-in takes the mind's place, and the real mind comes next.
 
 ## How it fits together
 
@@ -11,6 +11,15 @@ This project is at an early stage. The world and the viewer are being built firs
 - **Viewer:** a 2D top-down map with live panels. It only renders; it can't change anything.
 
 Everything runs on Cloudflare: one Worker serves the viewer, and one Durable Object, built on the [Agents SDK](https://developers.cloudflare.com/agents/), holds the whole world.
+
+## How the loop looks after itself
+
+A mind that runs on a model is slow, costs money and can say anything, and the server it runs on restarts without warning. The loop is built for all four before any model is connected.
+
+- **One turn at a time, outside the schedule.** A tick every two seconds starts a heartbeat when one is due and returns at once, so a slow turn holds nothing else up. A turn that runs past 25 seconds is given up on and counts as a blank moment.
+- **Nothing happens twice.** Each step of a turn is saved as it happens, and every action is written down under the ID of the call that asked for it. After a restart the same turn is picked up, and an action that was already carried out gets the answer it got the first time.
+- **Words are checked first.** What a model has Pikku say or think is checked with OpenAI's moderation endpoint before any viewer sees it. If the check fails, or cannot be made, the words are not shown.
+- **Spending has a ceiling.** What each turn costs is logged. Once the day's total reaches `DAILY_BUDGET_DOLLARS`, Pikku goes to bed early and sleeps until the next day starts at midnight UTC. If the model's prompt cache stops helping, turns are spaced further apart.
 
 ## Development
 
