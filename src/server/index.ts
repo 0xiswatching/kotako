@@ -1,6 +1,7 @@
 import { getAgentByName, routeAgentRequest } from "agents";
 
 import { CREATURE_NAME } from "../world/viewer.ts";
+import { madeIdOf, showMade } from "./gallery-routes.ts";
 import type { GiftDoor } from "./gift-routes.ts";
 import {
   leaveGift,
@@ -68,9 +69,18 @@ const answer = async (
     case "/api/gifts/mine": {
       return await showOwnGifts(request, door);
     }
+    case "/api/gallery": {
+      return page(await pikku.readGallery());
+    }
     default: {
       const picture = pictureIdOf(url.pathname);
-      return picture === null ? notFound() : await showPicture(picture, door);
+      const made = madeIdOf(url.pathname);
+      if (picture !== null) {
+        return await showPicture(picture, door);
+      }
+      return made === null
+        ? notFound()
+        : await showMade(made, pikku, env.PICTURES);
     }
   }
 };

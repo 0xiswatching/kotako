@@ -195,6 +195,35 @@ const MIGRATIONS: readonly string[] = [
     state TEXT NOT NULL
   );
   `,
+  `
+  CREATE TABLE makes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    call_id TEXT NOT NULL UNIQUE,
+    day INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    real_at INTEGER NOT NULL,
+    what TEXT NOT NULL,
+    status TEXT NOT NULL,
+    session TEXT,
+    begun_real_at INTEGER,
+    ms INTEGER,
+    error TEXT,
+    title TEXT,
+    shows TEXT,
+    picture TEXT,
+    width INTEGER,
+    height INTEGER,
+    told_at INTEGER,
+    model TEXT,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    cached_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    reasoning_tokens INTEGER NOT NULL DEFAULT 0,
+    dollars REAL NOT NULL DEFAULT 0
+  );
+  CREATE INDEX makes_status ON makes (status, id);
+  CREATE INDEX makes_real_at ON makes (real_at);
+  `,
 ];
 
 export const migrate = (sql: SqlStorage): void => {
@@ -488,8 +517,10 @@ export const spentSince = (sql: SqlStorage, realAt: number): number =>
          COALESCE((SELECT SUM(dollars) FROM reads WHERE real_at >= ?), 0) +
          COALESCE(
            (SELECT SUM(dollars) FROM gifts WHERE judged_real_at >= ?), 0
-         )
+         ) +
+         COALESCE((SELECT SUM(dollars) FROM makes WHERE real_at >= ?), 0)
          AS dollars`,
+      realAt,
       realAt,
       realAt,
       realAt,

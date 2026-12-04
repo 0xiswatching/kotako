@@ -67,8 +67,10 @@ export type OwnRow = {
 export const pictureKey = (id: string): string => `gifts/${id}.jpg`;
 
 /** A picture as a model is shown it: all of it, in one address. */
-export const pictureUrl = (bytes: Uint8Array): string =>
-  `data:${PICTURE_TYPE};base64,${Buffer.from(bytes).toString("base64")}`;
+export const pictureUrl = (
+  bytes: Uint8Array,
+  type: string = PICTURE_TYPE
+): string => `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;
 
 const told = (opened: Opened): string => {
   const { kind, name, outcome } = opened;

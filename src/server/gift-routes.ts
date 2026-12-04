@@ -106,13 +106,16 @@ const PICTURE_PATH = /^\/api\/gifts\/(?<id>[\da-f-]{36})\.jpg$/u;
 export const pictureIdOf = (path: string): string | null =>
   PICTURE_PATH.exec(path)?.groups?.id ?? null;
 
-/** A picture Pikku kept. It is served as a picture and as nothing else. */
-export const showPicture = async (
-  id: string,
-  door: GiftDoor
+/**
+ * A picture from the bucket, by its key. It is served as a picture of the
+ * one kind it is known to be, and as nothing else.
+ */
+export const servePicture = async (
+  pictures: PictureStore,
+  key: string | null,
+  type: string
 ): Promise<Response> => {
-  const key = await door.world.giftPicture(id);
-  const kept = key === null ? null : await door.pictures.get(key);
+  const kept = key === null ? null : await pictures.get(key);
   if (kept === null) {
     return new Response("Not found", { status: 404 });
   }
@@ -120,12 +123,23 @@ export const showPicture = async (
     headers: {
       "Cache-Control": `public, max-age=${HOUR_SECONDS}`,
       "Content-Security-Policy": "default-src 'none'; sandbox",
-      "Content-Type": PICTURE_TYPE,
+      "Content-Type": type,
       ETag: kept.httpEtag,
       "X-Content-Type-Options": "nosniff",
     },
   });
 };
+
+/** A picture Pikku kept. */
+export const showPicture = async (
+  id: string,
+  door: GiftDoor
+): Promise<Response> =>
+  await servePicture(
+    door.pictures,
+    await door.world.giftPicture(id),
+    PICTURE_TYPE
+  );
 
 const textOf = (form: FormData, field: string): string => {
   const value = form.get(field);

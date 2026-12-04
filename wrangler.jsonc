@@ -45,6 +45,9 @@
     // Pikku keeps it. It answers a few yes-or-no questions, so a small one
     // does, but it must be able to see pictures.
     "JUDGE_MODEL": "gpt-6-luna",
+    // The model that draws what Pikku makes at the workbench, on a small
+    // computer of its own. A bigger one draws no better and costs far more.
+    "MAKER_MODEL": "gpt-6-luna",
     // The site key of the Turnstile widget that checks a visitor is a person
     // before they leave anything. It is public. Its secret key is set with
     // `wrangler secret put TURNSTILE_SECRET_KEY`. Until both are set nothing

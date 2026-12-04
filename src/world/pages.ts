@@ -131,3 +131,25 @@ export type GiftRefusal =
 export type GiftAnswer =
   | { ok: true; gift: OwnGift }
   | { ok: false; why: GiftRefusal };
+
+/** One thing Pikku made at the workbench, as it is shown to anyone. */
+export interface MadeThing {
+  id: number;
+  /** What Pikku called it. */
+  title: string;
+  /** One line saying what its picture shows. */
+  shows: string;
+  /** What Pikku set out to make, in Pikku's own words. */
+  what: string;
+  /** How big its picture is, in pixels. */
+  width: number;
+  height: number;
+  /** The world time it was finished. */
+  at: number;
+  day: number;
+}
+
+export interface GalleryPage {
+  /** Newest first. */
+  things: MadeThing[];
+}

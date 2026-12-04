@@ -16,10 +16,12 @@ import {
   tidyName,
   tidyNote,
 } from "../world/gifts.ts";
+import { MADE_RECALLED, MADE_TYPE } from "../world/made.ts";
 import type { PlaceId } from "../world/map.ts";
 import type {
   BrainPage,
   DiaryPage,
+  GalleryPage,
   GiftAnswer,
   GiftRefusal,
   GiftsPage,
@@ -51,6 +53,18 @@ import {
   waitingAt,
   waitingPlaces,
 } from "./db/gifts.ts";
+import type { MakeEnd } from "./db/makes.ts";
+import {
+  beginMake,
+  endMake,
+  madeThings,
+  madeTitles,
+  markMakeTold,
+  nextMake,
+  queueMake,
+  shownMade,
+  untoldMakes,
+} from "./db/makes.ts";
 import {
   abandonReads,
   abandonSleeps,
@@ -103,10 +117,14 @@ import type { Step } from "./heartbeat.ts";
 import { beat, createLoop } from "./heartbeat.ts";
 import type { Judge, Judged } from "./jobs/gifts.ts";
 import { createJudge, fitJudged } from "./jobs/gifts.ts";
+import type { Checked, Maker } from "./jobs/maker.ts";
+import { createMaker, fitMade } from "./jobs/maker.ts";
 import type { Reader } from "./jobs/reader.ts";
 import { createReader, fitReading } from "./jobs/reader.ts";
 import type { Sleeper } from "./jobs/sleep.ts";
 import { composeDay, createSleeper, fitOnly } from "./jobs/sleep.ts";
+import type { Making } from "./makes.ts";
+import { madeKey, madeView, newsOfMake } from "./makes.ts";
 import { remember } from "./memory/cue.ts";
 import { feed, keenest } from "./memory/interests.ts";
 import { SLOTS, consolidate, strengthOn } from "./memory/memory.ts";
@@ -122,7 +140,7 @@ import {
 } from "./mind/moderation.ts";
 import { createSessionMind } from "./mind/session-mind.ts";
 import { createWanderer } from "./mind/wanderer.ts";
-import { cleanPicture } from "./pictures.ts";
+import { cleanDrawing, cleanPicture } from "./pictures.ts";
 import { newVisitorId, visitorOf } from "./visitors.ts";
 
 /** How often the loop checks whether a heartbeat is due, in seconds. */
@@ -151,10 +169,30 @@ const JUDGE_EFFORT = "low";
 const JUDGE_ATTEMPTS = 3;
 /** How long a gift that could not be looked at is left alone, in world time. */
 const JUDGE_RETRY_MS = 10 * MINUTE;
+const MAKER_EFFORT = "low";
+/** Starting on a thing is given up on if it takes longer than this. */
+const MAKE_BEGIN_LIMIT_MS = 20_000;
+/** How often a thing that is being made is looked in on, in real time. */
+const MAKE_CHECK_MS = 5000;
+/** One look in on it is given up on if it takes longer than this. */
+const MAKE_CHECK_LIMIT_MS = 30_000;
+/** A thing that is not made within this long, in real time, is given up on. */
+const MAKE_LIMIT_MS = 5 * 60_000;
+/** How many of the things Pikku has made the gallery shows. */
+const MADE_SHOWN = 60;
 /** How many of the things Pikku has kept the gifts page shows. */
 const KEPT_SHOWN = 48;
 /** How many of their own gifts a visitor is shown. */
 const OWN_SHOWN = 12;
+
+/** What is kept of a thing a session made: its words and its picture. */
+type Kept = Pick<MakeEnd, "error" | "made" | "picture">;
+
+const nothingMade = (error: string | null): Kept => ({
+  error,
+  made: null,
+  picture: null,
+});
 
 /** The checks a gift has to pass before anything of it is stored. */
 export interface GiftChecks {
@@ -271,6 +309,15 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** The gift that is being looked at now, if one is. */
   #judging: Promise<void> | null = null;
 
+  /** What makes things at the workbench, once it is known if anything does. */
+  #maker: Maker | null | undefined;
+
+  /** The start on a thing, or the look in on one, that is under way now. */
+  #making: Promise<void> | null = null;
+
+  /** When the thing being made was last looked in on, in real time. */
+  #madeCheckedAt = 0;
+
   get #sql(): SqlStorage {
     return this.ctx.storage.sql;
   }
@@ -360,8 +407,10 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     const at = this.#now();
     this.tellReads(at);
     this.tellGifts(at);
+    this.tellMakes(at);
     this.startRead();
     this.startJudging(at);
+    this.tendMake();
     this.startSleep(at);
     this.startBeat(at);
   }
@@ -474,6 +523,197 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         this.#sql,
         feed(loadInterests(this.#sql), subjects, dayNumber(world.creature, at))
       );
+    });
+    this.#publish();
+    return true;
+  }
+
+  /**
+   * Starts on the thing Pikku has set out to make, or looks in on the one
+   * that is being made, and returns without waiting for either. Making takes
+   * a minute or so, and the session doing it is written down, so a thing is
+   * still collected if the server stops and starts in the middle of it.
+   *
+   * It goes by real time, which is given so that the tests can choose it.
+   */
+  tendMake(now: number = Date.now()): boolean {
+    const world = loadWorld(this.#sql);
+    const next = this.#making === null ? nextMake(this.#sql) : null;
+    if (
+      world === null ||
+      next === null ||
+      (next.status === "making" && now - this.#madeCheckedAt < MAKE_CHECK_MS)
+    ) {
+      return false;
+    }
+    const maker = this.#makerFor(world.seed);
+    // It costs money, so nothing new is started once the day's is spent.
+    const spent = next.status === "pending" && this.#restUntil(now) !== null;
+    if (maker === null || spent) {
+      endMake(this.#sql, next.id, {
+        error: "There was nothing to make it with.",
+        made: null,
+        ms: 0,
+        picture: null,
+        spend: null,
+      });
+      return false;
+    }
+    this.#madeCheckedAt = now;
+    this.#mind ??= this.#createMind(world.seed);
+    const { moderate } = this.#mind;
+    this.#making = this.#settleMake(
+      this.runFiber("make", () =>
+        next.session === null
+          ? this.#startOn(maker, next, now)
+          : this.#lookIn(maker, moderate, {
+              ms: now - (next.begun_real_at ?? now),
+              next,
+              session: next.session,
+            })
+      )
+    );
+    return true;
+  }
+
+  /** Waits for the start or the look in that is under way, if one is. */
+  async whenMade(): Promise<void> {
+    await this.#making;
+  }
+
+  async #settleMake(work: Promise<void>): Promise<void> {
+    try {
+      await work;
+    } catch (error) {
+      console.error("Making something failed.", error);
+    } finally {
+      this.#making = null;
+    }
+  }
+
+  /** Starts a session on one thing, and writes down which session it is. */
+  async #startOn(maker: Maker, next: Making, now: number): Promise<void> {
+    try {
+      const session = await maker.begin(
+        next.what,
+        AbortSignal.timeout(MAKE_BEGIN_LIMIT_MS)
+      );
+      beginMake(this.#sql, next.id, session, now);
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      console.warn(`Starting to make "${next.what}" failed: ${why}`);
+      endMake(this.#sql, next.id, {
+        error: why,
+        made: null,
+        ms: 0,
+        picture: null,
+        spend: null,
+      });
+    }
+  }
+
+  /**
+   * Looks in on the session that is making a thing. One that is still going
+   * is left to it, unless it has had as long as a thing is given. A look that
+   * fails is tried again at the next one.
+   */
+  async #lookIn(
+    maker: Maker,
+    moderate: Moderate,
+    going: { next: Making; session: string; ms: number }
+  ): Promise<void> {
+    const { ms, next, session } = going;
+    if (ms > MAKE_LIMIT_MS) {
+      const spend = await maker.stop(session);
+      endMake(this.#sql, next.id, {
+        error: "It took too long.",
+        made: null,
+        ms,
+        picture: null,
+        spend,
+      });
+      return;
+    }
+    let checked: Checked | null = null;
+    try {
+      checked = await maker.check(
+        session,
+        AbortSignal.timeout(MAKE_CHECK_LIMIT_MS)
+      );
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      console.warn(`Looking in on "${next.what}" failed: ${why}`);
+    }
+    if (checked === null || checked.state === "going") {
+      return;
+    }
+    // The session has gone by now, so whatever happens next, this is the end.
+    let end = nothingMade(checked.why);
+    try {
+      end = await this.#keepMade(moderate, next.id, checked);
+    } catch (error) {
+      end.error = error instanceof Error ? error.message : String(error);
+      console.warn(`Keeping "${next.what}" failed: ${end.error}`);
+    }
+    endMake(this.#sql, next.id, { ...end, ms, spend: checked.spend });
+  }
+
+  /**
+   * Checks what a session made and keeps its picture. The words are checked
+   * as Pikku's own are, and the picture is read through, stripped to the
+   * picture alone and checked as a visitor's is, before it is kept.
+   */
+  async #keepMade(
+    moderate: Moderate,
+    id: number,
+    checked: Extract<Checked, { state: "over" }>
+  ): Promise<Kept> {
+    if (checked.made === null || checked.picture === null) {
+      return nothingMade(checked.why);
+    }
+    const made = await fitMade(checked.made, moderate);
+    const drawn = cleanDrawing(checked.picture);
+    if (made === null || !drawn.ok) {
+      return nothingMade(
+        drawn.ok ? "Its name was not fit to show." : drawn.why
+      );
+    }
+    const checks = this.#giftChecks();
+    const fit =
+      checks !== null &&
+      (await isFitToShow(checks.picture, pictureUrl(drawn.bytes, MADE_TYPE)));
+    if (!fit) {
+      return nothingMade("Its picture was not fit to show.");
+    }
+    const key = madeKey(id);
+    await this.env.PICTURES.put(key, drawn.bytes, {
+      httpMetadata: { contentType: MADE_TYPE },
+    });
+    return {
+      error: null,
+      made,
+      picture: { height: drawn.height, key, width: drawn.width },
+    };
+  }
+
+  /**
+   * Tells Pikku, and viewers, how anything Pikku set out to make came out.
+   * Like what Pikku reads, it is told as news, and never while a heartbeat
+   * is running.
+   */
+  tellMakes(at: number): boolean {
+    const loop = loadLoop(this.#sql);
+    const over = this.#beating === null ? untoldMakes(this.#sql) : [];
+    if (loop === null || over.length === 0) {
+      return false;
+    }
+    const news = over.map((finished) => newsOfMake(finished, at));
+    this.ctx.storage.transactionSync(() => {
+      appendEvents(this.#sql, news);
+      saveLoop(this.#sql, { ...loop, inbox: [...loop.inbox, ...news] });
+      for (const finished of over) {
+        markMakeTold(this.#sql, finished.id, at);
+      }
     });
     this.#publish();
     return true;
@@ -1005,6 +1245,59 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     this.#reader = reader;
   }
 
+  /**
+   * What makes things: a model with a small computer to itself, if the mind
+   * is on a model and there is a known one for this too. Otherwise nothing
+   * does.
+   */
+  #makerFor(seed: number): Maker | null {
+    if (this.#maker === undefined) {
+      const client = this.#openai();
+      const model: string = this.env.MAKER_MODEL;
+      const price = PRICES[model];
+      const awake = PRICES[this.env.MIND_MODEL as string] !== undefined;
+      this.#maker =
+        client && price && awake
+          ? createMaker({
+              client,
+              effort: MAKER_EFFORT,
+              log: (line) => {
+                console.warn(line);
+              },
+              model,
+              price,
+              world: String(seed),
+            })
+          : null;
+    }
+    return this.#maker;
+  }
+
+  /** Swaps what makes things for something else. Only tests do this. */
+  useMaker(maker: Maker): void {
+    this.#maker = maker;
+  }
+
+  /** Everything Pikku has made, newest first. */
+  readGallery(): GalleryPage | null {
+    const world = loadWorld(this.#sql);
+    return world === null
+      ? null
+      : {
+          things: madeThings(this.#sql, MADE_SHOWN).map((row) =>
+            madeView(row, world.creature)
+          ),
+        };
+  }
+
+  /**
+   * Where the picture of a made thing is, by its key in the bucket. Null for
+   * anything that is not finished and told of.
+   */
+  madePicture(id: number): string | null {
+    return shownMade(this.#sql, id);
+  }
+
   /** Swaps what goes over each day for something else. Only tests do this. */
   useSleeper(sleeper: Sleeper): void {
     this.#sleeper = sleeper;
@@ -1104,6 +1397,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         if (step.done !== null) {
           recordAction(this.#sql, step.done);
           this.#queueLook(step);
+          this.#queueMake(step);
         }
         if (step.turn !== null) {
           logTurn(this.#sql, step.turn, { ms: Date.now() - realAt, realAt });
@@ -1142,6 +1436,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
             observation.day,
             CURIOUS_SHOWN
           ),
+          made: madeTitles(this.#sql, MADE_RECALLED),
         };
       },
       restUntil: this.#restUntil(realAt),
@@ -1161,6 +1456,21 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       day: dayNumber(step.world.creature, done.at),
       realAt: Date.now(),
       topic: done.action.topic,
+    });
+  }
+
+  /** Puts what Pikku stood at the workbench to make in the queue for the maker. */
+  #queueMake(step: Step): void {
+    const { done } = step;
+    if (done === null || done.action.type !== "make" || !done.result.ok) {
+      return;
+    }
+    queueMake(this.#sql, {
+      at: done.at,
+      callId: done.callId,
+      day: dayNumber(step.world.creature, done.at),
+      realAt: Date.now(),
+      what: done.action.what,
     });
   }
 

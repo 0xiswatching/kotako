@@ -28,6 +28,7 @@ export type WorldEventKind =
   | "arrived"
   | "finished"
   | "gift"
+  | "made"
   | "read"
   | "refused"
   | "said"
