@@ -1,5 +1,6 @@
 import { formatClock } from "../../world/clock.ts";
 import type { WorldEvent } from "../../world/world.ts";
+import { Source } from "../source.tsx";
 
 interface LatelyProps {
   /** The most recent things that happened, newest first. */
@@ -33,6 +34,12 @@ export const Lately = ({ events }: LatelyProps) => (
             </span>
             <span className="min-w-0 text-pretty text-stone-700">
               {event.text}
+              {event.link === undefined ? null : (
+                <>
+                  {" "}
+                  <Source link={event.link} />
+                </>
+              )}
             </span>
           </li>
         ))}

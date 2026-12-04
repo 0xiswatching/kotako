@@ -5,6 +5,7 @@ import type { Place } from "../../world/map.ts";
 import type { DiaryEntry, DiaryPage } from "../../world/pages.ts";
 import { usePage } from "../live/use-page.ts";
 import { Note, PageHeading } from "../shell.tsx";
+import { Source } from "../source.tsx";
 
 /** How often today's page asks for what is new, in real milliseconds. */
 const REFRESH_MS = 15_000;
@@ -39,7 +40,15 @@ const Entry = ({ entry }: EntryProps) => (
         )}
       </div>
     ) : (
-      <p className="min-w-0 text-pretty text-stone-600">{entry.text}</p>
+      <p className="min-w-0 text-pretty text-stone-600">
+        {entry.text}
+        {entry.link === null ? null : (
+          <>
+            {" "}
+            <Source link={entry.link} />
+          </>
+        )}
+      </p>
     )}
   </li>
 );
