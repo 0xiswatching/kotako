@@ -1,6 +1,7 @@
+import type { ActionResult } from "../../world/actions.ts";
 import type { World, WorldEvent, WorldEventKind } from "../../world/world.ts";
 import type { ClockAnchor } from "../clock-anchor.ts";
-import type { LoopState, TurnRecord } from "../heartbeat.ts";
+import type { Done, LoopState, TurnRecord } from "../heartbeat.ts";
 import { createLoop } from "../heartbeat.ts";
 
 /**
@@ -55,6 +56,15 @@ const MIGRATIONS: readonly string[] = [
     dollars REAL NOT NULL
   );
   CREATE INDEX turns_real_at ON turns (real_at);
+  `,
+  `
+  CREATE TABLE actions (
+    call_id TEXT PRIMARY KEY,
+    heartbeat INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    action TEXT NOT NULL,
+    result TEXT NOT NULL
+  );
   `,
 ];
 
@@ -201,3 +211,33 @@ export const spentSince = (sql: SqlStorage, realAt: number): number =>
       realAt
     )
     .one().dollars ?? 0;
+
+/**
+ * Writes an action down by the ID of the call that asked for it. A call can
+ * only be written down once: a second attempt fails, and takes the rest of
+ * its transaction with it.
+ */
+export const recordAction = (sql: SqlStorage, done: Done): void => {
+  sql.exec(
+    "INSERT INTO actions (call_id, heartbeat, at, action, result) VALUES (?, ?, ?, ?, ?)",
+    done.callId,
+    done.heartbeat,
+    done.at,
+    JSON.stringify(done.action),
+    JSON.stringify(done.result)
+  );
+};
+
+/** The result of an action that has been carried out, if this call has been. */
+export const findAction = (
+  sql: SqlStorage,
+  callId: string
+): ActionResult | null => {
+  const [row] = sql
+    .exec<{ result: string }>(
+      "SELECT result FROM actions WHERE call_id = ?",
+      callId
+    )
+    .toArray();
+  return row ? (JSON.parse(row.result) as ActionResult) : null;
+};

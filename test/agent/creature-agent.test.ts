@@ -151,6 +151,35 @@ describe("the turn log", () => {
   });
 });
 
+describe("the record of actions", () => {
+  it("keeps each action by the ID of the call that asked for it", async () => {
+    const morning = nextWakeAt(Date.now());
+    const [action, turn] = await runInDurableObject(
+      pikku(),
+      async (agent: CreatureAgent, state) => {
+        await agent.beatAt(morning);
+        const { sql } = state.storage;
+        return [
+          sql
+            .exec(
+              "SELECT call_id, heartbeat, result FROM actions ORDER BY rowid DESC LIMIT 1"
+            )
+            .one(),
+          sql
+            .exec("SELECT heartbeat FROM turns ORDER BY heartbeat DESC LIMIT 1")
+            .one(),
+        ];
+      }
+    );
+
+    expect(action?.call_id).toBe(`wanderer-${String(turn?.heartbeat)}`);
+    expect(action?.heartbeat).toBe(turn?.heartbeat);
+    expect(JSON.parse(String(action?.result))).toMatchObject({ ok: true });
+  });
+});
+
+// This one comes last: it leaves Pikku in bed until tomorrow, and every test
+// in this file shares the one world.
 describe("the daily budget", () => {
   it("sends Pikku to bed once the day's money is spent", async () => {
     const morning = nextWakeAt(Date.now());

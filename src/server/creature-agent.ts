@@ -9,17 +9,20 @@ import type { ClockAnchor } from "./clock-anchor.ts";
 import { anchorFor, readClock } from "./clock-anchor.ts";
 import {
   appendEvents,
+  findAction,
   loadClock,
   loadLoop,
   loadWorld,
   logTurn,
   migrate,
   recentEvents,
+  recordAction,
   saveClock,
   saveLoop,
   saveWorld,
   spentSince,
 } from "./db/store.ts";
+import type { Step } from "./heartbeat.ts";
 import { beat, createLoop } from "./heartbeat.ts";
 import type { Mind } from "./mind/mind.ts";
 import { createWanderer } from "./mind/wanderer.ts";
@@ -138,20 +141,32 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
     this.#mind ??= createWanderer(world.seed);
     const realAt = Date.now();
-    const next = await beat(world, loop, this.#mind, at, {
+
+    // Each step of the heartbeat is saved whole, then shown to viewers, so
+    // that a restart part-way through a turn loses nothing and repeats
+    // nothing.
+    const save = (step: Step): void => {
+      this.ctx.storage.transactionSync(() => {
+        saveWorld(this.#sql, step.world);
+        saveLoop(this.#sql, step.loop);
+        appendEvents(this.#sql, step.events);
+        if (step.done !== null) {
+          recordAction(this.#sql, step.done);
+        }
+        if (step.turn !== null) {
+          logTurn(this.#sql, step.turn, { ms: Date.now() - realAt, realAt });
+        }
+      });
+      this.#publish();
+    };
+
+    await beat(world, loop, this.#mind, at, {
+      progress: {
+        resultOf: (callId) => findAction(this.#sql, callId),
+        save,
+      },
       restUntil: this.#restUntil(realAt),
     });
-    const { turn } = next;
-
-    this.ctx.storage.transactionSync(() => {
-      saveWorld(this.#sql, next.world);
-      saveLoop(this.#sql, next.loop);
-      appendEvents(this.#sql, next.events);
-      if (turn !== null) {
-        logTurn(this.#sql, turn, { ms: Date.now() - realAt, realAt });
-      }
-    });
-    this.#publish();
   }
 
   /** Sends viewers the current state of the world. */
