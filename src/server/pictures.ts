@@ -1,11 +1,13 @@
 import { PICTURE_MAX_BYTES, PICTURE_MAX_SIDE } from "../world/gifts.ts";
+import { MADE_MAX_BYTES, MADE_MAX_SIDE } from "../world/made.ts";
 
 /**
- * A picture from a visitor, made safe to keep. Only JPEGs are taken. Each one
- * is read from end to end, and everything in it that is not needed to show
- * the picture is left out: where and when it was taken, the camera, comments,
- * any small copy of the picture tucked inside it, and anything tacked on
- * after the picture ends.
+ * Pictures, made safe to keep. A picture from a visitor has to be a JPEG, and
+ * a picture of something Pikku made has to be a PNG. Each one is read from
+ * end to end, and everything in it that is not needed to show the picture is
+ * left out: where and when it was taken or made, and with what, comments, any
+ * small copy of the picture tucked inside it, and anything tacked on after
+ * the picture ends.
  */
 
 export type Cleaned =
@@ -169,6 +171,109 @@ export const cleanPicture = (bytes: Uint8Array): Cleaned => {
   }
   return {
     bytes: join([HEADER, ...found.kept, Uint8Array.of(MARKER, END_OF_IMAGE)]),
+    height: found.height,
+    ok: true,
+    width: found.width,
+  };
+};
+
+/** What every PNG begins with. */
+const PNG_START: readonly number[] = [
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+];
+/** A PNG's parts each begin with a length and a name, and end with a check. */
+const PART_HEAD = 8;
+const PART_CHECK = 4;
+/** The first part, which says how big the picture is, is always this long. */
+const HEADER_PART = "IHDR";
+const HEADER_LENGTH = 13;
+const DATA_PART = "IDAT";
+const END_PART = "IEND";
+/**
+ * The parts a picture cannot be shown without: its size, its colours, its
+ * see-through colours and the picture itself. Every other part is left out.
+ */
+const NEEDED_PARTS = new Set([HEADER_PART, "PLTE", "tRNS", DATA_PART]);
+
+/** A number kept in four bytes, biggest first. */
+const fourBytes = (bytes: Uint8Array, at: number): number =>
+  (((bytes[at] ?? 0) * BYTE + (bytes[at + 1] ?? 0)) * BYTE +
+    (bytes[at + 2] ?? 0)) *
+    BYTE +
+  (bytes[at + 3] ?? 0);
+
+const nameAt = (bytes: Uint8Array, at: number): string =>
+  String.fromCodePoint(...bytes.subarray(at, at + 4));
+
+interface Parts {
+  kept: Uint8Array[];
+  width: number;
+  height: number;
+  drawn: boolean;
+  ended: boolean;
+}
+
+/** Reads the parts of a PNG in order, keeping only what is needed. */
+const readParts = (bytes: Uint8Array): Parts | string => {
+  const found: Parts = {
+    drawn: false,
+    ended: false,
+    height: 0,
+    kept: [],
+    width: 0,
+  };
+  let at = PNG_START.length;
+  while (at + PART_HEAD <= bytes.length && !found.ended) {
+    const length = fourBytes(bytes, at);
+    const name = nameAt(bytes, at + 4);
+    const end = at + PART_HEAD + length + PART_CHECK;
+    if (end > bytes.length) {
+      return "It stops part of the way through.";
+    }
+    const first = at === PNG_START.length;
+    if (first !== (name === HEADER_PART)) {
+      return "It is not put together like a PNG.";
+    }
+    if (name === HEADER_PART) {
+      if (length !== HEADER_LENGTH) {
+        return "It is not put together like a PNG.";
+      }
+      found.width = fourBytes(bytes, at + PART_HEAD);
+      found.height = fourBytes(bytes, at + PART_HEAD + 4);
+    }
+    found.drawn ||= name === DATA_PART;
+    found.ended = name === END_PART;
+    if (NEEDED_PARTS.has(name) || found.ended) {
+      found.kept.push(bytes.subarray(at, end));
+    }
+    at = end;
+  }
+  return found;
+};
+
+/**
+ * Checks that the bytes are a PNG of a sensible size and returns it with
+ * everything but the picture itself taken out.
+ */
+export const cleanDrawing = (bytes: Uint8Array): Cleaned => {
+  if (bytes.length > MADE_MAX_BYTES) {
+    return bad("It is too big.");
+  }
+  if (PNG_START.some((byte, index) => bytes[index] !== byte)) {
+    return bad("It is not a PNG.");
+  }
+  const found = readParts(bytes);
+  if (typeof found === "string") {
+    return bad(found);
+  }
+  if (!found.ended || !found.drawn || found.width === 0 || found.height === 0) {
+    return bad("It stops part of the way through.");
+  }
+  if (found.width > MADE_MAX_SIDE || found.height > MADE_MAX_SIDE) {
+    return bad("It is too large across.");
+  }
+  return {
+    bytes: join([Uint8Array.from(PNG_START), ...found.kept]),
     height: found.height,
     ok: true,
     width: found.width,

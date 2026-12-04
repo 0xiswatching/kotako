@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanPicture } from "../../src/server/pictures.ts";
+import { cleanDrawing, cleanPicture } from "../../src/server/pictures.ts";
 import { PICTURE_MAX_BYTES, PICTURE_MAX_SIDE } from "../../src/world/gifts.ts";
+import { MADE_MAX_BYTES, MADE_MAX_SIDE } from "../../src/world/made.ts";
 import { tinyJpeg } from "./fixtures/tiny-jpeg.ts";
+import { tinyPng } from "./fixtures/tiny-png.ts";
 
 const text = (bytes: Uint8Array): string =>
   Array.from(bytes, (byte) => String.fromCodePoint(byte)).join("");
@@ -153,5 +155,112 @@ describe("a picture from a visitor", () => {
       why: "It is too large across.",
     });
     expect(cleanPicture(resized(PICTURE_MAX_SIDE, 10)).ok).toBeTruthy();
+  });
+});
+
+/** The names of a PNG's parts, in order. */
+const parts = (bytes: Uint8Array): string[] => {
+  const found: string[] = [];
+  let at = 8;
+  while (at + 8 <= bytes.length) {
+    const length =
+      (((bytes[at] ?? 0) * 256 + (bytes[at + 1] ?? 0)) * 256 +
+        (bytes[at + 2] ?? 0)) *
+        256 +
+      (bytes[at + 3] ?? 0);
+    found.push(text(bytes.subarray(at + 4, at + 8)));
+    at += 12 + length;
+  }
+  return found;
+};
+
+/** The drawing with the size in its header changed. */
+const redrawn = (width: number, height: number): Uint8Array => {
+  const bytes = tinyPng();
+  bytes.set([Math.floor(width / 256), width % 256], 18);
+  bytes.set([Math.floor(height / 256), height % 256], 22);
+  return bytes;
+};
+
+describe("a picture of something Pikku made", () => {
+  it("is read for its size", () => {
+    expect(cleanDrawing(tinyPng())).toMatchObject({
+      height: 12,
+      ok: true,
+      width: 16,
+    });
+  });
+
+  it("loses the notes of what drew it and when, and keeps the picture", () => {
+    const before = tinyPng();
+    const cleaned = cleanDrawing(before);
+    const after = cleaned.ok ? cleaned.bytes : new Uint8Array();
+
+    expect(parts(before)).toStrictEqual([
+      "IHDR",
+      "tEXt",
+      "tIME",
+      "IDAT",
+      "IEND",
+    ]);
+    expect(text(before)).toContain("Paintbox");
+    expect(parts(after)).toStrictEqual(["IHDR", "IDAT", "IEND"]);
+    expect(text(after)).not.toContain("Paintbox");
+  });
+
+  it("loses anything tacked on after the picture ends", () => {
+    const padded = new Uint8Array([...tinyPng(), 0x50, 0x4b, 0x03, 0x04, 0x99]);
+    const cleaned = cleanDrawing(padded);
+    const again = cleanDrawing(cleaned.ok ? cleaned.bytes : new Uint8Array());
+
+    expect(cleaned.ok && cleaned.bytes.length).toBeLessThan(tinyPng().length);
+    expect(again.ok && again.bytes).toStrictEqual(cleaned.ok && cleaned.bytes);
+  });
+
+  it("is turned down if it is not a PNG, or stops short", () => {
+    const whole = tinyPng();
+
+    expect(cleanDrawing(tinyJpeg())).toStrictEqual({
+      ok: false,
+      why: "It is not a PNG.",
+    });
+    expect(cleanDrawing(new Uint8Array())).toMatchObject({ ok: false });
+    expect(cleanDrawing(whole.subarray(0, -6))).toStrictEqual({
+      ok: false,
+      why: "It stops part of the way through.",
+    });
+    expect(cleanDrawing(whole.subarray(0, 33))).toMatchObject({ ok: false });
+  });
+
+  it("is turned down if it does not begin with its size", () => {
+    const whole = tinyPng();
+    // The same picture with its first two parts the other way round.
+    const header = whole.subarray(8, 33);
+    const note = whole.subarray(33, 33 + 12 + 25);
+    const shuffled = new Uint8Array([
+      ...whole.subarray(0, 8),
+      ...note,
+      ...header,
+      ...whole.subarray(33 + 12 + 25),
+    ]);
+
+    expect(cleanDrawing(shuffled)).toStrictEqual({
+      ok: false,
+      why: "It is not put together like a PNG.",
+    });
+  });
+
+  it("is turned down if it is too big or too large across", () => {
+    expect(cleanDrawing(new Uint8Array(MADE_MAX_BYTES + 1))).toStrictEqual({
+      ok: false,
+      why: "It is too big.",
+    });
+    expect(cleanDrawing(redrawn(MADE_MAX_SIDE + 1, 12))).toStrictEqual({
+      ok: false,
+      why: "It is too large across.",
+    });
+    expect(cleanDrawing(redrawn(16, MADE_MAX_SIDE))).toMatchObject({
+      ok: true,
+    });
   });
 });
