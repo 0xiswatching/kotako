@@ -17,6 +17,7 @@
     "prepare": "husky && wrangler types"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.0",
     "agents": "^0.34.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

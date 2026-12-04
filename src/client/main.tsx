@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 
 import { App } from "./app.tsx";
 
+import "@fontsource-variable/figtree";
+
 import "./styles.css";
 
 const root = document.querySelector("#root");

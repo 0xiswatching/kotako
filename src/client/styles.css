@@ -1,1 +1,12 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* Pikku's coat. The map paints Pikku in the same colours. */
+  --color-pikku-body: #a07c56;
+  --color-pikku-ears: #8b6b4a;
+  --color-pikku-belly: #d9bc98;
+  --color-pikku-cheeks: #b8936b;
+  --color-pikku-features: #2a1d12;
+}
