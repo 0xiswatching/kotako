@@ -50,4 +50,25 @@ describe("a day in the diary", () => {
     expect(happened).toMatchObject({ mood: null, place: null });
     expect(thinking).toMatchObject({ mood: 0.4, place: "patch" });
   });
+
+  it("carries the page that something Pikku read was on", () => {
+    const entries = diaryOf(
+      [thought(20, "Fancy that.")],
+      [
+        {
+          at: 10,
+          kind: "read",
+          link: "https://example.org/tides",
+          text: "Pikku read about tides.",
+        },
+        { at: 15, kind: "finished", text: "Pikku got up." },
+      ]
+    );
+
+    expect(entries.map((entry) => entry.link)).toStrictEqual([
+      "https://example.org/tides",
+      null,
+      null,
+    ]);
+  });
 });

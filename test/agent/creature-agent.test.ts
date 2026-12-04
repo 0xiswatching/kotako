@@ -6,10 +6,12 @@ import { describe, expect, it } from "vitest";
 
 import type { CreatureAgent } from "../../src/server/creature-agent.ts";
 import type { PendingTurn } from "../../src/server/heartbeat.ts";
+import type { Read } from "../../src/server/jobs/reader.ts";
 import type { Night, Slept } from "../../src/server/jobs/sleep.ts";
 import type { Mind } from "../../src/server/mind/mind.ts";
 import { TurnError } from "../../src/server/mind/mind.ts";
 import { trustWords } from "../../src/server/mind/moderation.ts";
+import type { Observation } from "../../src/server/mind/observation.ts";
 import { AWAKE_MS, DAY_MS, nextWakeAt } from "../../src/world/clock.ts";
 import { CREATURE_NAME } from "../../src/world/viewer.ts";
 import type { ViewerState } from "../../src/world/viewer.ts";
@@ -462,6 +464,172 @@ describe("a night's sleep", () => {
         status: "failed",
       },
     ]);
+  });
+});
+
+/** A mind that walks to the Milk Bar and looks something up there. */
+const bookish = (seen: Observation[]): Mind => ({
+  moderate: trustWords,
+  takeTurn: async (observation, act) => {
+    seen.push(observation);
+    await act({
+      action:
+        observation.place === "milk-bar"
+          ? { topic: "why the tide goes out", type: "browse" }
+          : { place: "milk-bar", type: "go_to" },
+      id: `bookish-${observation.heartbeat}`,
+    });
+    return { thought: "I wonder." };
+  },
+});
+
+/** What a look on the web might come back with. */
+const found: Read = {
+  reading: {
+    site: "example.org",
+    subjects: ["tide pools", "crabs"],
+    summary: "Tide pools fill when the sea goes out.",
+    title: "What lives in a tide pool",
+    url: "https://www.example.org/tide-pools",
+  },
+  spend: {
+    dollars: 0.015,
+    model: "reader-model",
+    usage: { cached: 0, input: 20_000, output: 200, reasoning: 0 },
+  },
+};
+
+/** Longer than the walk from anywhere to the Milk Bar. */
+const WALK_MS = 5 * 60_000;
+const READ_TEXT =
+  "Pikku read \u201CWhat lives in a tide pool\u201D on example.org: Tide pools fill when the sea goes out.";
+
+describe("looking something up", () => {
+  it("is done once for each time Pikku sits down, and told as news", async () => {
+    const seen: Observation[] = [];
+    const topics: string[] = [];
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("bookworm"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(bookish(seen));
+        agent.useReader((topic) => {
+          topics.push(topic);
+          return Promise.resolve(found);
+        });
+        const there = nextWakeAt(Date.now()) + WALK_MS;
+        await agent.beatAt(there - WALK_MS);
+        const early = agent.startRead();
+        await agent.beatAt(there);
+        const started = agent.startRead();
+        const twice = agent.startRead();
+        await agent.whenRead();
+        const told = agent.tellReads(there + 10_000);
+        const again = agent.tellReads(there + 11_000);
+        await agent.beatAt(there + 50_000);
+        const { sql } = state.storage;
+        return {
+          again,
+          early,
+          news: seen.at(-1)?.news.map((event) => event.text),
+          events: sql
+            .exec("SELECT kind, text, link FROM events WHERE kind = 'read'")
+            .toArray(),
+          reads: sql
+            .exec("SELECT topic, status, site, dollars, told_at FROM reads")
+            .toArray(),
+          started,
+          there,
+          told,
+          twice,
+        };
+      }
+    );
+
+    expect(result).toMatchObject({
+      again: false,
+      early: false,
+      started: true,
+      told: true,
+      twice: false,
+    });
+    expect(topics).toStrictEqual(["why the tide goes out"]);
+    expect(result.news).toContain(READ_TEXT);
+    expect(result.reads).toStrictEqual([
+      {
+        dollars: 0.015,
+        site: "example.org",
+        status: "done",
+        told_at: result.there + 10_000,
+        topic: "why the tide goes out",
+      },
+    ]);
+    expect(result.events).toStrictEqual([
+      {
+        kind: "read",
+        link: "https://www.example.org/tide-pools",
+        text: READ_TEXT,
+      },
+    ]);
+  });
+
+  it("reaches the mind at its next turn, with what Pikku is now curious about", async () => {
+    const seen: Observation[] = [];
+    const last = await runInDurableObject(
+      env.CreatureAgent.getByName("bookworm"),
+      async (agent: CreatureAgent) => {
+        agent.useMind(bookish(seen));
+        // Long enough after the tests above for a turn to be due.
+        await agent.beatAt(nextWakeAt(Date.now()) + 2 * WALK_MS);
+        return seen.at(-1);
+      }
+    );
+
+    expect(last?.curious).toStrictEqual(["tide pools", "crabs"]);
+    expect(last?.computer?.readyInSeconds).toBeGreaterThan(0);
+  });
+
+  it("tells Pikku when the old computer came up with nothing", async () => {
+    const seen: Observation[] = [];
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("unlucky"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(bookish(seen));
+        // No reader is set: the tests have no key, so there is none.
+        const there = nextWakeAt(Date.now()) + WALK_MS;
+        await agent.beatAt(there - WALK_MS);
+        await agent.beatAt(there);
+        const started = agent.startRead();
+        const told = agent.tellReads(there + 10_000);
+        await agent.beatAt(there + 50_000);
+        const { sql } = state.storage;
+        return {
+          events: sql
+            .exec("SELECT text, link FROM events WHERE kind = 'read'")
+            .toArray(),
+          reads: sql.exec("SELECT status, error, dollars FROM reads").toArray(),
+          started,
+          told,
+        };
+      }
+    );
+
+    expect(result).toMatchObject({ started: false, told: true });
+    expect(result.reads).toStrictEqual([
+      {
+        dollars: 0,
+        error: "There was nothing to look it up with.",
+        status: "failed",
+      },
+    ]);
+    expect(result.events).toStrictEqual([
+      {
+        link: null,
+        text: "The old computer froze before Pikku could read anything.",
+      },
+    ]);
+    expect(seen.at(-1)?.news.map((event) => event.kind)).toContain("read");
   });
 });
 

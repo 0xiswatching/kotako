@@ -34,6 +34,7 @@ export const diaryOf = (
     ...events.map((event): DiaryEntry => ({
       at: event.at,
       kind: event.kind,
+      link: event.link ?? null,
       mood: null,
       place: null,
       text: event.text,
@@ -41,6 +42,7 @@ export const diaryOf = (
     ...thoughts.map((thought): DiaryEntry => ({
       at: thought.at,
       kind: "thought",
+      link: null,
       mood: thought.mood,
       place: thought.place,
       text: thought.text,

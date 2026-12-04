@@ -4,6 +4,8 @@ import type { ClockAnchor } from "../clock-anchor.ts";
 import type { Thought } from "../diary.ts";
 import type { Done, LoopState, TurnRecord } from "../heartbeat.ts";
 import { createLoop } from "../heartbeat.ts";
+import type { Reading } from "../jobs/reader.ts";
+import type { Interest } from "../memory/interests.ts";
 import type { MemoryState, Proposal, Report } from "../memory/memory.ts";
 import { emptyMemory } from "../memory/memory.ts";
 import type { Settled, Spend } from "../mind/mind.ts";
@@ -126,6 +128,37 @@ const MIGRATIONS: readonly string[] = [
   ALTER TABLE sleeps ADD COLUMN attempts INTEGER NOT NULL DEFAULT 1;
   ALTER TABLE sleeps ADD COLUMN tried_at INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  CREATE TABLE reads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    call_id TEXT NOT NULL UNIQUE,
+    day INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    real_at INTEGER NOT NULL,
+    topic TEXT NOT NULL,
+    status TEXT NOT NULL,
+    ms INTEGER,
+    error TEXT,
+    title TEXT,
+    url TEXT,
+    site TEXT,
+    summary TEXT,
+    subjects TEXT,
+    told_at INTEGER,
+    model TEXT,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    cached_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    reasoning_tokens INTEGER NOT NULL DEFAULT 0,
+    dollars REAL NOT NULL DEFAULT 0
+  );
+  CREATE INDEX reads_real_at ON reads (real_at);
+  CREATE TABLE interests (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    state TEXT NOT NULL
+  );
+  ALTER TABLE events ADD COLUMN link TEXT;
+  `,
 ];
 
 export const migrate = (sql: SqlStorage): void => {
@@ -145,7 +178,7 @@ export const migrate = (sql: SqlStorage): void => {
 };
 
 /** Tables that hold a single row of JSON. */
-type StateTable = "world" | "loop" | "clock" | "mind" | "memory";
+type StateTable = "world" | "loop" | "clock" | "mind" | "memory" | "interests";
 
 const loadState = <T>(sql: SqlStorage, table: StateTable): T | null => {
   const [row] = sql
@@ -256,10 +289,11 @@ export const appendEvents = (
 ): void => {
   for (const event of events) {
     sql.exec(
-      "INSERT INTO events (at, kind, text) VALUES (?, ?, ?)",
+      "INSERT INTO events (at, kind, text, link) VALUES (?, ?, ?, ?)",
       event.at,
       event.kind,
-      event.text
+      event.text,
+      event.link ?? null
     );
   }
 };
@@ -270,16 +304,21 @@ type EventRow = {
   at: number;
   kind: WorldEventKind;
   text: string;
+  link: string | null;
 };
+
+const toEvent = ({ link, ...event }: EventRow): WorldEvent =>
+  link === null ? event : { ...event, link };
 
 /** The latest events, newest first. */
 export const recentEvents = (sql: SqlStorage, limit: number): WorldEvent[] =>
   sql
     .exec<EventRow>(
-      "SELECT at, kind, text FROM events ORDER BY id DESC LIMIT ?",
+      "SELECT at, kind, text, link FROM events ORDER BY id DESC LIMIT ?",
       limit
     )
-    .toArray();
+    .toArray()
+    .map(toEvent);
 
 /** The events between two moments, oldest first. The second is left out. */
 export const eventsBetween = (
@@ -289,11 +328,13 @@ export const eventsBetween = (
 ): WorldEvent[] =>
   sql
     .exec<EventRow>(
-      "SELECT at, kind, text FROM events WHERE at >= ? AND at < ? ORDER BY id",
+      `SELECT at, kind, text, link FROM events
+       WHERE at >= ? AND at < ? ORDER BY id`,
       from,
       to
     )
-    .toArray();
+    .toArray()
+    .map(toEvent);
 
 /** Writes a thought into the diary. */
 export const logThought = (sql: SqlStorage, thought: Thought): void => {
@@ -389,8 +430,10 @@ export const spentSince = (sql: SqlStorage, realAt: number): number =>
     .exec<{ dollars: number }>(
       `SELECT
          COALESCE((SELECT SUM(dollars) FROM turns WHERE real_at >= ?), 0) +
-         COALESCE((SELECT SUM(dollars) FROM sleeps WHERE real_at >= ?), 0)
+         COALESCE((SELECT SUM(dollars) FROM sleeps WHERE real_at >= ?), 0) +
+         COALESCE((SELECT SUM(dollars) FROM reads WHERE real_at >= ?), 0)
          AS dollars`,
+      realAt,
       realAt,
       realAt
     )
@@ -498,6 +541,175 @@ export const abandonSleeps = (sql: SqlStorage): void => {
     `UPDATE sleeps SET status = 'failed', error = 'Interrupted by a restart.'
      WHERE status = 'running'`
   );
+};
+
+/** Something Pikku sat down at the old computer to look up. */
+export interface Asked {
+  /** The call that asked for it. One call is one look. */
+  callId: string;
+  day: number;
+  at: number;
+  realAt: number;
+  topic: string;
+}
+
+/**
+ * Puts a look in the queue. It is written with the action that asked for it,
+ * so a look is queued exactly once however the turn then goes.
+ */
+export const queueRead = (sql: SqlStorage, asked: Asked): void => {
+  sql.exec(
+    `INSERT OR IGNORE INTO reads (call_id, day, at, real_at, topic, status)
+     VALUES (?, ?, ?, ?, ?, 'pending')`,
+    asked.callId,
+    asked.day,
+    asked.at,
+    asked.realAt,
+    asked.topic
+  );
+};
+
+/** The look that has waited longest, if any is waiting. */
+export const nextRead = (
+  sql: SqlStorage
+): { id: number; topic: string } | null => {
+  const [row] = sql
+    .exec<{ id: number; topic: string }>(
+      "SELECT id, topic FROM reads WHERE status = 'pending' ORDER BY id LIMIT 1"
+    )
+    .toArray();
+  return row ?? null;
+};
+
+export const beginRead = (sql: SqlStorage, id: number): void => {
+  sql.exec("UPDATE reads SET status = 'running' WHERE id = ?", id);
+};
+
+/** How a look ended. */
+export interface ReadEnd {
+  ok: boolean;
+  /** How long it really took, in milliseconds. */
+  ms: number;
+  error: string | null;
+  /** What was found. Null if nothing was, or nothing fit to keep. */
+  reading: Reading | null;
+  spend: Spend | null;
+}
+
+/** A spend as the columns that hold one: the model, the tokens, the dollars. */
+const spendColumns = (spend: Spend | null): (string | number | null)[] =>
+  spend === null
+    ? [null, 0, 0, 0, 0, 0]
+    : [
+        spend.model,
+        spend.usage.input,
+        spend.usage.cached,
+        spend.usage.output,
+        spend.usage.reasoning,
+        spend.dollars,
+      ];
+
+const readingColumns = (reading: Reading | null): (string | null)[] =>
+  reading === null
+    ? [null, null, null, null, null]
+    : [
+        reading.title,
+        reading.url,
+        reading.site,
+        reading.summary,
+        JSON.stringify(reading.subjects),
+      ];
+
+export const endRead = (sql: SqlStorage, id: number, end: ReadEnd): void => {
+  sql.exec(
+    `UPDATE reads
+     SET status = ?, ms = ?, error = ?, title = ?, url = ?, site = ?,
+         summary = ?, subjects = ?, model = ?, input_tokens = ?,
+         cached_tokens = ?, output_tokens = ?, reasoning_tokens = ?,
+         dollars = ?
+     WHERE id = ?`,
+    end.ok ? "done" : "failed",
+    end.ms,
+    end.error,
+    ...readingColumns(end.reading),
+    ...spendColumns(end.spend),
+    id
+  );
+};
+
+/**
+ * Gives up on any look that was under way. It is called when the server
+ * starts, by which time whatever was doing the looking has gone.
+ */
+export const abandonReads = (sql: SqlStorage): void => {
+  sql.exec(
+    `UPDATE reads SET status = 'failed', error = 'Interrupted by a restart.'
+     WHERE status = 'running'`
+  );
+};
+
+// A type alias, not an interface, so it fits the row type SQLite expects.
+// oxlint-disable-next-line typescript/consistent-type-definitions
+type ReadRow = {
+  id: number;
+  topic: string;
+  status: string;
+  title: string | null;
+  url: string | null;
+  site: string | null;
+  summary: string | null;
+  subjects: string | null;
+};
+
+/** A look that is over, and what it found. */
+export interface Looked {
+  id: number;
+  topic: string;
+  /** Whether the looking itself worked, whatever it found. */
+  ok: boolean;
+  reading: Reading | null;
+}
+
+/** The looks that are over and that Pikku has not been told about. */
+export const untoldReads = (sql: SqlStorage): Looked[] =>
+  sql
+    .exec<ReadRow>(
+      `SELECT id, topic, status, title, url, site, summary, subjects
+       FROM reads
+       WHERE told_at IS NULL AND status IN ('done', 'failed') ORDER BY id`
+    )
+    .toArray()
+    .map((row) => ({
+      id: row.id,
+      ok: row.status === "done",
+      reading:
+        row.title === null ||
+        row.url === null ||
+        row.site === null ||
+        row.summary === null
+          ? null
+          : {
+              site: row.site,
+              subjects: JSON.parse(row.subjects ?? "[]") as string[],
+              summary: row.summary,
+              title: row.title,
+              url: row.url,
+            },
+      topic: row.topic,
+    }));
+
+export const markTold = (sql: SqlStorage, id: number, at: number): void => {
+  sql.exec("UPDATE reads SET told_at = ? WHERE id = ?", at, id);
+};
+
+export const loadInterests = (sql: SqlStorage): Interest[] =>
+  loadState<Interest[]>(sql, "interests") ?? [];
+
+export const saveInterests = (
+  sql: SqlStorage,
+  interests: readonly Interest[]
+): void => {
+  saveState(sql, "interests", interests);
 };
 
 /**

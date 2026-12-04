@@ -14,6 +14,8 @@ export interface DiaryEntry {
   place: string | null;
   /** How Pikku felt then, from -1 to 1. Null for something that happened. */
   mood: number | null;
+  /** The page it is about, for something Pikku read on the web. */
+  link: string | null;
 }
 
 export interface DiaryPage {

@@ -8,14 +8,18 @@ import { energyOf, moodOf } from "../world/feelings.ts";
 import type { BrainPage, DiaryPage, MemoriesPage } from "../world/pages.ts";
 import type { ClockMessage, ViewerState } from "../world/viewer.ts";
 import { CLOCK_MESSAGE, VIEWER_EVENTS } from "../world/viewer.ts";
+import type { WorldEvent } from "../world/world.ts";
 import { createWorld } from "../world/world.ts";
 import { readBudget, restUntil, spendingDayStart } from "./budget.ts";
 import type { ClockAnchor } from "./clock-anchor.ts";
 import { anchorFor, readClock } from "./clock-anchor.ts";
 import {
+  abandonReads,
   abandonSleeps,
   appendEvents,
+  beginRead,
   beginSleep,
+  endRead,
   endSleep,
   eventsBetween,
   findAction,
@@ -34,17 +38,27 @@ import {
   saveMemory,
   saveMind,
   saveWorld,
+  loadInterests,
+  markTold,
+  nextRead,
+  queueRead,
+  saveInterests,
   settleTurn,
   snapshotMemory,
   spentSince,
   thoughtsOn,
+  untoldReads,
 } from "./db/store.ts";
+import type { Looked } from "./db/store.ts";
 import { diaryOf } from "./diary.ts";
 import type { Step } from "./heartbeat.ts";
 import { beat, createLoop } from "./heartbeat.ts";
+import type { Reader } from "./jobs/reader.ts";
+import { createReader, fitReading } from "./jobs/reader.ts";
 import type { Sleeper } from "./jobs/sleep.ts";
 import { composeDay, createSleeper, fitOnly } from "./jobs/sleep.ts";
 import { remember } from "./memory/cue.ts";
+import { feed, keenest } from "./memory/interests.ts";
 import { SLOTS, consolidate, strengthOn } from "./memory/memory.ts";
 import { PERSONA } from "./mind/brief.ts";
 import { PRICES } from "./mind/cost.ts";
@@ -69,6 +83,32 @@ const MIND_EFFORT = "low";
 /** Going over a day is given up on if it takes longer than this. */
 const SLEEP_LIMIT_MS = 120_000;
 const SLEEP_EFFORT = "low";
+/** Looking something up is given up on if it takes longer than this. */
+const READ_LIMIT_MS = 30_000;
+const READER_EFFORT = "low";
+/** How many of the things Pikku has been curious about the mind is told. */
+const CURIOUS_SHOWN = 3;
+
+/** What Pikku is told, and viewers are shown, when a look is over. */
+const newsOf = (looked: Looked, at: number): WorldEvent => {
+  const { reading } = looked;
+  if (reading !== null) {
+    return {
+      at,
+      kind: "read",
+      link: reading.url,
+      text: `Pikku read \u201C${reading.title}\u201D on ${reading.site}: ${reading.summary}`,
+    };
+  }
+  return {
+    at,
+    kind: "read",
+    text: looked.ok
+      ? `Pikku looked up \u201C${looked.topic}\u201D and found nothing worth reading.`
+      : "The old computer froze before Pikku could read anything.",
+  };
+};
+
 /** A day that could not be gone over is tried once more, after a pause. */
 const SLEEP_ATTEMPTS = 2;
 const SLEEP_RETRY_MS = 60_000;
@@ -100,6 +140,12 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   /** A client for OpenAI's API, once it is known if there is a key for one. */
   #client: OpenAI | null | undefined;
+
+  /** What looks things up on the web, once it is known if anything does. */
+  #reader: Reader | null | undefined;
+
+  /** The look that is under way now, if one is. */
+  #reading: Promise<void> | null = null;
 
   get #sql(): SqlStorage {
     return this.ctx.storage.sql;
@@ -141,8 +187,10 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   async onStart(): Promise<void> {
     migrate(this.#sql);
-    // Whatever was going over a day when the server stopped has gone with it.
+    // Whatever was going over a day, or looking something up, when the
+    // server stopped has gone with it.
     abandonSleeps(this.#sql);
+    abandonReads(this.#sql);
 
     if (loadWorld(this.#sql) === null) {
       const at = this.#now();
@@ -184,8 +232,123 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** Starts whatever is due. Called by the recurring schedule. */
   tick(): void {
     const at = this.#now();
+    this.tellReads(at);
+    this.startRead();
     this.startSleep(at);
     this.startBeat(at);
+  }
+
+  /**
+   * Starts looking up the next thing Pikku asked the old computer for, if
+   * anything is waiting, and returns without waiting for it.
+   */
+  startRead(): boolean {
+    const world = loadWorld(this.#sql);
+    const next = this.#reading === null ? nextRead(this.#sql) : null;
+    if (world === null || next === null) {
+      return false;
+    }
+    const reader = this.#readerFor(world.seed);
+    // It costs money, so nothing is looked up once the day's is spent.
+    if (reader === null || this.#restUntil(Date.now()) !== null) {
+      endRead(this.#sql, next.id, {
+        error: "There was nothing to look it up with.",
+        ms: 0,
+        ok: false,
+        reading: null,
+        spend: null,
+      });
+      return false;
+    }
+    beginRead(this.#sql, next.id);
+    this.#mind ??= this.#createMind(world.seed);
+    const { moderate } = this.#mind;
+    this.#reading = this.#settleRead(
+      this.runFiber("read", () =>
+        this.#look(reader, moderate, next.id, next.topic)
+      )
+    );
+    return true;
+  }
+
+  /** Waits for the look that is under way, if one is. */
+  async whenRead(): Promise<void> {
+    await this.#reading;
+  }
+
+  async #settleRead(work: Promise<void>): Promise<void> {
+    try {
+      await work;
+    } catch (error) {
+      console.error("Looking something up failed.", error);
+    } finally {
+      this.#reading = null;
+    }
+  }
+
+  /** Looks one thing up, checks what was found, and keeps it for Pikku. */
+  async #look(
+    reader: Reader,
+    moderate: Moderate,
+    id: number,
+    topic: string
+  ): Promise<void> {
+    const startedAt = Date.now();
+    // What looking cost is kept even if what follows the looking fails.
+    let spend: Spend | null = null;
+    try {
+      const read = await reader(topic, AbortSignal.timeout(READ_LIMIT_MS));
+      ({ spend } = read);
+      const reading =
+        read.reading === null ? null : await fitReading(read.reading, moderate);
+      endRead(this.#sql, id, {
+        error: null,
+        ms: Date.now() - startedAt,
+        ok: true,
+        reading,
+        spend,
+      });
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      console.warn(`Looking up "${topic}" failed: ${why}`);
+      endRead(this.#sql, id, {
+        error: why,
+        ms: Date.now() - startedAt,
+        ok: false,
+        reading: null,
+        spend: error instanceof TurnError ? error.spend : spend,
+      });
+    }
+  }
+
+  /**
+   * Tells Pikku, and viewers, how any look that is over went. It is told as
+   * news, so the mind hears of it at its next turn. Nothing is told while a
+   * heartbeat is running, which keeps its own copy of the news.
+   */
+  tellReads(at: number): boolean {
+    const world = loadWorld(this.#sql);
+    const loop = loadLoop(this.#sql);
+    const over = this.#beating === null ? untoldReads(this.#sql) : [];
+    if (world === null || loop === null || over.length === 0) {
+      return false;
+    }
+    const news = over.map((looked) => newsOf(looked, at));
+    const subjects = over.flatMap((looked) => looked.reading?.subjects ?? []);
+    this.ctx.storage.transactionSync(() => {
+      appendEvents(this.#sql, news);
+      saveLoop(this.#sql, { ...loop, inbox: [...loop.inbox, ...news] });
+      for (const looked of over) {
+        markTold(this.#sql, looked.id, at);
+      }
+      // What Pikku reads about is what Pikku is taken to be curious about.
+      saveInterests(
+        this.#sql,
+        feed(loadInterests(this.#sql), subjects, dayNumber(world.creature, at))
+      );
+    });
+    this.#publish();
+    return true;
   }
 
   /**
@@ -362,6 +525,38 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     return this.#sleeper;
   }
 
+  /**
+   * What looks things up: a model that can search the web, if the mind is on
+   * a model and there is a known one for this too. Otherwise nothing does.
+   */
+  #readerFor(seed: number): Reader | null {
+    if (this.#reader === undefined) {
+      const client = this.#openai();
+      const model: string = this.env.READER_MODEL;
+      const price = PRICES[model];
+      const awake = PRICES[this.env.MIND_MODEL as string] !== undefined;
+      this.#reader =
+        client && price && awake
+          ? createReader({
+              client,
+              effort: READER_EFFORT,
+              log: (line) => {
+                console.warn(line);
+              },
+              model,
+              price,
+              world: String(seed),
+            })
+          : null;
+    }
+    return this.#reader;
+  }
+
+  /** Swaps what looks things up for something else. Only tests do this. */
+  useReader(reader: Reader): void {
+    this.#reader = reader;
+  }
+
   /** Swaps what goes over each day for something else. Only tests do this. */
   useSleeper(sleeper: Sleeper): void {
     this.#sleeper = sleeper;
@@ -460,6 +655,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         appendEvents(this.#sql, step.events);
         if (step.done !== null) {
           recordAction(this.#sql, step.done);
+          this.#queueLook(step);
         }
         if (step.turn !== null) {
           logTurn(this.#sql, step.turn, { ms: Date.now() - realAt, realAt });
@@ -491,10 +687,32 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         if (found.state !== memory) {
           saveMemory(this.#sql, found.state);
         }
-        return found.remembered;
+        return {
+          ...found.remembered,
+          curious: keenest(
+            loadInterests(this.#sql),
+            observation.day,
+            CURIOUS_SHOWN
+          ),
+        };
       },
       restUntil: this.#restUntil(realAt),
       signal: AbortSignal.timeout(TURN_LIMIT_MS),
+    });
+  }
+
+  /** Puts what Pikku sat down to look up in the queue for the reader. */
+  #queueLook(step: Step): void {
+    const { done } = step;
+    if (done === null || done.action.type !== "browse" || !done.result.ok) {
+      return;
+    }
+    queueRead(this.#sql, {
+      at: done.at,
+      callId: done.callId,
+      day: dayNumber(step.world.creature, done.at),
+      realAt: Date.now(),
+      topic: done.action.topic,
     });
   }
 
