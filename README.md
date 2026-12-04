@@ -23,6 +23,24 @@ bun run dev
 
 Other commands:
 
-- `bun run build`: build the Worker and the viewer into `dist/`
+- `bun run test`: run the tests
 - `bun run check` and `bun run fix`: lint and format with [Ultracite](https://www.ultracite.ai)
 - `bun run types`: regenerate the Worker's types and typecheck
+- `bun run build`: build the Worker and the viewer into `dist/`
+
+### A faster clock
+
+A day for Pikku takes a real hour, which is a long time to wait when you are checking that bedtime works. To speed the world up locally, create a `.dev.vars` file:
+
+```sh
+CLOCK_SCALE=20
+```
+
+At 20 a whole day passes in three minutes. The file is ignored by git, and the tests always run at normal speed.
+
+## Where things are
+
+- `src/world/`: the simulation. Plain TypeScript with no dependencies, shared by the Worker and the viewer so that both work out the same thing.
+- `src/server/`: the Worker and the Durable Object. It keeps the world in SQLite, runs the heartbeat and gives the mind its turns.
+- `src/client/`: the viewer. `map/` paints the island on a canvas, `panels/` holds the panels beside it and `live/` follows the server.
+- `test/`: tests for each of the three, in matching folders. `test/agent/` runs inside the Workers runtime.
