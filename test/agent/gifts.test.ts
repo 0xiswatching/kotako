@@ -363,7 +363,7 @@ describe("a picture left for Pikku", () => {
         target.place = placeOf(left.answer);
         const id = left.answer.ok ? left.answer.gift.id : "";
         const before = agent.giftPicture(id);
-        const stored = await env.GIFTS.get(`gifts/${id}.jpg`);
+        const stored = await env.PICTURES.get(`gifts/${id}.jpg`);
         const bytes = new Uint8Array((await stored?.arrayBuffer()) ?? []);
         const visited = await visit(agent, nextWakeAt(Date.now()));
         return {
@@ -435,10 +435,10 @@ describe("a picture left for Pikku", () => {
         const left = await agent.leaveGift(aPicture());
         target.place = placeOf(left.answer);
         const id = left.answer.ok ? left.answer.gift.id : "";
-        const before = await env.GIFTS.head(`gifts/${id}.jpg`);
+        const before = await env.PICTURES.head(`gifts/${id}.jpg`);
         await visit(agent, nextWakeAt(Date.now()));
         return {
-          after: await env.GIFTS.head(`gifts/${id}.jpg`),
+          after: await env.PICTURES.head(`gifts/${id}.jpg`),
           before: before !== null,
           news: seen.at(-1)?.news.map((event) => event.text),
           onMap: agent.state?.gifts,

@@ -44,7 +44,7 @@ const answer = async (
       env.TURNSTILE_SECRET_KEY,
       url.hostname
     ),
-    pictures: env.GIFTS,
+    pictures: env.PICTURES,
     world: pikku,
   };
   switch (url.pathname) {

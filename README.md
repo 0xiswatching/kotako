@@ -109,7 +109,7 @@ This costs money, though not much. The test below put 5,000 turns at about a dol
 
 Gifts need the key above, because every one is checked and judged by a model. Locally nothing else is needed: pictures go to a pretend R2 bucket on disk, and on `localhost` the check that a visitor is a person uses the testing keys Cloudflare publishes for Turnstile, which always pass.
 
-A deployed Pikku needs an R2 bucket named `pikku-gifts` whether or not it takes gifts, because the Worker is bound to it. Make it once with `wrangler r2 bucket create pikku-gifts`. Pikku then takes gifts once two more things are in place:
+A deployed Pikku needs an R2 bucket named `pikku-pictures` whether or not it takes gifts, because the Worker is bound to it. Make it once with `wrangler r2 bucket create pikku-pictures`. Pikku then takes gifts once two more things are in place:
 
 - a Turnstile widget for the site, with its site key in `TURNSTILE_SITE_KEY` in `wrangler.jsonc`
 - that widget's secret key, set with `wrangler secret put TURNSTILE_SECRET_KEY`

@@ -562,7 +562,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
     const key = tidy.bytes === null ? null : pictureKey(id);
     if (tidy.bytes !== null && key !== null) {
-      await this.env.GIFTS.put(key, tidy.bytes, {
+      await this.env.PICTURES.put(key, tidy.bytes, {
         httpMetadata: { contentType: PICTURE_TYPE },
       });
     }
@@ -570,7 +570,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     const late = this.#turnedAway(visitor, stamp.realAt);
     if (late !== null) {
       if (key !== null) {
-        await this.env.GIFTS.delete(key);
+        await this.env.PICTURES.delete(key);
       }
       return refuse(late);
     }
@@ -638,7 +638,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     if (found.picture === null) {
       return null;
     }
-    const kept = await this.env.GIFTS.get(found.picture);
+    const kept = await this.env.PICTURES.get(found.picture);
     if (kept === null) {
       throw new Error("The picture has gone missing.");
     }
@@ -681,7 +681,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       spend,
     });
     if (fate !== null && fate !== "kept" && found.picture !== null) {
-      await this.env.GIFTS.delete(found.picture);
+      await this.env.PICTURES.delete(found.picture);
       forgetPicture(this.#sql, found.id);
     }
   }
