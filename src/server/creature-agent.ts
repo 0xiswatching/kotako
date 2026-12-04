@@ -69,6 +69,9 @@ const MIND_EFFORT = "low";
 /** Going over a day is given up on if it takes longer than this. */
 const SLEEP_LIMIT_MS = 120_000;
 const SLEEP_EFFORT = "low";
+/** A day that could not be gone over is tried once more, after a pause. */
+const SLEEP_ATTEMPTS = 2;
+const SLEEP_RETRY_MS = 60_000;
 
 const UINT32_RANGE = 4_294_967_296;
 
@@ -227,7 +230,13 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       return false;
     }
     const day = dayNumber(world.creature, at);
-    if (!beginSleep(this.#sql, day, Date.now())) {
+    const start = {
+      at,
+      attempts: SLEEP_ATTEMPTS,
+      realAt: Date.now(),
+      retryAfterMs: SLEEP_RETRY_MS,
+    };
+    if (!beginSleep(this.#sql, day, start)) {
       return false;
     }
     this.#mind ??= this.#createMind(world.seed);

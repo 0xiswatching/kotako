@@ -418,6 +418,51 @@ describe("a night's sleep", () => {
       { dollars: 0.03, error: "It broke.", status: "failed" },
     ]);
   });
+
+  it("tries a night that failed once more, after a pause, and no more", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("restless"),
+      async (agent: CreatureAgent, state) => {
+        let asked = 0;
+        agent.useSleeper(() => {
+          asked += 1;
+          return Promise.reject(new TurnError("It broke again.", SLEEP_SPEND));
+        });
+        // The night before failed once already, in the test above.
+        const bedtime = nextWakeAt(Date.now()) + AWAKE_MS + WALK_HOME_MS;
+        const tooSoon = agent.startSleep(bedtime + 30_000);
+        const later = agent.startSleep(bedtime + 90_000);
+        await agent.whenRested();
+        const third = agent.startSleep(bedtime + 240_000);
+        const { sql } = state.storage;
+        return {
+          asked,
+          later,
+          row: sql
+            .exec("SELECT status, attempts, dollars, error FROM sleeps")
+            .toArray(),
+          third,
+          tooSoon,
+        };
+      }
+    );
+
+    expect(result).toMatchObject({
+      asked: 1,
+      later: true,
+      third: false,
+      tooSoon: false,
+    });
+    // Both tries failed, and both were paid for.
+    expect(result.row).toStrictEqual([
+      {
+        attempts: 2,
+        dollars: 0.06,
+        error: "It broke again.",
+        status: "failed",
+      },
+    ]);
+  });
 });
 
 /** A mind that only finds out what a turn cost during the turn after it. */

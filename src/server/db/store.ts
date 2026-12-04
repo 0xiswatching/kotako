@@ -122,6 +122,10 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX sleeps_real_at ON sleeps (real_at);
   `,
+  `
+  ALTER TABLE sleeps ADD COLUMN attempts INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE sleeps ADD COLUMN tried_at INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export const migrate = (sql: SqlStorage): void => {
@@ -392,23 +396,56 @@ export const spentSince = (sql: SqlStorage, realAt: number): number =>
     )
     .one().dollars;
 
+/** When a night's work is being begun, and how often it may be. */
+export interface SleepStart {
+  /** The world time now. */
+  at: number;
+  realAt: number;
+  /** How many times one night's work may be begun in all. */
+  attempts: number;
+  /** How long after a failed try the next may begin, in world milliseconds. */
+  retryAfterMs: number;
+}
+
 /**
- * Notes that the work of a night's sleep has begun, and says whether it had
- * not already. Each day's is begun once, however it then goes.
+ * Notes that the work of a night's sleep is beginning, and says whether it
+ * may. Each day's is done once. One that failed may be tried again, a while
+ * later, until its tries run out.
  */
 export const beginSleep = (
   sql: SqlStorage,
   day: number,
-  realAt: number
+  start: SleepStart
 ): boolean => {
-  const begun = sql.exec("SELECT 1 FROM sleeps WHERE day = ?", day).toArray();
-  if (begun.length > 0) {
+  const [begun] = sql
+    .exec<{ status: string; attempts: number; tried_at: number }>(
+      "SELECT status, attempts, tried_at FROM sleeps WHERE day = ?",
+      day
+    )
+    .toArray();
+  if (!begun) {
+    sql.exec(
+      `INSERT INTO sleeps (day, real_at, status, attempts, tried_at)
+       VALUES (?, ?, 'running', 1, ?)`,
+      day,
+      start.realAt,
+      start.at
+    );
+    return true;
+  }
+  if (
+    begun.status !== "failed" ||
+    begun.attempts >= start.attempts ||
+    start.at - begun.tried_at < start.retryAfterMs
+  ) {
     return false;
   }
   sql.exec(
-    "INSERT INTO sleeps (day, real_at, status) VALUES (?, ?, 'running')",
-    day,
-    realAt
+    `UPDATE sleeps
+     SET status = 'running', attempts = attempts + 1, tried_at = ?, error = NULL
+     WHERE day = ?`,
+    start.at,
+    day
   );
   return true;
 };
@@ -428,10 +465,14 @@ export interface SleepEnd {
 export const endSleep = (sql: SqlStorage, day: number, end: SleepEnd): void => {
   const { spend } = end;
   sql.exec(
+    // What an earlier try at the same night cost is kept and added to.
     `UPDATE sleeps
-     SET ms = ?, status = ?, error = ?, model = ?, input_tokens = ?,
-         cached_tokens = ?, output_tokens = ?, reasoning_tokens = ?,
-         dollars = ?, proposal = ?, report = ?
+     SET ms = ?, status = ?, error = ?, model = COALESCE(?, model),
+         input_tokens = input_tokens + ?,
+         cached_tokens = cached_tokens + ?,
+         output_tokens = output_tokens + ?,
+         reasoning_tokens = reasoning_tokens + ?,
+         dollars = dollars + ?, proposal = ?, report = ?
      WHERE day = ?`,
     end.ms,
     end.ok ? "done" : "failed",
