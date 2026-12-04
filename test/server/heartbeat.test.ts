@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { LoopState } from "../../src/server/heartbeat.ts";
-import { beat, createLoop } from "../../src/server/heartbeat.ts";
-import type { Act, Mind } from "../../src/server/mind/mind.ts";
+import { beat, createLoop, paceOf } from "../../src/server/heartbeat.ts";
+import type { Act, Mind, Spend } from "../../src/server/mind/mind.ts";
+import { TurnError } from "../../src/server/mind/mind.ts";
 import type { Observation } from "../../src/server/mind/observation.ts";
 import type { Action, ActionResult } from "../../src/world/actions.ts";
 import { AWAKE_MS, DAY_MS, MINUTE, SECOND } from "../../src/world/clock.ts";
@@ -28,6 +29,18 @@ const scripted = (actions: Action[], thought = "Just because.") => {
   };
   return { mind, results, seen };
 };
+
+/** What a turn on a model might cost, with a given share of it cached. */
+const spendOf = (input: number, cached: number): Spend => ({
+  dollars: 0.02,
+  model: "test-model",
+  usage: { cached, input, output: 50, reasoning: 0 },
+});
+
+/** A mind that does nothing, and charges for it. */
+const costing = (spend: Spend): Mind => ({
+  takeTurn: () => Promise.resolve({ spend, thought: null }),
+});
 
 const fresh = (at = START): { world: World; loop: LoopState } => ({
   loop: createLoop(at),
@@ -167,5 +180,109 @@ describe("heartbeat", () => {
     };
     const next = await beat(world, { ...loop, failures: 30 }, broken, START);
     expect(next.loop.nextBeatAt - START).toBe(10 * MINUTE);
+  });
+});
+
+describe("the record of a turn", () => {
+  it("says what Pikku did and whether the world allowed it", async () => {
+    const { world, loop } = fresh();
+    const { mind } = scripted([{ place: "patch", type: "go_to" }]);
+    const { turn } = await beat(world, loop, mind, START);
+
+    expect(turn).toStrictEqual({
+      accepted: true,
+      action: "go_to patch",
+      at: START,
+      error: null,
+      heartbeat: 1,
+      ok: true,
+      spend: null,
+    });
+  });
+
+  it("says what the turn cost, when the mind is one that costs", async () => {
+    const { world, loop } = fresh();
+    const spend = spendOf(4000, 3000);
+    const { turn } = await beat(world, loop, costing(spend), START);
+
+    expect(turn).toMatchObject({ action: null, ok: true, spend });
+  });
+
+  it("still counts the cost of a turn that went wrong", async () => {
+    const { world, loop } = fresh();
+    const spend = spendOf(4000, 0);
+    const broken: Mind = {
+      takeTurn: () => Promise.reject(new TurnError("It timed out.", spend)),
+    };
+    const { turn } = await beat(world, loop, broken, START);
+
+    expect(turn).toMatchObject({ error: "It timed out.", ok: false, spend });
+  });
+
+  it("is left out when the mind was not asked", async () => {
+    const bedtime = START + AWAKE_MS;
+    const { world, loop } = fresh(bedtime);
+    const { mind } = scripted([]);
+
+    const { turn } = await beat(world, loop, mind, bedtime);
+
+    expect(turn).toBeNull();
+  });
+});
+
+describe("resting", () => {
+  it("puts Pikku to bed without asking the mind, however early it is", async () => {
+    const { world, loop } = fresh();
+    const { mind, seen } = scripted([{ place: "cove", type: "go_to" }]);
+    const restUntil = START + 2.5 * DAY_MS;
+    const next = await beat(world, loop, mind, START, { restUntil });
+
+    expect(seen).toHaveLength(0);
+    expect(next.world.creature.activity.kind).toBe("sleeping");
+    expect(next.loop.nextBeatAt).toBe(START + 3 * DAY_MS);
+    expect(next.events).toMatchObject([
+      { text: "Pikku was worn out and turned in early." },
+    ]);
+  });
+
+  it("gives the mind its turns back once the rest is over", async () => {
+    const { world, loop } = fresh();
+    const { mind, seen } = scripted([]);
+    const restUntil = START - SECOND;
+    await beat(world, loop, mind, START, { restUntil });
+
+    expect(seen).toHaveLength(1);
+  });
+});
+
+describe("the pace", () => {
+  it("is the usual one until there is enough to judge the cache by", () => {
+    expect(paceOf({ cached: 0, input: 0 })).toBe(1);
+    expect(paceOf({ cached: 0, input: 19_000 })).toBe(1);
+  });
+
+  it("is the usual one while the cache covers what it should", () => {
+    expect(paceOf({ cached: 60_000, input: 100_000 })).toBe(1);
+    expect(paceOf({ cached: 95_000, input: 100_000 })).toBe(1);
+  });
+
+  it("slows as the cache covers less, down to a quarter of the speed", () => {
+    expect(paceOf({ cached: 30_000, input: 100_000 })).toBeCloseTo(2.5, 10);
+    expect(paceOf({ cached: 0, input: 100_000 })).toBe(4);
+  });
+
+  it("leaves longer between turns when the cache stops helping", async () => {
+    const { world, loop } = fresh();
+    const warm = await beat(
+      world,
+      loop,
+      costing(spendOf(30_000, 27_000)),
+      START
+    );
+    const cold = await beat(world, loop, costing(spendOf(30_000, 0)), START);
+
+    expect(cold.loop.nextBeatAt - START).toBe(
+      (warm.loop.nextBeatAt - START) * 4
+    );
   });
 });
