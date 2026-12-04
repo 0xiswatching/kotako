@@ -4,7 +4,7 @@ import type {
   TokenUsage,
 } from "openai/resources/beta/agents/agents";
 
-import type { Usage } from "./cost.ts";
+import type { Usage } from "../../src/server/mind/cost.ts";
 
 /**
  * Follows one turn of a session from its event stream to the end, answering

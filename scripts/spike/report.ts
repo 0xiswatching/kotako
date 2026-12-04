@@ -1,5 +1,5 @@
-import type { Usage } from "./cost.ts";
-import { NO_USAGE, addUsage, cachedShare } from "./cost.ts";
+import type { Usage } from "../../src/server/mind/cost.ts";
+import { NO_USAGE, addUsage, cachedShare } from "../../src/server/mind/cost.ts";
 import type {
   AnswerProbe,
   ModelProbe,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Shape } from "../../scripts/spike/brief.ts";
-import { createBudget } from "../../scripts/spike/cost.ts";
+import { createBudget } from "../../scripts/spike/budget.ts";
 import { rehearse } from "../../scripts/spike/rehearsal.ts";
 import type { Answer, Asked, FakeOptions } from "./fake-api.ts";
 import { createFakeApi } from "./fake-api.ts";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createBudget } from "../../scripts/spike/cost.ts";
+import { createBudget } from "../../scripts/spike/budget.ts";
 import type { HeldCall, ProbeContext } from "../../scripts/spike/probes.ts";
 import {
   answerHeldCall,

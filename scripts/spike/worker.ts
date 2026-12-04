@@ -1,8 +1,9 @@
 import OpenAI from "openai";
 
+import { PRICES } from "../../src/server/mind/cost.ts";
 import type { Shape } from "./brief.ts";
 import { SHAPES } from "./brief.ts";
-import { PRICES, createBudget } from "./cost.ts";
+import { createBudget } from "./budget.ts";
 import { rehearse } from "./rehearsal.ts";
 import { summarise } from "./report.ts";
 

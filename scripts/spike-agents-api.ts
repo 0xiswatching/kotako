@@ -6,10 +6,11 @@ import { parseArgs } from "node:util";
 
 import OpenAI from "openai";
 
+import { PRICES } from "../src/server/mind/cost.ts";
 import type { Shape } from "./spike/brief.ts";
 import { SHAPES } from "./spike/brief.ts";
-import type { Budget } from "./spike/cost.ts";
-import { PRICES, createBudget } from "./spike/cost.ts";
+import type { Budget } from "./spike/budget.ts";
+import { createBudget } from "./spike/budget.ts";
 import type { HeldCall, ProbeContext } from "./spike/probes.ts";
 import {
   answerHeldCall,
@@ -122,7 +123,7 @@ const readOptions = () => {
   for (const model of [...models, ...checkModels]) {
     if (!PRICES[model]) {
       fail(
-        `No price is known for "${model}". Add it to scripts/spike/cost.ts.`
+        `No price is known for "${model}". Add it to src/server/mind/cost.ts.`
       );
     }
   }
