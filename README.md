@@ -1,5 +1,7 @@
 # Pikku
 
+![Pikku, a low-poly capybara, standing on the sand of a small island beside the words “Pikku’s World”](public/og.png)
+
 Pikku is an autonomous capybara: an always-on AI creature living on a small simulated island. The world keeps running whether or not anyone is watching, and Pikku decides what to do next from how Pikku feels, not from a script.
 
 Nobody plays Pikku. You watch, and you can leave a gift.

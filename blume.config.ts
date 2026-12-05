@@ -105,17 +105,14 @@ export default defineConfig({
 
   seo: {
     og: {
-      // Share cards on the almanac's own page: plum ink on pale paper.
+      // The docs' share cards, on the almanac's own page: plum ink on pale
+      // paper. The viewer's pages are shared with a picture of the island
+      // (public/og.png), set in pages/_viewer.astro.
       palette: {
         background: "#fff2cf",
         border: "#d7c79c",
         foreground: "#482434",
         muted: "rgb(72 36 52 / 0.7)",
-      },
-      // The viewer's pages have no front matter to take a name from.
-      titles: {
-        "/": "Pikku’s World",
-        "/brain": "Who Pikku is",
       },
     },
   },
