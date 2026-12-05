@@ -12,8 +12,12 @@ import {
   reachIn,
   toGround,
 } from "./island.ts";
+import { add, createShape } from "./kit.ts";
 import { SHED, SHOP } from "./layout.ts";
-import { agave, boulder, ledge, tree } from "./props.ts";
+import { TAU } from "./maths.ts";
+import { lushAt, wetAt } from "./meadow.ts";
+import { growAgave, growPine } from "./plants.ts";
+import { boulder, ledge, mossed } from "./props.ts";
 import type { Site } from "./site.ts";
 
 /**
@@ -147,6 +151,34 @@ const isClear = (point: Point): boolean =>
   Math.hypot(point.x - SHED.at.x, point.y - SHED.at.y) > 34 &&
   Math.hypot(point.x - SHOP.at.x, point.y - SHOP.at.y) > 40;
 
+/**
+ * A boulder with a few smaller stones lying by it. Moss takes to the tops
+ * of them wherever things grow.
+ */
+const stones = (site: Site, at: Point, size: number, seed: number): void => {
+  const moss = Math.min(1, lushAt(at) * 0.9 + wetAt(at) * 0.7);
+  const others = Math.floor(hashUnit(seed, 61) * 3.4);
+  for (let index = 0; index <= others; index += 1) {
+    const round = hashUnit(seed, 62 + index) * TAU;
+    const out =
+      index === 0
+        ? 0
+        : (size * (1.3 + hashUnit(seed, 66 + index))) / METRES_PER_UNIT;
+    const spot = toGround({
+      x: at.x + Math.cos(round) * out,
+      y: at.y + Math.sin(round) * out,
+    });
+    const stone = createShape();
+    boulder(
+      stone,
+      [spot.x, site.ground.heightAt(spot.x, spot.z), spot.z],
+      index === 0 ? size : size * between(0.3, 0.6, hashUnit(seed, 70 + index)),
+      seed + index * 13
+    );
+    add(site.solid, mossed(stone, moss, seed + index));
+  }
+};
+
 /** How far apart the spots tried for a boulder or a tuft are, in map units. */
 const SCATTER = 26;
 
@@ -162,16 +194,11 @@ const scatter = (site: Site): void => {
       if (isClear(at)) {
         const spot = toGround(at);
         const y = site.ground.heightAt(spot.x, spot.z);
-        if (roll(3) < 0.2) {
-          boulder(
-            site.solid,
-            [spot.x, y, spot.z],
-            between(0.22, 0.75, roll(4) ** 2),
-            seed
-          );
+        if (roll(3) < 0.26) {
+          stones(site, at, between(0.24, 0.8, roll(4) ** 2), seed);
         } else if (roll(3) < 0.44) {
-          agave(
-            site.solid,
+          growAgave(
+            site.growing,
             [spot.x, y, spot.z],
             between(0.4, 0.8, roll(5)),
             seed
@@ -297,13 +324,18 @@ const raiseIslet = (site: Site, islet: Islet): void => {
     seed * 31 + 3
   );
   if (size > 7) {
-    tree(site.solid, [midX + size * 0.2, 1.5, midZ - 0.6], {
+    growPine(site.growing, [midX + size * 0.2, 1.5, midZ - 0.6], {
       height: between(3.4, 5, roll(5)),
       lean: between(0.2, 0.4, roll(6)),
       seed: seed * 31 + 4,
       towards: roll(7) * Math.PI * 2,
     });
-    agave(site.solid, [midX - size * 0.3, 1.5, midZ + 0.5], 0.9, seed * 31 + 5);
+    growAgave(
+      site.growing,
+      [midX - size * 0.3, 1.5, midZ + 0.5],
+      0.9,
+      seed * 31 + 5
+    );
   }
 };
 

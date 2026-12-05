@@ -4,6 +4,7 @@ import {
   Fog,
   HemisphereLight,
   Mesh,
+  MeshDepthMaterial,
   MeshLambertMaterial,
   NeutralToneMapping,
   PCFShadowMap,
@@ -19,6 +20,7 @@ import type { Point } from "../../world/map.ts";
 import type { Weather } from "../../world/weather.ts";
 import { createRig, sideAt } from "./camera.ts";
 import type { Rig } from "./camera.ts";
+import { grassMaterial, growGrass } from "./grass.ts";
 import { createGround } from "./ground.ts";
 import { toGround } from "./island.ts";
 import { createLife } from "./life.ts";
@@ -36,6 +38,7 @@ import { createSky } from "./sky.ts";
 import type { Staged } from "./staging.ts";
 import { buildTerrain } from "./terrain.ts";
 import { createWater } from "./water.ts";
+import { createWind } from "./wind.ts";
 
 /**
  * The island as a scene: the ground, the sea and the sky, the one sun over
@@ -156,6 +159,26 @@ export const createStage = (
     return lamp;
   });
   scene.add(things, glass, ...lamps);
+
+  // What grows is drawn apart from the rest, as it moves in the wind, and
+  // so does the shadow it throws.
+  const wind = createWind();
+  const growth = new Mesh(
+    scenery.growing,
+    wind.sway(new MeshLambertMaterial({ vertexColors: true }))
+  );
+  growth.receiveShadow = true;
+  growth.castShadow = true;
+  growth.customDepthMaterial = wind.sway(new MeshDepthMaterial());
+  // A machine that cannot draw every shrub draws a share of them.
+  const shrubs =
+    scenery.growing.getAttribute("position").count - scenery.rooted;
+  scenery.growing.setDrawRange(
+    0,
+    scenery.rooted + Math.floor((shrubs * quality.growth) / 3) * 3
+  );
+  const grass = growGrass(ground, wind.sway(grassMaterial()), quality.growth);
+  scene.add(growth, grass.tufts, grass.flowers);
 
   const life = createLife(ground, matte);
   scene.add(life.group);
@@ -291,6 +314,8 @@ export const createStage = (
 
   /** Draws what the sea shows: the world without its water or its sky. */
   const reflect = (): void => {
+    grass.tufts.visible = false;
+    grass.flowers.visible = false;
     water.sea.visible = false;
     water.pool.visible = false;
     sky.group.visible = false;
@@ -302,6 +327,8 @@ export const createStage = (
     sky.group.visible = true;
     water.pool.visible = true;
     water.sea.visible = true;
+    grass.tufts.visible = true;
+    grass.flowers.visible = true;
   };
 
   return {
@@ -326,6 +353,7 @@ export const createStage = (
             (looking.distance - SHINE_FROM) / (SHINE_GONE - SHINE_FROM)
           ));
       water.update(seconds, now.lamps, shine);
+      wind.update(view.weather, seconds, elapsed);
       life.update(view, seconds, [
         looking.target[0] ?? 0,
         looking.target[1] ?? 0,

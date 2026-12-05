@@ -17,6 +17,7 @@ import type { Rgb } from "./palette.ts";
 import {
   AGAVE,
   LAMP_GLASS,
+  MOSS,
   OLIVE,
   OLIVE_DARK,
   OLIVE_PALE,
@@ -46,6 +47,48 @@ const roll = (seed: number, turn: number): number => hashUnit(seed, turn);
 /** A number between two others, picked by a roll. */
 const between = (low: number, high: number, chance: number): number =>
   low + (high - low) * chance;
+
+/** How level a facet must be before moss takes to it, and how much more. */
+const MOSS_FROM = 0.3;
+const MOSS_OVER = 0.4;
+
+/** A stone with its upward facets greened, as moss takes to the top. */
+export const mossed = (stone: Shape, share: number, seed: number): Shape => {
+  const colours = [...stone.colours];
+  const at = stone.positions;
+  for (let index = 0; index + 8 < at.length; index += 9) {
+    const [
+      ax = 0,
+      ay = 0,
+      az = 0,
+      bx = 0,
+      by = 0,
+      bz = 0,
+      cx = 0,
+      cy = 0,
+      cz = 0,
+    ] = at.slice(index, index + 9);
+    const nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay);
+    const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+    const nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    const level = ny / (Math.hypot(nx, ny, nz) || 1);
+    const grown =
+      Math.min(1, Math.max(0, (level - MOSS_FROM) / MOSS_OVER)) *
+      share *
+      between(0.55, 1, roll(seed, index));
+    if (grown > 0.04) {
+      const green = blend(
+        [colours[index] ?? 0, colours[index + 1] ?? 0, colours[index + 2] ?? 0],
+        MOSS,
+        grown
+      );
+      for (let corner = 0; corner < 3; corner += 1) {
+        colours.splice(index + corner * 3, 3, ...green);
+      }
+    }
+  }
+  return { colours, positions: stone.positions };
+};
 
 /** A boulder, part sunk into the ground. */
 export const boulder = (
@@ -168,7 +211,7 @@ export const tree = (
  * A leaf with a fold down its middle, seen from both sides. `part` is how
  * far along it is widest: near its foot for a spike, half way for a leaf.
  */
-const blade = (
+export const blade = (
   into: Shape,
   [base, tip]: readonly [Vec, Vec],
   [width, part]: readonly [number, number],

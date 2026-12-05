@@ -60,6 +60,34 @@ export const PAPER = hex("#FBF6EA");
 export const SCREEN = hex("#48645C");
 export const LAMP_GLASS = hex("#FFD98A");
 
+/** Ground with grass on it: sun-dried, and green where there is water. */
+export const MEADOW = hex("#BDB576");
+export const MEADOW_FRESH = hex("#A0B066");
+export const GRASS = hex("#93A556");
+export const GRASS_DRY = hex("#D2BE76");
+export const GRASS_FRESH = hex("#74A24E");
+export const MOSS = hex("#8AA24E");
+export const POPPY = hex("#E0523A");
+export const DAISY = hex("#FBF5E4");
+export const BROOM = hex("#F0C744");
+export const LAVENDER = hex("#9580D0");
+
+export const CYPRESS = hex("#5F7C48");
+export const CYPRESS_DARK = hex("#4A6840");
+export const SILVER_LEAF = hex("#A4B48C");
+export const SILVER_LEAF_DARK = hex("#80946A");
+export const OLIVE_BARK = hex("#8C7558");
+export const TEA_LEAF = hex("#74A05A");
+export const TEA_LEAF_PALE = hex("#93B76C");
+export const TEA_BARK = hex("#DBCBAC");
+export const ROSEMARY = hex("#84996A");
+export const ROSEMARY_BLOOM = hex("#A3B4E4");
+export const OLEANDER = hex("#EE8FA8");
+export const MYRTLE = hex("#739552");
+export const FERN = hex("#5F9646");
+export const REED = hex("#A5B25C");
+export const REED_HEAD = hex("#7C5B38");
+
 export const OLIVE = hex("#7E9450");
 export const OLIVE_DARK = hex("#667B42");
 export const OLIVE_PALE = hex("#96A862");

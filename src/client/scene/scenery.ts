@@ -2,19 +2,27 @@ import type { BufferGeometry } from "three";
 
 import { furnish } from "./furnishings.ts";
 import type { Ground } from "./ground.ts";
+import { growingGeometry } from "./growth.ts";
 import { buildJetty } from "./jetty.ts";
 import { toGeometry } from "./kit.ts";
 import type { Vec } from "./kit.ts";
 import { buildMilkBar } from "./milk-bar.ts";
-import { plant } from "./planting.ts";
+import { fillIn, plant } from "./planting.ts";
 import { layStone } from "./shoreline.ts";
 import { createSite } from "./site.ts";
 import { buildWorkshop } from "./workshop.ts";
 
 /** Everything that stands on the island, ready to draw. */
 export interface Scenery {
-  /** All that is matte: stone, timber, tiles and leaves. */
+  /** All that is matte and stands still: stone, timber and tiles. */
   solid: BufferGeometry;
+  /** All that grows, which moves in the wind. */
+  growing: BufferGeometry;
+  /**
+   * How many of its corners are the trees and the rest that must be drawn.
+   * After them come the shrubs, any share of which can be left out.
+   */
+  rooted: number;
   /** The glass of the lamps and the windows, which glows after dark. */
   glass: BufferGeometry;
   /** Where each lamp hangs. */
@@ -29,9 +37,13 @@ export const buildScenery = (ground: Ground): Scenery => {
   buildWorkshop(site);
   buildMilkBar(site);
   furnish(site);
+  const rooted = site.growing.sways.length;
+  fillIn(site);
   return {
     glass: toGeometry(site.glass),
+    growing: growingGeometry(site.growing),
     lamps: site.lamps,
+    rooted,
     solid: toGeometry(site.solid),
   };
 };

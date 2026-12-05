@@ -1,5 +1,6 @@
 import { hashUnit } from "../../world/random.ts";
 import { POOL_LEVEL } from "./ground.ts";
+import { hung } from "./growth.ts";
 import { NEST, POOL, toGround } from "./island.ts";
 import {
   add,
@@ -15,7 +16,6 @@ import type { Vec } from "./kit.ts";
 import { FLAG_AT, SPOTS } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import {
-  LEAF_DARK,
   STRAW,
   STRAW_DARK,
   TERRACOTTA,
@@ -27,7 +27,8 @@ import {
   vary,
 } from "./palette.ts";
 import type { Rgb } from "./palette.ts";
-import { agave, boulder, lantern, ledge } from "./props.ts";
+import { growReeds } from "./plants.ts";
+import { boulder, lantern, ledge } from "./props.ts";
 import { createPiece, onGround, setDown } from "./site.ts";
 import type { Site } from "./site.ts";
 
@@ -143,23 +144,26 @@ const ringPool = (site: Site): void => {
     }
   }
   // Reeds along the far side.
-  for (let index = 0; index < 7; index += 1) {
-    const round = 0.5 + index * 0.34 + hashUnit(index, 31) * 0.2;
+  for (let index = 0; index < 13; index += 1) {
+    const round = 0.4 + index * 0.19 + hashUnit(index, 31) * 0.12;
+    const out = 0.9 + hashUnit(index, 33) * 0.1;
     const spot = toGround({
-      x: POOL.x + Math.cos(round) * POOL.radiusX * 0.94,
-      y: POOL.y + Math.sin(round) * POOL.radiusY * 0.94,
+      x: POOL.x + Math.cos(round) * POOL.radiusX * out,
+      y: POOL.y + Math.sin(round) * POOL.radiusY * out,
     });
-    agave(
-      site.solid,
+    growReeds(
+      site.growing,
       [spot.x, POOL_LEVEL - 0.1, spot.z],
-      0.7 + hashUnit(index, 32) * 0.5,
-      index + 720,
-      LEAF_DARK
+      0.9 + hashUnit(index, 32) * 0.7,
+      index + 720
     );
   }
 };
 
 const POLE = 4.4;
+/** How long the flag is, and how many strips it is cut into. */
+const FLAG_LONG = 1.5;
+const FLAG_STRIPS = 6;
 
 const raiseFlag = (site: Site): void => {
   const [x, y, z] = onGround(site, FLAG_AT);
@@ -172,11 +176,30 @@ const raiseFlag = (site: Site): void => {
     );
   }
   beam(site.solid, [x, y, z], [x, y + POLE, z], [0.14, 0.08], TIMBER);
-  const top: Vec = [x, y + POLE - 0.1, z];
-  const foot: Vec = [x, y + POLE - 0.85, z];
-  const tip: Vec = [x + 1.3, y + POLE - 0.55, z + 0.25];
-  triangle(site.solid, top, foot, tip, TERRACOTTA);
-  triangle(site.solid, top, tip, foot, shade(TERRACOTTA, 0.9));
+  // The flag is a pennant, cut into strips so that it can ripple.
+  const cloth = createShape();
+  const edge = (share: number, sign: number): Vec => [
+    x + share * FLAG_LONG,
+    y + POLE - 0.48 + sign * 0.38 * (1 - share),
+    z + share * FLAG_LONG * 0.2,
+  ];
+  for (let strip = 0; strip < FLAG_STRIPS; strip += 1) {
+    const from = strip / FLAG_STRIPS;
+    const to = (strip + 1) / FLAG_STRIPS;
+    const colour = shade(TERRACOTTA, strip % 2 === 0 ? 1 : 0.94);
+    const corners = [
+      edge(from, 1),
+      edge(from, -1),
+      edge(to, -1),
+      edge(to, 1),
+    ] as const;
+    const [a, b, c, d] = corners;
+    triangle(cloth, a, b, c, colour);
+    triangle(cloth, a, c, d, colour);
+    triangle(cloth, a, c, b, shade(colour, 0.9));
+    triangle(cloth, a, d, c, shade(colour, 0.9));
+  }
+  hung(site.growing, cloth, (clothX) => ((clothX - x) / FLAG_LONG) * 0.36);
 };
 
 const strewCove = (site: Site): void => {

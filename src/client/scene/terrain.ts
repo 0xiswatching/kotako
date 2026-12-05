@@ -7,8 +7,11 @@ import { toMap } from "./island.ts";
 import { createShape, toGeometry, triangle } from "./kit.ts";
 import type { Vec } from "./kit.ts";
 import { smoothstep } from "./maths.ts";
+import { lushAt, wetAt } from "./meadow.ts";
 import type { Rgb } from "./palette.ts";
 import {
+  MEADOW,
+  MEADOW_FRESH,
   SAND,
   SAND_WET,
   SEABED,
@@ -54,7 +57,12 @@ const dryColour = (x: number, z: number, steep: number): Rgb => {
     STONE_FACE,
     smoothstep((steep - FACE_FROM) / (FACE_FULL - FACE_FROM))
   );
-  return blend(face, TRACK, worn * 0.8);
+  const bare = blend(face, TRACK, worn * 0.8);
+  // Steep ground holds no soil, so grass colours only what is nearly level.
+  const grown = lushAt(point) * (1 - smoothstep((steep - 0.08) / 0.2));
+  return grown > 0
+    ? blend(bare, blend(MEADOW, MEADOW_FRESH, wetAt(point)), grown * 0.9)
+    : bare;
 };
 
 const colourOf = (corners: readonly [Vec, Vec, Vec], roll: number): Rgb => {

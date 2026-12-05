@@ -2,18 +2,22 @@ import { Matrix4, Vector3 } from "three";
 
 import type { Point } from "../../world/map.ts";
 import type { Ground } from "./ground.ts";
+import { createGrowing } from "./growth.ts";
+import type { Growing } from "./growth.ts";
 import { toGround } from "./island.ts";
 import { add, createShape } from "./kit.ts";
 import type { Shape, Vec } from "./kit.ts";
 import type { Building } from "./layout.ts";
 
 /**
- * What the island's scenery is built into: one shape for everything matte,
- * one for glass, which glows after dark, and the spots where lamps hang.
+ * What the island's scenery is built into: one shape for everything matte
+ * that stands still, one for all that grows and moves in the wind, one for
+ * glass, which glows after dark, and the spots where lamps hang.
  */
 export interface Site {
   ground: Ground;
   solid: Shape;
+  growing: Growing;
   glass: Shape;
   lamps: Vec[];
 }
@@ -21,6 +25,7 @@ export interface Site {
 export const createSite = (ground: Ground): Site => ({
   glass: createShape(),
   ground,
+  growing: createGrowing(),
   lamps: [],
   solid: createShape(),
 });
