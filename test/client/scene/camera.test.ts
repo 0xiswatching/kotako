@@ -4,6 +4,7 @@ import {
   FURTHEST,
   NEAREST,
   createRig,
+  fieldFor,
   sideAt,
 } from "../../../src/client/scene/camera.ts";
 import { turnBetween } from "../../../src/client/scene/maths.ts";
@@ -118,5 +119,30 @@ describe("the camera", () => {
     expect(distanceBetween(later.position, untouched.position)).toBeLessThan(
       0.2
     );
+  });
+});
+
+/** How wide the camera sees from side to side in such a picture, in degrees. */
+const across = (aspect: number): number =>
+  (2 * Math.atan(Math.tan((fieldFor(aspect) / 2) * DEGREES) * aspect)) /
+  DEGREES;
+
+describe("how wide the camera sees", () => {
+  it("sees the same up and down in any wide picture", () => {
+    expect(fieldFor(21 / 9)).toBe(32);
+    expect(fieldFor(16 / 10)).toBe(32);
+    expect(fieldFor(4 / 3)).toBe(32);
+  });
+
+  it("sees more up and down in a tall one, to keep some island either side", () => {
+    expect(fieldFor(1)).toBe(44);
+    expect(fieldFor(3 / 4)).toBeGreaterThan(44);
+    expect(across(3 / 4)).toBeCloseTo(38);
+  });
+
+  it("never sees so much that the picture is pulled out of shape", () => {
+    expect(fieldFor(9 / 19.5)).toBe(62);
+    expect(fieldFor(0.2)).toBe(62);
+    expect(across(9 / 19.5)).toBeGreaterThan(28);
   });
 });

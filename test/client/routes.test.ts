@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { PAGES, pageFor } from "../../src/client/routes.ts";
+import {
+  PAGES,
+  PANELS,
+  hrefFor,
+  pageFor,
+  panelFor,
+} from "../../src/client/routes.ts";
 
 describe("which page an address is for", () => {
   it("is the island for the bare address", () => {
@@ -32,6 +38,34 @@ describe("which page an address is for", () => {
     expect(new Set(addresses).size).toBe(PAGES.length);
     expect(addresses.map((href) => pageFor(href))).toStrictEqual(
       PAGES.map((page) => page.id)
+    );
+  });
+});
+
+describe("which panel an address opens over the island", () => {
+  it("opens none for the island itself", () => {
+    expect(panelFor("/")).toBeNull();
+    expect(PANELS.map((panel) => panel.id)).not.toContain("island");
+  });
+
+  it("opens each panel from its own address", () => {
+    expect(panelFor("/diary")).toBe("diary");
+    expect(panelFor("/gifts/")).toBe("gifts");
+    expect(PANELS.map((panel) => panelFor(panel.href))).toStrictEqual(
+      PANELS.map((panel) => panel.id)
+    );
+  });
+
+  it("opens none for a page that is apart from the island, or for no page", () => {
+    expect(panelFor("/admin")).toBeNull();
+    expect(panelFor("/nowhere")).toBeNull();
+  });
+
+  it("gives each panel its address, and the island the bare one", () => {
+    expect(hrefFor(null)).toBe("/");
+    expect(hrefFor("memories")).toBe("/memories");
+    expect(PANELS.map((panel) => hrefFor(panel.id))).toStrictEqual(
+      PANELS.map((panel) => panel.href)
     );
   });
 });

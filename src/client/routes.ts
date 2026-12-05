@@ -20,3 +20,25 @@ export const pageFor = (pathname: string): PageId | null => {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/u, "") : pathname;
   return [...PAGES, ...UNLISTED].find((page) => page.href === path)?.id ?? null;
 };
+
+/**
+ * Every page but the island opens over the island as a panel, so the island
+ * is never left. Each still has its own address, which opens it.
+ */
+export type PanelId = Exclude<(typeof PAGES)[number]["id"], "island">;
+
+type Panel = Extract<(typeof PAGES)[number], { id: PanelId }>;
+
+export const PANELS: readonly Panel[] = PAGES.filter(
+  (page): page is Panel => page.id !== "island"
+);
+
+/** The panel an address opens, or null if it opens none. */
+export const panelFor = (pathname: string): PanelId | null => {
+  const page = pageFor(pathname);
+  return PANELS.find((panel) => panel.id === page)?.id ?? null;
+};
+
+/** The address that shows a panel, or the bare island for none. */
+export const hrefFor = (panel: PanelId | null): string =>
+  PAGES.find((page) => page.id === (panel ?? "island"))?.href ?? "/";

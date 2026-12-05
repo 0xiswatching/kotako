@@ -1,6 +1,6 @@
 import type { BrainPage, NoteView } from "../../world/pages.ts";
 import { usePage } from "../live/use-page.ts";
-import { Note, PageHeading } from "../shell.tsx";
+import { Intro, Note } from "../shell.tsx";
 
 const BULLET = "- ";
 
@@ -31,7 +31,7 @@ interface WrittenProps {
 }
 
 const Written = ({ persona }: WrittenProps) => (
-  <div className="flex max-w-[65ch] flex-col gap-4 text-base/7 text-stone-700 sm:text-sm/6">
+  <div className="flex flex-col gap-4 text-base/7 text-stone-700 sm:text-sm/6">
     {blocksOf(persona).map((block) =>
       block.list ? (
         <ul
@@ -96,7 +96,7 @@ interface MindProps {
 }
 
 const Mind = ({ page }: MindProps) => (
-  <div className="grid items-start gap-x-12 gap-y-10 border-t border-stone-950/10 pt-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+  <div className="flex flex-col gap-10 border-t border-stone-950/10 pt-6">
     <section aria-labelledby="written" className="flex flex-col gap-4">
       <h2
         className="text-base font-medium text-balance text-stone-950 sm:text-sm"
@@ -135,11 +135,11 @@ export const Brain = () => {
 
   return (
     <>
-      <PageHeading title="Who Pikku is">
+      <Intro>
         Pikku began with a few paragraphs about who Pikku is, which never
         change. Everything else here, Pikku added while asleep, from what the
         days were like.
-      </PageHeading>
+      </Intro>
       {loaded.status === "loading" ? <Note>Thinking&hellip;</Note> : null}
       {loaded.status === "failed" || loaded.status === "missing" ? (
         <Note>Pikku could not be reached. Try again in a moment.</Note>

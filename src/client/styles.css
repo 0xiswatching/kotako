@@ -10,3 +10,21 @@
   --color-pikku-cheeks: #b8936b;
   --color-pikku-features: #2a1d12;
 }
+
+/*
+ * How far in from each side of the screen the island's own things are kept,
+ * which is further where a phone has a notch or a bar in the way.
+ */
+:root {
+  --edge-top: max(--spacing(3), env(safe-area-inset-top));
+  --edge-right: max(--spacing(3), env(safe-area-inset-right));
+  --edge-bottom: max(--spacing(3), env(safe-area-inset-bottom));
+  --edge-left: max(--spacing(3), env(safe-area-inset-left));
+
+  @variant sm {
+    --edge-top: max(--spacing(4), env(safe-area-inset-top));
+    --edge-right: max(--spacing(4), env(safe-area-inset-right));
+    --edge-bottom: max(--spacing(4), env(safe-area-inset-bottom));
+    --edge-left: max(--spacing(4), env(safe-area-inset-left));
+  }
+}

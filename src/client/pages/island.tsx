@@ -1,18 +1,29 @@
 import { Suspense, lazy } from "react";
 
-import { dayPhase, formatClock } from "../../world/clock.ts";
-import { advanceCreature, dayNumber } from "../../world/creature.ts";
-import { describeSky, placeOf } from "../../world/describe.ts";
+import { dayPhase } from "../../world/clock.ts";
+import { advanceCreature } from "../../world/creature.ts";
+import { placeOf } from "../../world/describe.ts";
 import { energyOf, moodOf } from "../../world/feelings.ts";
 import type { ViewerState } from "../../world/viewer.ts";
 import { weatherAt } from "../../world/weather.ts";
+import { Gauges } from "../hud/gauges.tsx";
+import { Menu } from "../hud/menu.tsx";
+import { Panel } from "../hud/panel.tsx";
+import { Doing, Sky, Time } from "../hud/status.tsx";
+import { SURFACE } from "../hud/surface.ts";
+import { Thought } from "../hud/thought.tsx";
+import { PANEL_COVERS, useBeside } from "../hud/use-beside.ts";
+import { usePanel } from "../hud/use-panel.ts";
+import { useThought } from "../hud/use-thought.ts";
 import { useNow } from "../live/use-now.ts";
 import { usePikku } from "../live/use-pikku.ts";
-import { Feelings } from "../panels/feelings.tsx";
-import { Lately } from "../panels/lately.tsx";
-import { Needs } from "../panels/needs.tsx";
-import { RightNow } from "../panels/right-now.tsx";
-import { Note } from "../shell.tsx";
+import { Brain } from "../panels/brain.tsx";
+import { Diary } from "../panels/diary.tsx";
+import { Gallery } from "../panels/gallery.tsx";
+import { Gifts } from "../panels/gifts.tsx";
+import { Memories } from "../panels/memories.tsx";
+import type { PanelId } from "../routes.ts";
+import { useTitle } from "../shell.tsx";
 
 /**
  * The island is drawn with a library big enough to be worth fetching apart
@@ -23,85 +34,141 @@ const IslandScene = lazy(async () => {
   return { default: scene.IslandScene };
 });
 
-/** How often the panels catch up with the world, in real milliseconds. */
-const PANEL_REFRESH_MS = 250;
+/** How often what is laid over the island catches up with it, in real ms. */
+const REFRESH_MS = 250;
+
+/** A line laid over the middle of the island, for when something is up. */
+const NOTICE = `rounded-full px-4 py-2 text-center text-base/6 font-medium text-pretty text-stone-800 sm:text-sm/6 ${SURFACE}`;
+
+const TITLES: Readonly<Record<PanelId, string>> = {
+  brain: "Who Pikku is",
+  diary: "Diary",
+  gallery: "Gallery",
+  gifts: "Gifts",
+  memories: "Memories",
+};
+
+const CONTENTS: Readonly<Record<PanelId, () => React.JSX.Element>> = {
+  brain: Brain,
+  diary: Diary,
+  gallery: Gallery,
+  gifts: Gifts,
+  memories: Memories,
+};
 
 interface WorldProps {
   state: ViewerState;
   connected: boolean;
   getNow: () => number;
+  /** How much of the right of the screen a panel is covering, in pixels. */
+  covered: number;
 }
 
-const World = ({ state, connected, getNow }: WorldProps) => {
-  const now = useNow(getNow, PANEL_REFRESH_MS);
+/** The island filling the screen, with how Pikku is laid over it. */
+const World = ({ state, connected, getNow, covered }: WorldProps) => {
+  const now = useNow(getNow, REFRESH_MS);
   const { creature } = advanceCreature(state.creature, now, state.seed);
-  const sky = describeSky(weatherAt(now, state.seed), dayPhase(now));
   // A thought explains one activity, so it goes once that activity is over.
   const stillDoingIt =
     creature.activity.startedAt === state.creature.activity.startedAt;
+  const thinking = useThought(
+    stillDoingIt ? state.thought : null,
+    state.creature.activity.startedAt
+  );
 
   return (
     <>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <p className="text-base/7 text-stone-600 tabular-nums sm:text-sm/6">
-          <span className="font-medium text-stone-950">
-            Day {dayNumber(creature, now)}
-          </span>
-          <span aria-hidden="true"> · </span>
-          {formatClock(now)} on the island
-          <span aria-hidden="true"> · </span>
-          {sky}
-        </p>
+      <div className="fixed inset-0">
+        <Suspense fallback={<div className="size-full bg-sky-200" />}>
+          <IslandScene
+            activePlace={placeOf(creature.activity).id}
+            covered={covered}
+            getNow={getNow}
+            overhead={
+              thinking.text === null ? null : (
+                <Thought
+                  key={thinking.key}
+                  open={thinking.open}
+                  text={thinking.text}
+                />
+              )
+            }
+            state={state}
+            whole
+          />
+        </Suspense>
+      </div>
+      <div className="pointer-events-none fixed top-(--edge-top) left-(--edge-left) z-10 flex gap-2 *:pointer-events-auto">
+        <Time now={now} />
+        <Sky phase={dayPhase(now)} weather={weatherAt(now, state.seed)} />
+      </div>
+      <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--edge-top)+--spacing(13))] z-10 flex justify-center px-16 *:pointer-events-auto sm:px-4 lg:top-(--edge-top) lg:px-64">
+        <Doing activity={creature.activity} />
+      </div>
+      <div className="pointer-events-none fixed inset-x-0 bottom-(--edge-bottom) z-10 flex flex-col items-center gap-3 px-3 *:pointer-events-auto">
         {connected ? null : (
-          <output className="block text-base/7 text-stone-500 sm:text-sm/6">
+          <output className={NOTICE}>
             Lost touch with the island. Trying again.
           </output>
         )}
-      </div>
-      <div className="grid gap-8 lg:gap-10">
-        <Suspense
-          fallback={
-            <div className="aspect-4/3 rounded-[min(2vw,16px)] bg-sky-100 outline -outline-offset-1 outline-stone-950/10 sm:aspect-video lg:aspect-21/9" />
-          }
-        >
-          <IslandScene
-            activePlace={placeOf(creature.activity).id}
-            getNow={getNow}
-            state={state}
-          />
-        </Suspense>
-        <div className="@container">
-          <div className="grid gap-x-12 @2xl:grid-cols-2">
-            <div className="flex flex-col">
-              <RightNow
-                activity={creature.activity}
-                thought={stillDoingIt ? state.thought : null}
-              />
-              <Needs needs={creature.needs} />
-            </div>
-            <div className="flex flex-col">
-              <Feelings energy={energyOf(creature)} mood={moodOf(creature)} />
-              <Lately events={state.events} />
-            </div>
-          </div>
-        </div>
+        <Gauges
+          energy={energyOf(creature)}
+          mood={moodOf(creature)}
+          needs={creature.needs}
+        />
       </div>
     </>
   );
 };
 
-/** The island, with Pikku on it, as it is right now. */
-export const Island = () => {
+interface IslandProps {
+  /** The panel the address asked for, if it asked for one. */
+  opened: PanelId | null;
+}
+
+/**
+ * The island, with Pikku on it, as it is right now. It is the whole page:
+ * everything else there is to see opens over it.
+ */
+export const Island = ({ opened }: IslandProps) => {
   const { connected, getNow, state } = usePikku();
+  const [panel, show] = usePanel(opened);
+  const beside = useBeside();
+  const Contents = panel === null ? null : CONTENTS[panel];
+  useTitle(panel === null ? null : TITLES[panel]);
 
   return (
-    <>
+    <div className="isolate text-stone-950">
       <h1 className="sr-only">Pikku&rsquo;s World</h1>
       {state === null ? (
-        <Note>Looking for Pikku&hellip;</Note>
+        <div className="fixed inset-0 grid place-items-center bg-sky-200 p-6">
+          <output className={NOTICE}>Looking for Pikku&hellip;</output>
+        </div>
       ) : (
-        <World connected={connected} getNow={getNow} state={state} />
+        <World
+          connected={connected}
+          covered={panel !== null && beside ? PANEL_COVERS : 0}
+          getNow={getNow}
+          state={state}
+        />
       )}
-    </>
+      {/* On a narrow screen an open panel covers most of the menu. */}
+      <div
+        className="fixed top-(--edge-top) right-(--edge-right) z-10 data-open:max-sm:hidden"
+        data-open={panel === null ? undefined : ""}
+      >
+        <Menu onOpen={show} open={panel} />
+      </div>
+      {panel === null || Contents === null ? null : (
+        <Panel
+          onClose={() => {
+            show(null);
+          }}
+          title={TITLES[panel]}
+        >
+          <Contents />
+        </Panel>
+      )}
+    </div>
   );
 };

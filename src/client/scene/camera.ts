@@ -98,6 +98,29 @@ export const leadFrom = (distance: number): number =>
 
 /** How far back along the ground the camera is, left alone, in metres. */
 export const USUAL_REACH = USUAL * Math.cos(TILT_NEAR);
+
+/** How wide the camera sees up and down, in degrees, in a wide picture. */
+const FIELD_WIDE = 32;
+/** A picture narrower than this for its height counts as a tall one. */
+const WIDE_FROM = 1.2;
+/** How wide the camera sees across in a tall picture, where there is room. */
+const FIELD_ACROSS = 38;
+/** The least and the most it sees up and down in a tall picture. */
+const FIELD_TALL = 44;
+const FIELD_TALLEST = 62;
+
+/**
+ * How wide the camera sees up and down, in degrees, for a picture so many
+ * times wider than it is high. A tall picture, such as a phone held upright,
+ * is given more, so that there is still some island either side of Pikku.
+ */
+export const fieldFor = (aspect: number): number => {
+  if (aspect >= WIDE_FROM) {
+    return FIELD_WIDE;
+  }
+  const across = Math.tan((FIELD_ACROSS / 2) * DEGREES) / aspect;
+  return clamp((2 * Math.atan(across)) / DEGREES, FIELD_TALL, FIELD_TALLEST);
+};
 /** How far back the camera is before it looks at the island, not at Pikku. */
 const WHOLE_ISLAND_FROM = 45;
 /** How far above the ground or the sea the camera keeps. */

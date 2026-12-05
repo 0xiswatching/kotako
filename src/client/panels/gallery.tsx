@@ -1,7 +1,7 @@
 import type { GalleryPage, MadeThing } from "../../world/pages.ts";
 import { countMade, describeMade } from "../gallery/words.ts";
 import { usePage } from "../live/use-page.ts";
-import { Note, PageHeading } from "../shell.tsx";
+import { Intro, Note } from "../shell.tsx";
 
 const REFRESH_MS = 60_000;
 
@@ -45,7 +45,7 @@ const Made = ({ page }: MadeProps) =>
       <p className={`${LINE} text-stone-500 tabular-nums`}>
         {countMade(page.things.length)}
       </p>
-      <ul className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-y-10">
         {page.things.map((thing) => (
           <Thing key={thing.id} thing={thing} />
         ))}
@@ -59,11 +59,11 @@ export const Gallery = () => {
 
   return (
     <>
-      <PageHeading title="Gallery">
+      <Intro>
         Now and then Pikku makes something at the workbench in the Shed, out of
         whatever is lying about. Pikku decides what to make, and a model draws a
         picture of it from Pikku&rsquo;s words.
-      </PageHeading>
+      </Intro>
       {loaded.status === "loading" ? <Note>Looking&hellip;</Note> : null}
       {loaded.status === "failed" || loaded.status === "missing" ? (
         <Note>The island could not be reached. Try again in a moment.</Note>

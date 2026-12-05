@@ -11,7 +11,7 @@ import {
 } from "../gifts/words.ts";
 import { usePage } from "../live/use-page.ts";
 import type { Loaded } from "../live/use-page.ts";
-import { Note, PageHeading } from "../shell.tsx";
+import { Intro, Note } from "../shell.tsx";
 
 const REFRESH_MS = 30_000;
 
@@ -110,7 +110,7 @@ const Shelf = ({ page }: ShelfProps) => (
         Pikku has not kept anything yet.
       </p>
     ) : (
-      <ul className="grid gap-x-12 gap-y-8 pt-2 sm:grid-cols-2">
+      <ul className="grid gap-y-8 pt-2">
         {page.kept.map((gift) => (
           <Kept gift={gift} key={gift.id} />
         ))}
@@ -134,7 +134,7 @@ const Door = ({ page, left, onLeft }: DoorProps) => {
   );
 
   return (
-    <div className="grid items-start gap-x-12 gap-y-10 border-t border-stone-950/10 pt-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
+    <div className="flex flex-col gap-10 border-t border-stone-950/10 pt-6">
       <div className="flex flex-col gap-8">
         <section aria-labelledby="leave" className="flex flex-col gap-4">
           <h2 className={HEADING} id="leave">
@@ -163,11 +163,11 @@ export const Gifts = () => {
 
   return (
     <>
-      <PageHeading title="Gifts">
+      <Intro>
         Leave Pikku a short note or a picture. It lands somewhere on the island
         and waits there until Pikku comes across it. Pikku keeps what Pikku
         likes and lets the rest go. Notes and pictures only, never food.
-      </PageHeading>
+      </Intro>
       {loaded.status === "loading" ? <Note>Looking&hellip;</Note> : null}
       {loaded.status === "failed" || loaded.status === "missing" ? (
         <Note>The island could not be reached. Try again in a moment.</Note>

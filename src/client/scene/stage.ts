@@ -18,7 +18,7 @@ import {
 import type { GiftOnMap } from "../../world/gifts.ts";
 import type { Point } from "../../world/map.ts";
 import type { Weather } from "../../world/weather.ts";
-import { createRig, sideAt } from "./camera.ts";
+import { createRig, fieldFor, sideAt } from "./camera.ts";
 import type { Rig } from "./camera.ts";
 import { createClouds } from "./clouds.ts";
 import { createCritters } from "./critters.ts";
@@ -67,6 +67,8 @@ export interface Seen {
   y: number;
   /** Whether it is in front of the camera and inside the picture. */
   inView: boolean;
+  /** Whether it is in front of the camera at all. */
+  ahead: boolean;
   /** How far the camera is from what it is looking at, in metres. */
   distance: number;
 }
@@ -84,13 +86,22 @@ export interface Stage {
   rig: Rig;
   /** Where a point on the map showed in the last frame drawn. */
   see: (point: Point, lift?: number) => Seen;
+  /** Where the air just over Pikku's head showed in the last frame drawn. */
+  overhead: () => Seen;
+  /**
+   * Keeps so many pixels down the right of the picture clear of Pikku, for
+   * something laid over it there, by moving the whole picture over.
+   */
+  makeRoom: (right: number) => void;
   /** Lets go of everything the scene holds on the graphics card. */
   dispose: () => void;
 }
 
-/** How wide the camera sees, in degrees, on a wide screen and a tall one. */
-const FIELD_WIDE = 32;
-const FIELD_TALL = 44;
+/** How quickly the picture moves over to make room, each second. */
+const MOVE_RATE = 7;
+/** Where a thought is hung: this far ahead of Pikku's middle, and this high. */
+const HEAD_AHEAD = 0.34;
+const HEAD_CLEAR = 1.18;
 /** How far away the haze starts to hide things, and where it hides them. */
 const HAZE_FROM = 260;
 const HAZE_FULL = 2400;
@@ -140,7 +151,7 @@ export const createStage = (
   const haze = new Fog(0xff_ff_ff, HAZE_FROM, HAZE_FULL);
   scene.fog = haze;
 
-  const camera = new PerspectiveCamera(FIELD_WIDE, 1, 0.3, 6000);
+  const camera = new PerspectiveCamera(fieldFor(1), 1, 0.3, 6000);
   const rig = createRig();
 
   const ground = createGround();
@@ -224,6 +235,18 @@ export const createStage = (
   const picture = createPicture(renderer, scene, camera, quality);
   let heading: number | null = null;
   let looking = { distance: 0, target: [0, 0, 0] as readonly number[] };
+
+  /** Where the point held in `seen` shows in the picture. */
+  const inPicture = (): Seen => {
+    seen.project(camera);
+    return {
+      ahead: seen.z < 1,
+      distance: looking.distance,
+      inView: seen.z < 1 && Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1,
+      x: (seen.x + 1) / 2,
+      y: (1 - seen.y) / 2,
+    };
+  };
   const seen = new Vector3();
 
   const resize = (): void => {
@@ -239,7 +262,7 @@ export const createStage = (
     mirror.resize(canvas.width, canvas.height);
     picture.resize(canvas.width, canvas.height);
     camera.aspect = width / height;
-    camera.fov = camera.aspect < 1.2 ? FIELD_TALL : FIELD_WIDE;
+    camera.fov = fieldFor(camera.aspect);
     camera.updateProjectionMatrix();
   };
 
@@ -333,6 +356,29 @@ export const createStage = (
     shade.updateProjectionMatrix();
   };
 
+  // How much room is wanted down the right, and how much has been made.
+  let room = 0;
+  let made = 0;
+
+  /**
+   * Moves the picture over by half the room wanted, so that what was in the
+   * middle is in the middle of what is left. Nothing changes size.
+   */
+  const moveOver = (elapsed: number): void => {
+    const gap = room - made;
+    made =
+      Math.abs(gap) < 0.5 ? room : made + gap * approach(MOVE_RATE, elapsed);
+    if (made === 0) {
+      if (camera.view?.enabled) {
+        camera.clearViewOffset();
+      }
+      return;
+    }
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    camera.setViewOffset(width, height, made / 2, 0, width, height);
+  };
+
   /** Draws what the sea shows: the world without its water or its sky. */
   const reflect = (): void => {
     grass.tufts.visible = false;
@@ -365,7 +411,11 @@ export const createStage = (
         }
       });
     },
+    makeRoom: (right) => {
+      room = Math.max(0, right);
+    },
     render: (view, seconds, elapsed) => {
+      moveOver(elapsed);
       placePikku(view, seconds, elapsed);
       frame(view, elapsed);
       const now = light(view);
@@ -425,19 +475,16 @@ export const createStage = (
         towardsSun: now.towardsSun,
       });
     },
+    overhead: () => {
+      pikku.group.localToWorld(seen.set(HEAD_AHEAD, HEAD_CLEAR, 0));
+      return inPicture();
+    },
     resize,
     rig,
     see: (point, lift = 0) => {
       const spot = toGround(point);
-      seen
-        .set(spot.x, ground.heightAt(spot.x, spot.z) + lift, spot.z)
-        .project(camera);
-      return {
-        distance: looking.distance,
-        inView: seen.z < 1 && Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1,
-        x: (seen.x + 1) / 2,
-        y: (1 - seen.y) / 2,
-      };
+      seen.set(spot.x, ground.heightAt(spot.x, spot.z) + lift, spot.z);
+      return inPicture();
     },
   };
 };

@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 
 import type { MemoriesPage, MemoryView } from "../../world/pages.ts";
 import { usePage } from "../live/use-page.ts";
-import { Note, PageHeading } from "../shell.tsx";
+import { Intro, Note } from "../shell.tsx";
 
 const PERCENT = 100;
 /** Below this a memory is close to being lost, and is picked out. */
@@ -125,7 +125,7 @@ const Held = ({ page }: HeldProps) => {
           Pikku has not kept anything yet. Memories are made while Pikku sleeps.
         </p>
       )}
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+      <div className="flex flex-col gap-10">
         {TIERS.map((tier) => {
           const memories = page.memories.filter(
             (memory) => memory.tier === tier.id
@@ -174,10 +174,10 @@ export const Memories = () => {
 
   return (
     <>
-      <PageHeading title="Memories">
+      <Intro>
         Pikku has room for only so many memories. Each one fades unless it comes
         to mind again, and the faintest are the first to go.
-      </PageHeading>
+      </Intro>
       {loaded.status === "loading" ? <Note>Remembering&hellip;</Note> : null}
       {loaded.status === "failed" || loaded.status === "missing" ? (
         <Note>

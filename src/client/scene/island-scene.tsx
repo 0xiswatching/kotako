@@ -1,4 +1,6 @@
+import { LocateFixed, Minus, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 
 import { hourOfDay } from "../../world/clock.ts";
 import { advanceCreature } from "../../world/creature.ts";
@@ -9,6 +11,7 @@ import { weatherAt } from "../../world/weather.ts";
 import { ferryAt } from "./ferry.ts";
 import { describeGifts } from "./gifts.ts";
 import { smoothstep } from "./maths.ts";
+import { hang } from "./overhead.ts";
 import { below, createPace, tierFor } from "./quality.ts";
 import type { Tier } from "./quality.ts";
 import { createStage } from "./stage.ts";
@@ -32,6 +35,18 @@ interface IslandSceneProps {
   shot?: Shot;
   /** How much work goes into each frame. Left out, the device decides. */
   tier?: Tier;
+  /**
+   * Whether the scene is the whole page. If it is, there is nothing behind
+   * it to scroll, so a wheel and a finger both move the camera.
+   */
+  whole?: boolean;
+  /** What hangs in the air over Pikku's head, such as a thought. */
+  overhead?: ReactNode;
+  /**
+   * How many pixels down the right-hand side are covered by something, so
+   * that Pikku can be kept out from behind it.
+   */
+  covered?: number;
 }
 
 /** Where this device starts, before any frame has been timed. */
@@ -69,6 +84,29 @@ const hangNames = (list: HTMLUListElement, built: Stage): void => {
   }
 };
 
+/** How much of the top of the picture the page keeps for its own things. */
+const TAKEN = 64;
+
+/** Keeps what hangs over Pikku's head over Pikku's head. */
+const hangOverhead = (holder: HTMLElement, built: Stage): void => {
+  const frame = holder.parentElement;
+  if (!frame) {
+    return;
+  }
+  const seen = built.overhead();
+  const hung = hang({
+    across: frame.clientWidth,
+    height: holder.offsetHeight,
+    taken: TAKEN,
+    width: holder.offsetWidth,
+    x: seen.x * frame.clientWidth,
+    y: seen.y * frame.clientHeight,
+  });
+  holder.style.visibility = seen.ahead ? "visible" : "hidden";
+  holder.style.transform = `translate(${hung.left}px, ${hung.top}px) translate(-50%, -100%)`;
+  holder.style.setProperty("--tail", `${hung.tail}px`);
+};
+
 const DEGREES = Math.PI / 180;
 
 const MS_PER_SECOND = 1000;
@@ -79,36 +117,68 @@ const SWING_PER_PIXEL = 0.006;
 const TIP_PER_PIXEL = 0.004;
 /** How much one press of a button moves the camera in or out. */
 const ZOOM_STEP = 1.5;
+/** How much a pinch on a trackpad, and a turn of a wheel, move it. */
+const ZOOM_PER_PINCH = 0.01;
+const ZOOM_PER_WHEEL = 0.0016;
 
-/** Follows a finger or a mouse dragging the picture round. */
-const followDrags = (element: HTMLCanvasElement, held: Stage): (() => void) => {
-  let last: { id: number; x: number; y: number } | null = null;
+interface Held {
+  x: number;
+  y: number;
+}
+
+const apart = (fingers: ReadonlyMap<number, Held>): number => {
+  const [first, second] = [...fingers.values()];
+  return first && second
+    ? Math.hypot(first.x - second.x, first.y - second.y)
+    : 0;
+};
+
+/**
+ * Follows fingers or a mouse on the picture. One swings the camera round,
+ * and two moving together or apart move it in and out.
+ */
+const followDrags = (
+  element: HTMLCanvasElement,
+  held: Stage,
+  whole: boolean
+): (() => void) => {
+  const fingers = new Map<number, Held>();
 
   const down = (event: PointerEvent): void => {
-    last = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     element.setPointerCapture(event.pointerId);
   };
   const move = (event: PointerEvent): void => {
-    if (last?.id !== event.pointerId) {
+    const last = fingers.get(event.pointerId);
+    if (!last) {
       return;
     }
-    held.rig.swing(
-      (event.clientX - last.x) * SWING_PER_PIXEL,
-      (event.clientY - last.y) * TIP_PER_PIXEL
-    );
-    last = { id: event.pointerId, x: event.clientX, y: event.clientY };
-  };
-  const up = (event: PointerEvent): void => {
-    if (last?.id === event.pointerId) {
-      last = null;
+    const before = apart(fingers);
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (fingers.size === 1) {
+      held.rig.swing(
+        (event.clientX - last.x) * SWING_PER_PIXEL,
+        (event.clientY - last.y) * TIP_PER_PIXEL
+      );
+      return;
+    }
+    const after = apart(fingers);
+    if (before > 0 && after > 0) {
+      held.rig.zoom(before / after);
     }
   };
+  const up = (event: PointerEvent): void => {
+    fingers.delete(event.pointerId);
+  };
   // A pinch on a trackpad arrives as a wheel with the control key held. A
-  // plain wheel is left alone, so the page still scrolls.
+  // plain wheel is left to scroll the page, unless there is no page to scroll.
   const wheel = (event: WheelEvent): void => {
-    if (event.ctrlKey || event.metaKey) {
+    const pinch = event.ctrlKey || event.metaKey;
+    if (pinch || whole) {
       event.preventDefault();
-      held.rig.zoom(Math.exp(event.deltaY * 0.01));
+      held.rig.zoom(
+        Math.exp(event.deltaY * (pinch ? ZOOM_PER_PINCH : ZOOM_PER_WHEEL))
+      );
     }
   };
 
@@ -127,7 +197,11 @@ const followDrags = (element: HTMLCanvasElement, held: Stage): (() => void) => {
 };
 
 const BUTTON =
-  "grid size-9 place-items-center rounded-full bg-white/90 text-stone-700 shadow-sm ring-1 ring-stone-950/10 hover:bg-white hover:text-stone-950";
+  "relative grid size-11 place-items-center rounded-full bg-white/85 shadow-sm ring-1 ring-stone-950/5 backdrop-blur-md hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 sm:size-10";
+const ICON = "size-5 shrink-0 stroke-stone-700";
+/** Makes a small button big enough for a finger. */
+const REACH =
+  "absolute top-1/2 left-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden";
 
 /** Whether this browser can draw in three dimensions at all. */
 const canDraw = (): boolean => {
@@ -138,24 +212,37 @@ const canDraw = (): boolean => {
   }
 };
 
-/** The island, with Pikku on it, drawn in three dimensions. */
+/**
+ * The island, with Pikku on it, drawn in three dimensions. It fills whatever
+ * it is put in.
+ */
 export const IslandScene = ({
   state,
   getNow,
   activePlace,
   shot,
   tier: asked,
+  whole = false,
+  overhead,
+  covered = 0,
 }: IslandSceneProps) => {
   const [tier, setTier] = useState<Tier>(() => asked ?? startingTier());
   const canvas = useRef<HTMLCanvasElement>(null);
   const names = useRef<HTMLUListElement>(null);
+  const over = useRef<HTMLDivElement>(null);
   const latest = useRef(state);
+  const room = useRef(covered);
   const stage = useRef<Stage | null>(null);
   const able = useMemo(() => canDraw(), []);
 
   useEffect(() => {
     latest.current = state;
   }, [state]);
+
+  useEffect(() => {
+    room.current = covered;
+    stage.current?.makeRoom(covered);
+  }, [covered]);
 
   useEffect(() => {
     const element = canvas.current;
@@ -165,6 +252,7 @@ export const IslandScene = ({
     const built = createStage(element, tier);
     const pace = createPace();
     stage.current = built;
+    built.makeRoom(room.current);
     if (shot) {
       built.rig.swing(shot.swing * DEGREES, shot.tip * DEGREES);
       built.rig.zoom(shot.zoom);
@@ -176,7 +264,7 @@ export const IslandScene = ({
     });
     resizes.observe(element);
     built.resize();
-    const stopFollowing = followDrags(element, built);
+    const stopFollowing = followDrags(element, built, whole);
 
     let frame = 0;
     let before: number | null = null;
@@ -210,6 +298,9 @@ export const IslandScene = ({
       if (names.current) {
         hangNames(names.current, built);
       }
+      if (over.current) {
+        hangOverhead(over.current, built);
+      }
     };
     frame = requestAnimationFrame(draw);
 
@@ -220,23 +311,24 @@ export const IslandScene = ({
       built.dispose();
       stage.current = null;
     };
-  }, [asked, getNow, shot, tier]);
+  }, [asked, getNow, shot, tier, whole]);
 
   const gifts = describeGifts(state.gifts ?? []);
 
   if (!able) {
     return (
-      <p className="grid aspect-4/3 place-items-center rounded-[min(2vw,16px)] bg-sky-100 p-6 text-center text-base/7 text-stone-700 outline -outline-offset-1 outline-stone-950/10 sm:aspect-video sm:text-sm/6 lg:aspect-21/9">
-        This browser cannot draw the island. Everything else on the page still
-        says what Pikku is up to.
+      <p className="grid size-full place-items-center bg-sky-100 p-6 text-center text-base/7 text-pretty text-stone-700 sm:text-sm/6">
+        This browser cannot draw the island. Everything else here still says
+        what Pikku is up to.
       </p>
     );
   }
 
   return (
-    <div className="relative overflow-hidden rounded-[min(2vw,16px)] bg-sky-200 outline -outline-offset-1 outline-stone-950/10">
+    <div className="relative size-full overflow-hidden bg-sky-200">
       <canvas
-        className="block aspect-4/3 w-full cursor-grab touch-pan-y active:cursor-grabbing sm:aspect-video lg:aspect-21/9"
+        className="block size-full cursor-grab not-data-whole:touch-pan-y active:cursor-grabbing data-whole:touch-none"
+        data-whole={whole ? "" : undefined}
         key={tier}
         ref={canvas}
       >
@@ -245,7 +337,7 @@ export const IslandScene = ({
       <ul className="pointer-events-none absolute inset-0" ref={names}>
         {LABELS.map((label) => (
           <li
-            className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-stone-700 opacity-0 shadow-sm ring-1 ring-stone-950/5 data-active:bg-stone-900 data-active:text-white data-active:shadow-none"
+            className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 px-2.5 py-0.5 text-sm font-medium whitespace-nowrap text-stone-700 opacity-0 shadow-sm ring-1 ring-stone-950/5 data-active:bg-stone-900 data-active:text-white data-active:shadow-none"
             data-active={label.id === activePlace ? "" : undefined}
             key={label.id}
           >
@@ -253,6 +345,14 @@ export const IslandScene = ({
           </li>
         ))}
       </ul>
+      {overhead === undefined ? null : (
+        <div
+          className="pointer-events-none invisible absolute top-0 left-0 will-change-transform"
+          ref={over}
+        >
+          {overhead}
+        </div>
+      )}
       {gifts.length > 0 ? (
         <ul aria-label="Gifts on the island" className="sr-only">
           {gifts.map((line) => (
@@ -260,7 +360,10 @@ export const IslandScene = ({
           ))}
         </ul>
       ) : null}
-      <div className="absolute right-3 bottom-3 flex gap-2">
+      <div
+        className="absolute right-(--edge-right) bottom-(--edge-bottom) flex gap-2 data-whole:max-sm:bottom-[calc(var(--edge-bottom)+--spacing(13))] data-whole:max-sm:flex-col"
+        data-whole={whole ? "" : undefined}
+      >
         <button
           aria-label="Back to Pikku"
           className={BUTTON}
@@ -269,16 +372,8 @@ export const IslandScene = ({
           }}
           type="button"
         >
-          <svg aria-hidden="true" className="size-4" viewBox="0 0 16 16">
-            <circle
-              className="fill-none stroke-current"
-              cx="8"
-              cy="8"
-              r="4.25"
-              strokeWidth="1.5"
-            />
-            <circle cx="8" cy="8" fill="currentColor" r="1.5" />
-          </svg>
+          <span aria-hidden="true" className={REACH} />
+          <LocateFixed aria-hidden="true" className={ICON} />
         </button>
         <button
           aria-label="Move closer"
@@ -288,7 +383,8 @@ export const IslandScene = ({
           }}
           type="button"
         >
-          <span aria-hidden="true">+</span>
+          <span aria-hidden="true" className={REACH} />
+          <Plus aria-hidden="true" className={ICON} />
         </button>
         <button
           aria-label="Move further away"
@@ -298,7 +394,8 @@ export const IslandScene = ({
           }}
           type="button"
         >
-          <span aria-hidden="true">&minus;</span>
+          <span aria-hidden="true" className={REACH} />
+          <Minus aria-hidden="true" className={ICON} />
         </button>
       </div>
     </div>

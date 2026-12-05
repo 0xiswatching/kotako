@@ -227,13 +227,15 @@ export const Studio = () => {
 
   return (
     <>
-      <IslandScene
-        activePlace={setting.place}
-        getNow={getNow}
-        shot={{ swing: setting.swing, tip: setting.tip, zoom: setting.zoom }}
-        state={state}
-        tier={setting.tier}
-      />
+      <div className="aspect-4/3 overflow-hidden rounded-[min(2vw,16px)] outline -outline-offset-1 outline-stone-950/10 sm:aspect-video lg:aspect-21/9">
+        <IslandScene
+          activePlace={setting.place}
+          getNow={getNow}
+          shot={{ swing: setting.swing, tip: setting.tip, zoom: setting.zoom }}
+          state={state}
+          tier={setting.tier}
+        />
+      </div>
       <PageHeading title="Studio">
         The island with Pikku doing one thing, for looking at while building it.
         This page is not part of the site.

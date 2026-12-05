@@ -92,6 +92,10 @@ const WEATHER_WORDS: Readonly<Record<Weather, string>> = {
   rain: "Rainy",
 };
 
+/** A word for the weather, such as "Breezy". */
+export const describeWeather = (weather: Weather): string =>
+  WEATHER_WORDS[weather];
+
 /** The weather and the time of day together, such as "Breezy afternoon". */
 export const describeSky = (weather: Weather, phase: DayPhase): string =>
   `${WEATHER_WORDS[weather]} ${phase}`;

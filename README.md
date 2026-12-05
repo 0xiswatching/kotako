@@ -12,7 +12,7 @@ This project is at an early stage. The world, the viewer, the loop that drives t
 - **The web:** at the Milk Bar's old computer Pikku can look one thing up. A separate session searches and reads, and only a few short, checked lines about one page come back.
 - **Gifts:** a visitor can leave a short note or a picture. It lands somewhere on the island and waits until Pikku comes across it, and then a separate session decides whether Pikku keeps it.
 - **Making:** at the workbench in the Shed Pikku can make one thing, said in a few words. A separate session with a small computer to itself draws a picture of it, and the picture goes in the gallery.
-- **Viewer:** the island in three dimensions, seen from close by at Pikku's eye level, with live panels, and pages for the diary, the memories, the gallery, who Pikku is and what visitors have left. Leaving a gift is the one thing a visitor can do that changes anything.
+- **Viewer:** the island in three dimensions, filling the window and seen from close by at Pikku's eye level, with how Pikku is doing laid over it. The diary, the memories, the gallery, who Pikku is and what visitors have left open over the island without leaving it. Leaving a gift is the one thing a visitor can do that changes anything.
 
 Everything runs on Cloudflare: one Worker serves the viewer, and one Durable Object, built on the [Agents SDK](https://developers.cloudflare.com/agents/), holds the whole world.
 
@@ -83,6 +83,15 @@ A visitor can leave Pikku a note of up to 140 characters, or a picture. The isla
 
 Notes and pictures are sent to OpenAI to be checked and judged, and the form says so.
 
+## What a visitor sees
+
+There is one page, and the island fills it. What is laid over the island is kept small and to the edges, as in a game:
+
+- **Along the top:** the time on Pikku's clock, the weather, and what Pikku is doing right now, such as "Walking to the Shed".
+- **Over Pikku's head:** each thought as Pikku has it, in Pikku's own words, for ten seconds.
+- **Along the bottom:** a ring for each of Pikku's five needs and for mood and energy. A ring is fuller the better things are, and turns amber and then red as they get worse. Point at one for its name.
+- **In the top corner:** the diary, the memories, the gallery, the gifts and who Pikku is. Each opens in a panel beside the island, or up over it on a phone, and the picture moves over so that Pikku is not behind it. Each still has its own address, such as `/diary`, which opens the island with that panel showing.
+
 ## How the island is drawn
 
 The island page draws the world with [three.js](https://threejs.org). The server knows nothing about it: it sends the same small state as ever, and the viewer works out the picture.
@@ -94,7 +103,7 @@ The island page draws the world with [three.js](https://threejs.org). The server
 - **The picture is finished after it is drawn.** The corners where things meet are darkened, shafts of light come in when the sun is low, bright things glow, and the whole is graded before it reaches the screen. The sea shows what stands over it, foams at the shore and glitters under the sun.
 - **It asks less of a small machine.** A phone gets shorter shadows, less grass and a plainer picture, and any device that cannot keep up is stepped down while it runs.
 - **The camera stays with Pikku.** It stands side-on at Pikku's eye level, a little behind, and leaves room in the picture for what Pikku is looking at. Each place has a side it likes to be seen from.
-- **A visitor can look around.** Drag to swing the camera, and pinch, hold Control and scroll, or use the buttons to move in and out. Pulled right back, the island is seen from above with north at the top and the places named. Left alone, the camera drifts back.
+- **A visitor can look around.** Drag to swing the camera, and pinch, scroll or use the buttons to move in and out. Pulled right back, the island is seen from above with north at the top and the places named. Left alone, the camera drifts back.
 - **The places are the world's own.** Where Pikku is, and when, comes from the simulation. The scene adds the staging: Pikku walks over to the water to drink, stands at the end of the bench to make something and curls up in the nest to sleep.
 - **It holds still when asked.** With reduced motion turned on, the sea, the walk and the rain are held still, while Pikku still moves from place to place.
 
@@ -205,7 +214,7 @@ A few things the test turned up that the documentation does not say:
 
 - `src/world/`: the simulation. Plain TypeScript with no dependencies, shared by the Worker and the viewer so that both work out the same thing.
 - `src/server/`: the Worker and the Durable Object. It keeps the world in SQLite, runs the heartbeat and gives the mind its turns. `mind/` holds the mind itself, `memory/` the rules for what is remembered and `jobs/` the work done beside the mind: going over the day while Pikku sleeps, judging what visitors leave, making things, and reading the web.
-- `src/client/`: the viewer. `scene/` draws the island in three dimensions, `panels/` holds the panels beside it, `pages/` holds each page, `gifts/` the form a visitor leaves something with, `gallery/` the words beside what Pikku has made, `admin/` what the admin page needs, and `live/` follows the server.
+- `src/client/`: the viewer. `scene/` draws the island in three dimensions, `hud/` holds what is laid over it, `panels/` what opens beside it, `pages/` the island's page and the two that are apart from it, `gifts/` the form a visitor leaves something with, `gallery/` the words beside what Pikku has made, `admin/` what the admin page needs, and `live/` follows the server.
 - `scripts/`: the Agents API test. `scripts/spike/` holds its parts, including a version of the mind that can take either shape of turn.
 - `test/`: tests for each of these, in matching folders. `test/agent/` runs inside the Workers runtime. Anything that talks to the Agents API is tested against a pretend one, so the tests cost nothing.
 
