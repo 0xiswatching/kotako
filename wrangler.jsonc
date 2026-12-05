@@ -1,26 +1,32 @@
 // Pikku runs as one Worker: it serves the site that Blume builds, which is the
 // viewer and the docs, and routes everything else to a single Durable Object
 // that holds the whole world.
+//
+// `blume build` reads this file and writes the config that is deployed, in
+// `dist/server/wrangler.json`: it adds the built Worker and its own rules for
+// which requests reach it. `wrangler deploy` finds that file by itself.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "pikku",
-  "main": "src/server/index.ts",
+  // The world, and beside it the site's own server code (the docs' assistant
+  // and search). In development and in the tests the world runs alone, from
+  // `src/server/index.ts`.
+  "main": "src/server/site.ts",
   "compatibility_date": "2026-11-17",
   // The `agents` package needs Node.js APIs.
   "compatibility_flags": ["nodejs_compat"],
   // A Workers Custom Domain: Cloudflare manages its DNS record and certificate.
   "routes": [{ "pattern": "pikku.world", "custom_domain": true }],
-  // The site is static: `blume build` writes it to `dist/`. Requests that
-  // match a built file are served without running the Worker. The paths
-  // listed always reach it, but for the docs' own JSON under `/api/docs/`,
-  // which is among the built files.
+  // The site's pages are plain files, which `blume build` writes to
+  // `dist/client/`. The paths listed always reach the Worker. A build adds
+  // every page to them, so that a docs page can be asked for as Markdown.
   "assets": {
-    "directory": "./dist",
+    "directory": "./dist/client",
     // Blume writes each page as `<route>/index.html` and links to it without
     // a trailing slash.
     "html_handling": "drop-trailing-slash",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/agents/*", "/api/*", "!/api/docs/*"],
+    "run_worker_first": ["/agents/*", "/api/*"],
   },
   // Pictures: the ones visitors leave for Pikku, of which only those Pikku
   // keeps stay here, and the ones of what Pikku makes.

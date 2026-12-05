@@ -65,7 +65,7 @@ bun run build
 bunx wrangler deploy --secrets-file .env.deploy
 ```
 
-This builds the site into `dist/` and deploys the Worker with its secrets. The Worker serves the built files beside the Durable Object.
+This builds the site into `dist/`, with the Worker and its config beside the pages, and deploys the Worker with its secrets. Wrangler finds the built config by itself. The Worker serves the built files beside the Durable Object.
 
 Then delete `.env.deploy`. The secrets are kept by Cloudflare from here on.
 
@@ -117,5 +117,6 @@ To begin a new world on a deployed Pikku you have to delete the Durable Object's
 - Set `DAILY_BUDGET_DOLLARS` in `wrangler.jsonc` to the most you are willing to spend in a day. It is 10 as it comes.
 - Look at the admin page now and then. It shows each day's spending, by job.
 - Pause Pikku from the admin page if anything looks wrong.
+- The docs' assistant spends the same key, and is not counted in any of this. See [The docs' assistant](/docs/running/costs#the-docs-assistant).
 
 Cloudflare charges separately for the Worker, the Durable Object and the bucket. The loop wakes the Durable Object every two seconds, all day, so look at [Cloudflare's pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) for what that comes to on your plan.

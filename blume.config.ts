@@ -2,12 +2,17 @@ import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 
 import { defineConfig } from "blume";
+import { openai } from "blume/ai";
+import { cloudflare } from "blume/deploy";
+import { cloudflare as cloudflareRateLimit } from "blume/ratelimit";
 import { filesystem } from "blume/sources";
 
+import { isWorlds } from "./src/server/paths.ts";
+
 /**
- * While the site is being worked on, the Worker runs beside it under
+ * While the site is being worked on, the world runs beside it under
  * Wrangler, on this port, and Blume's own server passes on to it what is the
- * Worker's to answer. Set `WORLD_PORT` to move it.
+ * world's to answer. Set `WORLD_PORT` to move it.
  */
 const WORLD_PORT = process.env.WORLD_PORT ?? "8787";
 const WORLD = `http://localhost:${WORLD_PORT}`;
@@ -26,11 +31,22 @@ const startWorld = (): void => {
   running.pikkuWorld = true;
   // Wrangler will not start without the folder the built site goes in, and
   // on a fresh clone nothing has been built yet.
-  mkdirSync("dist", { recursive: true });
+  mkdirSync("dist/client", { recursive: true });
 
   const world = spawn(
     "wrangler",
-    ["dev", "--port", WORLD_PORT, "--show-interactive-dev-session=false"],
+    [
+      "dev",
+      // The world alone, from its source. Naming the config keeps Wrangler
+      // from running the last build in its place, and naming the entry
+      // leaves out the site's server code, which Blume's own server runs.
+      "--config",
+      "wrangler.jsonc",
+      "src/server/index.ts",
+      "--port",
+      WORLD_PORT,
+      "--show-interactive-dev-session=false",
+    ],
     { stdio: ["ignore", "inherit", "inherit"] }
   );
   world.once("error", (error) => {
@@ -48,16 +64,40 @@ const startWorld = (): void => {
   });
 };
 
+const REPO = "https://github.com/haydenbleasel/pikku";
+
 export default defineConfig({
+  // The docs' assistant. It reads OPENAI_API_KEY when it is asked something:
+  // the same key as the mind's, from `.dev.vars` or the Worker's secrets.
+  ai: {
+    assistant: {
+      enabled: true,
+      // The assistant answers for the docs. Only the mind speaks for Pikku.
+      instructions:
+        "You are the assistant for the Pikku docs. You are not Pikku. Never speak as Pikku, and never make up anything Pikku says, thinks or feels: everything Pikku says comes from Pikku's own mind on the island.",
+      provider: openai({ model: "gpt-6-luna" }),
+      suggestions: [
+        { icon: "brain", label: "How does Pikku decide what to do next?" },
+        { icon: "rocket", label: "How do I run a Pikku of my own?" },
+        { icon: "coins", label: "What does a day of Pikku cost?" },
+      ],
+      support: `${REPO}/issues`,
+    },
+  },
+
   content: {
     // The docs, under docs/, are served at /docs. The island is a page of
     // its own (pages/index.astro) and owns "/".
     sources: [filesystem({ prefix: "docs", root: "docs" })],
   },
 
-  // Workers gives a build no address for the site, so canonical links and
-  // the sitemap take it from here.
-  deployment: { site: "https://pikku.world" },
+  // A server build for Cloudflare Workers. Every page is still a plain
+  // file, but the docs' assistant and search are answered by code, and a
+  // docs page can be asked for as Markdown. Blume builds that code into the
+  // Worker named in wrangler.jsonc, beside the world. Workers gives a build
+  // no address for the site, so canonical links and the sitemap take it
+  // from here.
+  deployment: cloudflare({ site: "https://pikku.world" }),
 
   description:
     "Pikku is a capybara living on a small island and deciding what to do next. Come and watch.",
@@ -72,18 +112,23 @@ export default defineConfig({
   integrations: [
     {
       hooks: {
-        // The Worker answers `/agents/` (the live connection to the world)
-        // and `/api/`, but for the docs' own JSON, which Blume serves.
+        // The world answers `/agents/` (the live connection to it) and
+        // `/api/`, but for the docs' own JSON and the docs' assistant, which
+        // are Blume's.
         "astro:config:setup": ({ command, updateConfig }) => {
           if (command !== "dev") {
             return;
           }
+          // What is not the world's stays here: a path handed back is
+          // answered by this server.
+          const stay = ({ url = "/" }: { url?: string }): string | undefined =>
+            isWorlds(new URL(url, WORLD).pathname) ? undefined : url;
           updateConfig({
             vite: {
               server: {
                 proxy: {
-                  "/agents": { target: WORLD, ws: true },
-                  "^/api/(?!docs/)": { target: WORLD },
+                  "/agents": { bypass: stay, target: WORLD, ws: true },
+                  "/api": { bypass: stay, target: WORLD },
                 },
               },
             },
@@ -99,6 +144,11 @@ export default defineConfig({
   lastModified: "git",
 
   logo: { image: "/favicon.svg", text: "Pikku" },
+
+  // The assistant spends the key each time it is asked something, and
+  // anyone can ask. Cloudflare counts each reader's questions, and stops at
+  // ten a minute.
+  rateLimit: cloudflareRateLimit({ requests: 10, window: 60 }),
 
   // The viewer was not written for the React Compiler, and is left as it is.
   react: { compiler: false },

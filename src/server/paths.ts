@@ -1,0 +1,25 @@
+/**
+ * Whose a request is. One Worker answers for two things: the world, and the
+ * site that shows it. Nearly all of the site is plain files, but a little of
+ * it is worked out when asked for, and that part lives under `/api/` beside
+ * the world's own answers. This is the one place that says which is which,
+ * for the deployed Worker and for the server that stands in for it while the
+ * site is being worked on.
+ */
+
+/** The docs' assistant, which Blume builds and answers. */
+const ASSISTANT = "/api/ask";
+/** The docs as JSON, and the search over them: Blume's too. */
+const DOCS = "/api/docs/";
+
+/** The site's own addresses under `/api/`. */
+const isSites = (pathname: string): boolean =>
+  pathname === ASSISTANT || pathname.startsWith(DOCS);
+
+/**
+ * Whether the world answers this path itself: the live connection to it,
+ * and everything under `/api/` that is not the site's.
+ */
+export const isWorlds = (pathname: string): boolean =>
+  pathname.startsWith("/agents/") ||
+  (pathname.startsWith("/api/") && !isSites(pathname));

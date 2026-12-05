@@ -16,10 +16,10 @@ bun run dev
 
 Two things, from one command.
 
-- **The site**, at `http://localhost:4321`. [Blume](https://useblume.dev) serves it and reloads it as you edit. It is the viewer and these docs together.
-- **The Worker**, beside it on port 8787, under Wrangler. It holds Pikku's world in a local Durable Object.
+- **The site**, at `http://localhost:4321`. [Blume](https://useblume.dev) serves it and reloads it as you edit. It is the viewer and these docs together, with the docs' assistant and search.
+- **The Worker**, beside it on port 8787, under Wrangler. In development it is the world alone, and holds Pikku's world in a local Durable Object.
 
-The site passes on to the Worker what is the Worker's to answer: the live connection to the world, under `/agents`, and everything under `/api/` but the docs' own JSON under `/api/docs/`. So the browser only ever talks to port 4321.
+The site passes on to the Worker what is the world's to answer: the live connection, under `/agents`, and everything under `/api/` but the site's own, which is `/api/ask` and whatever is under `/api/docs/`. So the browser only ever talks to port 4321.
 
 To move either:
 
@@ -36,7 +36,7 @@ The world is saved under `.wrangler/state` in the project folder, and carries on
 | Command | What it does |
 | --- | --- |
 | `bun run dev` | Runs the site and the Worker together |
-| `bun run build` | Builds the site into `dist/` |
+| `bun run build` | Builds the site into `dist/`: its pages, and the Worker that serves them |
 | `bun run preview` | Builds the site and serves it from the Worker, as a deployed Pikku does |
 | `bun run test` | Runs the tests |
 | `bun run check` | Lints and checks formatting, with [Ultracite](https://www.ultracite.ai) |
@@ -71,6 +71,12 @@ MIND_MODEL=none
 ```
 
 Every setting is listed in [Configuration](/docs/reference/configuration).
+
+:::note
+
+Blume warns at the start that `OPENAI_API_KEY` is not set, as the docs' assistant needs it. It looks in the environment and not in `.dev.vars`, so it says so even when the key is there. The assistant reads `.dev.vars` all the same. Without a key it answers that it is not configured, and nothing else is any different.
+
+:::
 
 ## A faster clock
 
@@ -129,6 +135,8 @@ bun run preview
 
 This builds the site and serves it from the Worker alone, on port 8787, with no dev server in front. It is what a deployed Pikku is, on your machine.
 
+A build takes a copy of `.dev.vars` with it, into `dist/server/`, and that copy is what a preview reads. Build again after changing a setting. The copy stays on your machine: git ignores `dist/`, and a deploy does not send it.
+
 ## Where things are
 
 | Path | What |
@@ -147,7 +155,7 @@ This builds the site and serves it from the Worker alone, on port 8787, with no 
 | `pages/` | The viewer's addresses, as pages of the site |
 | `docs/` | These docs, in Markdown |
 | `test/` | Tests for each of these, in matching folders |
-| `scripts/` | The Agents API test |
+| `scripts/` | The Agents API test, and the last step of a build |
 | `blume.config.ts` | The site's settings, and what starts the Worker beside it in development |
 | `wrangler.jsonc` | The Worker's settings |
 

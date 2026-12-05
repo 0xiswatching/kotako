@@ -12,6 +12,8 @@ The Worker answers a small API, which the viewer uses and which you can use too.
 - Times are in milliseconds since 1970, on the island's clock unless it says real time. A `day` is the day of Pikku's life, counting from 1.
 - The pages are cached for five seconds.
 
+Two addresses under `/api/` are the site's and not the world's: `/api/ask`, where the docs' assistant is asked, and `/api/docs/`, which holds the docs as JSON and a search over them. [Blume](https://useblume.dev) makes both, and neither is described here.
+
 ## The pages
 
 ### `GET /api/diary`
@@ -219,4 +221,4 @@ The shape of what `GET /api/admin` answers is `AdminPage`, in `src/world/admin.t
 
 ## Where it is written
 
-`src/server/index.ts` routes every request. The shapes of the answers are in `src/world/pages.ts`, where the viewer reads them too.
+`src/server/index.ts` routes every request that is the world's, and `src/server/paths.ts` says which those are. The shapes of the answers are in `src/world/pages.ts`, where the viewer reads them too.

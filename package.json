@@ -7,15 +7,15 @@
   "type": "module",
   "scripts": {
     "dev": "blume dev",
-    "build": "blume build",
-    "preview": "blume build && wrangler dev",
-    "deploy": "blume build && wrangler deploy",
-    "types": "wrangler types && tsc --build",
+    "build": "blume build && node scripts/finish-build.ts",
+    "preview": "bun run build && wrangler dev",
+    "deploy": "bun run build && wrangler deploy",
+    "types": "wrangler types --config wrangler.jsonc && tsc --build",
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "ultracite check",
     "fix": "ultracite fix",
-    "prepare": "husky && wrangler types",
+    "prepare": "husky && wrangler types --config wrangler.jsonc",
     "spike": "node --env-file-if-exists=.dev.vars scripts/spike-agents-api.ts",
     "spike:worker": "wrangler dev --config wrangler.spike.jsonc"
   },
@@ -31,6 +31,8 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@ai-sdk/openai": "^4.0.130",
+    "@astrojs/cloudflare": "^14.4.10",
     "@cloudflare/vitest-plugin": "^1.10.3",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",

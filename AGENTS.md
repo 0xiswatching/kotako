@@ -5,7 +5,7 @@ Pikku is an autonomous capybara: an always-on AI creature living on a small simu
 | Path | What |
 | --- | --- |
 | `src/world/` | The simulation: places, needs, weather and the clock. Plain TypeScript with no dependencies, shared by the Worker and the viewer |
-| `src/server/` | The Worker and the Durable Object (`creature-agent.ts`), built on the `agents` package |
+| `src/server/` | The Worker and the Durable Object (`creature-agent.ts`), built on the `agents` package. `index.ts` is the world's Worker, `site.ts` the deployed one, with the site's server code beside the world, and `paths.ts` says which requests are whose |
 | `src/server/mind/` | The mind: one long-lived session on OpenAI's Agents API, and the scripted stand-in that takes its place when there is no key |
 | `src/server/memory/` | The rules for what is remembered |
 | `src/server/jobs/` | The work done beside the mind: going over the day, judging gifts, making things and reading the web |
@@ -19,7 +19,7 @@ Pikku is an autonomous capybara: an always-on AI creature living on a small simu
 Commands (Bun, and Node.js 22.22 or newer):
 
 - `bun run dev`: run the site and the Worker together. Blume serves the site on port 4321 and starts the Worker beside it under Wrangler, on port 8787 (`WORLD_PORT` moves it). With no keys set, the stand-in runs in place of the mind and costs nothing. Settings for one machine go in `.dev.vars`, which git ignores
-- `bun run build`: build the site into `dist/`, which the Worker serves as static assets
+- `bun run build`: build the site into `dist/`: its pages in `dist/client/`, which the Worker serves as static assets, and the Worker in `dist/server/`. `scripts/finish-build.ts` is its last step
 - `bun run preview`: build the site and serve it from the Worker, as a deployed Pikku does
 - `bun run types`: regenerate `worker-configuration.d.ts` with `wrangler types`, then typecheck with `tsc --build`. Rerun it after changing `wrangler.jsonc`
 - `bun run test`: run Vitest. `test/agent/` runs inside workerd through `@cloudflare/vitest-plugin`; everything else runs in Node
@@ -40,6 +40,8 @@ Before writing code against a moving API, read its current docs and the installe
 The island is low-poly: broad flat facets, matte flat colours and one directional sun. Build shapes from the kit in `src/client/scene/kit.ts` and take colours from `palette.ts`. In development, `/studio` shows the island with Pikku doing any one thing, at any hour and in any weather (`?doing=sleeping&place=hollow&hour=22`); look at a change to the scene there, by day and by night. The interface is cut paper and a notebook: build from `src/client/styles.css` and `src/client/hud/` before adding anything new.
 
 The site is built with Blume, which generates an Astro project in `.blume/` and drives it for `dev` and `build`. Settings go in `blume.config.ts`, docs pages in `docs/`, and the viewer's addresses in `pages/`. The viewer takes none of the docs' chrome: its pages mount `src/client/viewer.tsx` with `client:only`, so nothing in `src/client/` runs on the server. Import an image the viewer shows with `?url`, since a bare image import gives an object under Astro and not an address. Blume's own docs ship in `node_modules/blume/docs`; read them for the installed version. `blume build` will not run while `blume dev` is running in the same folder: stop it, or use `blume build --isolated` to check a build.
+
+The build is a server build for Cloudflare (`deployment: cloudflare()`), because the docs' assistant and search are answered by code. Every page is still a plain file. Blume takes the root `wrangler.jsonc`, builds `src/server/site.ts` as the Worker and writes the config that is deployed to `dist/server/wrangler.json`, which `wrangler deploy` and `wrangler dev` find by themselves; name `--config wrangler.jsonc` to run the source instead. In development and in the tests the world runs alone, from `src/server/index.ts`. The assistant spends the OpenAI key outside the world's daily budget, so keep its rate limit.
 
 The docs say how each part behaves, and the README is a short way in to them. When you change the behaviour, update the page that describes it in the same commit, and keep its figures in step with the code: the docs quote limits, times and prices that are set in `src/`.
 

@@ -22,15 +22,16 @@ flowchart LR
   W --> D
   D --> R
   D --> O
+  W -- "the docs' assistant" --> O
 ```
 
 ## The parts
 
-- **The site** is built by [Blume](https://useblume.dev) into plain files in `dist/`, and the Worker serves them as static assets. A request for a built file never runs any code.
-- **The Worker** (`src/server/index.ts`) answers everything under `/api/` and `/agents/`. It holds nothing itself: it checks what a request is and hands it to the Durable Object.
+- **The site** is built by [Blume](https://useblume.dev). Every page is a plain file in `dist/client/`, and the Worker serves them as static assets. A little of the site is worked out when it is asked for: the docs' assistant, a search over the docs, and a docs page as Markdown. Blume builds the code for those into the Worker.
+- **The Worker** is the world's code and the site's together. The world's half (`src/server/index.ts`) answers the live connection and nearly everything under `/api/`. It holds nothing itself: it checks what a request is and hands it to the Durable Object. `src/server/site.ts` puts the two halves together for a deploy, and `src/server/paths.ts` says which requests are whose.
 - **The Durable Object** (`src/server/creature-agent.ts`) is the one place the world lives. It is built on Cloudflare's [Agents SDK](https://developers.cloudflare.com/agents/), which gives it SQLite storage, a schedule and a state that is sent to every connected viewer. There is exactly one, named `pikku`.
 - **An R2 bucket** keeps pictures: the ones Pikku has made, and the ones from visitors that Pikku kept.
-- **OpenAI** is the only other service. The mind, the night's remembering, the reader, the maker and the judge are sessions on its Agents API, and every word shown is checked with its moderation endpoint.
+- **OpenAI** is the only other service. The mind, the night's remembering, the reader, the maker and the judge are sessions on its Agents API, and every word shown is checked with its moderation endpoint. The docs' [assistant](/docs/running/costs#the-docs-assistant) asks it too, with the same key.
 
 There is no database server, no queue and no second host.
 
@@ -38,10 +39,11 @@ There is no database server, no queue and no second host.
 
 | A request for | Is answered by |
 | --- | --- |
-| A page, a script, a share card | The built site, with no code run |
-| `/docs` and everything under it | The built site |
-| `/api/docs/…` | The built site: the docs' own JSON |
-| Anything else under `/api/` | The Worker, which asks the Durable Object. See [the API](/docs/reference/api) |
+| A script, a stylesheet, a font, `llms.txt` | The built site, with no code run |
+| A page, a picture, a share card | The built site. The Worker hands the file over, or a docs page as Markdown to a reader that asks for `text/markdown` |
+| `/api/ask` | The site's code: the docs' assistant |
+| `/api/docs/…` | The site: the docs as JSON, and a search over them |
+| Anything else under `/api/` | The world's code, which asks the Durable Object. See [the API](/docs/reference/api) |
 | `/agents/creature-agent/pikku` | The Durable Object itself, as a WebSocket. See [Following the world](/docs/viewer/live) |
 | Anything else | The site's 404 page |
 
@@ -96,7 +98,8 @@ Pictures are not in SQLite. They are in the R2 bucket, by key.
 
 Most of the design is about what is allowed to cross from one part to another.
 
-- **Browser to server:** nothing, but for leaving a gift. The live connection is read-only, and every other request only reads.
+- **Browser to server:** nothing, but for leaving a gift. The live connection is read-only, and every other request to the world only reads.
+- **Browser to the docs' assistant:** a question, which goes to the model that answers it and nowhere else. It never reaches the world or the mind.
 - **Server to viewer:** one small state, and the pages when asked for.
 - **Server to the mind:** a few plain lines about the world each turn. No picture, and no text a stranger wrote that has not been cut to length and checked.
 - **The mind to the world:** one action a turn, which the world may refuse.

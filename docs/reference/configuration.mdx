@@ -32,7 +32,7 @@ A model has to be in the table of prices in `src/server/mind/cost.ts`. See [Usin
 
 | Secret | Needed | What it is |
 | --- | --- | --- |
-| `OPENAI_API_KEY` | To deploy, and for a mind | The key for OpenAI's API, with access to the Agents API. Locally, without it Pikku runs on the stand-in |
+| `OPENAI_API_KEY` | To deploy, and for a mind | The key for OpenAI's API, with access to the Agents API. Locally, without it Pikku runs on the stand-in. The docs' [assistant](/docs/running/costs#the-docs-assistant) uses it too |
 | `ADMIN_SECRET` | To deploy, and for the admin page | Opens [the admin page](/docs/running/admin). One shorter than sixteen characters opens nothing |
 | `TURNSTILE_SECRET_KEY` | For gifts, on a deployed Pikku | The secret key of the Turnstile widget. Not needed on `localhost` |
 
@@ -59,8 +59,9 @@ Keep keys out of the repo. `.dev.vars` and every `.env` file are ignored by git.
 | Setting | As it comes | What it does |
 | --- | --- | --- |
 | `routes` | `pikku.world`, as a custom domain | The address the Worker answers at. Change it to your own |
-| `assets.directory` | `./dist` | Where the built site is |
-| `assets.run_worker_first` | `/agents/*`, `/api/*`, but not `/api/docs/*` | The paths that always reach the Worker's code. Everything else is a built file or the 404 page |
+| `main` | `src/server/site.ts` | The Worker's entry in a build: the world, and the site's own code beside it |
+| `assets.directory` | `./dist/client` | Where the built site's pages are |
+| `assets.run_worker_first` | `/agents/*`, `/api/*` | The paths that always reach the Worker's code. A build adds every page to them, so that a docs page can be asked for as Markdown. Scripts, stylesheets and fonts are still served with no code run |
 | `assets.not_found_handling` | `404-page` | An unknown address gets the site's 404 page |
 | `assets.html_handling` | `drop-trailing-slash` | Pages are served without a slash on the end, as `/docs/quickstart` |
 | `observability` | On | Keeps the Worker's logs, where a failed turn or a model with no price says why |
@@ -71,9 +72,11 @@ Keep keys out of the repo. `.dev.vars` and every `.env` file are ignored by git.
 
 | Setting | What it is |
 | --- | --- |
-| `deployment.site` | The site's address. Canonical links, the sitemap and share cards are built from it |
+| `deployment` | A build for Cloudflare Workers, and the site's address. Canonical links, the sitemap and share cards are built from the address |
 | `title`, `description` | The site's name and its one-line description |
 | `github` | The repository the docs' "Edit on GitHub" links point at |
+| `ai.assistant` | The docs' [assistant](/docs/running/costs#the-docs-assistant): whether it is on, its model, the questions it offers and where it sends a reader it cannot help |
+| `rateLimit` | How often one reader may ask the assistant: ten times a minute, counted by Cloudflare |
 | `theme.accent` | The docs' accent colour, by light and by dark |
 | `seo.og` | The colours of the share cards that are drawn for the docs. The island's own pages are shared with one picture, `public/og.png` |
 

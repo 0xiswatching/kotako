@@ -23,9 +23,13 @@ export default defineConfig({
         // The Durable Object is tested inside the Workers runtime. The clock
         // is pinned to real time and the mind to the stand-in, whatever a
         // local .dev.vars has set, so that no test can spend money. The
-        // admin secret is one made up for the tests.
+        // admin secret is one made up for the tests. The world is tested
+        // alone, from its own entry: the deployed one also carries the
+        // site's server code, which only a build of the site can put
+        // together.
         plugins: [
           cloudflareTest({
+            main: "./src/server/index.ts",
             miniflare: {
               bindings: {
                 ADMIN_SECRET: "a-secret-only-the-tests-know",

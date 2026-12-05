@@ -53,6 +53,17 @@ Two things would change that:
 
 The admin page shows what has been spent each day, by job, and in total.
 
+## The docs' assistant
+
+These docs have an assistant, which answers a reader's questions from the pages. It uses the same key as the mind, and it is the site's and not Pikku's: a question goes to the model that answers it and nowhere else, and never reaches the island.
+
+- **It runs on `gpt-6-luna`,** set under `ai.assistant` in `blume.config.ts`. The model searches the docs and reads a page or two before it answers, which comes to a fraction of a cent a question.
+- **It is not counted in the daily limit.** `DAILY_BUDGET_DOLLARS` is the world's, and the admin page shows nothing of what the assistant spends.
+- **A reader may ask ten times a minute.** Cloudflare keeps the count. A reader over it is told how long to wait, and a request may carry forty messages of a conversation at most.
+- **It can be turned off.** Set `ai.assistant.enabled` to `false` and build again. Nothing is then asked of OpenAI for the site.
+
+Without a key the assistant answers that it is not configured, and the rest of the site is as it was.
+
 ## Using another model
 
 What a turn costs is worked out from the tokens it used and a table of prices in `src/server/mind/cost.ts`. A model that is not in that table has no known price, so Pikku will not run on it: with `MIND_MODEL` set to a model the table does not have, the stand-in runs and the Worker logs why.
