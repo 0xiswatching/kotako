@@ -9,7 +9,7 @@ import { weatherAt } from "../../world/weather.ts";
 import { Gauges } from "../hud/gauges.tsx";
 import { Menu } from "../hud/menu.tsx";
 import { Panel } from "../hud/panel.tsx";
-import { Doing, Sky, Time } from "../hud/status.tsx";
+import { Doing, Time } from "../hud/status.tsx";
 import { SURFACE } from "../hud/surface.ts";
 import { Thought } from "../hud/thought.tsx";
 import { PANEL_COVERS, useBeside } from "../hud/use-beside.ts";
@@ -98,9 +98,12 @@ const World = ({ state, connected, getNow, covered }: WorldProps) => {
           />
         </Suspense>
       </div>
-      <div className="pointer-events-none fixed top-(--edge-top) left-(--edge-left) z-10 flex gap-2 *:pointer-events-auto">
-        <Time now={now} />
-        <Sky phase={dayPhase(now)} weather={weatherAt(now, state.seed)} />
+      <div className="pointer-events-none fixed top-(--edge-top) left-(--edge-left) z-10 *:pointer-events-auto">
+        <Time
+          now={now}
+          phase={dayPhase(now)}
+          weather={weatherAt(now, state.seed)}
+        />
       </div>
       <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--edge-top)+--spacing(13))] z-10 flex justify-center px-16 *:pointer-events-auto sm:px-4 lg:top-(--edge-top) lg:px-64">
         <Doing activity={creature.activity} />
