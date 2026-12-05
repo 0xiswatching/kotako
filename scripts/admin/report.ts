@@ -105,6 +105,17 @@ export const reportGifts = (answer: AdminGifts, layout: Layout): string => {
   ].join("\n\n");
 };
 
+/** How much of the diary went with a gift. */
+const goneFromDiary = (lines: number): string => {
+  if (lines === 0) {
+    return "Nothing in the diary told of it.";
+  }
+
+  return lines === 1
+    ? "The line that told of it went from the diary."
+    : `The ${lines} lines that told of it went from the diary.`;
+};
+
 /** A gift that has just been removed, as it was, and what went with it. */
 export const reportRemoval = (
   gift: AdminGift,
@@ -112,12 +123,11 @@ export const reportRemoval = (
   layout: Layout
 ): string => {
   const state = (STATES.get(gift.state) ?? gift.state).toLowerCase();
-  const diary = lines === 1 ? "1 line" : `${lines} lines`;
 
   return [
-    `Removed ${describeGift(gift)} from ${layout.origin}. It was: ${state}.`,
+    `Removed from ${layout.origin}: ${describeGift(gift)}. It was ${state}.`,
     ...wordsOf(gift).map((line) => `${INDENT}${line}`),
-    `${diary} went from the diary with it.`,
+    goneFromDiary(lines),
   ].join("\n");
 };
 

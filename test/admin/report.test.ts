@@ -56,15 +56,15 @@ describe("a gift that has been removed", () => {
   it("is told as it was, with how much of the diary went with it", () => {
     expect(reportRemoval(A_NOTE, 1, LAYOUT)).toBe(
       [
-        "Removed a note from Sam at the Jetty from https://pikku.example. It was: kept.",
+        "Removed from https://pikku.example: a note from Sam at the Jetty. It was kept.",
         "  “Hello from the mainland!”",
-        "1 line went from the diary with it.",
+        "The line that told of it went from the diary.",
       ].join("\n")
     );
     expect(reportRemoval(A_REFUSAL, 0, LAYOUT)).toBe(
       [
-        "Removed a note from https://pikku.example. It was: refused at the door.",
-        "0 lines went from the diary with it.",
+        "Removed from https://pikku.example: a note. It was refused at the door.",
+        "Nothing in the diary told of it.",
       ].join("\n")
     );
   });
