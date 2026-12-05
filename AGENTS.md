@@ -1,6 +1,6 @@
 # Pikku
 
-Pikku is an autonomous capybara: an always-on AI creature living on a small simulated island. It is one Cloudflare Worker. The Worker serves the site, which is the viewer and the docs, and routes everything else to a single Durable Object, which holds the whole world, runs the heartbeat and gives the mind its turns. The README explains how each part behaves; read the part you mean to change first.
+Pikku is an autonomous capybara: an always-on AI creature living on a small simulated island. It is one Cloudflare Worker. The Worker serves the site, which is the viewer and the docs, and routes everything else to a single Durable Object, which holds the whole world, runs the heartbeat and gives the mind its turns. The docs in `docs/` explain how each part behaves; read the page for the part you mean to change first.
 
 | Path | What |
 | --- | --- |
@@ -35,13 +35,13 @@ What to keep true:
 - **Hosting is Cloudflare**: one Worker and one Durable Object. Don't add another host, and don't deploy without being asked.
 - **Pikku is its own character and world.** Don't bring in names, characters, art, places or text from other works.
 
-Before writing code against a moving API, read its current docs and the installed package's types; don't work from memory. That goes for the Cloudflare Agents SDK (`agents`), for Wrangler's config, and for OpenAI's Agents API, whose shapes in `src/server/mind/` were checked against the `openai` package and the live service (see "Testing the Agents API" in the README).
+Before writing code against a moving API, read its current docs and the installed package's types; don't work from memory. That goes for the Cloudflare Agents SDK (`agents`), for Wrangler's config, and for OpenAI's Agents API, whose shapes in `src/server/mind/` were checked against the `openai` package and the live service (see `docs/reference/agents-api.mdx`).
 
 The island is low-poly: broad flat facets, matte flat colours and one directional sun. Build shapes from the kit in `src/client/scene/kit.ts` and take colours from `palette.ts`. In development, `/studio` shows the island with Pikku doing any one thing, at any hour and in any weather (`?doing=sleeping&place=hollow&hour=22`); look at a change to the scene there, by day and by night. The interface is cut paper and a notebook: build from `src/client/styles.css` and `src/client/hud/` before adding anything new.
 
 The site is built with Blume, which generates an Astro project in `.blume/` and drives it for `dev` and `build`. Settings go in `blume.config.ts`, docs pages in `docs/`, and the viewer's addresses in `pages/`. The viewer takes none of the docs' chrome: its pages mount `src/client/viewer.tsx` with `client:only`, so nothing in `src/client/` runs on the server. Import an image the viewer shows with `?url`, since a bare image import gives an object under Astro and not an address. Blume's own docs ship in `node_modules/blume/docs`; read them for the installed version. `blume build` will not run while `blume dev` is running in the same folder: stop it, or use `blume build --isolated` to check a build.
 
-The README says how each part behaves. When you change the behaviour, update it in the same commit.
+The docs say how each part behaves, and the README is a short way in to them. When you change the behaviour, update the page that describes it in the same commit, and keep its figures in step with the code: the docs quote limits, times and prices that are set in `src/`.
 
 # Ultracite Code Standards
 

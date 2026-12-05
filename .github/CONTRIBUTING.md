@@ -1,6 +1,6 @@
 # Contributing to Pikku
 
-Thank you for your interest in contributing! Bug reports, fixes and improvements to the README are all welcome. For anything bigger, like a new place on the island, a new thing Pikku can do or a change to how the mind takes its turns, please [open an issue](https://github.com/haydenbleasel/pikku/issues/new/choose) first so we can agree on the approach before you write the code.
+Thank you for your interest in contributing! Bug reports, fixes and improvements to the docs are all welcome. For anything bigger, like a new place on the island, a new thing Pikku can do or a change to how the mind takes its turns, please [open an issue](https://github.com/haydenbleasel/pikku/issues/new/choose) first so we can agree on the approach before you write the code.
 
 ## Scope
 
@@ -15,7 +15,7 @@ Pikku is one capybara on one small island, and some things are left out on purpo
 
 ## Source Code
 
-Pikku's source code is hosted on GitHub at [haydenbleasel/pikku](https://github.com/haydenbleasel/pikku). The [README](../README.md) explains how each part works, and it is worth reading the part you mean to change before you start.
+Pikku's source code is hosted on GitHub at [haydenbleasel/pikku](https://github.com/haydenbleasel/pikku). The [docs](../docs) explain how each part works, and it is worth reading the page for the part you mean to change before you start.
 
 - `src/world/` - The simulation: places, needs, weather and the clock. Plain TypeScript with no dependencies, shared by the Worker and the viewer.
 - `src/server/` - The Worker and the Durable Object, which keeps the world, runs the heartbeat and gives the mind its turns
@@ -59,7 +59,7 @@ CLOCK_SCALE=24
 OPENAI_API_KEY=sk-...
 ```
 
-The README's [Development](../README.md#development) section covers the rest, including gifts and the admin page.
+The docs cover the rest: [development](../docs/running/development.mdx), [what a mind costs](../docs/running/costs.mdx), [gifts](../docs/running/gifts.mdx) and [the admin page](../docs/running/admin.mdx).
 
 ### Looking at the Island
 
@@ -84,8 +84,7 @@ In development, `/studio` shows the island with Pikku doing any one thing, at an
 - **What visitors send:** nothing a visitor writes reaches Pikku's mind unchecked, and no picture reaches it at all. A change to gifts has to keep that true, and so does anything new that lets words in from outside.
 - **The island:** it is low-poly, with broad flat facets and matte colours. Build from the kit in `src/client/scene/kit.ts` and take colours from `palette.ts`.
 - **The interface:** it is cut paper and a notebook. Build from what is in `src/client/styles.css` and `src/client/hud/` before adding anything new.
-- **The docs:** they are Markdown in `docs/`, written plainly and for someone who has not seen the code. Check your links with `bunx blume validate`.
-- **The README:** it says how each part behaves. If you change the behaviour, update it in the same pull request.
+- **The docs:** they are Markdown in `docs/`, written plainly and for someone who has not seen the code. They say how each part behaves, so if you change the behaviour, update the page that describes it in the same pull request. Check your links with `bunx blume validate`.
 - **Secrets:** keys live in `.dev.vars` and in Worker secrets, never in the code or in a commit.
 
 ## Pull Request Guidelines
@@ -96,7 +95,7 @@ In development, `/studio` shows the island with Pikku doing any one thing, at an
 - Follow existing code style and conventions
 - Include tests for any change in behaviour
 - Add screenshots when the island or the interface looks different
-- Update the README as needed
+- Update the docs as needed
 - Ensure all checks pass: `bun run check`, `bun run types` and `bun run test`
 - Write clear commit messages
 

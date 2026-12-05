@@ -11,7 +11,7 @@ Closes #<issue_number>
 - [ ] I've reviewed my code
 - [ ] I've written tests
 - [ ] `bun run check`, `bun run types` and `bun run test` pass
-- [ ] I've updated the README, if necessary
+- [ ] I've updated the docs, if necessary
 
 ## Screenshots (if applicable)
 

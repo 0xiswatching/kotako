@@ -35,7 +35,7 @@ import { renderReport } from "./spike/report.ts";
  *   bun run spike --budget 5        runs it, spending no more than five dollars
  *
  * The key is read from OPENAI_API_KEY, which `bun run spike` takes from
- * `.dev.vars` if it is there. See the README for the rest.
+ * `.dev.vars` if it is there. See docs/reference/agents-api.mdx for the rest.
  */
 
 const HELP = `Usage: bun run spike [options]
