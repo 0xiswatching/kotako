@@ -2,7 +2,7 @@ import type { Point } from "../../world/map.ts";
 import { MAP_HEIGHT, MAP_WIDTH } from "../../world/map.ts";
 import { hashUnit } from "../../world/random.ts";
 import { coveShare, inlandOf, nearestOnTracks } from "./ground.ts";
-import { HILL, NEST, PATCH, POOL, reachIn } from "./island.ts";
+import { HILL, BED, PATCH, POOL, reachIn } from "./island.ts";
 import { FLAG_AT, SHED, SHOP, outsideHaunts } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import { clearOf, lushAt, wetAt } from "./meadow.ts";
@@ -62,12 +62,12 @@ const SEA_NORTH: Point = { x: 520, y: -300 };
 
 /** The trees set down by hand, where each place wants one. */
 const SET: readonly Omit<Planted, "kind">[] = [
-  // The Hollow: a ring of them, leaning in over the nest.
-  { height: 5.4, lean: 0.34, towards: NEST, x: 168, y: 276 },
-  { height: 4.8, lean: 0.3, towards: NEST, x: 176, y: 322 },
-  { height: 5.8, lean: 0.28, towards: NEST, x: 204, y: 266 },
-  { height: 6.2, lean: 0.24, towards: NEST, x: 150, y: 300 },
-  { height: 4.4, lean: 0.3, towards: NEST, x: 236, y: 330 },
+  // The Hollow: a ring of them, leaning in over the bed.
+  { height: 5.4, lean: 0.34, towards: BED, x: 168, y: 276 },
+  { height: 4.8, lean: 0.3, towards: BED, x: 176, y: 322 },
+  { height: 5.8, lean: 0.28, towards: BED, x: 204, y: 266 },
+  { height: 6.2, lean: 0.24, towards: BED, x: 150, y: 300 },
+  { height: 4.4, lean: 0.3, towards: BED, x: 236, y: 330 },
   // The Leafy Patch.
   { height: 4.6, lean: 0.26, towards: PATCH, x: 334, y: 162 },
   { height: 5.2, lean: 0.22, towards: SEA_NORTH, x: 424, y: 158 },
@@ -106,7 +106,7 @@ const SET: readonly Omit<Planted, "kind">[] = [
   { height: 4.8, lean: 0.28, towards: SEA_WEST, x: 300, y: 430 },
 ];
 
-/** The trees round the nest in the Hollow are tea-trees; the rest, pines. */
+/** The trees round the bed in the Hollow are tea-trees; the rest, pines. */
 const HOLLOW_TREES = 5;
 
 const HAND: readonly Planted[] = SET.map((tree, index) => ({
@@ -134,7 +134,7 @@ const roomFor = (point: Point): boolean =>
   coveShare(point) < 0.15 &&
   reachIn(POOL, point) > 1.5 &&
   reachIn(PATCH, point) > 1.35 &&
-  reachIn(NEST, point) > 1.7 &&
+  reachIn(BED, point) > 1.7 &&
   clearOf(SHED, point) > TREE_OFF_WALLS &&
   clearOf(SHOP, point) > TREE_OFF_WALLS &&
   clearOfThings(point) > TREE_OFF_THINGS &&
@@ -299,7 +299,7 @@ const roomForShrub = (point: Point): boolean =>
   coveShare(point) < 0.15 &&
   reachIn(POOL, point) > 1.3 &&
   reachIn(PATCH, point) > 1.2 &&
-  reachIn(NEST, point) > 1.6 &&
+  reachIn(BED, point) > 1.6 &&
   clearOf(SHED, point) > SHRUB_OFF_WALLS &&
   clearOf(SHOP, point) > SHRUB_OFF_WALLS &&
   clearOfThings(point) > SHRUB_OFF_THINGS &&

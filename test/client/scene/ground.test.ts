@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { BED_AT } from "../../../src/client/scene/bed.ts";
 import {
   POOL_LEVEL,
   createGround,
@@ -109,6 +110,18 @@ describe("the ground as it is drawn", () => {
     expect(ground.standingAt(end.x, end.z)).toBe(JETTY.deck);
     expect(ground.heightAt(end.x, end.z)).toBeLessThan(-1);
     expect(ground.standingAt(beside.x, beside.z)).toBeLessThan(-1);
+  });
+
+  it("lays Pikku on the bed in the Hollow, and not on the earth under it", () => {
+    const bed = toGround(BED_AT);
+    const beside = toGround({ x: BED_AT.x + 20, y: BED_AT.y });
+
+    expect(ground.standingAt(bed.x, bed.z)).toBeGreaterThan(
+      ground.heightAt(bed.x, bed.z) + 0.1
+    );
+    expect(ground.standingAt(beside.x, beside.z)).toBe(
+      ground.heightAt(beside.x, beside.z)
+    );
   });
 
   it("is the open seabed far past the edge of the map", () => {

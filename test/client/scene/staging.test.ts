@@ -139,7 +139,7 @@ describe("staging Pikku in the scene", () => {
     expect(stage(watching, 2 * MINUTES).at).toStrictEqual(PLACES.jetty);
   });
 
-  it("curls up in the nest to sleep", () => {
+  it("curls up on the bed to sleep", () => {
     const sleeping = creatureDoing({
       endsAt: 8 * 60 * MINUTES,
       kind: "sleeping",

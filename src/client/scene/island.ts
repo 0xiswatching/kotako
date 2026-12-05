@@ -69,8 +69,8 @@ export const HILL: Oval = { radiusX: 150, radiusY: 96, x: 590, y: 132 };
 export const POOL: Oval = { radiusX: 33, radiusY: 18, x: 512, y: 424 };
 /** The bed of leaves at the Leafy Patch. */
 export const PATCH: Oval = { radiusX: 36, radiusY: 18, x: 372, y: 188 };
-/** The nest in the Hollow. */
-export const NEST: Oval = { radiusX: 21, radiusY: 10, x: 198, y: 297 };
+/** The clear ground in the Hollow that Pikku's bed lies on. */
+export const BED: Oval = { radiusX: 21, radiusY: 10, x: 198, y: 297 };
 /** The sand of the Cove, which runs down into the water with no step. */
 export const COVE: Oval = { radiusX: 84, radiusY: 44, x: 300, y: 540 };
 

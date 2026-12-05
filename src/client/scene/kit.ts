@@ -162,7 +162,7 @@ export const facingOut = (shape: Shape): Shape => {
 
 /**
  * Turns every facet of a shape to face its middle: the inside of a bowl, or
- * of the rim of a nest.
+ * of a boat.
  */
 export const facingIn = (shape: Shape): Shape => {
   const { colours, positions } = facingOut(shape);
@@ -172,6 +172,24 @@ export const facingIn = (shape: Shape): Shape => {
     positions.splice(index + CORNER, CORNER * 2, ...c, ...b);
   }
   return { colours, positions };
+};
+
+/**
+ * Turns every facet of a shape to face the sky: the top of a cushion, or of
+ * anything else that lies open under it and dips in the middle.
+ */
+export const facingUp = (shape: Shape): Shape => {
+  const positions = [...shape.positions];
+  for (let index = 0; index < positions.length; index += FACET) {
+    const a = cornerOf(shape, index);
+    const b = cornerOf(shape, index + CORNER);
+    const c = cornerOf(shape, index + CORNER * 2);
+    const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+    if (up < 0) {
+      positions.splice(index + CORNER, CORNER * 2, ...c, ...b);
+    }
+  }
+  return { colours: shape.colours, positions };
 };
 
 /** Adds one shape to another, moved by a matrix if one is given. */

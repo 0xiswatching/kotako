@@ -7,17 +7,19 @@ import {
   TRACK_LINES,
 } from "../../world/map.ts";
 import { hashUnit } from "../../world/random.ts";
+import { BED_AT, bedLiftAt } from "./bed.ts";
 import {
   COVE,
   HILL,
   JETTY,
   METRES_PER_UNIT,
-  NEST,
+  BED,
   PATCH,
   POOL,
   SHORE,
   isOnJetty,
   reachIn,
+  toGround,
   toMap,
 } from "./island.ts";
 import { SHED, SHOP } from "./layout.ts";
@@ -153,7 +155,7 @@ const PADS: readonly Pad[] = [
   { ease: 14, radius: 24, x: SHED.at.x, y: SHED.at.y },
   { ease: 14, radius: 28, x: SHOP.at.x, y: SHOP.at.y },
   { ease: 18, radius: 40, x: POOL.x, y: POOL.y },
-  { ease: 12, radius: 24, x: NEST.x, y: NEST.y },
+  { ease: 12, radius: 24, x: BED.x, y: BED.y },
   { ease: 12, radius: 38, x: PATCH.x, y: PATCH.y },
 ];
 
@@ -227,7 +229,7 @@ export interface Ground {
   triangles: readonly Triangle[];
   /** How high the ground is at a spot, in metres, on the mesh itself. */
   heightAt: (x: number, z: number) => number;
-  /** How high Pikku stands at a spot: on the ground, or on the jetty. */
+  /** How high Pikku stands at a spot: on the ground, the jetty or the bed. */
   standingAt: (x: number, z: number) => number;
 }
 
@@ -314,11 +316,18 @@ export const createGround = (): Ground => {
     return -SEA_DEPTH;
   };
 
+  const bed = toGround(BED_AT);
+  const bedLies = meshHeightAt(bed.x, bed.z);
+
   return {
     heightAt: meshHeightAt,
     standingAt: (x, z) => {
       const height = meshHeightAt(x, z);
-      return isOnJetty(toMap(x, z)) ? Math.max(height, JETTY.deck) : height;
+      if (isOnJetty(toMap(x, z))) {
+        return Math.max(height, JETTY.deck);
+      }
+      const lift = bedLiftAt(Math.hypot(x - bed.x, z - bed.z));
+      return lift > 0 ? Math.max(height, bedLies + lift) : height;
     },
     triangles,
   };

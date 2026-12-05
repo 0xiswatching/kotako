@@ -6,7 +6,7 @@ import {
   inlandOf,
   nearestOnTracks,
 } from "./ground.ts";
-import { HILL, NEST, PATCH, POOL, reachIn } from "./island.ts";
+import { HILL, BED, PATCH, POOL, reachIn } from "./island.ts";
 import type { Oval } from "./island.ts";
 import { SHED, SHOP, STANDS, outsideHaunts } from "./layout.ts";
 import type { Building } from "./layout.ts";
@@ -28,7 +28,7 @@ const outsideOf = (oval: Oval, point: Point): number => {
 
 /** How far the water's help reaches from each wet place, in map units. */
 const WET_REACH = 70;
-const WET: readonly Oval[] = [POOL, PATCH, NEST];
+const WET: readonly Oval[] = [POOL, PATCH, BED];
 
 /** How well watered a point is, from 0 to 1: most by the pool. */
 export const wetAt = (point: Point): number => {
@@ -114,7 +114,7 @@ const grownAt = (point: Point): number => {
     (1 - coveShare(point)) *
     smoothstep((built - 3) / 8) *
     smoothstep((reachIn(POOL, point) - 1.22) / 0.3) *
-    smoothstep((reachIn(NEST, point) - 1.3) / 0.6) *
+    smoothstep((reachIn(BED, point) - 1.3) / 0.6) *
     trodden(point) *
     grazed(point)
   );

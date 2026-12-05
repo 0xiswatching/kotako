@@ -14,7 +14,7 @@ import type { Stance } from "./pikku.ts";
 /**
  * Where to put Pikku, and which way round. The world only knows which place
  * Pikku is at; the scene adds a little staging on top, so Pikku walks over
- * to the water to drink and curls up in the nest to sleep. None of this
+ * to the water to drink and curls up on the bed to sleep. None of this
  * changes the world.
  */
 

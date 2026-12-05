@@ -4,7 +4,7 @@ import { hashUnit } from "../../world/random.ts";
 import { coveShare, heightAt, inlandOf, nearestOnTracks } from "./ground.ts";
 import {
   METRES_PER_UNIT,
-  NEST,
+  BED,
   PATCH,
   POOL,
   SHORE,
@@ -153,7 +153,7 @@ const isClear = (point: Point): boolean =>
   coveShare(point) < 0.2 &&
   reachIn(POOL, point) > 1.5 &&
   reachIn(PATCH, point) > 1.3 &&
-  reachIn(NEST, point) > 1.6 &&
+  reachIn(BED, point) > 1.6 &&
   Math.hypot(point.x - SHED.at.x, point.y - SHED.at.y) > 34 &&
   Math.hypot(point.x - SHOP.at.x, point.y - SHOP.at.y) > 40;
 

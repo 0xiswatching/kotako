@@ -101,7 +101,11 @@ export const AGAVE = hex("#93A050");
 export const LEAF = hex("#7FB25A");
 export const LEAF_DARK = hex("#689A4A");
 export const STRAW = hex("#DDBF7C");
-export const STRAW_DARK = hex("#C2A160");
+
+export const CUSHION = hex("#4F7F9E");
+export const CUSHION_SIDE = hex("#43708D");
+export const CUSHION_PIPING = hex("#7DAAC3");
+export const CUSHION_UNDER = hex("#33434E");
 
 export const COAT = hex("#C4703E");
 export const COAT_MUZZLE = hex("#CB7B45");

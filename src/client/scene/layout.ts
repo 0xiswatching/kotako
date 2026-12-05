@@ -1,7 +1,8 @@
 import type { ActivityKind } from "../../world/activities.ts";
 import type { PlaceId, Point } from "../../world/map.ts";
 import { PLACES, PLACE_IDS } from "../../world/map.ts";
-import { NEST, PATCH, POOL, onJetty } from "./island.ts";
+import { BED_AT } from "./bed.ts";
+import { BED, PATCH, POOL, onJetty } from "./island.ts";
 
 /**
  * Where things stand on the island, on the world's flat map: the buildings,
@@ -94,6 +95,16 @@ const SHED_SPOT: Stand = {
   facing: BENCH_AT,
 };
 
+/**
+ * Where Pikku lies on the bed. Pikku's nose reaches further forward than the
+ * rump does back, so the spot is a little short of the cushion's middle, and
+ * it is the whole of Pikku that lies in the middle of it.
+ */
+const BED_SPOT: Stand = {
+  at: { x: BED_AT.x - 1.1, y: BED_AT.y },
+  facing: PLACES.hollow,
+};
+
 /** The spot each thing Pikku does happens at, where it is not the place. */
 export const SPOTS: Readonly<Partial<Record<ActivityKind, Stand>>> = {
   browsing: {
@@ -109,9 +120,9 @@ export const SPOTS: Readonly<Partial<Record<ActivityKind, Stand>>> = {
     facing: RADIO_AT,
   },
   making: SHED_SPOT,
-  nap: { at: { x: NEST.x, y: NEST.y + 2 }, facing: PLACES.hollow },
+  nap: BED_SPOT,
   paddle: { at: { x: 300, y: 590 }, facing: { x: 300, y: 700 } },
-  sleeping: { at: { x: NEST.x, y: NEST.y + 2 }, facing: PLACES.hollow },
+  sleeping: BED_SPOT,
   tinker: SHED_SPOT,
 };
 
@@ -210,7 +221,7 @@ export const offStands = (point: Point): number => {
  */
 export const OUTLOOK: Readonly<Record<PlaceId, Point>> = {
   cove: { x: 300, y: 700 },
-  hollow: NEST,
+  hollow: BED,
   jetty: { x: 800, y: 647 },
   lookout: FLAG_AT,
   "milk-bar": SHOP_AT,
