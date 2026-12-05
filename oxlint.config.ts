@@ -1,10 +1,11 @@
 import { defineConfig } from "oxlint";
+import astro from "ultracite/oxlint/astro";
 import core from "ultracite/oxlint/core";
 import react from "ultracite/oxlint/react";
 import vitest from "ultracite/oxlint/vitest";
 
 export default defineConfig({
   env: core.env,
-  extends: [core, react, vitest],
+  extends: [core, astro, react, vitest],
   ignorePatterns: core.ignorePatterns,
 });

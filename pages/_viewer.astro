@@ -5,6 +5,7 @@ import { SITE } from "../src/client/shell.tsx";
 import { Viewer } from "../src/client/viewer.tsx";
 
 import "allo-font/friendly";
+
 import "@fontsource/mali/latin-700.css";
 import "@fontsource/yellowtail/latin-400.css";
 import "../src/client/styles.css";
@@ -49,20 +50,21 @@ const cardAlt =
     <meta content={pageTitle} property="og:title" />
     {description && <meta content={description} property="og:description" />}
     {address && <meta content={address} property="og:url" />}
-    {
-      card && (
-        <>
-          <meta content={card} property="og:image" />
-          <meta content="image/png" property="og:image:type" />
-          <meta content="1200" property="og:image:width" />
-          <meta content="630" property="og:image:height" />
-          <meta content={cardAlt} property="og:image:alt" />
-          <meta content={card} name="twitter:image" />
-          <meta content={cardAlt} name="twitter:image:alt" />
-        </>
-      )
-    }
-    <meta content={card ? "summary_large_image" : "summary"} name="twitter:card" />
+    {card && (
+      <>
+        <meta content={card} property="og:image" />
+        <meta content="image/png" property="og:image:type" />
+        <meta content="1200" property="og:image:width" />
+        <meta content="630" property="og:image:height" />
+        <meta content={cardAlt} property="og:image:alt" />
+        <meta content={card} name="twitter:image" />
+        <meta content={cardAlt} name="twitter:image:alt" />
+      </>
+    )}
+    <meta
+      content={card ? "summary_large_image" : "summary"}
+      name="twitter:card"
+    />
     <meta content={pageTitle} name="twitter:title" />
     {description && <meta content={description} name="twitter:description" />}
   </head>
