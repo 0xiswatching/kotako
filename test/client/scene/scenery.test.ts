@@ -126,15 +126,21 @@ describe("what is built on the island", () => {
     expect(inside).toStrictEqual([]);
   });
 
-  it("builds the scenery, with a lamp at each place that has one", () => {
-    const scenery = buildScenery(createGround());
-    const corners = scenery.solid.getAttribute("position").count;
+  // Building the whole island is the slowest thing the tests do: a second or
+  // two alone, and more than the usual five when the machine is busy.
+  it(
+    "builds the scenery, with a lamp at each place that has one",
+    { timeout: 30_000 },
+    () => {
+      const scenery = buildScenery(createGround());
+      const corners = scenery.solid.getAttribute("position").count;
 
-    expect(corners % 3).toBe(0);
-    expect(corners).toBeGreaterThan(20_000);
-    expect(scenery.glass.getAttribute("position").count).toBeGreaterThan(0);
-    expect(scenery.lamps).toHaveLength(4);
-  });
+      expect(corners % 3).toBe(0);
+      expect(corners).toBeGreaterThan(20_000);
+      expect(scenery.glass.getAttribute("position").count).toBeGreaterThan(0);
+      expect(scenery.lamps).toHaveLength(4);
+    }
+  );
 
   it("knows how far each corner of what grows may move in the wind", () => {
     const { growing, rooted } = buildScenery(createGround());
