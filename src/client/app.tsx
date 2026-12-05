@@ -5,8 +5,10 @@ import { Island } from "./pages/island.tsx";
 import { pageFor } from "./routes.ts";
 import { Note, Shell } from "./shell.tsx";
 
-/** The page for looking at the island while building it. Development only. */
-const STUDIO = "/studio";
+/**
+ * The page for looking at the island while building it. The built site does
+ * not have it: its address is no page there, and none of it is sent.
+ */
 const Studio = import.meta.env.DEV
   ? lazy(async () => {
       const page = await import("./pages/studio.tsx");
@@ -20,8 +22,8 @@ const Studio = import.meta.env.DEV
  * few pages for looking after the island are apart from it.
  */
 export const App = () => {
-  const current = pageFor(window.location.pathname);
-  if (Studio && window.location.pathname === STUDIO) {
+  const current = pageFor(window.location.pathname, import.meta.env.DEV);
+  if (Studio && current === "studio") {
     return (
       <Shell title="Studio">
         <Suspense>
@@ -30,7 +32,7 @@ export const App = () => {
       </Shell>
     );
   }
-  if (current === null) {
+  if (current === null || current === "studio") {
     return (
       <Shell title="Not found">
         <Note>There is nothing here. Pikku is on the island.</Note>

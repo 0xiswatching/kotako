@@ -11,14 +11,25 @@ export const PAGES = [
 /** Pages that have an address and no place in the menu. */
 const UNLISTED = [{ href: "/admin", id: "admin" }] as const;
 
+/**
+ * Pages for building the island with. They are there while it is being
+ * worked on and are no part of the site that is built for visitors.
+ */
+const WORKSHOP = [{ href: "/studio", id: "studio" }] as const;
+
 export type PageId =
   | (typeof PAGES)[number]["id"]
-  | (typeof UNLISTED)[number]["id"];
+  | (typeof UNLISTED)[number]["id"]
+  | (typeof WORKSHOP)[number]["id"];
 
-/** The page an address is for, or null if it is for none of them. */
-export const pageFor = (pathname: string): PageId | null => {
+/**
+ * The page an address is for, or null if it is for none of them. `building`
+ * says whether this is the island being worked on, not the built site.
+ */
+export const pageFor = (pathname: string, building = false): PageId | null => {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/u, "") : pathname;
-  return [...PAGES, ...UNLISTED].find((page) => page.href === path)?.id ?? null;
+  const pages = [...PAGES, ...UNLISTED, ...(building ? WORKSHOP : [])];
+  return pages.find((page) => page.href === path)?.id ?? null;
 };
 
 /**

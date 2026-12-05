@@ -26,6 +26,13 @@ describe("which page an address is for", () => {
     expect(PAGES.map((page) => page.href)).not.toContain("/admin");
   });
 
+  it("has the studio only while the island is being built", () => {
+    expect(pageFor("/studio")).toBeNull();
+    expect(pageFor("/studio/")).toBeNull();
+    expect(pageFor("/studio", true)).toBe("studio");
+    expect(PAGES.map((page) => page.href)).not.toContain("/studio");
+  });
+
   it("is no page for anything else", () => {
     expect(pageFor("/diary/yesterday")).toBeNull();
     expect(pageFor("/Diary")).toBeNull();
