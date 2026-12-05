@@ -5,6 +5,7 @@ import { isOnJetty } from "../../../src/client/scene/island.ts";
 import {
   HAUNTS,
   OUTLOOK,
+  SEATS,
   SHED,
   CAFE,
   SPOTS,
@@ -14,7 +15,7 @@ import { stage } from "../../../src/client/scene/staging.ts";
 import type { Activity } from "../../../src/world/activities.ts";
 import type { Creature } from "../../../src/world/creature.ts";
 import type { Point } from "../../../src/world/map.ts";
-import { PLACES, WALK_SPEED } from "../../../src/world/map.ts";
+import { PLACES, PLACE_IDS, WALK_SPEED } from "../../../src/world/map.ts";
 
 const MINUTES = 60_000;
 
@@ -140,6 +141,43 @@ describe("staging Pikku in the scene", () => {
     });
 
     expect(stage(watching, 2 * MINUTES).at).toStrictEqual(PLACES.jetty);
+  });
+
+  it("goes over to the Cafe's table to wait, and sits facing it", () => {
+    const waiting = creatureDoing({
+      endsAt: 5 * MINUTES,
+      kind: "waiting",
+      placeId: "cafe",
+      startedAt: 0,
+    });
+
+    const seat = SEATS.cafe;
+    const sat = stage(waiting, 2 * MINUTES);
+
+    const towards = Math.atan2(
+      seat.facing.y - seat.at.y,
+      seat.facing.x - seat.at.x
+    );
+
+    expect(stage(waiting, 1000).stance).toBe("walking");
+    expect(sat).toMatchObject({ at: seat.at, stance: "standing" });
+    expect(Math.cos(sat.heading - towards)).toBeCloseTo(1);
+    expect(stage(waiting, 5 * MINUTES - 1000).stance).toBe("walking");
+  });
+
+  it("waits at the seat of whichever place it is at", () => {
+    const sat = PLACE_IDS.map((placeId) => {
+      const waiting = creatureDoing({
+        endsAt: 10 * MINUTES,
+        kind: "waiting",
+        placeId,
+        startedAt: 0,
+      });
+
+      return stage(waiting, 5 * MINUTES).at;
+    });
+
+    expect(sat).toStrictEqual(PLACE_IDS.map((id) => SEATS[id].at));
   });
 
   it("curls up on the bed to sleep", () => {

@@ -58,6 +58,73 @@ export const fromBuilding = (
   y: building.at.y + building.front.y * forward + building.front.x * across,
 });
 
+/** How far a point is outside a building's walls, or 0 inside them. */
+export const clearOf = (building: Building, point: Point): number => {
+  const dx = point.x - building.at.x;
+  const dy = point.y - building.at.y;
+  const forward = Math.abs(dx * building.front.x + dy * building.front.y);
+  const across = Math.abs(-dx * building.front.y + dy * building.front.x);
+
+  return Math.hypot(
+    Math.max(0, forward - building.depth / 2),
+    Math.max(0, across - building.width / 2)
+  );
+};
+
+/** The way the shelter at the Lookout opens, as an angle on the map. */
+const SHELTER_FACES = 1.75;
+
+/**
+ * The shelter at the Lookout, as the ground it covers: a tiled roof on four
+ * posts with a bench under it, a little way down the hill from the top. Its
+ * bench looks south, over the rest of the island, and the end of it
+ * towards the top of the hill is the way in.
+ */
+export const SHELTER: Building = {
+  at: { x: 630, y: 127 },
+  depth: 9,
+  front: { x: Math.cos(SHELTER_FACES), y: Math.sin(SHELTER_FACES) },
+  width: 12,
+};
+
+/**
+ * The table out the front of the Cafe: how far across the front it stands,
+ * and how far out from the wall, in map units.
+ */
+export const CAFE_TABLE = { across: 3.75, out: 6.75 } as const;
+
+/** The table out the front of the Cafe, on the map. */
+export const CAFE_TABLE_AT: Point = fromBuilding(
+  CAFE,
+  CAFE.depth / 2 + CAFE_TABLE.out,
+  CAFE_TABLE.across
+);
+
+/** How far the parasol over the Cafe's table reaches from its pole. */
+export const CAFE_SHADE = 6.5;
+
+/** A thing set down on the map, and the way it is turned. */
+export interface Set {
+  at: Point;
+  /** The way it faces, as an angle on the map. */
+  towards: number;
+}
+
+/** The beach parasol at the Cove. Its towel lies on the side it faces. */
+export const PARASOL: Set = { at: { x: 262, y: 520 }, towards: 0.6 };
+
+/** How far the parasol at the Cove reaches from its middle. */
+export const PARASOL_SHADE = 6.25;
+
+/** How far from its pole the middle of the towel under it lies. */
+export const TOWEL_OUT = 5.5;
+
+/** A point out from the parasol at the Cove, on the side it faces. */
+const fromParasol = (out: number): Point => ({
+  x: PARASOL.at.x + Math.cos(PARASOL.towards) * out,
+  y: PARASOL.at.y + Math.sin(PARASOL.towards) * out,
+});
+
 /** The post with the flag on it, up at the Lookout. */
 export const FLAG_AT: Point = { x: 612, y: 108 };
 
@@ -115,12 +182,28 @@ export const TARP: Building = {
 };
 
 /** What stands in the open to keep the rain off, with no walls to it. */
-export const COVERS: readonly Building[] = [TARP];
+export const COVERS: readonly Building[] = [TARP, SHELTER];
+
+/**
+ * How far out past the edge of a roof the ground is kept dry, in map units.
+ */
+export const EAVES = 2.5;
+
+/**
+ * The ground a parasol keeps dry, about its middle. It is drawn in by the
+ * eaves, which are counted again when the rain is kept off it.
+ */
+const shadeOf = (middle: Point, reach: number): Building => ({
+  at: middle,
+  depth: (reach - EAVES) * 2,
+  front: { x: 0, y: 1 },
+  width: (reach - EAVES) * 2,
+});
 
 /**
  * Everything with a roof over it, as the ground it covers: the Shed, the
- * Cafe, the awning over the Cafe's counter, the lean-to at its side and
- * each cover. The rain stays off what is under them.
+ * Cafe, the awning over the Cafe's counter, the lean-to at its side, each
+ * cover and the two parasols. The rain stays off what is under them.
  */
 export const ROOFS: readonly Building[] = [
   SHED,
@@ -128,6 +211,8 @@ export const ROOFS: readonly Building[] = [
   reaching(CAFE, [CAFE.depth / 2, CAFE.depth / 2 + 6.5], [-18, -2]),
   reaching(CAFE, [-4.5, 10.5], [CAFE.width / 2, CAFE.width / 2 + 16.5]),
   ...COVERS,
+  shadeOf(CAFE_TABLE_AT, CAFE_SHADE),
+  shadeOf(fromParasol(0.85), PARASOL_SHADE),
 ];
 
 /** The old computer under the lean-to at the side of the Cafe. */
@@ -176,6 +261,73 @@ export const SPOTS: Readonly<Partial<Record<ActivityKind, Stand>>> = {
   paddle: { at: { x: 300, y: 590 }, facing: { x: 300, y: 700 } },
   sleeping: BED_SPOT,
   tinker: SHED_SPOT,
+};
+
+/**
+ * What Pikku looks at when standing at a place with nothing in particular
+ * to do: the thing the place is for.
+ */
+export const OUTLOOK: Readonly<Record<PlaceId, Point>> = {
+  cove: { x: 300, y: 700 },
+  hollow: BED,
+  jetty: { x: 800, y: 647 },
+  lookout: FLAG_AT,
+  cafe: CAFE_AT,
+  patch: PATCH,
+  shed: SHED_AT,
+  soak: POOL,
+};
+
+/** Somewhere to sit down at a place. */
+export interface Seat extends Stand {
+  /** Whether there is something over it that keeps the rain off. */
+  covered: boolean;
+}
+
+/** How far from the middle of the Cafe's table Pikku sits, in map units. */
+const AT_TABLE = 4.75;
+
+/**
+ * Where Pikku sits down at each place with nothing in particular to do. Five
+ * of them have something overhead, and the other three are out in the open.
+ */
+export const SEATS: Readonly<Record<PlaceId, Seat>> = {
+  // At the table out the front, on the side of it nearest the hatch.
+  cafe: {
+    at: fromBuilding(
+      CAFE,
+      CAFE.depth / 2 + CAFE_TABLE.out,
+      CAFE_TABLE.across - AT_TABLE
+    ),
+    covered: true,
+    facing: CAFE_TABLE_AT,
+  },
+  // On the towel under the parasol, looking out to sea.
+  cove: { at: fromParasol(TOWEL_OUT), covered: true, facing: OUTLOOK.cove },
+  // On the mat in front of the bed, under the tarp, looking out at the track.
+  hollow: {
+    at: fromBuilding(TARP, 6.25, -1.5),
+    covered: true,
+    facing: fromBuilding(TARP, 6.25, -60),
+  },
+  // On the planks of the jetty, between two of its posts, looking out to sea.
+  jetty: { at: onJetty(39, -3), covered: false, facing: onJetty(200, -3) },
+  // Under the shelter, in front of its bench, looking out of it.
+  lookout: {
+    at: fromBuilding(SHELTER, 1, 0),
+    covered: true,
+    facing: fromBuilding(SHELTER, 60, 0),
+  },
+  // By the fire.
+  patch: { at: { x: 390, y: 201 }, covered: false, facing: HEARTH_AT },
+  // Just inside the open front of the Shed, across from the workbench.
+  shed: {
+    at: fromBuilding(SHED, 6, -7),
+    covered: true,
+    facing: fromBuilding(SHED, 6, 6.5),
+  },
+  // On the bank, back from the water, looking over the pool.
+  soak: { at: { x: 534, y: 401 }, covered: false, facing: POOL },
 };
 
 /**
@@ -246,9 +398,13 @@ export const hauntWatchedFrom = (
 
 /**
  * The spot Pikku steps over to for a thing done at a place, or null where
- * it is done at the place itself.
+ * it is done at the place itself. Pikku waits sat down at the place's seat.
  */
 export const standFor = (kind: ActivityKind, place: PlaceId): Stand | null => {
+  if (kind === "waiting") {
+    return SEATS[place];
+  }
+
   if (kind !== "watching") {
     return SPOTS[kind] ?? null;
   }
@@ -262,6 +418,7 @@ export const standFor = (kind: ActivityKind, place: PlaceId): Stand | null => {
 export const STANDS: readonly Stand[] = [
   ...Object.values(SPOTS),
   ...PLACE_IDS.flatMap((place) => standFor("watching", place) ?? []),
+  ...PLACE_IDS.map((place) => SEATS[place]),
 ];
 
 /** How far a point is from the nearest spot Pikku steps over to. */
@@ -273,21 +430,6 @@ export const offStands = (point: Point): number => {
   }
 
   return least;
-};
-
-/**
- * What Pikku looks at when standing at a place with nothing in particular
- * to do: the thing the place is for.
- */
-export const OUTLOOK: Readonly<Record<PlaceId, Point>> = {
-  cove: { x: 300, y: 700 },
-  hollow: BED,
-  jetty: { x: 800, y: 647 },
-  lookout: FLAG_AT,
-  cafe: CAFE_AT,
-  patch: PATCH,
-  shed: SHED_AT,
-  soak: POOL,
 };
 
 /** How far from a place the things visitors leave there lie, on the map. */

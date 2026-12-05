@@ -10,8 +10,11 @@ import {
 } from "../../../src/client/scene/island.ts";
 import {
   BENCH_AT,
+  CAFE_TABLE_AT,
   COMPUTER_AT,
+  PARASOL,
   RADIO_AT,
+  SHELTER,
   SPOTS,
 } from "../../../src/client/scene/layout.ts";
 import {
@@ -95,6 +98,14 @@ describe("where the rain falls", () => {
     expect(isUnderRoof(RADIO_AT)).toBeTruthy();
     expect(SPOTS.browsing && isUnderRoof(SPOTS.browsing.at)).toBeTruthy();
     expect(SPOTS.making && isUnderRoof(SPOTS.making.at)).toBeTruthy();
+  });
+
+  it("counts what is under the shelter and the two parasols as under a roof", () => {
+    expect(isUnderRoof(SHELTER.at)).toBeTruthy();
+    expect(isUnderRoof(CAFE_TABLE_AT)).toBeTruthy();
+    expect(isUnderRoof(PARASOL.at)).toBeTruthy();
+    expect(isUnderRoof(PLACES.lookout)).toBeFalsy();
+    expect(isUnderRoof(PLACES.cove)).toBeFalsy();
   });
 
   it("counts the bed in the Hollow as under the tarp, and the track as not", () => {

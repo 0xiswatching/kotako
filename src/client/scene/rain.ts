@@ -14,9 +14,8 @@ import { hashUnit } from "../../world/random.ts";
 import type { Weather } from "../../world/weather.ts";
 import type { Ground } from "./ground.ts";
 import { METRES_PER_UNIT, toGround } from "./island.ts";
-import { ROOFS } from "./layout.ts";
+import { EAVES, ROOFS, clearOf } from "./layout.ts";
 import { clamp, smoothstep } from "./maths.ts";
-import { clearOf } from "./meadow.ts";
 
 /**
  * The rain. It falls on the whole island at once, and on the sea about it,
@@ -38,9 +37,6 @@ const LEAN = 0.06;
 
 /** How far out to sea it rains, in metres, thinning all the way. */
 const OUT_TO_SEA = 90;
-
-/** How far out past its walls a roof keeps the rain off, in map units. */
-const EAVES = 2.5;
 
 /** Where a streak comes down, on the ground. */
 export interface Streak {

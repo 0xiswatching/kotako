@@ -2,7 +2,7 @@ import { setComputer } from "./computer.ts";
 import { METRES_PER_UNIT } from "./island.ts";
 import { beam, box, disc, quad, triangle } from "./kit.ts";
 import type { Vec } from "./kit.ts";
-import { CAFE } from "./layout.ts";
+import { CAFE, CAFE_SHADE, CAFE_TABLE } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import {
   BERRY,
@@ -35,9 +35,9 @@ import type { Piece, Site } from "./site.ts";
 /**
  * The Cafe: a plastered building with a tiled roof and a hatch to serve
  * from, with the radio, the coffee machine and a cake on its counter. A
- * table and two stools stand out the front under a chalkboard, a sign with
- * a cup on it hangs by the door, and the old computer lives in a lean-to at
- * the side. It is built about its own middle, with its front towards -z and
+ * table and two stools stand out the front under a parasol, with a
+ * chalkboard on the wall behind them. A sign with a cup on it hangs by the
+ * door, and the old computer lives in a lean-to at the side. It is built about its own middle, with its front towards -z and
  * +x to the right of someone inside looking out.
  */
 
@@ -305,10 +305,47 @@ const onCounter = (piece: Piece): void => {
   cake(piece);
 };
 
-/** How far along the front the table stands, and how high it is. */
-const TABLE_AT = 0.4;
+/** How far along the front the table stands, and how far out from it. */
+const TABLE_AT = CAFE_TABLE.across * METRES_PER_UNIT;
+const TABLE_OUT = CAFE_TABLE.out * METRES_PER_UNIT;
+
+/** How high the table is, and a stool. */
 const TABLE_HEIGHT = 0.5;
 const SEAT_HEIGHT = 0.3;
+
+/** How high the parasol's rim is, and its top, and how many panels it has. */
+const PARASOL_RIM = 1.86;
+const PARASOL_TOP = 2.22;
+const PARASOL_PANELS = 8;
+
+/** The parasol over the table, on a pole that comes up through its middle. */
+const parasol = (piece: Piece, [x, z]: readonly [number, number]): void => {
+  const reach = CAFE_SHADE * METRES_PER_UNIT;
+  const top: Vec = [x, PARASOL_TOP, z];
+  beam(
+    piece.solid,
+    [x, TABLE_HEIGHT, z],
+    [x, PARASOL_TOP + 0.1, z],
+    0.04,
+    IRON
+  );
+
+  const rim = (index: number): Vec => {
+    const round = ((index + 0.5) / PARASOL_PANELS) * TAU;
+
+    return [
+      x + Math.cos(round) * reach,
+      PARASOL_RIM,
+      z + Math.sin(round) * reach,
+    ];
+  };
+
+  for (let panel = 0; panel < PARASOL_PANELS; panel += 1) {
+    const colour = panel % 2 === 0 ? BOAT_BLUE : CANVAS;
+    triangle(piece.solid, top, rim(panel + 1), rim(panel), colour);
+    triangle(piece.solid, top, rim(panel), rim(panel + 1), shade(colour, 0.8));
+  }
+};
 
 /** A stool: a round seat on three legs. */
 const stool = (piece: Piece, [x, z]: readonly [number, number]): void => {
@@ -333,9 +370,12 @@ const stool = (piece: Piece, [x, z]: readonly [number, number]): void => {
   }
 };
 
-/** A table out the front with a coffee and a bun on it, and two stools. */
+/**
+ * A table out the front with a coffee and a bun on it, a parasol over it
+ * and two stools. The side of it nearest the hatch is left for Pikku.
+ */
 const seating = (piece: Piece): void => {
-  const z = FRONT - 0.85;
+  const z = FRONT - TABLE_OUT;
 
   for (const turn of [0, Math.PI / 2]) {
     box(piece.solid, [TABLE_AT, 0, z], [0.46, 0.03, 0.07], IRON, turn);
@@ -369,8 +409,9 @@ const seating = (piece: Piece): void => {
     0.6
   );
 
-  stool(piece, [TABLE_AT - 0.62, z + 0.05]);
-  stool(piece, [TABLE_AT + 0.58, z - 0.15]);
+  stool(piece, [TABLE_AT + 0.64, z - 0.06]);
+  stool(piece, [TABLE_AT + 0.14, z + 0.64]);
+  parasol(piece, [TABLE_AT, z]);
 
   // A plant in a pot, on the far side of the door.
   pot(piece.solid, [SIGN_AT, 0, FRONT - 0.42], 0.2, TERRACOTTA, [

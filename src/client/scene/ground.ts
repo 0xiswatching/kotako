@@ -22,7 +22,7 @@ import {
   toGround,
   toMap,
 } from "./island.ts";
-import { SHED, CAFE } from "./layout.ts";
+import { SHED, SHELTER, CAFE, clearOf, fromBuilding } from "./layout.ts";
 import { mix, smoothstep } from "./maths.ts";
 import { distanceToLine, isInside } from "./shapes.ts";
 
@@ -169,6 +169,7 @@ const PADS: readonly Pad[] = [
   { ease: 18, radius: 40, x: POOL.x, y: POOL.y },
   { ease: 12, radius: 24, x: BED.x, y: BED.y },
   { ease: 12, radius: 38, x: PATCH.x, y: PATCH.y },
+  { ease: 9, radius: 8, x: SHELTER.at.x, y: SHELTER.at.y },
 ];
 
 const padShare = (pad: Pad, point: Point): number =>
@@ -219,6 +220,12 @@ export const heightAt = (point: Point): number => {
 
   return height - poolDip(point);
 };
+
+/** How finely the ground under the shelter's floor is looked over. */
+const FLOOR_SAMPLES = 3;
+
+/** How far out from the shelter's floor Pikku begins to step up onto it. */
+const FLOOR_STEP = 2.5;
 
 /** How wide each square of the ground is before it is jostled, in metres. */
 const CELL = 1.6;
@@ -352,13 +359,38 @@ export const createGround = (): Ground => {
   const bed = toGround(BED_AT);
   const bedLies = meshHeightAt(bed.x, bed.z);
 
+  // The shelter's floor is level with the highest of the ground under it,
+  // so that it is a step up from the hill on one side and none on the other.
+  let floor = Number.NEGATIVE_INFINITY;
+
+  for (let across = -FLOOR_SAMPLES; across <= FLOOR_SAMPLES; across += 1) {
+    for (let forward = -FLOOR_SAMPLES; forward <= FLOOR_SAMPLES; forward += 1) {
+      const spot = toGround(
+        fromBuilding(
+          SHELTER,
+          ((forward / FLOOR_SAMPLES) * SHELTER.depth) / 2,
+          ((across / FLOOR_SAMPLES) * SHELTER.width) / 2
+        )
+      );
+
+      floor = Math.max(floor, meshHeightAt(spot.x, spot.z));
+    }
+  }
+
   return {
     heightAt: meshHeightAt,
     standingAt: (x, z) => {
       const height = meshHeightAt(x, z);
+      const point = toMap(x, z);
 
-      if (isOnJetty(toMap(x, z))) {
+      if (isOnJetty(point)) {
         return Math.max(height, JETTY.deck);
+      }
+
+      const off = clearOf(SHELTER, point);
+
+      if (off < FLOOR_STEP) {
+        return Math.max(height, mix(floor, height, off / FLOOR_STEP));
       }
 
       const lift = bedLiftAt(Math.hypot(x - bed.x, z - bed.z));

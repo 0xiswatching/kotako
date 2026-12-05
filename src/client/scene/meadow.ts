@@ -14,9 +14,9 @@ import {
   SHED,
   CAFE,
   STANDS,
+  clearOf,
   outsideHaunts,
 } from "./layout.ts";
-import type { Building } from "./layout.ts";
 import { clamp, mix, smoothstep } from "./maths.ts";
 import { patchy } from "./noise.ts";
 
@@ -47,19 +47,6 @@ export const wetAt = (point: Point): number => {
   }
 
   return wet;
-};
-
-/** How far a point is outside a building's walls, or 0 inside them. */
-export const clearOf = (building: Building, point: Point): number => {
-  const dx = point.x - building.at.x;
-  const dy = point.y - building.at.y;
-  const forward = Math.abs(dx * building.front.x + dy * building.front.y);
-  const across = Math.abs(-dx * building.front.y + dy * building.front.x);
-
-  return Math.hypot(
-    Math.max(0, forward - building.depth / 2),
-    Math.max(0, across - building.width / 2)
-  );
 };
 
 /** How far a point is outside the nearest cover, or 0 under one. */

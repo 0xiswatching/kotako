@@ -10,9 +10,9 @@ import {
   HAUNTS,
   SHED,
   CAFE,
+  clearOf,
   outsideHaunts,
 } from "../../../src/client/scene/layout.ts";
-import { clearOf } from "../../../src/client/scene/meadow.ts";
 import { TREES } from "../../../src/client/scene/planting.ts";
 import { ANIMALS, roam } from "../../../src/client/scene/roaming.ts";
 import type { AnimalKind } from "../../../src/world/animals.ts";

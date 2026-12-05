@@ -9,6 +9,7 @@ import { toGeometry } from "./kit.ts";
 import type { Vec } from "./kit.ts";
 import { tendPatch } from "./leafy-patch.ts";
 import { fillIn, plant } from "./planting.ts";
+import { raiseShelter } from "./shelter.ts";
 import { layStone } from "./shoreline.ts";
 import { createSite } from "./site.ts";
 import { setOut } from "./things.ts";
@@ -40,6 +41,7 @@ export const buildScenery = (ground: Ground): Scenery => {
   buildWorkshop(site);
   buildCafe(site);
   furnish(site);
+  raiseShelter(site);
   setOut(site);
   const rooted = site.growing.sways.length;
   fillIn(site);

@@ -3,10 +3,15 @@ import { describe, expect, it } from "vitest";
 
 import { createClouds } from "../../../src/client/scene/clouds.ts";
 import { inlandOf, nearestOnTracks } from "../../../src/client/scene/ground.ts";
-import { SHED, CAFE } from "../../../src/client/scene/layout.ts";
-import { clearOf } from "../../../src/client/scene/meadow.ts";
+import {
+  PARASOL,
+  SEATS,
+  SHED,
+  CAFE,
+  clearOf,
+} from "../../../src/client/scene/layout.ts";
 import { TREES } from "../../../src/client/scene/planting.ts";
-import { offSight } from "../../../src/client/scene/sight.ts";
+import { cameraFor, offSight } from "../../../src/client/scene/sight.ts";
 import {
   BENCHES,
   THINGS,
@@ -31,9 +36,26 @@ describe("the things set out on the island", () => {
   });
 
   it("leave the camera a clear sight of Pikku wherever Pikku stops", () => {
-    const blocking = THINGS.filter((thing) => offSight(thing) < 6);
+    // The parasol at the Cove is what Pikku sits under there, so it is in
+    // the picture, but it has to be on the far side of Pikku.
+    const blocking = THINGS.filter(
+      (thing) => thing !== PARASOL.at && offSight(thing) < 6
+    );
+
+    const camera = cameraFor(SEATS.cove);
+
+    const toParasol = Math.hypot(
+      PARASOL.at.x - camera.x,
+      PARASOL.at.y - camera.y
+    );
+
+    const toPikku = Math.hypot(
+      SEATS.cove.at.x - camera.x,
+      SEATS.cove.at.y - camera.y
+    );
 
     expect(blocking).toStrictEqual([]);
+    expect(toParasol).toBeGreaterThan(toPikku);
   });
 
   it("have no tree growing through them", () => {

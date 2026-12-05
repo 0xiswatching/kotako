@@ -7,13 +7,10 @@ import {
   COVERS,
   ROOFS,
   TARP,
+  clearOf,
   fromBuilding,
 } from "../../../src/client/scene/layout.ts";
-import {
-  clearOf,
-  clearOfCovers,
-  lushAt,
-} from "../../../src/client/scene/meadow.ts";
+import { clearOfCovers, lushAt } from "../../../src/client/scene/meadow.ts";
 import { TREES } from "../../../src/client/scene/planting.ts";
 
 /** How far a pole's rope is pegged out past the tarp's edge, in map units. */

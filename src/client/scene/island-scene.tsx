@@ -9,6 +9,8 @@ import type { ViewerState } from "../../world/viewer.ts";
 import { weatherAt } from "../../world/weather.ts";
 import { hear } from "../sound/sound.ts";
 import { ferryAt } from "./ferry.ts";
+import { follow } from "./follow.ts";
+import type { Drawn } from "./follow.ts";
 import { describeGifts } from "./gifts.ts";
 import { mixFor } from "./hearing.ts";
 import { smoothstep } from "./maths.ts";
@@ -323,6 +325,7 @@ export const IslandScene = ({
 
     let frame = 0;
     let before: number | null = null;
+    let drawn: Drawn | null = null;
     let listened = Number.NEGATIVE_INFINITY;
 
     const draw = (time: number): void => {
@@ -344,12 +347,14 @@ export const IslandScene = ({
       const current = advanceCreature(creature, now, seed).creature;
       const hour = hourOfDay(now);
       const weather = weatherAt(now, seed);
+      const pikku = follow(drawn, stagePikku(current, now), now);
+      drawn = { at: pikku.at, when: now };
       built.render(
         {
           ferry: ferryAt(current.activity, now),
           gifts: gifts ?? [],
           hour,
-          pikku: stagePikku(current, now),
+          pikku,
           weather,
         },
         // Holding the scene's own clock still stops the walk, the sea and

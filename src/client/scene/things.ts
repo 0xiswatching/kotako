@@ -17,7 +17,8 @@ import {
   triangle,
 } from "./kit.ts";
 import type { Form, Vec } from "./kit.ts";
-import { SHED, CAFE, fromBuilding } from "./layout.ts";
+import { PARASOL, SHED, CAFE, fromBuilding } from "./layout.ts";
+import type { Set } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import { lushAt, wetAt } from "./meadow.ts";
 import type { Rgb } from "./palette.ts";
@@ -61,7 +62,7 @@ const setAt = (into: Form, part: Form, [x, y, z]: Vec, turn: number): void => {
 };
 
 /** A bench of planks, facing +z. */
-const benchForm = (): Form => {
+export const benchForm = (): Form => {
   const form = createForm();
 
   for (const side of [-1, 1]) {
@@ -490,15 +491,11 @@ const pileCairn = (site: Site, at: Point): void => {
   }
 };
 
-interface Set {
-  at: Point;
-  /** Which way it faces or points, as an angle on the map. */
-  towards: number;
-}
-
-/** Where the benches are, and what each looks out at. */
+/**
+ * Where the benches are, and what each looks out at. The Lookout's is under
+ * the shelter there, and is built with it.
+ */
 export const BENCHES: readonly Set[] = [
-  { at: { x: 624, y: 128 }, towards: -0.5 },
   { at: { x: 557, y: 404 }, towards: Math.PI },
   { at: { x: 868, y: 520 }, towards: 0.9 },
 ];
@@ -557,7 +554,6 @@ export const WASHING_LINE: readonly [Point, Point] = [
 ];
 
 const BEACHED: Set = { at: { x: 246, y: 548 }, towards: 2.2 };
-const PARASOL: Set = { at: { x: 262, y: 520 }, towards: 0.6 };
 
 const HIVES: readonly Point[] = [
   { x: 566, y: 372 },
@@ -565,7 +561,7 @@ const HIVES: readonly Point[] = [
   { x: 579, y: 375 },
 ];
 
-const CAIRN: Point = { x: 640, y: 112 };
+const CAIRN: Point = { x: 626, y: 102 };
 const WOODPILE: Point = fromBuilding(SHED, -3, -21);
 
 const STORES: readonly Point[] = [

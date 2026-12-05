@@ -3,9 +3,9 @@ import { MAP_HEIGHT, MAP_WIDTH } from "../../world/map.ts";
 import { hashUnit } from "../../world/random.ts";
 import { coveShare, inlandOf, nearestOnTracks } from "./ground.ts";
 import { HILL, BED, PATCH, POOL, reachIn } from "./island.ts";
-import { FLAG_AT, SHED, CAFE, outsideHaunts } from "./layout.ts";
+import { FLAG_AT, SHED, CAFE, clearOf, outsideHaunts } from "./layout.ts";
 import { TAU } from "./maths.ts";
-import { clearOf, clearOfCovers, lushAt, wetAt } from "./meadow.ts";
+import { clearOfCovers, lushAt, wetAt } from "./meadow.ts";
 import { noise, patchy } from "./noise.ts";
 import type { Rgb } from "./palette.ts";
 import {
