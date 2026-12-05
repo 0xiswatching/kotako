@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  DOCS,
   PAGES,
   PANELS,
   hrefFor,
@@ -80,6 +81,14 @@ describe("which panel an address opens over the island", () => {
     expect(PANELS.map((panel) => hrefFor(panel.id))).toStrictEqual(
       PANELS.map((panel) => panel.href)
     );
+  });
+});
+
+describe("the docs", () => {
+  it("are apart from the viewer: no page of its own, and no panel", () => {
+    expect(pageFor(DOCS.href)).toBeNull();
+    expect(panelFor(DOCS.href)).toBeNull();
+    expect(PAGES.map((page) => page.href)).not.toContain(DOCS.href);
   });
 });
 

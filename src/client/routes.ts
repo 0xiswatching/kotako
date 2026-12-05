@@ -13,6 +13,13 @@ export const PAGES = [
   { href: "/brain", id: "brain", label: "Brain" },
 ] as const;
 
+/**
+ * How Pikku works is written up in pages of their own, apart from the island.
+ * They are not part of the viewer: the menu's last button opens them in a tab
+ * of their own.
+ */
+export const DOCS = { href: "/docs", label: "Docs" } as const;
+
 /** Pages that have an address and no place in the menu. */
 const UNLISTED = [{ href: "/admin", id: "admin" }] as const;
 
