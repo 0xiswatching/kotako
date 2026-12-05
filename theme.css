@@ -1,0 +1,67 @@
+/*
+ * The docs' own colours, over Blume's. Blume's quiet surfaces and its rules
+ * are neutral greys made for a white page. By day the docs are on a sheet of
+ * the almanac's paper (`theme.background` in blume.config.ts), where a grey
+ * looks like a smudge, so by day the quiet colours are taken from the paper
+ * too. Night keeps Blume's own.
+ */
+:root {
+  /* What is picked out quietly: the page you are on, a word of code. */
+  --blume-muted: #f6eaca;
+  /* Secondary text: 6.2 to 1 on the page, and 5.5 to 1 on a quiet surface. */
+  --blume-muted-foreground: #6a5a4e;
+  /* The almanac's ruled line. */
+  --blume-border: rgb(215 199 156 / 0.8);
+  /* A block of code: a brighter sheet than the page it is laid on. */
+  --blume-code-background: #fffcf3;
+}
+
+/* A word of code in a sentence is picked out like the page you are on, and
+   not as a scrap of the brighter sheet. The selector is Blume's own, so that
+   this rule, which comes later, is the one that counts. */
+:root:not([data-theme="dark"])
+  .prose
+  :not(pre)
+  > code:not(:where([class~="not-prose"] *)) {
+  background: var(--blume-muted);
+}
+
+/*
+ * A diagram. Mermaid draws one in lavender, yellow and grey, and writes those
+ * colours into the picture under its own id, which only `!important` gets
+ * past. By day the boxes are sheets of paper with the accent's line round
+ * them, a group is a quiet surface, and a label on a line sits on the page.
+ */
+:root:not([data-theme="dark"]) blume-mermaid {
+  & .node .label-container {
+    fill: var(--blume-code-background) !important;
+    stroke: var(--blume-accent) !important;
+  }
+
+  & .cluster rect {
+    fill: var(--blume-muted) !important;
+    stroke: var(--blume-border) !important;
+  }
+
+  & .nodeLabel,
+  & .cluster-label,
+  & .cluster-label span {
+    color: var(--blume-foreground) !important;
+  }
+
+  & .edgeLabel,
+  & .edgeLabel p,
+  & .labelBkg {
+    background-color: var(--blume-background) !important;
+    color: var(--blume-muted-foreground) !important;
+  }
+
+  & .flowchart-link {
+    stroke: var(--blume-muted-foreground) !important;
+  }
+
+  & marker path {
+    fill: var(--blume-muted-foreground) !important;
+    stroke: var(--blume-muted-foreground) !important;
+  }
+}
