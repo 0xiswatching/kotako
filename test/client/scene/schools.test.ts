@@ -191,7 +191,7 @@ describe("how the fish get about", () => {
     expect(furthestInAFrame(120)).toBeLessThan(0.4);
   });
 
-  it("is the same for everybody, from the time alone", () => {
+  it("is the same whenever it is asked, from the time alone", () => {
     expect(swim(321.5)).toStrictEqual(swim(321.5));
     expect(swim(321.5)).not.toStrictEqual(swim(322));
   });
