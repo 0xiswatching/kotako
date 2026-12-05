@@ -862,9 +862,9 @@ describe("a mind that takes its time", () => {
 describe("the daily budget", () => {
   it("sends Pikku to bed once the day's money is spent", async () => {
     const MINUTE = 60_000;
-    // Money's day ends at midnight UTC, which is four in the afternoon on
-    // the island. Two hours before that Pikku is always up and the day's
-    // money still counts, whatever the time is where this is run.
+    // Money's day ends at midnight UTC, which is four or five in the
+    // afternoon on the island. Two hours before that Pikku is always up and
+    // the day's money still counts, whatever the time is where this is run.
     const afternoon = spendingDayStart(Date.now()) + REAL_DAY_MS - 120 * MINUTE;
     const out = createWorld(1, afternoon);
     const result = await runInDurableObject(

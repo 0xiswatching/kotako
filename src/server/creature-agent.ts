@@ -1565,12 +1565,15 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     if (wanted < 1 || wanted > today) {
       return null;
     }
-    const from = dayBeganAt(world.creature, wanted);
     return {
       day: wanted,
       entries: diaryOf(
         thoughtsOn(this.#sql, wanted),
-        eventsBetween(this.#sql, from, from + DAY_MS)
+        eventsBetween(
+          this.#sql,
+          dayBeganAt(world.creature, wanted),
+          dayBeganAt(world.creature, wanted + 1)
+        )
       ),
       today,
     };

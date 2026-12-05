@@ -1,6 +1,6 @@
 import type { Activity } from "./activities.ts";
 import { needRates } from "./activities.ts";
-import { DAY_MS, dayIndex, dayStartAt } from "./clock.ts";
+import { dayIndex, dayStartOf } from "./clock.ts";
 import type { Point } from "./map.ts";
 import { PLACES, pointAlong, routeLine } from "./map.ts";
 import type { Needs } from "./needs.ts";
@@ -145,4 +145,4 @@ export const dayNumber = (creature: Creature, at: number): number =>
  * Pikku was born on, which began before Pikku did.
  */
 export const dayBeganAt = (creature: Creature, day: number): number =>
-  dayStartAt(creature.bornAt) + (day - 1) * DAY_MS;
+  dayStartOf(dayIndex(creature.bornAt) + day - 1);

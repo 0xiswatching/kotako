@@ -21,7 +21,7 @@ Everything runs on Cloudflare: one Worker serves the viewer, and one Durable Obj
 
 Pikku lives in real time. Nothing is sped up, so there is no hurry, and most of a day is Pikku's own.
 
-- **Up at six, asleep by ten.** The island keeps one clock all year, eight hours behind UTC, which is US Pacific time without the summer change. The viewer shows the island's time, not yours.
+- **Up at six, asleep by ten.** The island keeps California's clock, summer change and all, so half past nine in San Francisco is half past nine for Pikku. The viewer shows the island's time, not yours. The clocks change at two in the morning, while Pikku is asleep, so one night a year is an hour short and one an hour long. The rule is written out in `src/world/clock.ts`, so that the server and every viewer agree on the time without asking anything else.
 - **Needs run down over hours.** Left alone, curiosity runs out in five hours, belly in six, social in eight, comfort in ten (sooner in heat or rain) and rest in twenty. A need starts to weigh on Pikku's mood at about half way.
 - **Things take minutes.** A feed takes ten minutes, a nap half an hour, and the longest walk on the island a little over three minutes. Nothing can be done again straight away.
 - **The rest is free time.** Looking after all five needs takes a few hours of a sixteen-hour day. The mind is told that what it does with the rest is what makes a day a good one: following a question to the old computer, thinking a thing through, poking about, dropping in on the animals, and now and then making something of an idea at the workbench. A day of walking from place to place and doing the one thing each is for is called a dull one.
