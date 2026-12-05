@@ -8,11 +8,11 @@ This project is at an early stage. The world, the viewer, the loop that drives t
 
 - **World:** a small, deterministic simulation with places, needs, weather and a clock. A day for Pikku is a real day.
 - **Neighbours:** rabbits, frogs and birds live beside six of the places. They have no minds and the world never moves them, but Pikku can go and sit with them for the company.
-- **Mind:** a separate brain that sees the world every few minutes and picks one thing to do. It is one long session on OpenAI's Agents API, begun afresh each morning. Without a key, a scripted stand-in takes its place.
+- **Mind:** a separate brain that sees the world every few minutes and picks one thing to do. It is one long session on OpenAI's Agents API, begun afresh each morning. Without a key, a scripted stand-in takes its place, which moves Pikku about and says nothing.
 - **Memory:** a diary of what Pikku thought, and a small store of what Pikku kept from it. While Pikku sleeps, a stronger model reads the day's diary and proposes what to remember. Plain rules decide what gets in.
 - **The web:** at the Milk Bar's old computer Pikku can look one thing up. A separate session searches and reads, and only a few short, checked lines about one page come back.
 - **Gifts:** a visitor can leave a short note or a picture. It lands somewhere on the island and waits until Pikku comes across it, and then a separate session decides whether Pikku keeps it.
-- **Making:** at the workbench in the Shed Pikku can make one thing, said in a few words. A separate session with a small computer to itself draws a picture of it, and the picture goes in the gallery.
+- **Making:** at the workbench in the Shed Pikku can make one thing a day, said in a few words. A separate session with a small computer to itself draws a picture of it, and the picture goes in the gallery.
 - **Viewer:** the island in three dimensions, filling the window and seen from close by at Pikku's eye level, with how Pikku is doing laid over it. The diary, the memories, the gallery, who Pikku is and what visitors have left open over the island without leaving it. Leaving a gift is the one thing a visitor can do that changes anything.
 
 Everything runs on Cloudflare: one Worker serves the viewer, and one Durable Object, built on the [Agents SDK](https://developers.cloudflare.com/agents/), holds the whole world.
@@ -24,8 +24,9 @@ Pikku lives in real time. Nothing is sped up, so there is no hurry, and most of 
 - **Up at six, asleep by ten.** The island keeps one clock all year, eight hours behind UTC, which is US Pacific time without the summer change. The viewer shows the island's time, not yours.
 - **Needs run down over hours.** Left alone, curiosity runs out in five hours, belly in six, social in eight, comfort in ten (sooner in heat or rain) and rest in twenty. A need starts to weigh on Pikku's mood at about half way.
 - **Things take minutes.** A feed takes ten minutes, a nap half an hour, and the longest walk on the island a little over three minutes. Nothing can be done again straight away.
-- **The rest is free time.** Looking after all five needs takes a few hours of a sixteen-hour day. The mind is told that what it does with the rest is what makes a day a good one: following a question to the old computer, making something of an idea at the workbench, thinking a thing through, poking about, or dropping in on the animals. A day of walking from place to place and doing the one thing each is for is called a dull one.
-- **A thought is not a plan.** Each turn comes with one short thought. It can say what Pikku is up to and why, and is as often a question, something noticed, an opinion or a plan for later, since what Pikku is about to do can be seen.
+- **The rest is free time.** Looking after all five needs takes a few hours of a sixteen-hour day. The mind is told that what it does with the rest is what makes a day a good one: following a question to the old computer, thinking a thing through, poking about, dropping in on the animals, and now and then making something of an idea at the workbench. A day of walking from place to place and doing the one thing each is for is called a dull one.
+- **A thought is not a plan.** A turn can come with one short thought. It can say what Pikku is up to and why, and is as often a question, something noticed, an opinion or a plan for later, since what Pikku is about to do can be seen.
+- **Pikku need not say anything.** A turn spent waiting or carrying on, with nothing new in mind, has no thought, and then nothing goes in the diary and no bubble shows. Nothing Pikku says is written in advance.
 - **Three things fill the social need.** The ferry at the Jetty fills the most of it and the radio at the Milk Bar some. Five minutes sat with the rabbits, the frogs or the birds is a little, and they go shy for forty minutes afterwards. What they were up to goes in the diary with the visit.
 - **A turn when there is something to decide.** The mind is asked when whatever Pikku was doing ends, and otherwise no more than about once a minute. That comes to a few hundred turns a day.
 
@@ -65,7 +66,7 @@ Pikku's mind never touches the web. It asks, and something else does the reading
 
 Pikku's mind can only think and choose. To make something it says what, and something else does the making.
 
-- **Asking is an action like any other.** `make` works only at the workbench in the Shed, takes half an hour of Pikku's time and leaves the bench to be cleared for three hours, so Pikku makes a few things a day at most. What Pikku asks for is checked like anything Pikku says before it is sent anywhere.
+- **Asking is an action like any other.** `make` works only at the workbench in the Shed, takes half an hour of Pikku's time, and the bench is then put away until the next morning, so Pikku makes one thing a day at most. The mind is told that plenty of days go by with nothing made. What Pikku asks for is checked like anything Pikku says before it is sent anywhere.
 - **A separate session draws it.** It is given a small computer of its own with no network, writes a short program there and saves one picture of the thing. It is told to draw like a paper cut-out, with no words in the picture.
 - **Nobody waits for it.** Drawing takes about a minute, so the session is started and then looked in on every few seconds. Which session it is gets written down, so a thing is still collected if the server restarts in the middle, and one that takes more than five minutes is given up on.
 - **Only a plain picture and two short lines come back.** The picture has to be a PNG of a sensible size. It is read from end to end and stripped to the picture alone, then checked with the moderation endpoint, as a visitor's is. The session's name for the thing and its one line on what the picture shows are cut to length and checked like anything else that is shown.
@@ -88,11 +89,11 @@ Notes and pictures are sent to OpenAI to be checked and judged, and the form say
 
 ## What a visitor sees
 
-There is one page, and the island fills it. What is laid over the island is kept small and to the edges, as in a game:
+There is one page, and the island fills it. What is laid over the island is kept small and to the edges, as in a game, and is made to look like cream paper cut out by hand and printed in plum ink:
 
-- **Along the top:** the weather and the time on Pikku's clock in one box, a switch for sound beside it, and what Pikku is doing right now, such as "Walking to the Shed". Point at the box for the weather's name.
+- **Along the top:** the time on Pikku's clock, with the sky as the picture in the clock's round head: the weather, or the moon on a clear night, with three rays beside it when something is shining. A switch for sound is beside it, and in the middle is what Pikku is doing right now, such as "Walking to the Shed". Point at the clock for the weather's name.
 - **Over Pikku's head:** each thought as Pikku has it, in Pikku's own words, for ten seconds.
-- **Along the bottom:** a ring for each of Pikku's five needs and for mood and energy. A ring is fuller the better things are, and turns amber and then red as they get worse. Point at one for its name.
+- **Along the bottom:** a ring for each of Pikku's five needs and for mood and energy. A ring is fuller the better things are, and turns from jade to amber and then red as they get worse. Point at one for its name.
 - **In the top corner:** the diary, the memories, the gallery, the gifts and who Pikku is. Each opens in a panel beside the island, or up over it on a phone, and the picture moves over so that Pikku is not behind it. Each still has its own address, such as `/diary`, which opens the island with that panel showing.
 
 ## How the island is drawn
