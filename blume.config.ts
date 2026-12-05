@@ -7,12 +7,12 @@ import { cloudflare } from "blume/deploy";
 import { cloudflare as cloudflareRateLimit } from "blume/ratelimit";
 import { filesystem } from "blume/sources";
 
-import { isWorlds } from "./src/server/paths.ts";
-
 /**
  * While the site is being worked on, the world runs beside it under
- * Wrangler, on this port, and Blume's own server passes on to it what is the
- * world's to answer. Set `WORLD_PORT` to move it.
+ * Wrangler, on this port. Blume's own server runs this project's Worker as
+ * well, for the docs' assistant and search, and that Worker passes on to
+ * the world what is the world's to answer (src/server/site.ts), so that
+ * there is one world and not two. Set `WORLD_PORT` to move it.
  */
 const WORLD_PORT = process.env.WORLD_PORT ?? "8787";
 const WORLD = `http://localhost:${WORLD_PORT}`;
@@ -136,24 +136,17 @@ export default defineConfig({
   integrations: [
     {
       hooks: {
-        // The world answers `/agents/` (the live connection to it) and
-        // `/api/`, but for the docs' own JSON and the docs' assistant, which
-        // are Blume's.
+        // Tells the Worker where the world is, in development only. A
+        // build is told nothing, and its Worker answers for the world
+        // itself.
         "astro:config:setup": ({ command, updateConfig }) => {
           if (command !== "dev") {
             return;
           }
-          // What is not the world's stays here: a path handed back is
-          // answered by this server.
-          const stay = ({ url = "/" }: { url?: string }): string | undefined =>
-            isWorlds(new URL(url, WORLD).pathname) ? undefined : url;
           updateConfig({
             vite: {
-              server: {
-                proxy: {
-                  "/agents": { bypass: stay, target: WORLD, ws: true },
-                  "/api": { bypass: stay, target: WORLD },
-                },
+              define: {
+                "import.meta.env.PIKKU_WORLD": JSON.stringify(WORLD),
               },
             },
           });

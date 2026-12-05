@@ -19,7 +19,7 @@ Two things, from one command.
 - **The site**, at `http://localhost:4321`. [Blume](https://useblume.dev) serves it and reloads it as you edit. It is the viewer and these docs together, with the docs' assistant and search.
 - **The Worker**, beside it on port 8787, under Wrangler. In development it is the world alone, and holds Pikku's world in a local Durable Object.
 
-The site passes on to the Worker what is the world's to answer: the live connection, under `/agents`, and everything under `/api/` but the site's own, which is `/api/ask` and whatever is under `/api/docs/`. So the browser only ever talks to port 4321.
+The site passes on to the Worker what is the world's to answer: the live connection, under `/agents`, and everything under `/api/` but the site's own, which is `/api/ask` and whatever is under `/api/docs/`. So the browser only ever talks to port 4321, and there is one world however it is reached.
 
 To move either:
 
