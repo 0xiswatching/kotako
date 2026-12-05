@@ -22,7 +22,8 @@ import { createGround } from "./ground.ts";
 import { toGround } from "./island.ts";
 import { createLife } from "./life.ts";
 import { lightAt } from "./light.ts";
-import { approach, clamp, turnBetween } from "./maths.ts";
+import { approach, clamp, smoothstep, turnBetween } from "./maths.ts";
+import { createMirror } from "./mirror.ts";
 import { LAMP_GLASS } from "./palette.ts";
 import { createPikku } from "./pikku.ts";
 import { buildScenery } from "./scenery.ts";
@@ -93,6 +94,12 @@ const FULL = Math.PI;
 const LAMP_POWER = 14;
 const LAMP_REACH = 14;
 
+/** How much the sea shows of what stands over it, seen from close by. */
+const SHINE = 0.5;
+/** How far back the camera is as that fades, and where it is gone. */
+const SHINE_FROM = 50;
+const SHINE_GONE = 120;
+
 const SHADOW_MAP = 2048;
 /** How far the sun stands off from what it lights, in metres. */
 const SUN_DISTANCE = 300;
@@ -105,6 +112,9 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
   const renderer = new WebGLRenderer({ antialias: true, canvas });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
+  // The world can be drawn twice in a frame, and its shadows are the same
+  // both times, so they are asked for once a frame by hand.
+  renderer.shadowMap.autoUpdate = false;
 
   const scene = new Scene();
   const backdrop = new Color();
@@ -142,7 +152,8 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
   const life = createLife(ground, matte);
   scene.add(life.group);
 
-  const water = createWater(ground);
+  const mirror = createMirror();
+  const water = createWater(ground, mirror);
   scene.add(water.sea, water.pool);
 
   const sky = createSky();
@@ -173,6 +184,7 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
       Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO)
     );
     renderer.setSize(width, height, false);
+    mirror.resize(canvas.width, canvas.height);
     camera.aspect = width / height;
     camera.fov = camera.aspect < 1.2 ? FIELD_TALL : FIELD_WIDE;
     camera.updateProjectionMatrix();
@@ -266,8 +278,24 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
     shade.updateProjectionMatrix();
   };
 
+  /** Draws what the sea shows: the world without its water or its sky. */
+  const reflect = (): void => {
+    water.sea.visible = false;
+    water.pool.visible = false;
+    sky.group.visible = false;
+    scene.background = null;
+    renderer.setClearAlpha(0);
+    mirror.draw(renderer, scene, camera);
+    renderer.setClearAlpha(1);
+    scene.background = backdrop;
+    sky.group.visible = true;
+    water.pool.visible = true;
+    water.sea.visible = true;
+  };
+
   return {
     dispose: () => {
+      mirror.dispose();
       renderer.dispose();
       scene.traverse((thing) => {
         if (thing instanceof Mesh) {
@@ -278,12 +306,22 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
     render: (view, seconds, elapsed) => {
       placePikku(view, seconds, elapsed);
       frame(view, elapsed);
-      water.update(seconds, light(view));
+      const shine =
+        SHINE *
+        (1 -
+          smoothstep(
+            (looking.distance - SHINE_FROM) / (SHINE_GONE - SHINE_FROM)
+          ));
+      water.update(seconds, light(view), shine);
       life.update(view, seconds, [
         looking.target[0] ?? 0,
         looking.target[1] ?? 0,
         looking.target[2] ?? 0,
       ]);
+      renderer.shadowMap.needsUpdate = true;
+      if (shine > 0) {
+        reflect();
+      }
       renderer.render(scene, camera);
     },
     resize,
