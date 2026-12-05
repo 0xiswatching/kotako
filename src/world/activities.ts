@@ -28,6 +28,7 @@ export type ActivityKind =
   | "walking"
   | "waiting"
   | "inspecting"
+  | "watching"
   | "browsing"
   | "making"
   | "sleeping"
@@ -144,6 +145,14 @@ export const INSPECT_SECONDS = 2 * MINUTES;
 export const INSPECT_COOLDOWN_SECONDS = 30 * MINUTES;
 const INSPECT_GAIN = 0.08;
 
+/**
+ * Sitting with the animals that live beside a place. It is short, and good
+ * for company, and they go shy for a while afterwards.
+ */
+export const WATCH_SECONDS = 5 * MINUTES;
+export const WATCH_COOLDOWN_SECONDS = 40 * MINUTES;
+const WATCH_GAIN = 0.25;
+
 /** The use a place offers. Every place has exactly one. */
 export const offeredAt = (place: PlaceId): UseKind => {
   const kind = USE_KINDS.find((candidate) => USES[candidate].place === place);
@@ -200,6 +209,9 @@ const activityRates = (activity: Activity): Needs => {
   }
   if (activity.kind === "inspecting") {
     rates.curiosity = INSPECT_GAIN / INSPECT_SECONDS;
+  }
+  if (activity.kind === "watching") {
+    rates.company = WATCH_GAIN / WATCH_SECONDS;
   }
   if (activity.kind === "browsing") {
     rates.curiosity = BROWSE_GAIN / BROWSE_SECONDS;

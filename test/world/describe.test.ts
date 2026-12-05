@@ -38,6 +38,15 @@ describe("describing what Pikku is doing", () => {
     expect(describeDoing(nap)).toBe("Having a nap in the Hollow");
   });
 
+  it("names the animals Pikku is sitting with", () => {
+    const watching: Activity = { ...nap, kind: "watching", placeId: "cove" };
+
+    expect(describeDoing(watching)).toBe("Watching the birds at the Cove");
+    expect(describeDone(watching)).toMatch(
+      /^Pikku sat with the birds at the Cove\. \S/u
+    );
+  });
+
   it("has nothing to say about pottering", () => {
     const idle: Activity = { ...nap, endsAt: null, kind: "idle" };
 

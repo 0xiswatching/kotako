@@ -13,6 +13,8 @@ import {
   INSPECT_COOLDOWN_SECONDS,
   MAKE_SECONDS,
   USES,
+  WATCH_COOLDOWN_SECONDS,
+  WATCH_SECONDS,
 } from "../../src/world/activities.ts";
 import {
   AWAKE_MS,
@@ -178,6 +180,70 @@ describe("using a place", () => {
       at = done.at + USES.eat.cooldownSeconds * SECOND;
     }
     expect(outcomes).toStrictEqual([true, true, true, false]);
+  });
+});
+
+describe("sitting with the animals", () => {
+  it("takes a few minutes and is good for company", () => {
+    const lonely = worldAt("soak");
+    lonely.creature.needs.company = 0.4;
+    const { result, world } = act(lonely, { type: "watch" }, START);
+
+    expect(result).toStrictEqual({
+      ok: true,
+      summary: "Watching the frogs at the Soak.",
+    });
+    expect(world.creature.activity).toMatchObject({
+      endsAt: START + WATCH_SECONDS * SECOND,
+      kind: "watching",
+      rewarding: true,
+    });
+    expect(complete(world, START).world.creature.needs.company).toBeCloseTo(
+      0.65
+    );
+  });
+
+  it("is told afterwards, with what they were up to", () => {
+    const { world } = act(worldAt("patch"), { type: "watch" }, START);
+    const { events } = advanceWorld(world, START + WATCH_SECONDS * SECOND);
+
+    expect(events).toHaveLength(1);
+    expect(events[0]?.kind).toBe("finished");
+    expect(events[0]?.text).toMatch(
+      /^Pikku sat with the rabbits at the Leafy Patch\. \S.+\.$/u
+    );
+  });
+
+  it("cannot be done where no animals live", () => {
+    const { result, events } = act(worldAt("jetty"), { type: "watch" }, START);
+
+    expect(result).toStrictEqual({
+      ok: false,
+      reason: "There are no animals to watch at the Jetty.",
+    });
+    expect(events.at(-1)?.kind).toBe("refused");
+  });
+
+  it("leaves them shy for a while, but only the ones Pikku sat with", () => {
+    const done = complete(
+      act(worldAt("lookout"), { type: "watch" }, START).world,
+      START
+    );
+    const again = act(done.world, { type: "watch" }, done.at + MINUTE);
+    const later = done.at + WATCH_COOLDOWN_SECONDS * SECOND;
+
+    expect(again.result).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("The birds have gone shy") as string,
+    });
+    expect(act(done.world, { type: "watch" }, later).result.ok).toBeTruthy();
+    expect(
+      act(
+        { ...done.world, creature: worldAt("cove").creature },
+        { type: "watch" },
+        done.at + MINUTE
+      ).result.ok
+    ).toBeTruthy();
   });
 });
 

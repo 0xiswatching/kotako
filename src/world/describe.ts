@@ -1,4 +1,5 @@
 import type { Activity, ActivityKind } from "./activities.ts";
+import { animalsAt, sightOf } from "./animals.ts";
 import type { DayPhase } from "./clock.ts";
 import type { Place } from "./map.ts";
 import { PLACES } from "./map.ts";
@@ -6,7 +7,10 @@ import type { Weather } from "./weather.ts";
 
 /** Plain-English descriptions of what Pikku is doing, for people watching. */
 
-const DOING: Readonly<Record<ActivityKind, (place: string) => string>> = {
+/** Says it of a place, and of the animals that live there if it is of them. */
+type Telling<T> = (place: string, animals: string) => T;
+
+const DOING: Readonly<Record<ActivityKind, Telling<string>>> = {
   browsing: (place) => `Looking something up on the old computer at ${place}`,
   drink: (place) => `Having a drink at ${place}`,
   eat: (place) => `Having a feed at ${place}`,
@@ -22,9 +26,10 @@ const DOING: Readonly<Record<ActivityKind, (place: string) => string>> = {
   tinker: (place) => `Tinkering in ${place}`,
   waiting: (place) => `Sitting quietly at ${place}`,
   walking: (place) => `Walking to ${place}`,
+  watching: (place, animals) => `Watching the ${animals} at ${place}`,
 };
 
-const DID: Readonly<Record<ActivityKind, (place: string) => string | null>> = {
+const DID: Readonly<Record<ActivityKind, Telling<string | null>>> = {
   browsing: (place) => `Pikku got up from the old computer at ${place}.`,
   drink: (place) => `Pikku had a long drink at ${place}.`,
   eat: (place) => `Pikku had a feed at ${place}.`,
@@ -40,6 +45,7 @@ const DID: Readonly<Record<ActivityKind, (place: string) => string | null>> = {
   tinker: (place) => `Pikku tinkered in ${place}.`,
   waiting: () => null,
   walking: (place) => `Pikku reached ${place}.`,
+  watching: (place, animals) => `Pikku sat with the ${animals} at ${place}.`,
 };
 
 /** The place an activity is about: where it happens, or where a walk ends. */
@@ -48,13 +54,23 @@ export const placeOf = (activity: Activity): Place =>
 
 const placeName = (activity: Activity): string => placeOf(activity).name;
 
+/** A word for the animals where an activity is, if it should need one. */
+const animalsNear = (activity: Activity): string =>
+  animalsAt(activity.placeId) ?? "animals";
+
 /** What Pikku is doing right now, such as "Walking to the Lookout". */
 export const describeDoing = (activity: Activity): string =>
-  DOING[activity.kind](placeName(activity));
+  DOING[activity.kind](placeName(activity), animalsNear(activity));
 
 /** What Pikku just finished, or null if it isn't worth a mention. */
-export const describeDone = (activity: Activity): string | null =>
-  DID[activity.kind](placeName(activity));
+export const describeDone = (activity: Activity): string | null => {
+  const done = DID[activity.kind](placeName(activity), animalsNear(activity));
+  const animals = animalsAt(activity.placeId);
+  // Time spent with the animals is told with what they were up to.
+  return done !== null && activity.kind === "watching" && animals !== null
+    ? `${done} ${sightOf(animals, activity.startedAt)}`
+    : done;
+};
 
 /** A word for each stretch of a feeling, with the lowest value it covers. */
 type Scale = readonly (readonly [number, string])[];

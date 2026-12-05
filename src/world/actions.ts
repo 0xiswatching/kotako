@@ -9,8 +9,11 @@ import {
   MAKE_PLACE,
   MAKE_SECONDS,
   USES,
+  WATCH_COOLDOWN_SECONDS,
+  WATCH_SECONDS,
   offeredAt,
 } from "./activities.ts";
+import { animalsAt } from "./animals.ts";
 import {
   MINUTE,
   SECOND,
@@ -33,6 +36,7 @@ export type Action =
   | { type: "go_to"; place: PlaceId }
   | { type: "use_place" }
   | { type: "inspect" }
+  | { type: "watch" }
   | { type: "browse"; topic: string }
   | { type: "make"; what: string }
   | { type: "say"; text: string }
@@ -98,6 +102,9 @@ export const cooldownKeyFor = (kind: UseKind): string => `use:${kind}`;
 
 /** The key that looking around a place goes by in the cooldowns. */
 export const inspectKeyFor = (place: PlaceId): string => `inspect:${place}`;
+
+/** The key that sitting with a place's animals goes by in the cooldowns. */
+export const watchKeyFor = (place: PlaceId): string => `watch:${place}`;
 
 const isPlaceId = (value: string): value is PlaceId =>
   PLACE_IDS.includes(value as PlaceId);
@@ -251,6 +258,54 @@ const startInspect = (world: World, at: number): Acted => {
     { endsAt, kind: "inspecting", placeId: here, startedAt: at },
     key,
     { key, until: endsAt + INSPECT_COOLDOWN_SECONDS * SECOND }
+  );
+};
+
+/**
+ * Sits Pikku down with the animals that live beside a place. They are
+ * always there, but they go shy if Pikku comes back too soon.
+ */
+const startWatch = (world: World, at: number): Acted => {
+  const here = world.creature.activity.placeId;
+  const animals = animalsAt(here);
+  if (animals === null) {
+    return refuse(
+      world,
+      at,
+      `There are no animals to watch at ${PLACES[here].name}.`,
+      `Pikku looked about for someone to sit with at ${PLACES[here].name}, but nobody lives there.`
+    );
+  }
+  const key = watchKeyFor(here);
+  const readyAt = world.cooldowns[key] ?? 0;
+  if (readyAt > at) {
+    return refuse(
+      world,
+      at,
+      `The ${animals} have gone shy after last time. Give them another ${describeSpan(readyAt - at)}.`,
+      `Pikku went to sit with the ${animals} again, but they had gone shy.`
+    );
+  }
+  if (isRepetitive(world, key)) {
+    return refuse(
+      world,
+      at,
+      `You have spent a lot of time with the ${animals} lately. Try something different.`,
+      `Pikku has sat with the ${animals} a lot lately and left them to it.`
+    );
+  }
+  const endsAt = at + WATCH_SECONDS * SECOND;
+  return start(
+    world,
+    {
+      endsAt,
+      kind: "watching",
+      placeId: here,
+      rewarding: world.creature.needs.company < REWARD_BELOW,
+      startedAt: at,
+    },
+    key,
+    { key, until: endsAt + WATCH_COOLDOWN_SECONDS * SECOND }
   );
 };
 
@@ -413,6 +468,8 @@ export const act = (world: World, action: Action, at: number): Acted => {
     acted = startUse(current, at);
   } else if (action.type === "inspect") {
     acted = startInspect(current, at);
+  } else if (action.type === "watch") {
+    acted = startWatch(current, at);
   } else if (action.type === "browse") {
     acted = startBrowse(current, action.topic, at);
   } else if (action.type === "make") {
