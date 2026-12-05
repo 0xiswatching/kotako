@@ -20,13 +20,14 @@ import type { Point } from "../../world/map.ts";
 import type { Weather } from "../../world/weather.ts";
 import { createRig, sideAt } from "./camera.ts";
 import type { Rig } from "./camera.ts";
+import { createClouds } from "./clouds.ts";
 import { grassMaterial, growGrass } from "./grass.ts";
 import { createGround } from "./ground.ts";
 import { toGround } from "./island.ts";
 import { createLife } from "./life.ts";
 import { heatAt, lightAt, shaftsAt } from "./light.ts";
 import type { Light } from "./light.ts";
-import { approach, clamp, smoothstep, turnBetween } from "./maths.ts";
+import { approach, clamp, mix, smoothstep, turnBetween } from "./maths.ts";
 import { createMirror } from "./mirror.ts";
 import { LAMP_GLASS } from "./palette.ts";
 import { createPicture } from "./picture.ts";
@@ -92,6 +93,11 @@ const FIELD_TALL = 44;
 /** How far away the haze starts to hide things, and where it hides them. */
 const HAZE_FROM = 260;
 const HAZE_FULL = 2400;
+/** The same, when the air is as thick with mist as it gets. */
+const MIST_FROM = 6;
+const MIST_FULL = 330;
+/** How bright the sun's glitter on the water is, beside the sun itself. */
+const GLITTER = 2.4;
 
 /** A light is this many times its colour to light a thing its own colour. */
 const FULL = Math.PI;
@@ -137,7 +143,9 @@ export const createStage = (
   const rig = createRig();
 
   const ground = createGround();
-  const matte = new MeshLambertMaterial({ vertexColors: true });
+  const clouds = createClouds();
+  scene.add(clouds.group);
+  const matte = clouds.shade(new MeshLambertMaterial({ vertexColors: true }));
   const terrain = new Mesh(buildTerrain(ground), matte);
   terrain.receiveShadow = true;
   terrain.castShadow = true;
@@ -165,7 +173,7 @@ export const createStage = (
   const wind = createWind();
   const growth = new Mesh(
     scenery.growing,
-    wind.sway(new MeshLambertMaterial({ vertexColors: true }))
+    wind.sway(clouds.shade(new MeshLambertMaterial({ vertexColors: true })))
   );
   growth.receiveShadow = true;
   growth.castShadow = true;
@@ -177,7 +185,11 @@ export const createStage = (
     0,
     scenery.rooted + Math.floor((shrubs * quality.growth) / 3) * 3
   );
-  const grass = growGrass(ground, wind.sway(grassMaterial()), quality.growth);
+  const grass = growGrass(
+    ground,
+    wind.sway(clouds.shade(grassMaterial())),
+    quality.growth
+  );
   scene.add(growth, grass.tufts, grass.flowers);
 
   const life = createLife(ground, matte);
@@ -185,6 +197,9 @@ export const createStage = (
 
   const mirror = createMirror();
   const water = createWater(ground, mirror);
+  for (const sheet of [water.sea, water.pool]) {
+    clouds.shade(sheet.material as MeshLambertMaterial);
+  }
   scene.add(water.sea, water.pool);
 
   const sky = createSky();
@@ -199,7 +214,7 @@ export const createStage = (
   sun.shadow.normalBias = 0.03;
   scene.add(glow, sun, sun.target);
 
-  const pikku = createPikku();
+  const pikku = createPikku(clouds.shade);
   scene.add(pikku.group);
 
   const picture = createPicture(renderer, scene, camera, quality);
@@ -231,6 +246,8 @@ export const createStage = (
     sun.color.setRGB(...now.sun);
     sky.update(now);
     haze.color.setRGB(...now.horizon);
+    haze.near = mix(HAZE_FROM, MIST_FROM, now.mist);
+    haze.far = mix(HAZE_FULL, MIST_FULL, now.mist);
     lit.emissiveIntensity = now.lamps * 1.1;
     for (const lamp of lamps) {
       lamp.intensity = now.lamps * LAMP_POWER;
@@ -333,6 +350,7 @@ export const createStage = (
 
   return {
     dispose: () => {
+      clouds.dispose();
       mirror.dispose();
       picture.dispose();
       renderer.dispose();
@@ -352,7 +370,26 @@ export const createStage = (
           smoothstep(
             (looking.distance - SHINE_FROM) / (SHINE_GONE - SHINE_FROM)
           ));
-      water.update(seconds, now.lamps, shine);
+      water.update({
+        dark: now.lamps,
+        glint: [
+          now.sun[0] * GLITTER * now.day,
+          now.sun[1] * GLITTER * now.day,
+          now.sun[2] * GLITTER * now.day,
+        ],
+        seconds,
+        shine,
+        towardsSun: now.towardsSun,
+      });
+      clouds.update(
+        {
+          cameraHeight: camera.position.y,
+          day: now.day,
+          towardsSun: now.towardsSun,
+          weather: view.weather,
+        },
+        elapsed
+      );
       wind.update(view.weather, seconds, elapsed);
       life.update(view, seconds, [
         looking.target[0] ?? 0,

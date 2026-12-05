@@ -63,14 +63,17 @@ export const LAMP_GLASS = hex("#FFD98A");
 /** Ground with grass on it: sun-dried, and green where there is water. */
 export const MEADOW = hex("#BDB576");
 export const MEADOW_FRESH = hex("#A0B066");
-export const GRASS = hex("#93A556");
-export const GRASS_DRY = hex("#D2BE76");
-export const GRASS_FRESH = hex("#74A24E");
+export const GRASS = hex("#A6B466");
+export const GRASS_DRY = hex("#DDCA86");
+export const GRASS_FRESH = hex("#8CB25E");
 export const MOSS = hex("#8AA24E");
 export const POPPY = hex("#E0523A");
 export const DAISY = hex("#FBF5E4");
 export const BROOM = hex("#F0C744");
 export const LAVENDER = hex("#9580D0");
+
+export const CLOUD = hex("#FFFDF8");
+export const CLOUD_UNDER = hex("#DCE2EC");
 
 export const CYPRESS = hex("#5F7C48");
 export const CYPRESS_DARK = hex("#4A6840");

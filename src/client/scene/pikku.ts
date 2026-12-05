@@ -374,8 +374,11 @@ const TUCK_HIND = 1.2;
 /** The steepest ground Pikku leans into, as rise over run. */
 const STEEPEST = 0.32;
 
-export const createPikku = (): Pikku => {
-  const coat = new MeshLambertMaterial({ vertexColors: true });
+export const createPikku = (
+  dress: (material: MeshLambertMaterial) => MeshLambertMaterial = (material) =>
+    material
+): Pikku => {
+  const coat = dress(new MeshLambertMaterial({ vertexColors: true }));
   const group = new Group();
   group.scale.setScalar(PIKKU_SIZE);
 

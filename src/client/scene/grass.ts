@@ -90,7 +90,7 @@ export const tuftsOn = (): Tuft[] => {
 const BLADES = 7;
 const TIP_SWAY = 0.1;
 /** How dark a blade is at its foot, as a share of its colour at the tip. */
-const FOOT_SHADE = 0.52;
+const FOOT_SHADE = 0.64;
 
 interface Cut {
   positions: number[];

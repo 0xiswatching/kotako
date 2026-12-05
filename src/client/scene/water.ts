@@ -1,13 +1,16 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  Color,
   Mesh,
   MeshLambertMaterial,
+  Vector3,
 } from "three";
 
 import type { Ground } from "./ground.ts";
 import { POOL_LEVEL } from "./ground.ts";
 import { METRES_PER_UNIT, POOL, toGround } from "./island.ts";
+import type { Vec } from "./kit.ts";
 import { TAU, smoothstep } from "./maths.ts";
 import type { Mirror } from "./mirror.ts";
 import type { Rgb } from "./palette.ts";
@@ -31,6 +34,9 @@ const FAR = 2600;
 const spread = (step: number): number =>
   step * (NEAR + FAR * Math.abs(step) ** 5);
 
+/** How deep the water is where the foam of the shore gives out. */
+const FOAM_DEPTH = 1.1;
+
 /** How deep the water is before it is its mid colour, and its deep one. */
 const MID_DEPTH = 1.4;
 const DEEP_DEPTH = 4.5;
@@ -46,13 +52,16 @@ const seaGeometry = (ground: Ground): BufferGeometry => {
   const across = SQUARES + 1;
   const positions = new Float32Array(across * across * 3);
   const colours = new Float32Array(across * across * 4);
+  const shores = new Float32Array(across * across);
   for (let row = 0; row < across; row += 1) {
     for (let column = 0; column < across; column += 1) {
       const x = spread((column / SQUARES) * 2 - 1);
       const z = spread((row / SQUARES) * 2 - 1);
       const index = row * across + column;
       positions.set([x, 0, z], index * 3);
-      colours.set(colourAt(-ground.heightAt(x, z)), index * 4);
+      const depth = -ground.heightAt(x, z);
+      colours.set(colourAt(depth), index * 4);
+      shores[index] = 1 - smoothstep(depth / FOAM_DEPTH);
     }
   }
   const corners: number[] = [];
@@ -68,6 +77,7 @@ const seaGeometry = (ground: Ground): BufferGeometry => {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(positions, 3));
   geometry.setAttribute("color", new BufferAttribute(colours, 4));
+  geometry.setAttribute("shore", new BufferAttribute(shores, 1));
   geometry.setIndex(corners);
   geometry.computeVertexNormals();
   return geometry;
@@ -133,6 +143,51 @@ const SWELL = `
   }
 `;
 
+/** Where each point of the water is, and how near the shore. */
+const PLACED = `
+  attribute float shore;
+  varying float vShore;
+  varying vec3 vSeaAt;
+`;
+
+/**
+ * The foam where the sea meets the shore: a white edge that laps in and
+ * out, and a line or two that roll in towards it.
+ */
+const FOAMED = `
+  uniform float uTime;
+  uniform vec3 uSunWay;
+  uniform vec3 uGlint;
+  varying float vShore;
+  varying vec3 vSeaAt;
+`;
+const FOAM = `
+  float lap = vShore + sin(uTime * 0.7 + vSeaAt.x * 0.35 + vSeaAt.z * 0.27) * 0.018;
+  float rolling = fract(vShore * 2.3 - uTime * 0.1);
+  float foam = max(
+    smoothstep(0.95, 0.975, lap),
+    smoothstep(0.3, 0.45, vShore) * (1.0 - smoothstep(0.82, 0.92, vShore)) *
+      smoothstep(0.95, 0.97, rolling) * 0.5
+  );
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), foam * 0.92);
+  diffuseColor.a = mix(diffuseColor.a, 1.0, foam * 0.85);
+`;
+
+/**
+ * The glitter of the sun on the water: each small patch of it is tipped a
+ * little its own way, and flashes when it happens to face the sun.
+ */
+const GLITTER = `
+  vec3 eyeWay = normalize(cameraPosition - vSeaAt);
+  vec2 patchAt = floor(vSeaAt.xz * 5.0);
+  float tipOne = fract(sin(dot(patchAt, vec2(127.1, 311.7))) * 43758.5453);
+  float tipTwo = fract(sin(dot(patchAt, vec2(269.5, 183.3))) * 43758.5453);
+  float beat = 0.5 + 0.5 * sin(uTime * (1.4 + tipOne * 2.6) + tipTwo * 6.283);
+  vec3 tipped = normalize(vec3((tipOne - 0.5) * 0.34, 1.0, (tipTwo - 0.5) * 0.34));
+  float glint = pow(max(dot(tipped, normalize(uSunWay + eyeWay)), 0.0), 900.0);
+  outgoingLight += uGlint * glint * beat;
+`;
+
 /** Where each point of the sea is in the mirror's picture. */
 const MIRRORED_AT = `
   uniform mat4 uMirrorMatrix;
@@ -165,20 +220,30 @@ const MIRROR = `
 /** How much of each colour the water keeps after dark. */
 const AFTER_DARK: Rgb = [0.4, 0.5, 0.74];
 
+/** What the water is told each frame. */
+export interface Tide {
+  /** Drives the swell. It only ever needs to keep going up. */
+  seconds: number;
+  /** How dark it is, from 0 to 1, which dulls the water. */
+  dark: number;
+  /** How much the sea shows of what is over it, from 0 to 1. */
+  shine: number;
+  /** The way to the sun, and the colour of its glitter on the water. */
+  towardsSun: Vec;
+  glint: Rgb;
+}
+
 export interface Water {
   sea: Mesh;
   pool: Mesh;
-  /**
-   * Moves the swell on, dulls the water by how dark it is, from 0 to 1, and
-   * sets how much the sea shows of what is over it, from 0 to 1. `seconds`
-   * only ever needs to keep going up.
-   */
-  update: (seconds: number, dark: number, shine: number) => void;
+  update: (tide: Tide) => void;
 }
 
 export const createWater = (ground: Ground, mirror: Mirror): Water => {
   const time = { value: 0 };
   const shine = { value: 0 };
+  const sunWay = { value: new Vector3(0, 1, 0) };
+  const glint = { value: new Color(0, 0, 0) };
 
   const sheet = (mirrored: boolean): MeshLambertMaterial => {
     const material = new MeshLambertMaterial({
@@ -188,11 +253,26 @@ export const createWater = (ground: Ground, mirror: Mirror): Water => {
     });
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = time;
+      shader.uniforms.uSunWay = sunWay;
+      shader.uniforms.uGlint = glint;
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", `#include <common>\n${SWELL}`)
+        .replace("#include <common>", `#include <common>\n${SWELL}\n${PLACED}`)
         .replace(
           "#include <begin_vertex>",
-          "#include <begin_vertex>\ntransformed.y += swell(position.xz);"
+          `#include <begin_vertex>
+          transformed.y += swell(position.xz);
+          vShore = shore;
+          vSeaAt = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", `#include <common>\n${FOAMED}`)
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>\n${FOAM}`
+        )
+        .replace(
+          "#include <opaque_fragment>",
+          `${GLITTER}\n#include <opaque_fragment>`
         );
       if (!mirrored) {
         return;
@@ -231,9 +311,11 @@ export const createWater = (ground: Ground, mirror: Mirror): Water => {
   return {
     pool,
     sea,
-    update: (seconds, dark, shown) => {
+    update: ({ seconds, dark, shine: shown, towardsSun, glint: colour }) => {
       time.value = seconds;
       shine.value = shown;
+      sunWay.value.set(...towardsSun);
+      glint.value.setRGB(...colour);
       for (const material of [open, still]) {
         material.color.setRGB(
           1 - dark * (1 - AFTER_DARK[0]),

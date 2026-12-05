@@ -25,6 +25,10 @@ export interface Light {
   /** How brightly the lamps are lit, and how clear the stars are: 0 to 1. */
   lamps: number;
   stars: number;
+  /** How much of a day it is: 1 while the sun is up, 0 under the moon. */
+  day: number;
+  /** How thick the air is with mist, from 0 to 1. */
+  mist: number;
 }
 
 interface Moment {
@@ -219,11 +223,33 @@ export const shaftsAt = (hour: number, weather: Weather): number => {
 };
 
 /** The light at an hour on Pikku's clock, in the given weather. */
+/** When the morning's mist is thickest, and how long it takes to lift. */
+const MIST_AT = 6.1;
+const MIST_GATHERS = 1.6;
+const MIST_LIFTS = 2.6;
+
+/**
+ * How thick the air is with mist, from 0 to 1. It gathers before dawn and
+ * the sun burns it off; rain brings its own.
+ */
+export const mistAt = (hour: number, weather: Weather): number => {
+  if (weather === "rain") {
+    return 0.6;
+  }
+  const morning =
+    hour < MIST_AT
+      ? smoothstep((hour - (MIST_AT - MIST_GATHERS)) / MIST_GATHERS)
+      : 1 - smoothstep((hour - MIST_AT) / MIST_LIFTS);
+  return morning * (weather === "hot" ? 0.4 : 1);
+};
+
 export const lightAt = (hour: number, weather: Weather): Light => {
   const moment = underWeather(momentAt(hour), weather);
   return {
     ...moment,
+    day: hour > SUNRISE && hour < SUNSET ? 1 : 0,
     lamps: lampGlowAt(hour),
+    mist: mistAt(hour, weather),
     stars: starsAt(hour, weather),
     towardsSun: sunAt(hour),
   };

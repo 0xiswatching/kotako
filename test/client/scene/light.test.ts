@@ -6,6 +6,7 @@ import {
   heatAt,
   lampGlowAt,
   lightAt,
+  mistAt,
   shaftsAt,
 } from "../../../src/client/scene/light.ts";
 import type { Rgb } from "../../../src/client/scene/palette.ts";
@@ -66,6 +67,20 @@ describe("the light over the island", () => {
     expect(heatAt(6)).toBe(0);
     expect(heatAt(14)).toBeGreaterThan(0.9);
     expect(heatAt(21)).toBe(0);
+  });
+
+  it("is misty at dawn, clear by mid-morning, and misty again in rain", () => {
+    expect(mistAt(6.1, "clear")).toBeCloseTo(1);
+    expect(mistAt(10, "clear")).toBe(0);
+    expect(mistAt(3, "clear")).toBe(0);
+    expect(mistAt(14, "rain")).toBeGreaterThan(0.4);
+    expect(mistAt(6.1, "hot")).toBeLessThan(mistAt(6.1, "clear"));
+  });
+
+  it("knows the day from the night", () => {
+    expect(lightAt(12, "clear").day).toBe(1);
+    expect(lightAt(23, "clear").day).toBe(0);
+    expect(lightAt(SUNRISE - 0.5, "clear").day).toBe(0);
   });
 
   it("pours in shafts when the sun is low, faintly at noon, never in rain", () => {
