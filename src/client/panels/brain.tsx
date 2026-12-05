@@ -31,7 +31,7 @@ interface WrittenProps {
 }
 
 const Written = ({ persona }: WrittenProps) => (
-  <div className="flex flex-col gap-4 text-base/7 text-stone-700 sm:text-sm/6">
+  <div className="text-ink/85 flex flex-col gap-4 text-base/7 sm:text-sm/6">
     {blocksOf(persona).map((block) =>
       block.list ? (
         <ul
@@ -64,20 +64,18 @@ interface AddedProps {
 const Added = ({ id, title, none, notes }: AddedProps) => (
   <section aria-labelledby={id} className="flex flex-col gap-3">
     <h3
-      className="text-base font-medium text-balance text-stone-950 sm:text-sm"
+      className="text-ink text-base font-medium text-balance sm:text-sm"
       id={id}
     >
       {title}
     </h3>
     {notes.length === 0 ? (
-      <p className="text-base/7 text-pretty text-stone-500 sm:text-sm/6">
-        {none}
-      </p>
+      <p className="text-ink/70 text-base/7 text-pretty sm:text-sm/6">{none}</p>
     ) : (
       <ul className="flex flex-col gap-3">
         {notes.map((note) => (
           <li
-            className="text-base/7 text-pretty text-stone-950 sm:text-sm/6"
+            className="text-ink text-base/7 text-pretty sm:text-sm/6"
             key={`${note.madeOn}:${note.text}`}
           >
             {note.text}
@@ -93,10 +91,10 @@ interface MindProps {
 }
 
 const Mind = ({ page }: MindProps) => (
-  <div className="flex flex-col gap-10 border-t border-stone-950/10 pt-6">
+  <div className="border-ink/15 flex flex-col gap-10 border-t pt-6">
     <section aria-labelledby="written" className="flex flex-col gap-4">
       <h2
-        className="text-base font-medium text-balance text-stone-950 sm:text-sm"
+        className="text-ink text-base font-medium text-balance sm:text-sm"
         id="written"
       >
         As written
@@ -105,7 +103,7 @@ const Mind = ({ page }: MindProps) => (
     </section>
     <section aria-labelledby="added" className="flex flex-col gap-8">
       <h2
-        className="text-base font-medium text-balance text-stone-950 sm:text-sm"
+        className="text-ink text-base font-medium text-balance sm:text-sm"
         id="added"
       >
         Added by Pikku

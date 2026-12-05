@@ -1,14 +1,25 @@
 /**
- * What everything laid over the island is made of: white, with a little of
- * the island showing through. It is not frosted. Blurring what is behind it
- * has to be done again for every frame the island draws, which cost frames
- * and could not be seen through this much white.
+ * What everything laid over the island is made of: cream paper, cut out by
+ * hand and printed in plum ink. None of the island shows through it, and it
+ * is not frosted: blurring what is behind it has to be done again for every
+ * frame the island draws.
+ *
+ * `PAPER` goes with `paper-disc` for a round piece or `paper-slip` for a long
+ * one, both of which are in the stylesheet.
  */
-export const SURFACE = "bg-white/85 shadow-sm ring-1 ring-stone-950/5";
+export const PAPER = "paper text-ink";
 
-/** An icon on it. */
-export const ICON = "size-5 shrink-0 stroke-stone-600";
+/** A piece of paper that can be pressed. */
+export const PRESSED =
+  "hover:[--paper-colour:var(--color-paper-bright)] active:translate-y-px";
 
-/** Shown round a button that has been reached by the keyboard. */
+/** An icon printed on it. */
+export const ICON = "shrink-0 stroke-ink stroke-[2.3]";
+
+/**
+ * Shown round a button that has been reached by the keyboard: a line of ink
+ * with paper either side of it, so that it shows over the sea, the sand and
+ * the night alike.
+ */
 export const FOCUS =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600";
+  "rounded-full focus-visible:ring-[6px] focus-visible:ring-paper-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";

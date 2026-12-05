@@ -15,18 +15,18 @@ const Thing = ({ thing }: ThingProps) => (
   <li className="flex flex-col gap-3">
     <img
       alt=""
-      className="h-auto w-full rounded-[min(1vw,12px)] bg-stone-950/5 outline-1 -outline-offset-1 outline-black/10"
+      className="bg-ink/8 outline-ink/15 h-auto w-full rounded-[min(1vw,12px)] outline-1 -outline-offset-1"
       height={thing.height}
       loading="lazy"
       src={`/api/gallery/${thing.id}.png`}
       width={thing.width}
     />
     <div className="flex flex-col gap-1">
-      <h2 className="text-base font-medium text-balance text-stone-950 sm:text-sm">
+      <h2 className="text-ink text-base font-medium text-balance sm:text-sm">
         {thing.title}
       </h2>
-      <p className={`${LINE} text-stone-950`}>{thing.shows}</p>
-      <p className={`${LINE} text-stone-500 tabular-nums`}>
+      <p className={`${LINE} text-ink`}>{thing.shows}</p>
+      <p className={`${LINE} text-ink/70 tabular-nums`}>
         {describeMade(thing)}
       </p>
     </div>
@@ -41,8 +41,8 @@ const Made = ({ page }: MadeProps) =>
   page.things.length === 0 ? (
     <Note>Pikku has not made anything yet.</Note>
   ) : (
-    <div className="flex flex-col gap-6 border-t border-stone-950/10 pt-6">
-      <p className={`${LINE} text-stone-500 tabular-nums`}>
+    <div className="border-ink/15 flex flex-col gap-6 border-t pt-6">
+      <p className={`${LINE} text-ink/70 tabular-nums`}>
         {countMade(page.things.length)}
       </p>
       <ul className="grid gap-y-10">

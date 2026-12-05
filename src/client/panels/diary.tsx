@@ -22,22 +22,22 @@ interface EntryProps {
 
 const Entry = ({ entry }: EntryProps) => (
   <li className="flex gap-4 text-base/7 sm:text-sm/6">
-    <span className="w-18 shrink-0 text-stone-500 tabular-nums">
+    <span className="text-ink/70 w-18 shrink-0 tabular-nums">
       {formatClock(entry.at)}
     </span>
     {entry.kind === "thought" ? (
       <div className="flex min-w-0 flex-col">
-        <blockquote className="text-pretty text-stone-950">
+        <blockquote className="text-ink text-pretty">
           &ldquo;{entry.text}&rdquo;
         </blockquote>
         {entry.mood === null || entry.place === null ? null : (
-          <p className="text-pretty text-stone-500">
+          <p className="text-ink/70 text-pretty">
             {describeMood(entry.mood)}, at {nameOf(entry.place)}
           </p>
         )}
       </div>
     ) : (
-      <p className="min-w-0 text-pretty text-stone-600">
+      <p className="text-ink/80 min-w-0 text-pretty">
         {entry.text}
         {entry.link === null ? null : (
           <>
@@ -56,7 +56,7 @@ interface DaysProps {
   onDay: (day: number | null) => void;
 }
 
-const TURN = "text-stone-500 hover:text-stone-950";
+const TURN = "text-ink/70 hover:text-ink";
 
 /** The way to the day before and the day after. */
 const Days = ({ page, onDay }: DaysProps) => (
@@ -64,7 +64,7 @@ const Days = ({ page, onDay }: DaysProps) => (
     aria-label="Days"
     className="flex items-baseline gap-6 text-base/7 sm:text-sm/6"
   >
-    <span className="font-medium text-stone-950 tabular-nums">
+    <span className="text-ink font-medium tabular-nums">
       {describeDay(page.today - page.day)}
     </span>
     {page.day > 1 ? (
@@ -116,7 +116,7 @@ export const Diary = () => {
         <Note>
           There is no such day yet.{" "}
           <button
-            className="underline hover:text-stone-950"
+            className="hover:text-ink underline"
             onClick={() => {
               setAsked(null);
             }}
@@ -127,10 +127,10 @@ export const Diary = () => {
         </Note>
       ) : null}
       {loaded.status === "ready" ? (
-        <div className="flex flex-col gap-6 border-t border-stone-950/10 pt-6">
+        <div className="border-ink/15 flex flex-col gap-6 border-t pt-6">
           <Days onDay={setAsked} page={loaded.data} />
           {loaded.data.entries.length === 0 ? (
-            <p className="text-base/7 text-stone-500 sm:text-sm/6">
+            <p className="text-ink/70 text-base/7 sm:text-sm/6">
               Nothing was written down on this day.
             </p>
           ) : (

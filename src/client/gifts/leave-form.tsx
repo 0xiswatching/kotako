@@ -57,10 +57,10 @@ const said = (sent: Sent): string | null => {
   }
 };
 
-const LABEL = "text-base/7 font-medium text-stone-950 sm:text-sm/6";
-const HINT = "text-base/7 text-pretty text-stone-500 sm:text-sm/6";
+const LABEL = "text-base/7 font-medium text-ink sm:text-sm/6";
+const HINT = "text-base/7 text-pretty text-ink/70 sm:text-sm/6";
 const FIELD =
-  "block w-full rounded-lg bg-white px-3 py-1.5 text-base/7 text-stone-950 outline -outline-offset-1 outline-stone-950/15 placeholder:text-stone-400 focus:outline-2 focus:-outline-offset-1 focus:outline-stone-950 sm:text-sm/6";
+  "block w-full rounded-lg bg-white/65 px-3 py-1.5 text-base/7 text-ink outline -outline-offset-1 outline-ink/25 placeholder:text-ink/45 focus:outline-2 focus:-outline-offset-1 focus:outline-ink sm:text-sm/6";
 
 interface ChoiceProps {
   value: GiftKind;
@@ -73,12 +73,12 @@ const Choice = ({ value, label, chosen, onChoose }: ChoiceProps) => {
   const id = useId();
 
   return (
-    <div className="flex gap-2 text-base/7 text-stone-950 sm:text-sm/6">
+    <div className="text-ink flex gap-2 text-base/7 sm:text-sm/6">
       <span className="flex h-lh items-center">
         <span className="group inline-grid size-5 grid-cols-1 sm:size-4">
           <input
             checked={chosen === value}
-            className="col-start-1 row-start-1 appearance-none rounded-full border border-stone-300 bg-white checked:border-stone-950 checked:bg-stone-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-950 disabled:border-stone-300 disabled:bg-stone-100 disabled:checked:bg-stone-100 forced-colors:appearance-auto"
+            className="border-ink/35 checked:border-ink checked:bg-ink focus-visible:outline-ink disabled:border-ink/20 disabled:bg-ink/8 disabled:checked:bg-ink/8 col-start-1 row-start-1 appearance-none rounded-full border bg-white/65 focus-visible:outline-2 focus-visible:outline-offset-2 forced-colors:appearance-auto"
             id={id}
             name="kind"
             onChange={() => {
@@ -87,7 +87,7 @@ const Choice = ({ value, label, chosen, onChoose }: ChoiceProps) => {
             type="radio"
             value={value}
           />
-          <span className="pointer-events-none col-start-1 row-start-1 size-[round(down,40%,1px)] self-center justify-self-center rounded-full bg-white group-not-has-checked:opacity-0 group-has-disabled:bg-stone-400" />
+          <span className="bg-paper-bright group-has-disabled:bg-ink/40 pointer-events-none col-start-1 row-start-1 size-[round(down,40%,1px)] self-center justify-self-center rounded-full group-not-has-checked:opacity-0" />
         </span>
       </span>
       <label htmlFor={id}>{label}</label>
@@ -232,7 +232,7 @@ export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
           </label>
           <input
             accept="image/*"
-            className="block w-full text-base/7 text-stone-600 file:mr-3 file:rounded-md file:bg-stone-950/5 file:px-2.5 file:py-1 file:text-sm/6 file:font-medium file:text-stone-950 hover:file:bg-stone-950/10 sm:text-sm/6"
+            className="text-ink/80 file:bg-ink/8 file:text-ink hover:file:bg-ink/12 block w-full text-base/7 file:mr-3 file:rounded-md file:px-2.5 file:py-1 file:text-sm/6 file:font-medium sm:text-sm/6"
             id={pictureId}
             key={round}
             name="picture"
@@ -242,7 +242,7 @@ export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
           {picture === null ? null : (
             <img
               alt="What you chose, as it will be sent."
-              className="max-h-48 w-fit rounded-[min(1vw,12px)] outline-1 -outline-offset-1 outline-black/10"
+              className="outline-ink/15 max-h-48 w-fit rounded-[min(1vw,12px)] outline-1 -outline-offset-1"
               src={picture.preview}
             />
           )}
@@ -261,14 +261,14 @@ export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
       </p>
       <div className="flex">
         <button
-          className="rounded-lg bg-stone-950 px-3 py-1.5 text-base/7 font-medium text-white hover:bg-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-950 disabled:bg-stone-950/40 sm:text-sm/6"
+          className="bg-ink text-paper-bright hover:bg-ink/85 focus-visible:outline-ink disabled:bg-ink/40 rounded-lg px-3 py-1.5 text-base/7 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 sm:text-sm/6"
           disabled={!ready}
           type="submit"
         >
           {sent.status === "sending" ? "Leaving it…" : "Leave it on the island"}
         </button>
       </div>
-      <output className="block text-base/7 text-pretty text-stone-950 empty:hidden sm:text-sm/6">
+      <output className="text-ink block text-base/7 text-pretty empty:hidden sm:text-sm/6">
         {message}
       </output>
     </form>

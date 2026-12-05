@@ -2,7 +2,7 @@ import { Volume2, VolumeX } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
 import { isOn, setSound, subscribe } from "../sound/sound.ts";
-import { FOCUS, ICON, SURFACE } from "./surface.ts";
+import { FOCUS, ICON, PAPER, PRESSED } from "./surface.ts";
 import { Tip } from "./tip.tsx";
 
 const never = (): boolean => false;
@@ -16,11 +16,11 @@ export const SoundSwitch = () => {
   const Icon = on ? Volume2 : VolumeX;
 
   return (
-    <div className="group relative">
+    <div className="group relative self-end sm:mb-0.5">
       <button
         aria-label="Sound"
         aria-pressed={on}
-        className={`relative grid size-11 place-items-center rounded-full hover:bg-white sm:size-10 ${SURFACE} ${FOCUS}`}
+        className={`paper-disc grid size-10 place-items-center [--paper-turn:-12deg] ${PAPER} ${PRESSED} ${FOCUS}`}
         onClick={() => {
           setSound(!on);
         }}
@@ -30,7 +30,7 @@ export const SoundSwitch = () => {
           aria-hidden="true"
           className="absolute top-1/2 left-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden"
         />
-        <Icon aria-hidden="true" className={ICON} />
+        <Icon aria-hidden="true" className={`size-5 ${ICON}`} />
       </button>
       {/* On a narrow screen there is no room under it that is not taken. */}
       <div className="max-sm:hidden">

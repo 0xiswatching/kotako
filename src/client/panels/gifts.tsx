@@ -15,7 +15,7 @@ import { Intro, Note } from "../shell.tsx";
 
 const REFRESH_MS = 30_000;
 
-const HEADING = "text-base font-medium text-balance text-stone-950 sm:text-sm";
+const HEADING = "text-base font-medium text-balance text-ink sm:text-sm";
 const LINE = "text-base/7 text-pretty sm:text-sm/6";
 
 interface KeptProps {
@@ -26,7 +26,7 @@ const Kept = ({ gift }: KeptProps) => (
   <li className="flex flex-col gap-2">
     {gift.kind === "picture" ? (
       <>
-        <div className="flex aspect-4/3 items-center justify-center overflow-hidden rounded-[min(1vw,12px)] bg-stone-950/5">
+        <div className="bg-ink/8 flex aspect-4/3 items-center justify-center overflow-hidden rounded-[min(1vw,12px)]">
           <img
             alt=""
             className="max-h-full max-w-full object-contain"
@@ -34,16 +34,14 @@ const Kept = ({ gift }: KeptProps) => (
             src={`/api/gifts/${gift.id}.jpg`}
           />
         </div>
-        <p className={`${LINE} text-stone-950`}>{gift.caption}</p>
+        <p className={`${LINE} text-ink`}>{gift.caption}</p>
       </>
     ) : (
-      <blockquote className={`${LINE} text-stone-950`}>
+      <blockquote className={`${LINE} text-ink`}>
         &ldquo;{gift.note}&rdquo;
       </blockquote>
     )}
-    <p className={`${LINE} text-stone-500 tabular-nums`}>
-      {describeKept(gift)}
-    </p>
+    <p className={`${LINE} text-ink/70 tabular-nums`}>{describeKept(gift)}</p>
   </li>
 );
 
@@ -58,27 +56,25 @@ const Own = ({ mine }: OwnProps) => {
   return (
     <section
       aria-labelledby="yours"
-      className="flex flex-col gap-4 border-t border-stone-950/10 pt-8"
+      className="border-ink/15 flex flex-col gap-4 border-t pt-8"
     >
       <div className="flex items-baseline justify-between gap-4">
         <h2 className={HEADING} id="yours">
           Your gifts
         </h2>
         {page === null ? null : (
-          <span className="shrink-0 text-base/7 text-stone-500 tabular-nums sm:text-sm/6">
+          <span className="text-ink/70 shrink-0 text-base/7 tabular-nums sm:text-sm/6">
             {page.left} more today
           </span>
         )}
       </div>
       {page === null || page.gifts.length === 0 ? (
-        <p className={`${LINE} text-stone-500`}>
-          You have not left anything yet.
-        </p>
+        <p className={`${LINE} text-ink/70`}>You have not left anything yet.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {page.gifts.map((gift) => (
-            <li className={`${LINE} text-stone-700`} key={gift.id}>
-              <span className="font-medium text-stone-950">
+            <li className={`${LINE} text-ink/85`} key={gift.id}>
+              <span className="text-ink font-medium">
                 {nameOfKind(gift.kind)}.
               </span>{" "}
               {describeOwn(gift)}
@@ -101,14 +97,10 @@ const Shelf = ({ page }: ShelfProps) => (
       <h2 className={HEADING} id="kept">
         What Pikku has kept
       </h2>
-      <p className={`${LINE} text-stone-500`}>
-        {describeWaiting(page.waiting)}
-      </p>
+      <p className={`${LINE} text-ink/70`}>{describeWaiting(page.waiting)}</p>
     </div>
     {page.kept.length === 0 ? (
-      <p className={`${LINE} text-stone-500`}>
-        Pikku has not kept anything yet.
-      </p>
+      <p className={`${LINE} text-ink/70`}>Pikku has not kept anything yet.</p>
     ) : (
       <ul className="grid gap-y-8 pt-2">
         {page.kept.map((gift) => (
@@ -134,7 +126,7 @@ const Door = ({ page, left, onLeft }: DoorProps) => {
   );
 
   return (
-    <div className="flex flex-col gap-10 border-t border-stone-950/10 pt-6">
+    <div className="border-ink/15 flex flex-col gap-10 border-t pt-6">
       <div className="flex flex-col gap-8">
         <section aria-labelledby="leave" className="flex flex-col gap-4">
           <h2 className={HEADING} id="leave">
@@ -143,7 +135,7 @@ const Door = ({ page, left, onLeft }: DoorProps) => {
           {page.open && page.siteKey !== null ? (
             <LeaveForm onLeft={onLeft} siteKey={page.siteKey} />
           ) : (
-            <p className={`${LINE} text-stone-500`}>{REFUSALS.closed}</p>
+            <p className={`${LINE} text-ink/70`}>{REFUSALS.closed}</p>
           )}
         </section>
         <Own mine={mine} />

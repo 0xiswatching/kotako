@@ -11,7 +11,7 @@ import { Menu } from "../hud/menu.tsx";
 import { Panel } from "../hud/panel.tsx";
 import { SoundSwitch } from "../hud/sound-switch.tsx";
 import { Doing, Time } from "../hud/status.tsx";
-import { SURFACE } from "../hud/surface.ts";
+import { PAPER } from "../hud/surface.ts";
 import { Thought } from "../hud/thought.tsx";
 import { PANEL_COVERS, useBeside } from "../hud/use-beside.ts";
 import { usePanel } from "../hud/use-panel.ts";
@@ -40,7 +40,7 @@ const IslandScene = lazy(async () => {
 const REFRESH_MS = 250;
 
 /** A line laid over the middle of the island, for when something is up. */
-const NOTICE = `rounded-full px-4 py-2 text-center text-base/6 font-medium text-pretty text-stone-800 sm:text-sm/6 ${SURFACE}`;
+const NOTICE = `paper-slip px-4 py-2 text-center text-base/6 font-semibold text-pretty sm:text-sm/6 ${PAPER}`;
 
 const TITLES: Readonly<Record<PanelId, string>> = {
   brain: "Who Pikku is",
@@ -100,7 +100,7 @@ const World = ({ state, connected, getNow, covered }: WorldProps) => {
           />
         </Suspense>
       </div>
-      <div className="pointer-events-none fixed top-(--edge-top) left-(--edge-left) z-10 flex gap-2 *:pointer-events-auto">
+      <div className="pointer-events-none fixed top-(--edge-top) left-(--edge-left) z-10 flex gap-2.5 *:pointer-events-auto">
         <Time
           now={now}
           phase={dayPhase(now)}
@@ -152,7 +152,7 @@ export const Island = ({ opened }: IslandProps) => {
   useTitle(panel === null ? null : TITLES[panel]);
 
   return (
-    <div className="isolate text-stone-950">
+    <div className="text-ink isolate">
       <h1 className="sr-only">Pikku&rsquo;s World</h1>
       {state === null ? (
         <div className="fixed inset-0 grid place-items-center bg-sky-200 p-6">

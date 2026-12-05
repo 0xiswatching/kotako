@@ -4,7 +4,7 @@ interface SourceProps {
 }
 
 const LINK =
-  "text-stone-950 underline decoration-stone-950/30 underline-offset-2 hover:decoration-stone-950";
+  "text-ink underline decoration-ink/35 underline-offset-2 hover:decoration-ink";
 
 /** The pages of this site that an event can point to, and what to call them. */
 const OWN: Readonly<Record<string, string>> = {

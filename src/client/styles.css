@@ -3,6 +3,22 @@
 @theme {
   --font-sans: "Allo", ui-sans-serif, system-ui, sans-serif;
 
+  /*
+   * What is laid over the island: cream paper printed in plum ink. Jade is
+   * for how full a thing is, with marigold and brick for when it runs low,
+   * and wheat is the light off the moon by the clock.
+   */
+  --color-paper: #f8e2bb;
+  --color-paper-bright: #fdf1d6;
+  --color-ink: #482434;
+  --color-jade: #06a56d;
+  --color-marigold: #e0912a;
+  --color-brick: #d24a2f;
+  --color-wheat: #f2c75c;
+
+  /* Under a piece of cut paper: a hard edge close by and a soft one beyond. */
+  --shadow-cut: 1px 2px 0 rgb(40 16 28 / 0.42), 0 6px 14px rgb(20 10 30 / 0.16);
+
   /* Pikku's coat. */
   --color-pikku-body: #a07c56;
   --color-pikku-ears: #8b6b4a;
@@ -27,4 +43,114 @@
     --edge-bottom: max(--spacing(4), env(safe-area-inset-bottom));
     --edge-left: max(--spacing(4), env(safe-area-inset-left));
   }
+}
+
+/*
+ * A piece of paper cut out by hand and laid over the island. The paper is
+ * drawn behind whatever it is given to, so that its edge can be a little
+ * uneven, and turned a little (`--paper-turn`), without what is printed on it
+ * turning too. `--paper-round` is how round its corners are.
+ */
+@layer components {
+  .paper {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .paper::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: var(--paper-round, 9999px);
+    background-color: var(--paper-colour, var(--color-paper));
+    background-image: var(--paper-grain);
+    box-shadow: var(--shadow-cut);
+    rotate: var(--paper-turn, 0deg);
+    content: "";
+  }
+
+  /*
+   * The clock: a round head with the sky in it, joined to a lower slip that
+   * the time is printed on, with a bite out of the two where they meet. It
+   * is one piece of paper, cut to shape with masks so that the slip can be
+   * as long as the time is. Its shadow is the shadow of that shape.
+   */
+  .clock {
+    --head: 2.75rem;
+    --slip: 2.125rem;
+    /* How far the foot of the slip sits above the foot of the head. */
+    --lift: 0.1875rem;
+    /* Where the bite is, and how big, as shares of the head. */
+    --bite-x: calc(var(--head) * 0.915);
+    --bite-y: calc(var(--head) * 0.29);
+    --bite: calc(var(--head) * 0.16);
+
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    height: var(--head);
+    align-items: center;
+    filter: drop-shadow(1px 2px 0 rgb(40 16 28 / 0.42))
+      drop-shadow(0 5px 6px rgb(20 10 30 / 0.16));
+
+    @variant sm {
+      --head: 3.25rem;
+      --slip: 2.375rem;
+    }
+  }
+
+  .clock::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-color: var(--color-paper);
+    background-image: var(--paper-grain);
+    mask-image:
+      radial-gradient(
+        circle var(--bite) at var(--bite-x) var(--bite-y),
+        transparent calc(100% - 0.5px),
+        black 100%
+      ),
+      radial-gradient(
+        circle calc(var(--head) / 2) at calc(var(--head) / 2) 50%,
+        black calc(100% - 0.5px),
+        transparent 100%
+      ),
+      linear-gradient(black, black),
+      radial-gradient(
+        circle calc(var(--slip) / 2) at calc(100% - var(--slip) / 2)
+          calc(100% - var(--lift) - var(--slip) / 2),
+        black calc(100% - 0.5px),
+        transparent 100%
+      );
+    mask-repeat: no-repeat;
+    mask-position:
+      0 0,
+      0 0,
+      calc(var(--head) / 2) calc(100% - var(--lift)),
+      0 0;
+    mask-size:
+      100% 100%,
+      100% 100%,
+      calc(100% - var(--head) / 2 - var(--slip) / 2) var(--slip),
+      100% 100%;
+    /* The bite is taken out of the other three put together. */
+    mask-composite: intersect, add, add;
+    content: "";
+  }
+
+  /* A round piece, punched out not quite true. */
+  .paper-disc {
+    --paper-round: 48% 52% 51% 49% / 52% 48% 53% 47%;
+  }
+
+  /* A long piece with its ends cut round, one a touch fuller than the other. */
+  .paper-slip {
+    --paper-round: 1.3rem 1.7rem 1.45rem 1.6rem / 1.55rem 1.4rem 1.7rem 1.35rem;
+  }
+}
+
+:root {
+  /* The tooth of the paper: faint specks, darker and lighter than it. */
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0.28 0 0 0 0 0.14 0 0 0 0 0.2 0 0 0 0.9 -0.38'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)' opacity='0.22'/%3E%3C/svg%3E");
 }

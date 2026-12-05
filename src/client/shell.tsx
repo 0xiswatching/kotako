@@ -44,7 +44,7 @@ interface NoteProps {
 
 /** A line that stands in for a page's contents while there are none. */
 export const Note = ({ children }: NoteProps) => (
-  <output className="block py-16 text-center text-base/7 text-pretty text-stone-500 sm:text-sm/6">
+  <output className="text-ink/70 block py-16 text-center text-base/7 text-pretty sm:text-sm/6">
     {children}
   </output>
 );
@@ -55,9 +55,7 @@ interface IntroProps {
 
 /** A sentence or two at the top of a panel on what it shows. */
 export const Intro = ({ children }: IntroProps) => (
-  <p className="text-base/7 text-pretty text-stone-600 sm:text-sm/6">
-    {children}
-  </p>
+  <p className="text-ink/80 text-base/7 text-pretty sm:text-sm/6">{children}</p>
 );
 
 interface PageHeadingProps {

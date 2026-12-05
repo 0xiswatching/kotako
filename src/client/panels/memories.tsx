@@ -44,7 +44,7 @@ const Slots = ({ memories, room }: SlotsProps) => (
       const memory = memories[slot];
       return memory ? (
         <div
-          className="bg-pikku-body size-3 rounded-xs opacity-(--held)"
+          className="bg-jade size-3 rounded-xs opacity-(--held)"
           key={memory.id}
           style={
             {
@@ -54,7 +54,7 @@ const Slots = ({ memories, room }: SlotsProps) => (
         />
       ) : (
         <div
-          className="size-3 rounded-xs border border-stone-950/15"
+          className="border-ink/25 size-3 rounded-xs border"
           key={`empty-${slot}`}
         />
       );
@@ -73,7 +73,7 @@ const Memory = ({ memory }: MemoryProps) => {
   return (
     <li className="flex flex-col gap-1.5">
       <p
-        className="text-base/7 text-pretty text-stone-950 sm:text-sm/6"
+        className="text-ink text-base/7 text-pretty sm:text-sm/6"
         id={`memory-${memory.id}`}
       >
         {memory.text}
@@ -87,15 +87,15 @@ const Memory = ({ memory }: MemoryProps) => {
       />
       <div
         aria-hidden="true"
-        className="h-1.5 overflow-hidden rounded-full bg-stone-950/10"
+        className="bg-ink/12 h-1.5 overflow-hidden rounded-full"
       >
         <div
-          className="bg-pikku-body h-full w-(--level) rounded-full data-faint:bg-rose-500"
+          className="bg-jade data-faint:bg-brick h-full w-(--level) rounded-full"
           data-faint={faint ? "" : undefined}
           style={{ "--level": `${percent}%` } as CSSProperties}
         />
       </div>
-      <p className="text-base/7 text-stone-500 tabular-nums sm:text-sm/6">
+      <p className="text-ink/70 text-base/7 tabular-nums sm:text-sm/6">
         {faint ? "Nearly gone. " : ""}
         {timesText(memory.recalls)}
       </p>
@@ -112,16 +112,14 @@ const Held = ({ page }: HeldProps) => {
   const faintest = page.memories.at(-1);
 
   return (
-    <div className="flex flex-col gap-8 border-t border-stone-950/10 pt-6">
+    <div className="border-ink/15 flex flex-col gap-8 border-t pt-6">
       {faintest ? (
-        <p className="max-w-[65ch] text-base/7 text-pretty text-stone-600 sm:text-sm/6">
-          <span className="font-medium text-stone-950">
-            Closest to being lost:
-          </span>{" "}
+        <p className="text-ink/80 max-w-[65ch] text-base/7 text-pretty sm:text-sm/6">
+          <span className="text-ink font-medium">Closest to being lost:</span>{" "}
           &ldquo;{faintest.text}&rdquo;
         </p>
       ) : (
-        <p className="max-w-[65ch] text-base/7 text-pretty text-stone-500 sm:text-sm/6">
+        <p className="text-ink/70 max-w-[65ch] text-base/7 text-pretty sm:text-sm/6">
           Pikku has not kept anything yet. Memories are made while Pikku sleeps.
         </p>
       )}
@@ -139,16 +137,16 @@ const Held = ({ page }: HeldProps) => {
               <div className="flex flex-col gap-1">
                 <div className="flex items-baseline justify-between gap-4 text-base/7 sm:text-sm/6">
                   <h2
-                    className="font-medium text-balance text-stone-950"
+                    className="text-ink font-medium text-balance"
                     id={`tier-${tier.id}`}
                   >
                     {tier.label}
                   </h2>
-                  <span className="shrink-0 text-stone-500 tabular-nums">
+                  <span className="text-ink/70 shrink-0 tabular-nums">
                     {memories.length} of {page.slots[tier.id]}
                   </span>
                 </div>
-                <p className="text-base/7 text-pretty text-stone-500 sm:text-sm/6">
+                <p className="text-ink/70 text-base/7 text-pretty sm:text-sm/6">
                   {tier.blurb}
                 </p>
               </div>

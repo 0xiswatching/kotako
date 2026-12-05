@@ -1,9 +1,10 @@
 import { BookOpen, Brain, Gift, History, Images } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import type { CSSProperties } from "react";
 
 import { PANELS } from "../routes.ts";
 import type { PanelId } from "../routes.ts";
-import { FOCUS, SURFACE } from "./surface.ts";
+import { FOCUS, ICON, PAPER, PRESSED } from "./surface.ts";
 import { Tip } from "./tip.tsx";
 
 const ICONS: Readonly<Record<PanelId, LucideIcon>> = {
@@ -13,6 +14,9 @@ const ICONS: Readonly<Record<PanelId, LucideIcon>> = {
   gifts: Gift,
   memories: History,
 };
+
+/** How far each button's paper is turned, in degrees, along the row. */
+const TURNS = [-9, 17, 4, -22, 11];
 
 interface MenuProps {
   /** The panel that is open, if one is. */
@@ -26,8 +30,8 @@ interface MenuProps {
  * its own address, which opens it over the island.
  */
 export const Menu = ({ open, onOpen }: MenuProps) => (
-  <nav aria-label="More about Pikku" className="flex gap-2 max-sm:flex-col">
-    {PANELS.map((panel) => {
+  <nav aria-label="More about Pikku" className="flex gap-2.5 max-sm:flex-col">
+    {PANELS.map((panel, index) => {
       const Icon = ICONS[panel.id];
 
       return (
@@ -35,8 +39,11 @@ export const Menu = ({ open, onOpen }: MenuProps) => (
           <a
             aria-current={panel.id === open ? "page" : undefined}
             aria-label={panel.label}
-            className={`group/link relative grid size-11 place-items-center rounded-full hover:bg-white aria-[current=page]:bg-white sm:size-10 ${SURFACE} ${FOCUS}`}
+            className={`group/link paper-disc grid size-11 place-items-center aria-[current=page]:[--paper-colour:var(--color-ink)] sm:size-12 ${PAPER} ${PRESSED} ${FOCUS}`}
             href={panel.href}
+            style={
+              { "--paper-turn": `${TURNS[index] ?? 0}deg` } as CSSProperties
+            }
             onClick={(event) => {
               // Left to the browser if it is asked for a new tab or window.
               if (
@@ -57,7 +64,7 @@ export const Menu = ({ open, onOpen }: MenuProps) => (
             />
             <Icon
               aria-hidden="true"
-              className="size-5 shrink-0 stroke-stone-600 group-aria-[current=page]/link:stroke-orange-700"
+              className={`group-aria-[current=page]/link:stroke-paper size-5.5 sm:size-6 ${ICON}`}
             />
           </a>
           {panel.id === open ? null : (
