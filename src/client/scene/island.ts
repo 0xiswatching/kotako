@@ -75,6 +75,12 @@ export const PATCH: Oval = { radiusX: 36, radiusY: 18, x: 372, y: 188 };
 /** The clear ground in the Hollow that Pikku's bed lies on. */
 export const BED: Oval = { radiusX: 21, radiusY: 10, x: 198, y: 297 };
 
+/**
+ * The old orchard, in the middle of the island's west: the orange trees
+ * stand in it, and the grass under them is kept thick.
+ */
+export const ORCHARD: Oval = { radiusX: 46, radiusY: 54, x: 382, y: 336 };
+
 /** The sand of the Cove, which runs down into the water with no step. */
 export const COVE: Oval = { radiusX: 84, radiusY: 44, x: 300, y: 540 };
 

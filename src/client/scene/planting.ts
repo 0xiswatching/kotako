@@ -2,11 +2,12 @@ import type { Point } from "../../world/map.ts";
 import { MAP_HEIGHT, MAP_WIDTH } from "../../world/map.ts";
 import { hashUnit } from "../../world/random.ts";
 import { coveShare, inlandOf, nearestOnTracks } from "./ground.ts";
-import { HILL, BED, PATCH, POOL, reachIn } from "./island.ts";
+import { HILL, BED, ORCHARD, PATCH, POOL, reachIn } from "./island.ts";
 import { FLAG_AT, SHED, CAFE, clearOf, outsideHaunts } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import { clearOfCovers, lushAt, wetAt } from "./meadow.ts";
 import { noise, patchy } from "./noise.ts";
+import { ORCHARD_TREES } from "./orchard.ts";
 import type { Rgb } from "./palette.ts";
 import {
   BROOM,
@@ -26,6 +27,7 @@ import {
   growCypress,
   growFern,
   growOlive,
+  growOrange,
   growPine,
   growShrub,
   growTeaTree,
@@ -41,7 +43,7 @@ import { clearOfThings } from "./things.ts";
  * The Leafy Patch is planted in its own file, and the grass in another.
  */
 
-export type TreeKind = "pine" | "cypress" | "olive" | "tea-tree";
+export type TreeKind = "pine" | "cypress" | "olive" | "orange" | "tea-tree";
 
 export interface Planted extends Point {
   kind: TreeKind;
@@ -126,6 +128,10 @@ const TREE_OFF_HAUNTS = 9;
 const TREE_APART = 15;
 const FLAG_CLEAR = 40;
 
+/** How far out of the orchard a wild tree keeps, and a shrub. */
+const TREE_OFF_ORCHARD = 1.25;
+const SHRUB_OFF_ORCHARD = 1.08;
+
 /** Whether there is room at a point for something as big as a tree. */
 const roomFor = (point: Point): boolean =>
   inlandOf(point) > TREE_INLAND &&
@@ -135,6 +141,7 @@ const roomFor = (point: Point): boolean =>
   reachIn(POOL, point) > 1.5 &&
   reachIn(PATCH, point) > 1.35 &&
   reachIn(BED, point) > 1.7 &&
+  reachIn(ORCHARD, point) > TREE_OFF_ORCHARD &&
   clearOf(SHED, point) > TREE_OFF_WALLS &&
   clearOf(CAFE, point) > TREE_OFF_WALLS &&
   clearOfCovers(point) > TREE_OFF_WALLS &&
@@ -165,6 +172,7 @@ const kindAt = (point: Point, chance: number): TreeKind => {
 const HEIGHTS: Readonly<Record<TreeKind, readonly [number, number]>> = {
   cypress: [5.4, 9],
   olive: [3.4, 4.8],
+  orange: [3.3, 4.1],
   pine: [5, 7],
   "tea-tree": [4.2, 6],
 };
@@ -217,8 +225,24 @@ const wild = (): Planted[] => {
   return found;
 };
 
+/** The trees that came up by themselves, which keep clear of what is set out. */
+export const WILD_TREES: readonly Planted[] = wild();
+
+/** The orange trees of the orchard, which stand up straight in their rows. */
+const ORANGES: readonly Planted[] = ORCHARD_TREES.map((at, index) => {
+  const [short, tall] = HEIGHTS.orange;
+
+  return {
+    ...at,
+    height: short + (tall - short) * hashUnit(index, 4101),
+    kind: "orange",
+    lean: 0,
+    towards: at,
+  };
+});
+
 /** Every tree on the island. None stands on a track or in the camera's way. */
-export const TREES: readonly Planted[] = [...HAND, ...wild()];
+export const TREES: readonly Planted[] = [...HAND, ...WILD_TREES, ...ORANGES];
 
 /** The trees are drawn this much smaller than they are listed. */
 const SCALE = 0.82;
@@ -236,6 +260,8 @@ const plantTrees = (site: Site): void => {
 
     if (planted.kind === "cypress") {
       growCypress(site.growing, at, { height, seed });
+    } else if (planted.kind === "orange") {
+      growOrange(site.growing, at, { height, seed });
     } else if (planted.kind === "olive") {
       growOlive(site.growing, at, { height, seed, towards });
     } else if (planted.kind === "tea-tree") {
@@ -245,7 +271,9 @@ const plantTrees = (site: Site): void => {
     }
 
     // Most trees have a tuft or two at their foot: ferns where it is wet.
-    const tufts = Math.floor(hashUnit(index, 77) * 2.6);
+    // The orchard is kept clear under its trees.
+    const tufts =
+      planted.kind === "orange" ? 0 : Math.floor(hashUnit(index, 77) * 2.6);
 
     for (let tuft = 0; tuft < tufts; tuft += 1) {
       const round = hashUnit(index, 80 + tuft) * TAU;
@@ -319,6 +347,7 @@ const roomForShrub = (point: Point): boolean =>
   reachIn(POOL, point) > 1.3 &&
   reachIn(PATCH, point) > 1.2 &&
   reachIn(BED, point) > 1.6 &&
+  reachIn(ORCHARD, point) > SHRUB_OFF_ORCHARD &&
   clearOf(SHED, point) > SHRUB_OFF_WALLS &&
   clearOf(CAFE, point) > SHRUB_OFF_WALLS &&
   clearOfCovers(point) > SHRUB_OFF_WALLS &&

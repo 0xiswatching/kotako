@@ -110,6 +110,9 @@ export const AGAVE = hex("#93A050");
 export const LEAF = hex("#7FB25A");
 export const LEAF_DARK = hex("#689A4A");
 export const STRAW = hex("#DDBF7C");
+export const CITRUS_LEAF = hex("#5F9448");
+export const CITRUS_LEAF_PALE = hex("#80AE58");
+export const ORANGE = hex("#F08B2E");
 
 /** What grows to be eaten at the Leafy Patch, and what it is cooked in. */
 export const BERRY = hex("#D0405E");

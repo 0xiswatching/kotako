@@ -21,6 +21,7 @@ import {
   OLIVE,
   OLIVE_DARK,
   OLIVE_PALE,
+  ORANGE,
   STONE,
   STONE_FACE,
   STONE_PALE,
@@ -112,6 +113,21 @@ export const boulder = (
       size * between(0.8, 1.2, roll(seed, 3)),
     ],
     roughness: 0.2,
+    seed,
+  });
+};
+
+/** An orange, about its middle: on a tree, in a basket or in the grass. */
+export const orange = (
+  into: Form,
+  at: Vec,
+  size: number,
+  seed: number
+): void => {
+  blob(into, at, {
+    colour: (chance) => vary(ORANGE, chance, 0.05),
+    radius: [size, size * 0.94, size],
+    roughness: 0.04,
     seed,
   });
 };

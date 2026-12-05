@@ -21,6 +21,7 @@ import { PARASOL, SHED, CAFE, fromBuilding } from "./layout.ts";
 import type { Set } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import { lushAt, wetAt } from "./meadow.ts";
+import { ORCHARD_THINGS } from "./orchard.ts";
 import type { Rgb } from "./palette.ts";
 import {
   BOAT_BLUE,
@@ -593,6 +594,7 @@ const STANDING: readonly Point[] = [
   CAIRN,
   WOODPILE,
   ...STORES,
+  ...ORCHARD_THINGS,
 ];
 
 /** Every spot on the land where a thing stands, for checking them. */

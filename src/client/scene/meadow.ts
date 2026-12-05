@@ -6,7 +6,7 @@ import {
   inlandOf,
   nearestOnTracks,
 } from "./ground.ts";
-import { HILL, BED, PATCH, POOL, reachIn } from "./island.ts";
+import { HILL, BED, ORCHARD, PATCH, POOL, reachIn } from "./island.ts";
 import type { Oval } from "./island.ts";
 import {
   COVERS,
@@ -48,6 +48,14 @@ export const wetAt = (point: Point): number => {
 
   return wet;
 };
+
+/** How much more grows in the orchard, and how far out it tails off. */
+const TENDED = 0.62;
+const TENDED_REACH = 24;
+
+/** How much of the orchard's keeping a point has, from 0 to 1. */
+const tendedAt = (point: Point): number =>
+  1 - smoothstep(outsideOf(ORCHARD, point) / TENDED_REACH);
 
 /** How far a point is outside the nearest cover, or 0 under one. */
 export const clearOfCovers = (point: Point): number => {
@@ -124,7 +132,10 @@ const grownAt = (point: Point): number => {
   const wet = wetAt(point);
 
   const cover = smoothstep(
-    (patchy(point.x / PATCH_SIZE, point.y / PATCH_SIZE, 3) + wet * 0.4 - 0.34) /
+    (patchy(point.x / PATCH_SIZE, point.y / PATCH_SIZE, 3) +
+      wet * 0.4 +
+      tendedAt(point) * TENDED -
+      0.34) /
       0.3
   );
 

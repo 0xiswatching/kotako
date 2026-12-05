@@ -10,7 +10,7 @@ import {
   CAFE,
   clearOf,
 } from "../../../src/client/scene/layout.ts";
-import { TREES } from "../../../src/client/scene/planting.ts";
+import { WILD_TREES } from "../../../src/client/scene/planting.ts";
 import { cameraFor, offSight } from "../../../src/client/scene/sight.ts";
 import {
   BENCHES,
@@ -61,9 +61,7 @@ describe("the things set out on the island", () => {
   it("have no tree growing through them", () => {
     const [bench] = BENCHES;
 
-    const nearest = Math.min(
-      ...TREES.slice(33).map((tree) => clearOfThings(tree))
-    );
+    const nearest = Math.min(...WILD_TREES.map((tree) => clearOfThings(tree)));
 
     expect(bench && clearOfThings(bench.at)).toBe(0);
     expect(clearOfThings({ x: 20, y: 20 })).toBeGreaterThan(100);

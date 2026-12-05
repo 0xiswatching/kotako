@@ -8,6 +8,7 @@ import { buildJetty } from "./jetty.ts";
 import { toGeometry } from "./kit.ts";
 import type { Vec } from "./kit.ts";
 import { tendPatch } from "./leafy-patch.ts";
+import { tendOrchard } from "./orchard.ts";
 import { fillIn, plant } from "./planting.ts";
 import { raiseShelter } from "./shelter.ts";
 import { layStone } from "./shoreline.ts";
@@ -43,6 +44,7 @@ export const buildScenery = (ground: Ground): Scenery => {
   furnish(site);
   raiseShelter(site);
   setOut(site);
+  tendOrchard(site);
   const rooted = site.growing.sways.length;
   fillIn(site);
 

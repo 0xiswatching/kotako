@@ -5,8 +5,14 @@ import {
   inlandOf,
   nearestOnTracks,
 } from "../../../src/client/scene/ground.ts";
+import { ORCHARD, reachIn } from "../../../src/client/scene/island.ts";
 import { SHED, CAFE } from "../../../src/client/scene/layout.ts";
-import { TREES } from "../../../src/client/scene/planting.ts";
+import { lushAt } from "../../../src/client/scene/meadow.ts";
+import {
+  ORCHARD_THINGS,
+  ORCHARD_TREES,
+} from "../../../src/client/scene/orchard.ts";
+import { TREES, WILD_TREES } from "../../../src/client/scene/planting.ts";
 import { buildScenery } from "../../../src/client/scene/scenery.ts";
 import {
   STOPS,
@@ -69,6 +75,7 @@ describe("what grows on the island", () => {
     expect([...kinds].toSorted()).toStrictEqual([
       "cypress",
       "olive",
+      "orange",
       "pine",
       "tea-tree",
     ]);
@@ -157,5 +164,39 @@ describe("what is built on the island", () => {
     expect(rooted % 3).toBe(0);
     expect(rooted).toBeGreaterThan(0);
     expect(rooted).toBeLessThan(corners);
+  });
+});
+
+describe("the orchard", () => {
+  const oranges = TREES.filter((tree) => tree.kind === "orange");
+
+  it("is a dozen orange trees, each with room about it", () => {
+    const nearest = oranges.map((tree) =>
+      Math.min(
+        ...TREES.filter((other) => other !== tree).map((other) =>
+          Math.hypot(other.x - tree.x, other.y - tree.y)
+        )
+      )
+    );
+
+    expect(oranges).toHaveLength(ORCHARD_TREES.length);
+    expect(oranges).toHaveLength(12);
+    expect(Math.min(...nearest)).toBeGreaterThan(15);
+  });
+
+  it("stands in thick grass, with no wild tree among its rows", () => {
+    const thin = oranges.filter((tree) => lushAt(tree) < 0.9);
+    const among = WILD_TREES.filter((tree) => reachIn(ORCHARD, tree) < 1.2);
+
+    expect(thin).toStrictEqual([]);
+    expect(among).toStrictEqual([]);
+  });
+
+  it("is out of the way of every track", () => {
+    const near = [...oranges, ...ORCHARD_THINGS].filter(
+      (thing) => nearestOnTracks(thing).distance < 40
+    );
+
+    expect(near).toStrictEqual([]);
   });
 });

@@ -15,6 +15,8 @@ import { TAU } from "./maths.ts";
 import type { Rgb } from "./palette.ts";
 import {
   AGAVE,
+  CITRUS_LEAF,
+  CITRUS_LEAF_PALE,
   CYPRESS,
   CYPRESS_DARK,
   FERN,
@@ -31,7 +33,7 @@ import {
   shade,
   vary,
 } from "./palette.ts";
-import { agave, blade, leafy, tree } from "./props.ts";
+import { agave, blade, leafy, orange, tree } from "./props.ts";
 
 /**
  * Everything that grows on the island and is big enough to be a thing of
@@ -240,6 +242,80 @@ export const growOlive = (
       });
     },
     { foot: y, height, reach: height * 0.04, stiff: 0.3 }
+  );
+};
+
+/** How many oranges hang on a tree, and how big each is, in metres. */
+const ORANGES = 14;
+const ORANGE_SIZE = 0.1;
+
+/**
+ * An orange tree: a short straight trunk under a round, dark crown with a
+ * smaller one grown out of its side, and the fruit showing all over it.
+ */
+export const growOrange = (
+  into: Growing,
+  [x, y, z]: Vec,
+  { height, seed }: { height: number; seed: number }
+): void => {
+  grown(
+    into,
+    (part) => {
+      const girth = height * 0.075;
+      const bark = vary(OLIVE_BARK, roll(seed, 1), 0.08);
+      const crown: Vec = [x, y + height * 0.64, z];
+      const colour = leavesOf(CITRUS_LEAF, CITRUS_LEAF_PALE);
+
+      const reach: Vec = [
+        height * between(0.39, 0.45, roll(seed, 2)),
+        height * between(0.32, 0.37, roll(seed, 3)),
+        height * between(0.39, 0.45, roll(seed, 4)),
+      ];
+
+      beam(part, [x, y - 0.3, z], crown, [girth, girth * 0.6], bark, 5);
+      blob(part, crown, {
+        colour,
+        detail: 1,
+        radius: reach,
+        roughness: 0.16,
+        seed: seed + 5,
+      });
+
+      const side = roll(seed, 6) * TAU;
+      blob(
+        part,
+        [
+          crown[0] + Math.cos(side) * reach[0] * 0.5,
+          crown[1] - reach[1] * 0.2,
+          crown[2] + Math.sin(side) * reach[2] * 0.5,
+        ],
+        {
+          colour,
+          radius: [reach[0] * 0.66, reach[1] * 0.62, reach[2] * 0.66],
+          roughness: 0.16,
+          seed: seed + 7,
+        }
+      );
+
+      for (let fruit = 0; fruit < ORANGES; fruit += 1) {
+        // Round the crown and from under its middle to near its top.
+        const round = ((fruit + roll(seed, 20 + fruit)) / ORANGES) * TAU * 2;
+        const up = between(-0.45, 0.9, roll(seed, 40 + fruit));
+        const out = Math.cos(up);
+
+        orange(
+          part,
+          [
+            crown[0] + Math.cos(round) * out * reach[0] * 0.93,
+            crown[1] + Math.sin(up) * reach[1] * 0.93,
+            crown[2] + Math.sin(round) * out * reach[2] * 0.93,
+          ],
+          ORANGE_SIZE,
+          seed + 60 + fruit
+        );
+      }
+    },
+    { foot: y, height, reach: height * 0.03, stiff: 0.35 }
   );
 };
 
