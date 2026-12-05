@@ -235,6 +235,8 @@ interface Pose {
   headTilt: number;
   /** How far the legs are folded away for lying down, from 0 to 1. */
   tuck: number;
+  /** How far down on the haunches Pikku is sitting, from 0 to 1. */
+  sit: number;
   /** How open the eyes are, from 0 to 1. */
   eyes: number;
   /** How deep each breath is, as a share of the body's size. */
@@ -250,7 +252,24 @@ const STANDING: Pose = {
   lift: 0,
   pitch: 0,
   roll: 0,
+  sit: 0,
   tuck: 0,
+};
+
+/**
+ * Sat down as a capybara sits: rump on the ground with the hind legs folded
+ * under it, front legs straight, and the chest up. The body leans back about
+ * the ground under its middle, and comes down by just as much as keeps the
+ * front feet on the ground. The head is held level against the lean.
+ */
+const SAT_PITCH = 0.45;
+const SAT_HEAD = -0.34;
+
+const SAT: Partial<Pose> = {
+  headPitch: SAT_HEAD,
+  lift: -0.1,
+  pitch: SAT_PITCH,
+  sit: 1,
 };
 
 const CURLED: Pose = {
@@ -326,13 +345,21 @@ const standingFor = (kind: ActivityKind, seconds: number): Partial<Pose> => {
     }
 
     case "watching": {
-      // Down on the ground with the legs tucked in, and the head up.
+      // Sat down with the animals, following them about with the head.
       return {
-        headPitch: 0.04,
+        ...SAT,
+        headPitch: SAT_HEAD + 0.04,
         headTilt: 0.1 * wave(seconds, 0.13),
         headYaw: 0.26 * lookAbout(seconds, 0.07),
-        lift: -0.27,
-        tuck: 1,
+      };
+    }
+
+    case "waiting": {
+      // Sat quietly, with a slow look about now and then.
+      return {
+        ...SAT,
+        headTilt: 0.12 * smoothstep(wave(seconds, 0.045, 0.3) * 4 - 2.6),
+        headYaw: 0.3 * lookAbout(seconds, 0.04),
       };
     }
 
@@ -401,6 +428,7 @@ const POSE_KEYS = [
   "lift",
   "pitch",
   "roll",
+  "sit",
   "tuck",
 ] as const satisfies readonly (keyof Pose)[];
 
@@ -438,6 +466,9 @@ const coatMesh = (form: Form, material: MeshLambertMaterial): Mesh => {
 /** How far the legs fold forward when Pikku lies down, front and hind. */
 const TUCK_FRONT = 1.36;
 const TUCK_HIND = 1.2;
+
+/** How far the hind legs fold forward under Pikku, sat down. */
+const SAT_HIND = 1.1;
 
 /** The steepest ground Pikku leans into, as rise over run. */
 const STEEPEST = 0.32;
@@ -530,8 +561,12 @@ export const createPikku = (
 
     for (const [index, leg] of legs.entries()) {
       const diagonal = index === 0 || index === 3 ? 1 : -1;
-      const fold = (index < 2 ? TUCK_FRONT : TUCK_HIND) * pose.tuck;
-      leg.rotation.z = swing * diagonal + fold;
+      const front = index < 2;
+      const fold = (front ? TUCK_FRONT : TUCK_HIND) * pose.tuck;
+      // Sat down, the front legs stay upright under a body that leans back,
+      // and the hind legs fold away beneath it.
+      const sat = (front ? -pose.pitch : SAT_HIND) * pose.sit;
+      leg.rotation.z = swing * diagonal + fold + sat;
     }
 
     head.rotation.set(pose.headTilt, pose.headYaw, pose.headPitch);
