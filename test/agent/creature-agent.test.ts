@@ -20,7 +20,7 @@ import type { Mind } from "../../src/server/mind/mind.ts";
 import { TurnError } from "../../src/server/mind/mind.ts";
 import { trustWords } from "../../src/server/mind/moderation.ts";
 import type { Observation } from "../../src/server/mind/observation.ts";
-import { BROWSE_SECONDS } from "../../src/world/activities.ts";
+import { BROWSE_SECONDS, WATCH_SECONDS } from "../../src/world/activities.ts";
 import { AWAKE_MS, DAY_MS, nextWakeAt } from "../../src/world/clock.ts";
 import { CREATURE_NAME } from "../../src/world/viewer.ts";
 import type { ViewerState } from "../../src/world/viewer.ts";
@@ -503,6 +503,54 @@ describe("a night's sleep", () => {
         status: "failed",
       },
     ]);
+  });
+});
+
+/** A mind that sits with whatever animals live where Pikku is. */
+const neighbourly = (seen: Observation[]): Mind => ({
+  moderate: trustWords,
+  takeTurn: async (observation, act) => {
+    seen.push(observation);
+    await act({
+      action: { type: "watch" },
+      id: `neighbourly-${observation.heartbeat}`,
+    });
+    return { thought: null };
+  },
+});
+
+/** A little longer than Pikku sits with the animals for. */
+const WATCH_MS = WATCH_SECONDS * 1000 + 5000;
+
+describe("sitting with the animals", () => {
+  it("tells Pikku what they were up to, and writes down only the visit", async () => {
+    const seen: Observation[] = [];
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("neighbour"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(neighbourly(seen));
+        // Pikku wakes in the Hollow, where the frogs live.
+        const morning = nextWakeAt(Date.now());
+        await agent.beatAt(morning);
+        await agent.beatAt(morning + WATCH_MS);
+        return {
+          kept: state.storage.sql
+            .exec("SELECT text FROM events WHERE kind = 'finished'")
+            .toArray(),
+          shown: JSON.stringify(agent.state),
+        };
+      }
+    );
+    const told = seen.at(-1)?.news.find((event) => event.kind === "finished");
+
+    expect(told?.text).toBe("Pikku sat with the frogs at the Hollow.");
+    expect(told?.aside).toMatch(/^\S.+\.$/u);
+    expect(result.kept).toStrictEqual([
+      { text: "Pikku sat with the frogs at the Hollow." },
+    ]);
+    expect(result.shown).toContain("Pikku sat with the frogs at the Hollow.");
+    expect(result.shown).not.toContain(told?.aside);
   });
 });
 

@@ -63,13 +63,19 @@ export const describeDoing = (activity: Activity): string =>
   DOING[activity.kind](placeName(activity), animalsNear(activity));
 
 /** What Pikku just finished, or null if it isn't worth a mention. */
-export const describeDone = (activity: Activity): string | null => {
-  const done = DID[activity.kind](placeName(activity), animalsNear(activity));
+export const describeDone = (activity: Activity): string | null =>
+  DID[activity.kind](placeName(activity), animalsNear(activity));
+
+/**
+ * What only Pikku saw of a thing just finished: what the animals were up to
+ * while Pikku sat with them. It is for Pikku to think about and is no part
+ * of what is written down, where a few lines would be read over and over.
+ */
+export const describeSeen = (activity: Activity): string | null => {
   const animals = animalsAt(activity.placeId);
-  // Time spent with the animals is told with what they were up to.
-  return done !== null && activity.kind === "watching" && animals !== null
-    ? `${done} ${sightOf(animals, activity.startedAt)}`
-    : done;
+  return activity.kind === "watching" && animals !== null
+    ? sightOf(animals, activity.startedAt)
+    : null;
 };
 
 /** A word for each stretch of a feeling, with the lowest value it covers. */

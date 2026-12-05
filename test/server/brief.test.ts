@@ -53,6 +53,23 @@ describe("what the model is told", () => {
     expect(text).toContain("Since you last looked: Pikku woke up.");
   });
 
+  it("tells Pikku what only Pikku was there to see", () => {
+    const world = createWorld(1, START);
+    const news = [
+      {
+        aside: "Two shared a stone and neither would budge.",
+        at: START,
+        kind: "finished" as const,
+        text: "Pikku sat with the frogs at the Hollow.",
+      },
+    ];
+    const text = describeObservation(observe(world, START, 1, news));
+
+    expect(text).toContain(
+      "Since you last looked: Pikku sat with the frogs at the Hollow. Two shared a stone and neither would budge."
+    );
+  });
+
   it("says how long things take in plain words", () => {
     const rested = {
       ...createWorld(1, START),

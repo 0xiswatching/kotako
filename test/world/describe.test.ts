@@ -4,6 +4,7 @@ import type { Activity } from "../../src/world/activities.ts";
 import {
   describeDoing,
   describeDone,
+  describeSeen,
   describeEnergy,
   describeMood,
   describeSky,
@@ -42,9 +43,17 @@ describe("describing what Pikku is doing", () => {
     const watching: Activity = { ...nap, kind: "watching", placeId: "cove" };
 
     expect(describeDoing(watching)).toBe("Watching the birds at the Cove");
-    expect(describeDone(watching)).toMatch(
-      /^Pikku sat with the birds at the Cove\. \S/u
+    expect(describeDone(watching)).toBe(
+      "Pikku sat with the birds at the Cove."
     );
+  });
+
+  it("keeps what the animals were up to for Pikku alone", () => {
+    const watching: Activity = { ...nap, kind: "watching", placeId: "cove" };
+
+    expect(describeSeen(watching)).toMatch(/^\S.+\.$/u);
+    expect(describeDone(watching)).not.toContain(describeSeen(watching));
+    expect(describeSeen(nap)).toBeNull();
   });
 
   it("has nothing to say about pottering", () => {

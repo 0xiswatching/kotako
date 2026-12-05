@@ -1,7 +1,7 @@
 import type { Activity } from "./activities.ts";
 import type { Creature } from "./creature.ts";
 import { advanceCreature } from "./creature.ts";
-import { describeDone } from "./describe.ts";
+import { describeDone, describeSeen } from "./describe.ts";
 
 /**
  * Everything that is true about the world at one moment. The server keeps
@@ -46,7 +46,17 @@ export interface WorldEvent {
    * of this site that shows it, for something Pikku made.
    */
   link?: string;
+  /**
+   * More of it that only Pikku was there for, such as what the animals were
+   * up to. Pikku is told it after the text. It is not kept with the event,
+   * so nobody watching ever reads it.
+   */
+  aside?: string;
 }
+
+/** A thing that happened as Pikku is told it, with what only Pikku saw. */
+export const tellPikku = (event: WorldEvent): string =>
+  event.aside === undefined ? event.text : `${event.text} ${event.aside}`;
 
 /** How content Pikku starts out on each need. */
 const STARTING_NEED = 0.8;
@@ -94,7 +104,13 @@ export const advanceWorld = (world: World, to: number): AdvancedWorld => {
   for (const activity of finished) {
     const text = describeDone(activity);
     if (text !== null && activity.endsAt !== null) {
-      events.push({ at: activity.endsAt, kind: eventKindFor(activity), text });
+      const event = {
+        at: activity.endsAt,
+        kind: eventKindFor(activity),
+        text,
+      };
+      const aside = describeSeen(activity);
+      events.push(aside === null ? event : { ...event, aside });
     }
   }
   return { events, world: { ...world, creature } };

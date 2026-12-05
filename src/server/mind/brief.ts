@@ -20,6 +20,7 @@ import { describeEnergy, describeMood } from "../../world/describe.ts";
 import type { PlaceId } from "../../world/map.ts";
 import { PLACES, PLACE_IDS } from "../../world/map.ts";
 import { NEED_IDS } from "../../world/needs.ts";
+import { tellPikku } from "../../world/world.ts";
 import { clip } from "../text.ts";
 import type { Observation } from "./observation.ts";
 
@@ -167,7 +168,7 @@ export const describeObservation = (observation: Observation): string => {
     lines.push(`The workbench (make): ${bench}.${made}`);
   }
   if (observation.news.length > 0) {
-    const news = observation.news.map((event) => event.text).join(" ");
+    const news = observation.news.map(tellPikku).join(" ");
     lines.push(`Since you last looked: ${news}`);
   }
   if (observation.recalled.length > 0) {

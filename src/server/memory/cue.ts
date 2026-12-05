@@ -1,4 +1,5 @@
 import { PLACES } from "../../world/map.ts";
+import { tellPikku } from "../../world/world.ts";
 import type { Observation, Remembered } from "../mind/observation.ts";
 import type { MemoryState } from "./memory.ts";
 import { firmest, recall } from "./memory.ts";
@@ -17,7 +18,7 @@ export const cueOf = (observation: Observation): string =>
     PLACES[observation.place].name,
     observation.use.kind,
     observation.weather,
-    ...observation.news.map((event) => event.text),
+    ...observation.news.map(tellPikku),
   ].join(". ");
 
 /** What an observation brings to mind, and memory as it is once it has. */

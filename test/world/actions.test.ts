@@ -203,15 +203,16 @@ describe("sitting with the animals", () => {
     );
   });
 
-  it("is told afterwards, with what they were up to", () => {
+  it("is told afterwards, with what they were up to for Pikku alone", () => {
     const { world } = act(worldAt("patch"), { type: "watch" }, START);
     const { events } = advanceWorld(world, START + WATCH_SECONDS * SECOND);
 
     expect(events).toHaveLength(1);
     expect(events[0]?.kind).toBe("finished");
-    expect(events[0]?.text).toMatch(
-      /^Pikku sat with the rabbits at the Leafy Patch\. \S.+\.$/u
+    expect(events[0]?.text).toBe(
+      "Pikku sat with the rabbits at the Leafy Patch."
     );
+    expect(events[0]?.aside).toMatch(/^\S.+\.$/u);
   });
 
   it("cannot be done where no animals live", () => {

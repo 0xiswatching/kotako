@@ -46,6 +46,21 @@ describe("what is going on, as a memory might share it", () => {
       `the Hollow. nap. ${observation.weather}. The ferry came in.`
     );
   });
+
+  it("has in it what only Pikku was there to see", () => {
+    const observation = observe(createWorld(1, START), START, 1, [
+      {
+        aside: "One croaked and the rest answered.",
+        at: START,
+        kind: "finished",
+        text: "Pikku sat with the frogs.",
+      },
+    ]);
+
+    expect(cueOf(observation)).toContain(
+      "Pikku sat with the frogs. One croaked and the rest answered."
+    );
+  });
 });
 
 describe("what an observation brings to mind", () => {
