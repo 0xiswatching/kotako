@@ -278,6 +278,16 @@ const standingFor = (kind: ActivityKind, seconds: number): Partial<Pose> => {
         headYaw: 0.5 * lookAbout(seconds, 0.16),
       };
     }
+    case "watching": {
+      // Down on the ground with the legs tucked in, and the head up.
+      return {
+        headPitch: 0.04,
+        headTilt: 0.1 * wave(seconds, 0.13),
+        headYaw: 0.26 * lookAbout(seconds, 0.07),
+        lift: -0.27,
+        tuck: 1,
+      };
+    }
     case "gaze": {
       return { headPitch: 0.1, headYaw: 0.3 * lookAbout(seconds, 0.05) };
     }

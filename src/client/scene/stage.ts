@@ -18,6 +18,7 @@ import {
 import type { GiftOnMap } from "../../world/gifts.ts";
 import type { Point } from "../../world/map.ts";
 import type { Weather } from "../../world/weather.ts";
+import { createAnimals } from "./animals.ts";
 import { createRig, fieldFor, sideAt } from "./camera.ts";
 import type { Rig } from "./camera.ts";
 import { createClouds } from "./clouds.ts";
@@ -25,7 +26,8 @@ import { createCritters } from "./critters.ts";
 import type { Ferry } from "./ferry.ts";
 import { grassMaterial, growGrass } from "./grass.ts";
 import { createGround } from "./ground.ts";
-import { toGround } from "./island.ts";
+import { METRES_PER_UNIT, toGround } from "./island.ts";
+import { hauntWatchedFrom } from "./layout.ts";
 import { createLife } from "./life.ts";
 import { heatAt, lightAt, shaftsAt } from "./light.ts";
 import type { Light } from "./light.ts";
@@ -132,6 +134,20 @@ const TURN_RATE = 5;
 /** How far ahead and behind the ground is felt for its slope, in metres. */
 const SLOPE_REACH = 0.4;
 
+/** How far ahead of Pikku the animals Pikku is sat watching are, in metres. */
+const watchedAhead = (staged: Staged): number => {
+  const watched =
+    staged.kind === "watching" && staged.stance !== "walking"
+      ? hauntWatchedFrom(staged.at)
+      : null;
+  return watched
+    ? Math.hypot(
+        watched.haunt.at.x - staged.at.x,
+        watched.haunt.at.y - staged.at.y
+      ) * METRES_PER_UNIT
+    : 0;
+};
+
 export const createStage = (
   canvas: HTMLCanvasElement,
   tier: Tier = "full"
@@ -217,6 +233,9 @@ export const createStage = (
 
   const critters = createCritters(ground);
   scene.add(critters.group);
+
+  const animals = createAnimals(ground, matte);
+  scene.add(animals.group);
 
   const sky = createSky();
   scene.add(sky.group);
@@ -325,6 +344,7 @@ export const createStage = (
     const at = pikku.group.position;
     const framing = rig.frame(
       {
+        ahead: watchedAhead(view.pikku),
         heading: view.pikku.heading,
         side: sideAt(
           view.pikku.at,
@@ -458,6 +478,12 @@ export const createStage = (
         },
         elapsed
       );
+      animals.update({
+        dark: now.lamps,
+        hour: view.hour,
+        pikku: view.pikku,
+        seconds,
+      });
       wind.update(view.weather, seconds, elapsed);
       life.update(view, seconds, [
         looking.target[0] ?? 0,

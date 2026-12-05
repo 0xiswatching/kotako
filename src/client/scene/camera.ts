@@ -92,6 +92,12 @@ const EYE_LEVEL = 0.52;
 const LEAD = 0.2;
 const LONGEST_LEAD = 2.4;
 
+/**
+ * How much of the way to something near that Pikku is looking at the camera
+ * looks: a little past half, so that the two of them share the picture.
+ */
+const SHARED = 0.55;
+
 /** How far ahead of Pikku the camera looks from so far back, in metres. */
 export const leadFrom = (distance: number): number =>
   Math.min(LONGEST_LEAD, distance * LEAD);
@@ -151,6 +157,11 @@ export interface Subject {
   side: number;
   /** The way Pikku faces, as an angle on the map. Left out, it is ignored. */
   heading?: number;
+  /**
+   * How far ahead of Pikku what Pikku is looking at is, in metres, where
+   * it is something near. The camera looks far enough ahead to take it in.
+   */
+  ahead?: number;
 }
 
 export interface Rig {
@@ -194,7 +205,10 @@ export const createRig = (): Rig => {
       const far = smoothstep(
         (distance - WHOLE_ISLAND_FROM) / (FURTHEST - WHOLE_ISLAND_FROM)
       );
-      const lead = subject.heading === undefined ? 0 : leadFrom(distance);
+      const lead =
+        subject.heading === undefined
+          ? 0
+          : Math.max(leadFrom(distance), (subject.ahead ?? 0) * SHARED);
       const facing = subject.heading ?? 0;
       const aim: [number, number, number] = [
         mix(subject.x + Math.cos(facing) * lead, 0, far),

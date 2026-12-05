@@ -108,5 +108,29 @@ export const COAT_MUZZLE = hex("#CB7B45");
 export const COAT_LEG = hex("#AC5E34");
 export const COAT_FOOT = hex("#8E4A29");
 export const COAT_EAR = hex("#A65932");
+/** The coats rabbits come in, and the white of a tail and a belly. */
+export const RABBIT_COATS: readonly Rgb[] = [
+  hex("#B79C7C"),
+  hex("#9A8672"),
+  hex("#C9B08D"),
+  hex("#8C7460"),
+];
+export const SCUT = hex("#FBF6EA");
+/** The greens frogs come in, and the pale of a throat. */
+export const FROG_BACKS: readonly Rgb[] = [
+  hex("#6FAE4F"),
+  hex("#82BA58"),
+  hex("#5E9E48"),
+];
+export const FROG_THROAT = hex("#E3E9AE");
+/** A small bird of the hill: brown above, with a breast the colour of rust. */
+export const BIRD_BACK = hex("#8B6F52");
+export const BIRD_BREAST = hex("#E0733A");
+/** A small bird of the shore: the colour of dry sand, and white beneath. */
+export const SHOREBIRD_BACK = hex("#B5A286");
+export const SHOREBIRD_BREAST = hex("#F6F1E4");
+export const BEAK = hex("#3B2E26");
+export const BIRD_LEG = hex("#C98B4A");
+
 export const EYE = hex("#1F1410");
 export const CATCHLIGHT = hex("#FFE7C2");

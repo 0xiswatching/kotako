@@ -68,6 +68,23 @@ describe("the camera", () => {
     expect(facingSouth.target[2] - SUBJECT.z).toBeCloseTo(1.3);
   });
 
+  it("looks further ahead to take in something near that Pikku is watching", () => {
+    const watching = createRig().frame(
+      { ...SUBJECT, ahead: 4, heading: 0 },
+      0,
+      FLAT
+    );
+    const glancing = createRig().frame(
+      { ...SUBJECT, ahead: 1, heading: 0 },
+      0,
+      FLAT
+    );
+
+    // A little past half way to it, and never less far than usual.
+    expect(watching.target[0] - SUBJECT.x).toBeCloseTo(2.2);
+    expect(glancing.target[0] - SUBJECT.x).toBeCloseTo(1.3);
+  });
+
   it("never goes under the ground or the sea", () => {
     const onHill = createRig().frame(SUBJECT, 0, HILL);
     const atSea = createRig().frame({ ...SUBJECT, y: -0.4 }, 0, SEA);
