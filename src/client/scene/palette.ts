@@ -38,13 +38,13 @@ export const STONE_PALE = hex("#F1DEB6");
 export const SAND = hex("#F0DDB0");
 export const SAND_WET = hex("#D9C294");
 export const TRACK = hex("#F2E2BE");
-export const SEABED = hex("#E4D6A6");
+export const SEABED = hex("#EEE6C4");
 export const SEABED_DEEP = hex("#4E8F8C");
 
-export const SEA_SHALLOW = hex("#6FDCCB");
+export const SEA_SHALLOW = hex("#58DACD");
 export const SEA = hex("#2FB6B4");
 export const SEA_DEEP = hex("#2FA2BE");
-export const POOL_WATER = hex("#5CC4C0");
+export const POOL_WATER = hex("#3FBDB8");
 
 export const TIMBER = hex("#C08A4E");
 export const TIMBER_DARK = hex("#A06F3B");
@@ -54,6 +54,10 @@ export const TERRACOTTA_DARK = hex("#B85C33");
 export const PLASTER = hex("#F1E3C6");
 export const PLASTER_SHADE = hex("#DCC8A2");
 export const CANVAS = hex("#F4EBD6");
+/** The dark inside a window by day, paper, and the glass of a screen. */
+export const INDOORS = hex("#6E5744");
+export const PAPER = hex("#FBF6EA");
+export const SCREEN = hex("#48645C");
 export const LAMP_GLASS = hex("#FFD98A");
 
 export const OLIVE = hex("#7E9450");
