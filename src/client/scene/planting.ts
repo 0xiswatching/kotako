@@ -38,7 +38,7 @@ export const TREES: readonly Planted[] = [
   { height: 4.6, lean: 0.26, towards: PATCH, x: 334, y: 162 },
   { height: 5.2, lean: 0.22, towards: SEA_NORTH, x: 424, y: 158 },
   // The Lookout: one, bent by the wind.
-  { height: 4.2, lean: 0.42, towards: SEA_EAST, x: 566, y: 96 },
+  { height: 4.2, lean: 0.42, towards: SEA_EAST, x: 545, y: 110 },
   // The Shed.
   { height: 5.6, lean: 0.3, towards: SEA_NORTH, x: 772, y: 238 },
   { height: 4.4, lean: 0.26, towards: SEA_EAST, x: 746, y: 214 },
