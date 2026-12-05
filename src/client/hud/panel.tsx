@@ -49,7 +49,7 @@ export const Panel = ({ title, stamp, onClose, children }: PanelProps) => {
   return (
     <dialog
       aria-labelledby="panel-title"
-      className="text-ink fixed z-20 m-0 h-auto max-h-none w-auto max-w-none overflow-visible border-0 bg-transparent p-0 transition-[opacity,translate] duration-200 ease-out outline-none max-sm:inset-x-1 max-sm:top-[calc(var(--edge-top)+--spacing(13))] max-sm:bottom-[max(--spacing(1.5),env(safe-area-inset-bottom))] sm:top-[calc(var(--edge-top)+--spacing(12.5))] sm:right-(--edge-right) sm:bottom-[calc(var(--edge-bottom)+--spacing(14))] sm:left-auto sm:w-109 starting:translate-y-3 starting:opacity-0 motion-reduce:starting:translate-y-0"
+      className="text-ink fixed z-20 m-0 h-auto max-h-none w-auto max-w-none overflow-visible border-0 bg-transparent p-0 transition-[opacity,translate] duration-200 ease-out outline-none max-sm:inset-x-1 max-sm:top-[calc(var(--edge-top)+--spacing(13.5))] max-sm:bottom-[max(--spacing(1.5),env(safe-area-inset-bottom))] sm:top-[calc(var(--edge-top)+--spacing(14.5))] sm:right-(--edge-right) sm:bottom-[calc(var(--edge-bottom)+--spacing(14))] sm:left-auto sm:w-109 starting:translate-y-3 starting:opacity-0 motion-reduce:starting:translate-y-0"
       id="panel"
       open
       ref={panel}
