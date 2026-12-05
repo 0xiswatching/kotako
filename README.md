@@ -191,3 +191,7 @@ A few things the test turned up that the documentation does not say:
 - `src/client/`: the viewer. `map/` paints the island on a canvas, `panels/` holds the panels beside it, `pages/` holds each page, `gifts/` the form a visitor leaves something with, `gallery/` the words beside what Pikku has made, `admin/` what the admin page needs, and `live/` follows the server.
 - `scripts/`: the Agents API test. `scripts/spike/` holds its parts, including a version of the mind that can take either shape of turn.
 - `test/`: tests for each of these, in matching folders. `test/agent/` runs inside the Workers runtime. Anything that talks to the Agents API is tested against a pretend one, so the tests cost nothing.
+
+## License
+
+Pikku is released under the [MIT License](LICENSE).
