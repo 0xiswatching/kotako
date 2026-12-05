@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { beat, createLoop } from "../../src/server/heartbeat.ts";
 import { createWanderer } from "../../src/server/mind/wanderer.ts";
 import { isUse } from "../../src/world/activities.ts";
+import { ANIMAL_KINDS, animalsAt } from "../../src/world/animals.ts";
 import {
   DAY_MS,
   MINUTE,
@@ -30,6 +31,7 @@ const live = async (seed: number) => {
   const mind = createWanderer(seed);
   const events: WorldEvent[] = [];
   const uses = new Set<string>();
+  const watched = new Set<string>();
   const needTotals = Object.fromEntries(
     NEED_IDS.map((id) => [id, 0])
   ) as Record<NeedId, number>;
@@ -44,6 +46,9 @@ const live = async (seed: number) => {
       events.push(...next.events);
       if (isUse(world.creature.activity.kind)) {
         uses.add(world.creature.activity.kind);
+      }
+      if (world.creature.activity.kind === "watching") {
+        watched.add(animalsAt(world.creature.activity.placeId) ?? "");
       }
     }
     if ((at - START) % SAMPLE_EVERY === 0 && !isSleepTime(at)) {
@@ -62,6 +67,7 @@ const live = async (seed: number) => {
     events,
     turns: loop.turns,
     uses,
+    watched,
   };
 };
 
@@ -89,6 +95,11 @@ describe.each([1, 2, 3])("the wanderer, seed %i", (seed) => {
   it("makes use of every place on the island", async () => {
     const { uses } = await lived;
     expect(uses.size).toBe(8);
+  });
+
+  it("drops in on every kind of animal", async () => {
+    const { watched } = await lived;
+    expect([...watched].toSorted()).toStrictEqual(ANIMAL_KINDS.toSorted());
   });
 
   it("keeps itself fed, rested and in good spirits", async () => {

@@ -11,7 +11,7 @@ import {
   parseAnswer,
 } from "../../src/server/mind/brief.ts";
 import { observe } from "../../src/server/mind/observation.ts";
-import { cooldownKeyFor } from "../../src/world/actions.ts";
+import { cooldownKeyFor, watchKeyFor } from "../../src/world/actions.ts";
 import { DAY_MS, MINUTE, dayStartAt } from "../../src/world/clock.ts";
 import { PLACE_IDS } from "../../src/world/map.ts";
 import { createWorld } from "../../src/world/world.ts";
@@ -105,6 +105,51 @@ describe("a memory that comes to mind", () => {
     expect(
       describeObservation({ ...seen, recalled: ["The ferry was late."] })
     ).toContain("This brings to mind: The ferry was late.");
+  });
+});
+
+describe("the animals", () => {
+  const world = createWorld(1, START);
+  const at = (placeId: "jetty" | "soak") => ({
+    ...world,
+    creature: {
+      ...world.creature,
+      activity: { ...world.creature.activity, placeId },
+    },
+  });
+
+  it("are only mentioned where they live", () => {
+    const withNone = observe(at("jetty"), START, 1, []);
+    const withFrogs = observe(at("soak"), START, 1, []);
+
+    expect(withNone.animals).toBeNull();
+    expect(describeObservation(withNone)).not.toContain("(watch");
+    expect(describeObservation(withFrogs)).toContain(
+      "The frogs here (watch, for company): ready now."
+    );
+  });
+
+  it("are said to be shy for as long as they are", () => {
+    const shy = {
+      ...at("soak"),
+      cooldowns: { [watchKeyFor("soak")]: START + 25 * MINUTE },
+    };
+
+    expect(describeObservation(observe(shy, START, 1, []))).toContain(
+      "The frogs here (watch, for company): ready in 25 minutes."
+    );
+  });
+
+  it("are in the list of places and in the rules", () => {
+    expect(INSTRUCTIONS).toMatch(/- soak: .+ Frogs live beside it\.\n/u);
+    expect(INSTRUCTIONS).toMatch(/- jetty: .+ minutes\.\n/u);
+    expect(INSTRUCTIONS).toContain(
+      "- watch: sit a while with the animals that live beside the place you are at"
+    );
+    expect(parseAction("watch", {})).toStrictEqual({
+      ok: true,
+      value: { type: "watch" },
+    });
   });
 });
 
@@ -237,6 +282,7 @@ describe("the form an answer must take", () => {
   it("makes each action carry the details it needs, and no others", () => {
     expect(moves().map((move) => move.required)).toStrictEqual([
       ["action", "place"],
+      ["action"],
       ["action"],
       ["action"],
       ["action", "topic"],

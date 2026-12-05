@@ -1,6 +1,8 @@
 import type { Action } from "../../world/actions.ts";
 import { HOME } from "../../world/actions.ts";
 import { USES, USE_KINDS } from "../../world/activities.ts";
+import type { AnimalKind } from "../../world/animals.ts";
+import { ANIMAL_PLACES } from "../../world/animals.ts";
 import type { PlaceId } from "../../world/map.ts";
 import type { NeedId } from "../../world/needs.ts";
 import { NEED_IDS } from "../../world/needs.ts";
@@ -26,17 +28,27 @@ const HOME_MARGIN_SECONDS = 30 * 60;
 const SUPPER_MARGIN_SECONDS = 60 * 60;
 const SUPPER_BELOW = 0.7;
 
-const THOUGHTS: Readonly<Record<NeedId | "bed" | "wander" | "idle", string[]>> =
-  {
-    bed: ["Getting late. Home time.", "Nearly bedtime. Better head back."],
-    belly: ["Tummy's rumbling.", "Could really go a leaf or two."],
-    comfort: ["Bit much, this weather.", "Could do with cooling off."],
-    company: ["Wonder who's about.", "It's gone a bit quiet."],
-    curiosity: ["What's over there?", "Feels like finding something out."],
-    idle: ["Nice just sitting here.", "No rush."],
-    rest: ["Legs are tired.", "Could do with a lie down."],
-    wander: ["Feels like a wander.", "Haven't been that way in a while."],
-  };
+type Motive = NeedId | AnimalKind | "bed" | "wander" | "idle";
+
+const THOUGHTS: Readonly<Record<Motive, string[]>> = {
+  bed: ["Getting late. Home time.", "Nearly bedtime. Better head back."],
+  belly: ["Tummy's rumbling.", "Could really go a leaf or two."],
+  birds: [
+    "What are the birds squabbling about now?",
+    "Might say hello to the birds.",
+  ],
+  comfort: ["Bit much, this weather.", "Could do with cooling off."],
+  company: ["Wonder who's about.", "It's gone a bit quiet."],
+  curiosity: ["What's over there?", "Feels like finding something out."],
+  frogs: ["Wonder what the frogs are up to.", "Frogs are good listeners."],
+  idle: ["Nice just sitting here.", "No rush."],
+  rabbits: [
+    "Might sit with the rabbits a while.",
+    "Let's see how the rabbits are getting on.",
+  ],
+  rest: ["Legs are tired.", "Could do with a lie down."],
+  wander: ["Feels like a wander.", "Haven't been that way in a while."],
+};
 
 interface Choice {
   action: Action;
@@ -48,7 +60,7 @@ type Random = () => number;
 const pick = <T>(items: readonly T[], random: Random): T | undefined =>
   items[Math.floor(random() * items.length)];
 
-const thoughtFor = (motive: keyof typeof THOUGHTS, random: Random): string =>
+const thoughtFor = (motive: Motive, random: Random): string =>
   pick(THOUGHTS[motive], random) ?? "";
 
 /** Makes a close place more likely to be picked without ruling out a far one. */
@@ -63,11 +75,13 @@ const placeFor = (
   observation: Observation,
   random: Random
 ): PlaceId | undefined => {
-  const serving = new Set<PlaceId>(
-    USE_KINDS.filter((kind) => USES[kind].serves === need).map(
+  const serving = new Set<PlaceId>([
+    ...USE_KINDS.filter((kind) => USES[kind].serves === need).map(
       (kind) => USES[kind].place
-    )
-  );
+    ),
+    // The animals are company too, wherever they live.
+    ...(need === "company" ? ANIMAL_PLACES : []),
+  ]);
   const options = observation.elsewhere.filter((other) =>
     serving.has(other.place)
   );
@@ -115,6 +129,12 @@ const tendTo = (
   if (helpsHere && observation.use.readyInSeconds === 0) {
     return { action: { type: "use_place" }, thought };
   }
+  if (need === "company" && observation.animals?.readyInSeconds === 0) {
+    return {
+      action: { type: "watch" },
+      thought: thoughtFor(observation.animals.kind, random),
+    };
+  }
   const place = placeFor(need, observation, random);
   return place === undefined
     ? null
@@ -123,6 +143,7 @@ const tendTo = (
 
 const WANDER_CHANCE = 0.4;
 const ENJOY_CHANCE = 0.25;
+const WATCH_CHANCE = 0.1;
 const LOOK_CHANCE = 0.15;
 const WAIT_MIN_MINUTES = 2;
 const WAIT_SPREAD_MINUTES = 8;
@@ -146,7 +167,16 @@ const passTheTime = (observation: Observation, random: Random): Choice => {
     };
   }
   if (
-    roll < WANDER_CHANCE + ENJOY_CHANCE + LOOK_CHANCE &&
+    roll < WANDER_CHANCE + ENJOY_CHANCE + WATCH_CHANCE &&
+    observation.animals?.readyInSeconds === 0
+  ) {
+    return {
+      action: { type: "watch" },
+      thought: thoughtFor(observation.animals.kind, random),
+    };
+  }
+  if (
+    roll < WANDER_CHANCE + ENJOY_CHANCE + WATCH_CHANCE + LOOK_CHANCE &&
     observation.lookReadyInSeconds === 0
   ) {
     return {

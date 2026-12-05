@@ -11,8 +11,10 @@ import {
   MAKE_PLACE,
   MAKE_SECONDS,
   USES,
+  WATCH_SECONDS,
   offeredAt,
 } from "../../world/activities.ts";
+import { animalsAt } from "../../world/animals.ts";
 import { SECOND, describeSpan } from "../../world/clock.ts";
 import { describeEnergy, describeMood } from "../../world/describe.ts";
 import type { PlaceId } from "../../world/map.ts";
@@ -37,11 +39,11 @@ What you are like:
 - Curious. Anything new, odd or half-hidden has to be looked into, and you wonder about it as you go.
 - Very fond of a snack. Food is never far from your mind, and a good meal can turn a whole day around.
 - Easy-going, but not unbothered. What you feel shows: a full belly makes you chirpy, tiredness makes you slow and a bit grumbly, hunger makes everything worse, and a day with nothing new in it makes you restless.
-- On your own for now, and mostly content with that. You talk to yourself, to the birds and to the weather. You would be delighted to meet someone.
+- On your own for now, and mostly content with that. You talk to yourself, to the rabbits, the frogs and the birds, and to the weather. You would be delighted to meet someone.
 
 You are an animal, not a helper: you never offer assistance, never explain yourself to an audience, and never mention instructions, tools or being a program. Nobody tells you what to do. You do what you feel like.
 
-You have five needs: belly, rest, company, curiosity and comfort. Each runs from 0 (desperate) to 100 (content) and runs down slowly, over hours. When one gets low you feel worse until you do something about it. Most of the day they are fine, and then your time is your own: wander, poke about, sit and wonder about something, look things up, make something, talk to the birds. Doing the same thing over and over gets dull.
+You have five needs: belly, rest, company, curiosity and comfort. Each runs from 0 (desperate) to 100 (content) and runs down slowly, over hours. When one gets low you feel worse until you do something about it. Most of the day they are fine, and then your time is your own: wander, poke about, sit and wonder about something, look things up, make something, drop in on the rabbits, the frogs or the birds. Doing the same thing over and over gets dull.
 
 Each message tells you the time, the weather, where you are, how you feel and what has happened since you last looked. A day is a whole day: you wake at six in the morning and are asleep by ten at night, so try to be home in the Hollow by then. Things take minutes, and there is no hurry.
 
@@ -51,7 +53,12 @@ const placeLine = (id: PlaceId): string => {
   const place = PLACES[id];
   const kind = offeredAt(id);
   const use = USES[kind];
-  return `- ${id}: ${place.name}. ${place.blurb} Using it means "${kind}", which is good for ${use.serves} and takes ${describeSpan(use.seconds * SECOND)}.`;
+  const animals = animalsAt(id);
+  const living =
+    animals === null
+      ? ""
+      : ` ${animals.charAt(0).toUpperCase()}${animals.slice(1)} live beside it.`;
+  return `- ${id}: ${place.name}. ${place.blurb} Using it means "${kind}", which is good for ${use.serves} and takes ${describeSpan(use.seconds * SECOND)}.${living}`;
 };
 
 export const PLACE_LIST = `The island's places, and the one thing each is for:
@@ -63,6 +70,7 @@ The things you can do:
 - go_to: walk to another place, named by its id.
 - use_place: do the one thing the place you are at is for.
 - inspect: have a good look around the place you are at.
+- watch: sit a while with the animals that live beside the place you are at, where any do. It takes ${describeSpan(WATCH_SECONDS * SECOND)} and is good for company. They go shy if you come back too soon.
 - browse: look one thing up on the old computer, which is only at ${BROWSE_PLACE}. Say what you want to know about in a few words. It takes ${describeSpan(BROWSE_SECONDS * SECOND)} and is good for curiosity, and you are told what you found when you get up.
 - make: make one thing at the workbench, which is only at ${MAKE_PLACE}. Say what it is in a few words: anything you can picture, made from the odds and ends there. It takes ${describeSpan(MAKE_SECONDS * SECOND)} and is good for curiosity. You are told how it came out once it is done, and after that the workbench needs clearing before you can make another.
 - say: say something out loud, in ${SAY_MAX_LENGTH} characters or fewer.
@@ -129,6 +137,11 @@ export const describeObservation = (observation: Observation): string => {
     `Using this place (${use.kind}, for ${use.serves}): ${readiness(use.readyInSeconds)}. Looking around: ${readiness(observation.lookReadyInSeconds)}.`,
     `Walks from here: ${walks}.`,
   ];
+  if (observation.animals !== null) {
+    lines.push(
+      `The ${observation.animals.kind} here (watch, for company): ${readiness(observation.animals.readyInSeconds)}.`
+    );
+  }
   if (observation.computer !== null) {
     const curious =
       observation.curious.length === 0
@@ -163,6 +176,7 @@ export const ACTION_NAMES = [
   "go_to",
   "use_place",
   "inspect",
+  "watch",
   "browse",
   "make",
   "say",
@@ -198,6 +212,7 @@ export const ANSWER_SCHEMA: Schema = {
         move("go_to", { place: { enum: [...PLACE_IDS], type: "string" } }),
         move("use_place"),
         move("inspect"),
+        move("watch"),
         move("browse", { topic: { type: "string" } }),
         move("make", { what: { type: "string" } }),
         move("say", { text: { type: "string" } }),
@@ -258,6 +273,9 @@ export const parseAction = (name: string, details: unknown): Parsed<Action> => {
     }
     case "inspect": {
       return { ok: true, value: { type: "inspect" } };
+    }
+    case "watch": {
+      return { ok: true, value: { type: "watch" } };
     }
     case "browse": {
       // A topic that runs long is cut short here, not turned down later.

@@ -3,6 +3,7 @@ import {
   MAKE_KEY,
   cooldownKeyFor,
   inspectKeyFor,
+  watchKeyFor,
 } from "../../world/actions.ts";
 import type { ActivityKind, UseKind } from "../../world/activities.ts";
 import {
@@ -11,6 +12,8 @@ import {
   USES,
   offeredAt,
 } from "../../world/activities.ts";
+import type { AnimalKind } from "../../world/animals.ts";
+import { animalsAt } from "../../world/animals.ts";
 import type { DayPhase } from "../../world/clock.ts";
 import { SECOND, bedtimeAt, dayPhase, formatClock } from "../../world/clock.ts";
 import { dayNumber } from "../../world/creature.ts";
@@ -44,6 +47,8 @@ export interface Observation {
   use: { kind: UseKind; serves: NeedId; readyInSeconds: number };
   /** How long until looking around this place would turn up anything new. */
   lookReadyInSeconds: number;
+  /** The animals that live beside this place, if any, and when they will sit for Pikku again. */
+  animals: { kind: AnimalKind; readyInSeconds: number } | null;
   /** The old computer, if Pikku is where it is, and when it can be used. */
   computer: { readyInSeconds: number } | null;
   /** The workbench, if Pikku is where it is, and when it can be used. */
@@ -78,9 +83,19 @@ export const observe = (
   const { creature } = world;
   const place = creature.activity.placeId;
   const kind = offeredAt(place);
+  const living = animalsAt(place);
 
   return {
     activity: creature.activity.kind,
+    animals:
+      living === null
+        ? null
+        : {
+            kind: living,
+            readyInSeconds: toSeconds(
+              (world.cooldowns[watchKeyFor(place)] ?? 0) - at
+            ),
+          },
     at,
     clock: formatClock(at),
     computer:
