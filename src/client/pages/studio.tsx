@@ -90,6 +90,8 @@ interface Setting {
   swing: number;
   tip: number;
   zoom: number;
+  /** Whether a few things have been left at the place. */
+  gifts: boolean;
 }
 
 const readSetting = (search: string): Setting => {
@@ -97,6 +99,7 @@ const readSetting = (search: string): Setting => {
   return {
     doing: oneOf(KINDS, asked.get("doing"), "idle"),
     hour: numberOr(asked.get("hour"), 10),
+    gifts: asked.get("gifts") === "on",
     place: oneOf(PLACE_IDS, asked.get("place"), "jetty"),
     since: numberOr(asked.get("since"), 60),
     speed: numberOr(asked.get("speed"), 1),
@@ -190,6 +193,18 @@ export const Studio = () => {
         },
       },
       events: [],
+      gifts: setting.gifts
+        ? [
+            { id: "a", kind: "note", place: setting.place, state: "waiting" },
+            {
+              id: "b",
+              kind: "picture",
+              place: setting.place,
+              state: "waiting",
+            },
+            { id: "c", kind: "note", place: setting.place, state: "kept" },
+          ]
+        : [],
       said: null,
       seed,
       thought: null,
@@ -241,6 +256,10 @@ export const Studio = () => {
         <Amount label="Swing" name="swing" value={setting.swing} />
         <Amount label="Tip" name="tip" value={setting.tip} />
         <Amount label="Zoom" name="zoom" value={setting.zoom} />
+        <label className="flex items-center gap-2 pb-1.5 text-sm/6 font-medium text-stone-700">
+          <input defaultChecked={setting.gifts} name="gifts" type="checkbox" />
+          Gifts
+        </label>
         <button
           className="rounded-full bg-stone-950 px-4 py-1.5 text-sm/6 font-medium text-white"
           type="submit"
@@ -249,6 +268,7 @@ export const Studio = () => {
         </button>
       </form>
       <IslandScene
+        activePlace={setting.place}
         getNow={getNow}
         shot={{ swing: setting.swing, tip: setting.tip, zoom: setting.zoom }}
         state={state}

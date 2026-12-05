@@ -8,7 +8,7 @@ import {
   describeWaiting,
   nameOfKind,
 } from "../../src/client/gifts/words.ts";
-import { describeMarks } from "../../src/client/map/gift-marks.tsx";
+import { describeGifts, describeMarks } from "../../src/client/scene/gifts.ts";
 import type { GiftOnMap } from "../../src/world/gifts.ts";
 import type { OwnGift } from "../../src/world/pages.ts";
 
@@ -93,6 +93,13 @@ describe("what anyone is told about the gifts", () => {
     expect(describeMarks("the Cove", [mark("kept", "c")])).toBe(
       "the Cove: 1 that Pikku kept"
     );
+  });
+
+  it("says what is at each place that has anything", () => {
+    expect(
+      describeGifts([mark("waiting", "a"), mark("kept", "b")])
+    ).toHaveLength(1);
+    expect(describeGifts([])).toStrictEqual([]);
   });
 });
 

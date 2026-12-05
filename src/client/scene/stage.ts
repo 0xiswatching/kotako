@@ -9,14 +9,18 @@ import {
   PerspectiveCamera,
   PointLight,
   Scene,
+  Vector3,
   WebGLRenderer,
 } from "three";
 
+import type { GiftOnMap } from "../../world/gifts.ts";
+import type { Point } from "../../world/map.ts";
 import type { Weather } from "../../world/weather.ts";
 import { createRig, sideAt } from "./camera.ts";
 import type { Rig } from "./camera.ts";
 import { createGround } from "./ground.ts";
 import { toGround } from "./island.ts";
+import { createLife } from "./life.ts";
 import { lightAt } from "./light.ts";
 import { approach, clamp, turnBetween } from "./maths.ts";
 import { LAMP_GLASS } from "./palette.ts";
@@ -39,6 +43,21 @@ export interface View {
   hour: number;
   weather: Weather;
   pikku: Staged;
+  /** Where the ferry is on the map, or null when there is none. */
+  ferry: Point | null;
+  /** What visitors have left that is on the island now. */
+  gifts: readonly GiftOnMap[];
+}
+
+/** Where a point on the map shows in the picture. */
+export interface Seen {
+  /** How far across and down the picture it is, from 0 to 1. */
+  x: number;
+  y: number;
+  /** Whether it is in front of the camera and inside the picture. */
+  inView: boolean;
+  /** How far the camera is from what it is looking at, in metres. */
+  distance: number;
 }
 
 export interface Stage {
@@ -52,6 +71,8 @@ export interface Stage {
   render: (view: View, seconds: number, elapsed: number) => void;
   /** The camera, for a visitor to move. */
   rig: Rig;
+  /** Where a point on the map showed in the last frame drawn. */
+  see: (point: Point, lift?: number) => Seen;
   /** Lets go of everything the scene holds on the graphics card. */
   dispose: () => void;
 }
@@ -86,6 +107,8 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
   renderer.shadowMap.type = PCFShadowMap;
 
   const scene = new Scene();
+  const backdrop = new Color();
+  scene.background = backdrop;
   const haze = new Fog(0xff_ff_ff, HAZE_FROM, HAZE_FULL);
   scene.fog = haze;
 
@@ -116,6 +139,9 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
   });
   scene.add(things, glass, ...lamps);
 
+  const life = createLife(ground, matte);
+  scene.add(life.group);
+
   const water = createWater(ground);
   scene.add(water.sea, water.pool);
 
@@ -134,6 +160,8 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
   const pikku = createPikku();
   scene.add(pikku.group);
   let heading: number | null = null;
+  let looking = { distance: 0, target: [0, 0, 0] as readonly number[] };
+  const seen = new Vector3();
 
   const resize = (): void => {
     const width = canvas.clientWidth;
@@ -150,25 +178,26 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
     camera.updateProjectionMatrix();
   };
 
-  const light = (view: View): void => {
+  const light = (view: View): number => {
     const now = lightAt(view.hour, view.weather);
     glow.color.setRGB(...now.sky);
     glow.groundColor.setRGB(...now.bounce);
     sun.color.setRGB(...now.sun);
     sky.update(now);
     haze.color.setRGB(...now.horizon);
-    lit.emissiveIntensity = now.lamps * 1.6;
+    lit.emissiveIntensity = now.lamps * 1.1;
     for (const lamp of lamps) {
       lamp.intensity = now.lamps * LAMP_POWER;
       lamp.visible = now.lamps > 0;
     }
-    (scene.background as Color | null)?.setRGB(...now.horizon);
+    backdrop.setRGB(...now.horizon);
     const [x, y, z] = now.towardsSun;
     sun.position.set(
       sun.target.position.x + x * SUN_DISTANCE,
       sun.target.position.y + y * SUN_DISTANCE,
       sun.target.position.z + z * SUN_DISTANCE
     );
+    return now.lamps;
   };
 
   const placePikku = (view: View, seconds: number, elapsed: number): void => {
@@ -220,6 +249,8 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
     );
     camera.position.set(...framing.position);
     camera.lookAt(...framing.target);
+    camera.updateMatrixWorld();
+    looking = framing;
     sky.group.position.copy(camera.position);
 
     // The sun's shadows are kept sharp around whatever is being looked at.
@@ -235,8 +266,6 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
     shade.updateProjectionMatrix();
   };
 
-  scene.background = new Color();
-
   return {
     dispose: () => {
       renderer.dispose();
@@ -249,11 +278,27 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
     render: (view, seconds, elapsed) => {
       placePikku(view, seconds, elapsed);
       frame(view, elapsed);
-      light(view);
-      water.update(seconds);
+      water.update(seconds, light(view));
+      life.update(view, seconds, [
+        looking.target[0] ?? 0,
+        looking.target[1] ?? 0,
+        looking.target[2] ?? 0,
+      ]);
       renderer.render(scene, camera);
     },
     resize,
     rig,
+    see: (point, lift = 0) => {
+      const spot = toGround(point);
+      seen
+        .set(spot.x, ground.heightAt(spot.x, spot.z) + lift, spot.z)
+        .project(camera);
+      return {
+        distance: looking.distance,
+        inView: seen.z < 1 && Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1,
+        x: (seen.x + 1) / 2,
+        y: (1 - seen.y) / 2,
+      };
+    },
   };
 };

@@ -2,8 +2,13 @@ import { useEffect, useMemo, useRef } from "react";
 
 import { hourOfDay } from "../../world/clock.ts";
 import { advanceCreature } from "../../world/creature.ts";
+import type { PlaceId } from "../../world/map.ts";
+import { PLACES, PLACE_IDS } from "../../world/map.ts";
 import type { ViewerState } from "../../world/viewer.ts";
 import { weatherAt } from "../../world/weather.ts";
+import { ferryAt } from "./ferry.ts";
+import { describeGifts } from "./gifts.ts";
+import { smoothstep } from "./maths.ts";
 import { createStage } from "./stage.ts";
 import type { Stage } from "./stage.ts";
 import { stage as stagePikku } from "./staging.ts";
@@ -20,8 +25,38 @@ export interface Shot {
 interface IslandSceneProps {
   state: ViewerState;
   getNow: () => number;
+  /** The place Pikku is at or heading for, which is picked out by name. */
+  activePlace?: PlaceId;
   shot?: Shot;
 }
+
+/** A place's name as a label: "the Leafy Patch" becomes "Leafy Patch". */
+const labelFor = (name: string): string => name.replace(/^the /u, "");
+
+const LABELS = PLACE_IDS.map((id) => ({ id, name: labelFor(PLACES[id].name) }));
+
+/** How far back the camera is as the names of the places come into view. */
+const NAMES_FROM = 28;
+const NAMES_BY = 52;
+/** How far above a place its name is hung, in metres. */
+const NAME_LIFT = 3;
+const PERCENT = 100;
+
+/** Hangs each place's name over the place, once the camera is far enough. */
+const hangNames = (list: HTMLUListElement, built: Stage): void => {
+  for (const [index, id] of PLACE_IDS.entries()) {
+    const item = list.children[index];
+    if (item instanceof HTMLElement) {
+      const seen = built.see(PLACES[id], NAME_LIFT);
+      const clear = seen.inView
+        ? smoothstep((seen.distance - NAMES_FROM) / (NAMES_BY - NAMES_FROM))
+        : 0;
+      item.style.opacity = String(clear);
+      item.style.left = `${seen.x * PERCENT}%`;
+      item.style.top = `${seen.y * PERCENT}%`;
+    }
+  }
+};
 
 const DEGREES = Math.PI / 180;
 
@@ -93,8 +128,14 @@ const canDraw = (): boolean => {
 };
 
 /** The island, with Pikku on it, drawn in three dimensions. */
-export const IslandScene = ({ state, getNow, shot }: IslandSceneProps) => {
+export const IslandScene = ({
+  state,
+  getNow,
+  activePlace,
+  shot,
+}: IslandSceneProps) => {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const names = useRef<HTMLUListElement>(null);
   const latest = useRef(state);
   const stage = useRef<Stage | null>(null);
   const able = useMemo(() => canDraw(), []);
@@ -133,10 +174,12 @@ export const IslandScene = ({ state, getNow, shot }: IslandSceneProps) => {
           : Math.min(LONGEST_FRAME, (time - before) / MS_PER_SECOND);
       before = time;
       const now = getNow();
-      const { creature, seed } = latest.current;
+      const { creature, gifts, seed } = latest.current;
       const current = advanceCreature(creature, now, seed).creature;
       built.render(
         {
+          ferry: ferryAt(current.activity, now),
+          gifts: gifts ?? [],
           hour: hourOfDay(now),
           pikku: stagePikku(current, now),
           weather: weatherAt(now, seed),
@@ -146,6 +189,9 @@ export const IslandScene = ({ state, getNow, shot }: IslandSceneProps) => {
         stillness.matches ? 0 : time / MS_PER_SECOND,
         elapsed
       );
+      if (names.current) {
+        hangNames(names.current, built);
+      }
     };
     frame = requestAnimationFrame(draw);
 
@@ -158,9 +204,11 @@ export const IslandScene = ({ state, getNow, shot }: IslandSceneProps) => {
     };
   }, [getNow, shot]);
 
+  const gifts = describeGifts(state.gifts ?? []);
+
   if (!able) {
     return (
-      <p className="grid aspect-4/3 place-items-center rounded-[min(2vw,16px)] bg-sky-100 p-6 text-center text-base/7 text-stone-700 outline -outline-offset-1 outline-stone-950/10 sm:aspect-video sm:text-sm/6">
+      <p className="grid aspect-4/3 place-items-center rounded-[min(2vw,16px)] bg-sky-100 p-6 text-center text-base/7 text-stone-700 outline -outline-offset-1 outline-stone-950/10 sm:aspect-video sm:text-sm/6 lg:aspect-21/9">
         This browser cannot draw the island. Everything else on the page still
         says what Pikku is up to.
       </p>
@@ -170,12 +218,49 @@ export const IslandScene = ({ state, getNow, shot }: IslandSceneProps) => {
   return (
     <div className="relative overflow-hidden rounded-[min(2vw,16px)] bg-sky-200 outline -outline-offset-1 outline-stone-950/10">
       <canvas
-        className="block aspect-4/3 w-full cursor-grab touch-pan-y active:cursor-grabbing sm:aspect-video"
+        className="block aspect-4/3 w-full cursor-grab touch-pan-y active:cursor-grabbing sm:aspect-video lg:aspect-21/9"
         ref={canvas}
       >
         The island, with Pikku on it.
       </canvas>
+      <ul className="pointer-events-none absolute inset-0" ref={names}>
+        {LABELS.map((label) => (
+          <li
+            className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-stone-700 opacity-0 shadow-sm ring-1 ring-stone-950/5 data-active:bg-stone-900 data-active:text-white data-active:shadow-none"
+            data-active={label.id === activePlace ? "" : undefined}
+            key={label.id}
+          >
+            {label.name}
+          </li>
+        ))}
+      </ul>
+      {gifts.length > 0 ? (
+        <ul aria-label="Gifts on the island" className="sr-only">
+          {gifts.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
       <div className="absolute right-3 bottom-3 flex gap-2">
+        <button
+          aria-label="Back to Pikku"
+          className={BUTTON}
+          onClick={() => {
+            stage.current?.rig.reset();
+          }}
+          type="button"
+        >
+          <svg aria-hidden="true" className="size-4" viewBox="0 0 16 16">
+            <circle
+              className="fill-none stroke-current"
+              cx="8"
+              cy="8"
+              r="4.25"
+              strokeWidth="1.5"
+            />
+            <circle cx="8" cy="8" fill="currentColor" r="1.5" />
+          </svg>
+        </button>
         <button
           aria-label="Move closer"
           className={BUTTON}

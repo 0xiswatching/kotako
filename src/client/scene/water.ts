@@ -131,11 +131,17 @@ const SWELL = `
   }
 `;
 
+/** How much of each colour the water keeps after dark. */
+const AFTER_DARK: Rgb = [0.4, 0.5, 0.74];
+
 export interface Water {
   sea: Mesh;
   pool: Mesh;
-  /** Moves the swell on. `seconds` only ever needs to keep going up. */
-  update: (seconds: number) => void;
+  /**
+   * Moves the swell on, and dulls the water by how dark it is, from 0 to 1.
+   * `seconds` only ever needs to keep going up.
+   */
+  update: (seconds: number, dark: number) => void;
 }
 
 export const createWater = (ground: Ground): Water => {
@@ -166,8 +172,13 @@ export const createWater = (ground: Ground): Water => {
   return {
     pool,
     sea,
-    update: (seconds) => {
+    update: (seconds, dark) => {
       time.value = seconds;
+      material.color.setRGB(
+        1 - dark * (1 - AFTER_DARK[0]),
+        1 - dark * (1 - AFTER_DARK[1]),
+        1 - dark * (1 - AFTER_DARK[2])
+      );
     },
   };
 };

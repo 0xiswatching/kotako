@@ -59,10 +59,13 @@ export const fromBuilding = (
 /** The post with the flag on it, up at the Lookout. */
 export const FLAG_AT: Point = { x: 612, y: 108 };
 
-/** Where the ferry ties up, beside the far end of the jetty. */
-export const FERRY_BERTH: Point = onJetty(70, -30);
-/** Where the ferry comes in from, out of sight. */
-export const FERRY_OFFING: Point = onJetty(420, -300);
+/** Where the ferry ties up, alongside the far end of the jetty. */
+export const FERRY_BERTH: Point = onJetty(86, -17);
+/** Where the ferry comes in from, far out along the line of the jetty. */
+export const FERRY_OFFING: Point = onJetty(1900, -60);
+
+/** Where a paper boat drifts about, on the water beside the jetty. */
+export const PAPER_BOAT_AT: Point = onJetty(38, 27);
 
 export interface Stand {
   /** Where Pikku stands. */
@@ -92,7 +95,7 @@ export const SPOTS: Readonly<Partial<Record<ActivityKind, Stand>>> = {
   drink: { at: { x: 508, y: 405 }, facing: POOL },
   eat: { at: { x: 386, y: 207 }, facing: PATCH },
   gaze: { at: { x: 594, y: 114 }, facing: { x: 720, y: 96 } },
-  greet: { at: onJetty(72, 0), facing: FERRY_BERTH },
+  greet: { at: onJetty(72, 0), facing: onJetty(72, -17) },
   listen: {
     at: fromBuilding(SHOP, SHOP.depth / 2 + 9, -10),
     facing: RADIO_AT,
@@ -111,10 +114,31 @@ export const SPOTS: Readonly<Partial<Record<ActivityKind, Stand>>> = {
 export const OUTLOOK: Readonly<Record<PlaceId, Point>> = {
   cove: { x: 300, y: 700 },
   hollow: NEST,
-  jetty: { x: 838, y: 640 },
+  jetty: { x: 800, y: 647 },
   lookout: FLAG_AT,
   "milk-bar": SHOP_AT,
   patch: PATCH,
   shed: SHED_AT,
   soak: POOL,
+};
+
+/** How far from a place the things visitors leave there lie, on the map. */
+const GIFT_STEP: Point = { x: 9, y: -9 };
+
+/** Where the things visitors leave lie, at each place. */
+export const GIFTS_AT: Readonly<Record<PlaceId, Point>> = {
+  cove: { x: PLACES.cove.x + GIFT_STEP.x, y: PLACES.cove.y + GIFT_STEP.y },
+  hollow: {
+    x: PLACES.hollow.x + GIFT_STEP.x,
+    y: PLACES.hollow.y + GIFT_STEP.y,
+  },
+  jetty: { x: PLACES.jetty.x - 12, y: PLACES.jetty.y - 4 },
+  lookout: { x: PLACES.lookout.x + 2, y: PLACES.lookout.y + 9 },
+  "milk-bar": {
+    x: PLACES["milk-bar"].x + GIFT_STEP.x,
+    y: PLACES["milk-bar"].y + GIFT_STEP.y,
+  },
+  patch: { x: PLACES.patch.x + GIFT_STEP.x, y: PLACES.patch.y + GIFT_STEP.y },
+  shed: { x: PLACES.shed.x + 2, y: PLACES.shed.y + 11 },
+  soak: { x: PLACES.soak.x + GIFT_STEP.x, y: PLACES.soak.y + GIFT_STEP.y },
 };

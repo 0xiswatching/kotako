@@ -18,7 +18,7 @@ const DEGREES = Math.PI / 180;
 const SIDE: Readonly<Record<PlaceId, number>> = {
   cove: -20 * DEGREES,
   hollow: 82 * DEGREES,
-  jetty: 205 * DEGREES,
+  jetty: 222 * DEGREES,
   lookout: -125 * DEGREES,
   "milk-bar": 80 * DEGREES,
   patch: 116 * DEGREES,
@@ -71,12 +71,13 @@ export const sideAt = (
 
 /** How near and how far the camera can be from Pikku, in metres. */
 export const NEAREST = 3.2;
-export const FURTHEST = 170;
-const USUAL = 6.5;
+export const FURTHEST = 215;
+/** How far from Pikku it stands when nobody has moved it. */
+export const USUAL = 6.5;
 
 /** How high the camera looks down from, close in and far out. */
 const TILT_NEAR = 6 * DEGREES;
-const TILT_FAR = 36 * DEGREES;
+const TILT_FAR = 50 * DEGREES;
 /** How far a visitor can tip it either way from there. */
 const TILT_DOWN = -4 * DEGREES;
 const TILT_UP = 40 * DEGREES;
@@ -94,6 +95,11 @@ const LONGEST_LEAD = 2.4;
 const WHOLE_ISLAND_FROM = 45;
 /** How far above the ground or the sea the camera keeps. */
 const CLEARANCE = 0.4;
+
+/** How far south of the map's middle the far camera looks, in metres. */
+const ISLAND_MIDDLE = 14;
+/** The side the camera stands on to see the island with north at the top. */
+const FROM_SOUTH = 90 * DEGREES;
 
 /** How long a visitor's swing of the camera holds before it drifts back. */
 const HOLD_SECONDS = 6;
@@ -168,7 +174,7 @@ export const createRig = (): Rig => {
       const aim: [number, number, number] = [
         mix(subject.x + Math.cos(facing) * lead, 0, far),
         mix(subject.y + EYE_LEVEL, 2, far),
-        mix(subject.z + Math.sin(facing) * lead, 0, far),
+        mix(subject.z + Math.sin(facing) * lead, ISLAND_MIDDLE, far),
       ];
       const settle = focus === null ? 1 : approach(5, elapsed);
       focus ??= aim;
@@ -184,9 +190,12 @@ export const createRig = (): Rig => {
           : side + turnBetween(side, subject.side) * approach(1.1, elapsed);
       distance = mix(distance, wanted, approach(6, elapsed));
 
-      const round = side + swung;
+      // Pulled right back, the camera goes round to the south, so that the
+      // island is seen the way a map of it would be drawn.
+      const round =
+        side + turnBetween(side, FROM_SOUTH) * smoothstep(far * 1.4) + swung;
       const tilt = clamp(
-        mix(TILT_NEAR, TILT_FAR, smoothstep((distance - 5) / 110)) + tipped,
+        mix(TILT_NEAR, TILT_FAR, smoothstep((distance - 5) / 170)) + tipped,
         TILT_DOWN,
         TILT_UP + TILT_FAR
       );
