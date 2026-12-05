@@ -29,7 +29,7 @@ const idleAt = (overrides: Partial<Creature> = {}): Creature => ({
   at: START,
   bornAt: START,
   moodBump: 0,
-  needs: { belly: 0.8, comfort: 0.8, company: 0.8, curiosity: 0.8, rest: 0.8 },
+  needs: { belly: 0.8, comfort: 0.8, social: 0.8, curiosity: 0.8, rest: 0.8 },
   ...overrides,
 });
 
@@ -167,7 +167,7 @@ describe("creature", () => {
       needs: {
         belly: 0.6,
         comfort: 0.5,
-        company: 0.5,
+        social: 0.5,
         curiosity: 0.5,
         rest: 0.2,
       },
@@ -178,7 +178,7 @@ describe("creature", () => {
       SEED
     );
     expect(creature.needs.rest).toBe(1);
-    expect(creature.needs.company).toBe(0.5);
+    expect(creature.needs.social).toBe(0.5);
     expect(creature.needs.belly).toBeGreaterThan(0.3);
     expect(finished.map((activity) => activity.kind)).toStrictEqual([
       "sleeping",

@@ -61,7 +61,7 @@ export const createWorld = (seed: number, at: number): World => ({
     needs: {
       belly: STARTING_NEED,
       comfort: STARTING_NEED,
-      company: STARTING_NEED,
+      social: STARTING_NEED,
       curiosity: STARTING_NEED,
       rest: STARTING_NEED,
     },

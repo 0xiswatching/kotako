@@ -22,7 +22,7 @@ import { Tip } from "./tip.tsx";
 const NEED_ICONS: Readonly<Record<NeedId, LucideIcon>> = {
   belly: Leaf,
   comfort: Waves,
-  company: Heart,
+  social: Heart,
   curiosity: Lightbulb,
   rest: Moon,
 };

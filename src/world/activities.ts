@@ -86,17 +86,17 @@ export const USES: Readonly<Record<UseKind, Use>> = {
   },
   greet: {
     cooldownSeconds: 60 * MINUTES,
-    gains: { company: 0.55 },
+    gains: { social: 0.55 },
     place: "jetty",
     seconds: 10 * MINUTES,
-    serves: "company",
+    serves: "social",
   },
   listen: {
     cooldownSeconds: 45 * MINUTES,
-    gains: { company: 0.3, curiosity: 0.15 },
+    gains: { social: 0.3, curiosity: 0.15 },
     place: "milk-bar",
     seconds: 10 * MINUTES,
-    serves: "company",
+    serves: "social",
   },
   nap: {
     cooldownSeconds: 2 * HOURS,
@@ -146,8 +146,8 @@ export const INSPECT_COOLDOWN_SECONDS = 30 * MINUTES;
 const INSPECT_GAIN = 0.08;
 
 /**
- * Sitting with the animals that live beside a place. It is short, and good
- * for company, and they go shy for a while afterwards.
+ * Sitting with the animals that live beside a place. It is short, fills the
+ * social need a little, and they go shy for a while afterwards.
  */
 export const WATCH_SECONDS = 5 * MINUTES;
 export const WATCH_COOLDOWN_SECONDS = 40 * MINUTES;
@@ -175,7 +175,7 @@ const WALKING_REST_FACTOR = 2;
 const SLEEPING_RATES: Readonly<Needs> = {
   belly: -BASE_DRAIN.belly * 0.2,
   comfort: 1 / (6 * HOURS),
-  company: 0,
+  social: 0,
   curiosity: 0,
   rest: 1 / (5 * HOURS),
 };
@@ -211,7 +211,7 @@ const activityRates = (activity: Activity): Needs => {
     rates.curiosity = INSPECT_GAIN / INSPECT_SECONDS;
   }
   if (activity.kind === "watching") {
-    rates.company = WATCH_GAIN / WATCH_SECONDS;
+    rates.social = WATCH_GAIN / WATCH_SECONDS;
   }
   if (activity.kind === "browsing") {
     rates.curiosity = BROWSE_GAIN / BROWSE_SECONDS;

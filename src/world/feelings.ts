@@ -25,7 +25,7 @@ const WORRY_BELOW = 0.5;
 const MOOD_WEIGHTS: Readonly<Needs> = {
   belly: 0.45,
   comfort: 0.3,
-  company: 0.45,
+  social: 0.45,
   curiosity: 0.3,
   rest: 0.3,
 };

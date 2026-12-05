@@ -49,7 +49,7 @@ describe("what the model is told", () => {
     expect(text).toContain("6:00 am (dawn). Weather: ");
     expect(text).toContain("Bedtime in 16 hours.");
     expect(text).toContain("You are at hollow, idle.");
-    expect(text).toContain("belly 80, rest 80, company 80");
+    expect(text).toContain("belly 80, rest 80, social 80");
     expect(text).toContain("Since you last looked: Pikku woke up.");
   });
 
@@ -125,7 +125,7 @@ describe("the animals", () => {
     expect(withNone.animals).toBeNull();
     expect(describeObservation(withNone)).not.toContain("(watch");
     expect(describeObservation(withFrogs)).toContain(
-      "The frogs here (watch, for company): ready now."
+      "The frogs here (watch, for social): ready now."
     );
   });
 
@@ -136,7 +136,7 @@ describe("the animals", () => {
     };
 
     expect(describeObservation(observe(shy, START, 1, []))).toContain(
-      "The frogs here (watch, for company): ready in 25 minutes."
+      "The frogs here (watch, for social): ready in 25 minutes."
     );
   });
 

@@ -38,7 +38,7 @@ const THOUGHTS: Readonly<Record<Motive, string[]>> = {
     "Might say hello to the birds.",
   ],
   comfort: ["Bit much, this weather.", "Could do with cooling off."],
-  company: ["Wonder who's about.", "It's gone a bit quiet."],
+  social: ["Wonder who's about.", "It's gone a bit quiet."],
   curiosity: ["What's over there?", "Feels like finding something out."],
   frogs: ["Wonder what the frogs are up to.", "Frogs are good listeners."],
   idle: ["Nice just sitting here.", "No rush."],
@@ -80,7 +80,7 @@ const placeFor = (
       (kind) => USES[kind].place
     ),
     // The animals are company too, wherever they live.
-    ...(need === "company" ? ANIMAL_PLACES : []),
+    ...(need === "social" ? ANIMAL_PLACES : []),
   ]);
   const options = observation.elsewhere.filter((other) =>
     serving.has(other.place)
@@ -129,7 +129,7 @@ const tendTo = (
   if (helpsHere && observation.use.readyInSeconds === 0) {
     return { action: { type: "use_place" }, thought };
   }
-  if (need === "company" && observation.animals?.readyInSeconds === 0) {
+  if (need === "social" && observation.animals?.readyInSeconds === 0) {
     return {
       action: { type: "watch" },
       thought: thoughtFor(observation.animals.kind, random),

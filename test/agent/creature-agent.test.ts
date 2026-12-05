@@ -5,6 +5,7 @@ import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
 import type { CreatureAgent } from "../../src/server/creature-agent.ts";
+import { loadWorld, migrate, saveWorld } from "../../src/server/db/store.ts";
 import type { PendingTurn } from "../../src/server/heartbeat.ts";
 import type { Read } from "../../src/server/jobs/reader.ts";
 import type { Night, Slept } from "../../src/server/jobs/sleep.ts";
@@ -16,6 +17,7 @@ import { BROWSE_SECONDS } from "../../src/world/activities.ts";
 import { AWAKE_MS, DAY_MS, nextWakeAt } from "../../src/world/clock.ts";
 import { CREATURE_NAME } from "../../src/world/viewer.ts";
 import type { ViewerState } from "../../src/world/viewer.ts";
+import { createWorld } from "../../src/world/world.ts";
 
 const ORIGIN = "http://pikku.test";
 const AGENT_PATH = `/agents/creature-agent/${CREATURE_NAME}`;
@@ -146,6 +148,34 @@ describe("a viewer", () => {
       (agent: CreatureAgent) => agent.state?.thought
     );
     expect(thought).toBeNull();
+  });
+});
+
+describe("a world stored before a need was renamed", () => {
+  /** The change to the store that renamed it. */
+  const RENAMED = 14;
+
+  it("has what was the need for company as its social need", async () => {
+    const needs = await runInDurableObject(
+      env.CreatureAgent.getByName("renamed"),
+      (_agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        migrate(sql);
+        saveWorld(sql, createWorld(1, Date.now()));
+        sql.exec(
+          `UPDATE world SET state = json_remove(
+             json_set(state, '$.creature.needs.company', 0.37),
+             '$.creature.needs.social'
+           )`
+        );
+        sql.exec("DELETE FROM migrations WHERE version >= ?", RENAMED);
+        migrate(sql);
+        return loadWorld(sql)?.creature.needs;
+      }
+    );
+
+    expect(needs).toMatchObject({ social: 0.37 });
+    expect(needs).not.toHaveProperty("company");
   });
 });
 

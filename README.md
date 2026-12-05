@@ -22,10 +22,10 @@ Everything runs on Cloudflare: one Worker serves the viewer, and one Durable Obj
 Pikku lives in real time. Nothing is sped up, so there is no hurry, and most of a day is Pikku's own.
 
 - **Up at six, asleep by ten.** The island keeps one clock all year, eight hours behind UTC, which is US Pacific time without the summer change. The viewer shows the island's time, not yours.
-- **Needs run down over hours.** Left alone, curiosity runs out in five hours, belly in six, company in eight, comfort in ten (sooner in heat or rain) and rest in twenty. A need starts to weigh on Pikku's mood at about half way.
+- **Needs run down over hours.** Left alone, curiosity runs out in five hours, belly in six, social in eight, comfort in ten (sooner in heat or rain) and rest in twenty. A need starts to weigh on Pikku's mood at about half way.
 - **Things take minutes.** A feed takes ten minutes, a nap half an hour, and the longest walk on the island a little over three minutes. Nothing can be done again straight away.
 - **The rest is free time.** Looking after all five needs takes a few hours of a sixteen-hour day. With nothing pressing, Pikku wanders, looks around, sits and thinks, drops in on the animals or looks something up.
-- **Company comes three ways.** The ferry at the Jetty is the most of it and the radio at the Milk Bar is some. Five minutes sat with the rabbits, the frogs or the birds is a little, and they go shy for forty minutes afterwards. What they were up to goes in the diary with the visit.
+- **Three things fill the social need.** The ferry at the Jetty fills the most of it and the radio at the Milk Bar some. Five minutes sat with the rabbits, the frogs or the birds is a little, and they go shy for forty minutes afterwards. What they were up to goes in the diary with the visit.
 - **A turn when there is something to decide.** The mind is asked when whatever Pikku was doing ends, and otherwise no more than about once a minute. That comes to a few hundred turns a day.
 
 ## How the loop looks after itself

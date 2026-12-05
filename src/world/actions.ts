@@ -301,7 +301,7 @@ const startWatch = (world: World, at: number): Acted => {
       endsAt,
       kind: "watching",
       placeId: here,
-      rewarding: world.creature.needs.company < REWARD_BELOW,
+      rewarding: world.creature.needs.social < REWARD_BELOW,
       startedAt: at,
     },
     key,

@@ -239,6 +239,19 @@ const MIGRATIONS: readonly string[] = [
     dollars REAL NOT NULL
   );
   `,
+  // The need for company was renamed the social need.
+  `
+  UPDATE world
+  SET state = json_remove(
+    json_set(
+      state,
+      '$.creature.needs.social',
+      json_extract(state, '$.creature.needs.company')
+    ),
+    '$.creature.needs.company'
+  )
+  WHERE json_extract(state, '$.creature.needs.company') IS NOT NULL;
+  `,
 ];
 
 export const migrate = (sql: SqlStorage): void => {

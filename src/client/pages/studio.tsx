@@ -194,7 +194,7 @@ export const Studio = () => {
         needs: {
           belly: 0.8,
           comfort: 0.8,
-          company: 0.8,
+          social: 0.8,
           curiosity: 0.8,
           rest: 0.8,
         },

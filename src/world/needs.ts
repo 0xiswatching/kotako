@@ -6,7 +6,7 @@
 export const NEED_IDS = [
   "belly",
   "rest",
-  "company",
+  "social",
   "curiosity",
   "comfort",
 ] as const;
@@ -18,7 +18,7 @@ export type Needs = Record<NeedId, number>;
 export const NEED_LABELS: Readonly<Record<NeedId, string>> = {
   belly: "Belly",
   comfort: "Comfort",
-  company: "Company",
+  social: "Social",
   curiosity: "Curiosity",
   rest: "Rest",
 };
@@ -38,7 +38,7 @@ const SECONDS_PER_HOUR = 3600;
 export const HOURS_TO_EMPTY: Readonly<Needs> = {
   belly: 6,
   comfort: 10,
-  company: 8,
+  social: 8,
   curiosity: 5,
   rest: 20,
 };
@@ -49,7 +49,7 @@ const perSecond = (hours: number): number => 1 / (hours * SECONDS_PER_HOUR);
 export const BASE_DRAIN: Readonly<Needs> = {
   belly: perSecond(HOURS_TO_EMPTY.belly),
   comfort: perSecond(HOURS_TO_EMPTY.comfort),
-  company: perSecond(HOURS_TO_EMPTY.company),
+  social: perSecond(HOURS_TO_EMPTY.social),
   curiosity: perSecond(HOURS_TO_EMPTY.curiosity),
   rest: perSecond(HOURS_TO_EMPTY.rest),
 };

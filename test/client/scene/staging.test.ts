@@ -23,7 +23,7 @@ const creatureDoing = (activity: Activity): Creature => ({
   at: activity.startedAt,
   bornAt: 0,
   moodBump: 0,
-  needs: { belly: 1, comfort: 1, company: 1, curiosity: 1, rest: 1 },
+  needs: { belly: 1, comfort: 1, social: 1, curiosity: 1, rest: 1 },
 });
 
 const drinking = creatureDoing({

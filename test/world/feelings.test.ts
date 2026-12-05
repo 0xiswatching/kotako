@@ -12,7 +12,7 @@ const START = dayStartAt(100 * DAY_MS);
 const content: Needs = {
   belly: 1,
   comfort: 1,
-  company: 1,
+  social: 1,
   curiosity: 1,
   rest: 1,
 };
@@ -41,7 +41,7 @@ describe("feelings", () => {
 
   it("sinks as needs go unmet", () => {
     const hungry = moodOf(creatureWith({ belly: 0 }));
-    const hungryAndLonely = moodOf(creatureWith({ belly: 0, company: 0 }));
+    const hungryAndLonely = moodOf(creatureWith({ belly: 0, social: 0 }));
     expect(hungry).toBeLessThan(RESTING_MOOD);
     expect(hungryAndLonely).toBeLessThan(hungry);
     expect(
@@ -49,7 +49,7 @@ describe("feelings", () => {
         creatureWith({
           belly: 0,
           comfort: 0,
-          company: 0,
+          social: 0,
           curiosity: 0,
           rest: 0,
         })

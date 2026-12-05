@@ -184,9 +184,9 @@ describe("using a place", () => {
 });
 
 describe("sitting with the animals", () => {
-  it("takes a few minutes and is good for company", () => {
+  it("takes a few minutes and fills the social need a little", () => {
     const lonely = worldAt("soak");
-    lonely.creature.needs.company = 0.4;
+    lonely.creature.needs.social = 0.4;
     const { result, world } = act(lonely, { type: "watch" }, START);
 
     expect(result).toStrictEqual({
@@ -198,7 +198,7 @@ describe("sitting with the animals", () => {
       kind: "watching",
       rewarding: true,
     });
-    expect(complete(world, START).world.creature.needs.company).toBeCloseTo(
+    expect(complete(world, START).world.creature.needs.social).toBeCloseTo(
       0.65
     );
   });
