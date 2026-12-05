@@ -60,6 +60,13 @@ export const CANVAS = hex("#F4EBD6");
 export const INDOORS = hex("#6E5744");
 export const PAPER = hex("#FBF6EA");
 export const SCREEN = hex("#48645C");
+export const SCREEN_TEXT = hex("#A9E8B8");
+export const POWER_LIGHT = hex("#8FDF86");
+
+/** The plastic of an old computer, gone a little yellow. */
+export const PUTTY = hex("#E4D9BD");
+export const PUTTY_SHADE = hex("#CBBD9C");
+export const PUTTY_KEYS = hex("#F3EBD7");
 export const LAMP_GLASS = hex("#FFD98A");
 
 /** Ground with grass on it: sun-dried, and green where there is water. */

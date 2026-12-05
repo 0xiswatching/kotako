@@ -1,3 +1,4 @@
+import { setComputer } from "./computer.ts";
 import { METRES_PER_UNIT } from "./island.ts";
 import { beam, box, quad, triangle } from "./kit.ts";
 import type { Vec } from "./kit.ts";
@@ -9,7 +10,6 @@ import {
   PAPER,
   PLASTER,
   PLASTER_SHADE,
-  SCREEN,
   STONE_FACE,
   STONE_PALE,
   TERRACOTTA,
@@ -352,23 +352,8 @@ const leanTo = (piece: Piece): void => {
   );
 
   // The desk, and the old computer on it, its screen facing out.
-  table(piece.solid, [DESK_AT, 0, -0.6], [0.8, DESK_HEIGHT, 1.3], TIMBER);
-  box(piece.solid, [DESK_AT - 0.18, DESK_HEIGHT, -0.6], [0.4, 0.38, 0.46], {
-    side: CANVAS,
-    top: shade(CANVAS, 1.03),
-  });
-  box(
-    piece.glass,
-    [DESK_AT + 0.03, DESK_HEIGHT + 0.07, -0.6],
-    [0.02, 0.25, 0.34],
-    SCREEN
-  );
-  box(
-    piece.solid,
-    [DESK_AT + 0.24, DESK_HEIGHT, -0.6],
-    [0.16, 0.03, 0.42],
-    shade(CANVAS, 0.9)
-  );
+  table(piece.solid, [DESK_AT, 0, -0.6], [0.92, DESK_HEIGHT, 1.3], TIMBER);
+  setComputer(piece, [DESK_AT, DESK_HEIGHT, -0.6]);
   box(piece.solid, [DESK_AT - 0.1, 0, 0.45], [0.5, 0.4, 0.5], TIMBER_PALE, 0.2);
 };
 
