@@ -23,6 +23,7 @@ import { Diary } from "../panels/diary.tsx";
 import { Gallery } from "../panels/gallery.tsx";
 import { Gifts } from "../panels/gifts.tsx";
 import { Memories } from "../panels/memories.tsx";
+import portrait from "../panels/stamps/pikku-portrait.webp";
 import type { PanelId } from "../routes.ts";
 import { useTitle } from "../shell.tsx";
 import { pop } from "../sound/sound.ts";
@@ -48,6 +49,11 @@ const TITLES: Readonly<Record<PanelId, string>> = {
   gallery: "Gallery",
   gifts: "Gifts",
   memories: "Memories",
+};
+
+/** The stamp printed beside a panel's name, for the one that has one. */
+const STAMPS: Readonly<Partial<Record<PanelId, string>>> = {
+  brain: portrait,
 };
 
 const CONTENTS: Readonly<Record<PanelId, () => React.JSX.Element>> = {
@@ -178,6 +184,7 @@ export const Island = ({ opened }: IslandProps) => {
           onClose={() => {
             open(null);
           }}
+          stamp={STAMPS[panel] ?? null}
           title={TITLES[panel]}
         >
           <Contents />

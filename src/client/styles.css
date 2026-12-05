@@ -2,6 +2,10 @@
 
 @theme {
   --font-sans: "Allo", ui-sans-serif, system-ui, sans-serif;
+  /* The name at the top of a page of the almanac, as a sign painter's brush. */
+  --font-script: "Yellowtail", "SignPainter", "Brush Script MT", cursive;
+  /* The headings down a page, printed by hand. */
+  --font-hand: "Mali", "Chalkboard SE", "Comic Sans MS", sans-serif;
 
   /*
    * What is laid over the island: cream paper printed in plum ink. Jade is
@@ -15,6 +19,18 @@
   --color-marigold: #e0912a;
   --color-brick: #d24a2f;
   --color-wheat: #f2c75c;
+
+  /*
+   * The almanac that opens over the island: a paler page than the paper of
+   * the buttons, headed in forest green and underlined in coral, with fine
+   * rules the colour of old paper, a sage note and moss photo corners.
+   */
+  --color-page: #fff2cf;
+  --color-forest: #285e48;
+  --color-coral: #c96c49;
+  --color-rule: #d7c79c;
+  --color-sage: #eaeacb;
+  --color-moss: #879d78;
 
   /* Under a piece of cut paper: a hard edge close by and a soft one beyond. */
   --shadow-cut: 1px 2px 0 rgb(40 16 28 / 0.42), 0 6px 14px rgb(20 10 30 / 0.16);
@@ -137,6 +153,87 @@
     /* The bite is taken out of the other three put together. */
     mask-composite: intersect, add, add;
     content: "";
+  }
+
+  /*
+   * The almanac: a notebook laid over the island for whatever is opened.
+   * From the back it is a jade cover, the edges of the pages under the open
+   * one, the open page, and two rings through the spine. The shadow is the
+   * cover's own, and not a filter over the lot, so that turning the page's
+   * contents costs nothing to draw.
+   */
+  .book-cover {
+    position: absolute;
+    inset: 3px 0 0 5px;
+    border: 2px solid #2e523c;
+    border-radius: 21px 24px 24px 19px;
+    background-color: #376748;
+    box-shadow:
+      inset -4px -3px #214d39,
+      inset 3px 3px #73906b,
+      1px 3px 0 rgb(40 16 28 / 0.32),
+      1px 9px 14px rgb(30 16 28 / 0.26);
+  }
+
+  .book-stack {
+    position: absolute;
+    inset: 8px 6px 7px 15px;
+    border-radius: 16px 21px 18px 15px;
+    background-image: repeating-linear-gradient(
+      0deg,
+      #eacfa1 0 1px,
+      #fae5bc 1px 3px
+    );
+    box-shadow: 1px 2px 0 #947954;
+    rotate: 0.2deg;
+  }
+
+  .book-sheet {
+    position: absolute;
+    inset: 0 9px 12px 13px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #dcc59b;
+    border-radius: 17px 21px 22px 15px;
+    background-color: var(--color-page);
+    background-image:
+      var(--paper-grain),
+      linear-gradient(90deg, #f5dfb4, #fff2cf 12%, #fff3d1 80%, #f8e6be);
+  }
+
+  .book-ring {
+    position: absolute;
+    left: 0;
+    z-index: 2;
+    width: 36px;
+    height: 11px;
+    border-radius: 73% 49% 48% 40%;
+    background-image: linear-gradient(#bb8770, #785243 38%, #4a3440 85%);
+    box-shadow: 0 2px 0 rgb(88 68 66 / 0.3);
+    rotate: -6deg;
+  }
+
+  /* The hole the ring goes through. */
+  .book-ring::after {
+    position: absolute;
+    top: -1px;
+    right: -2px;
+    z-index: -1;
+    width: 12px;
+    height: 13px;
+    border-radius: 50%;
+    background-color: #59463b;
+    content: "";
+  }
+
+  /* A photo corner, which holds one corner of a picture to the page. */
+  .photo-corner {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    background-color: var(--color-moss);
+    clip-path: polygon(0 0, 100% 0, 0 100%);
   }
 
   /* A round piece, punched out not quite true. */

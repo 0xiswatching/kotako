@@ -7,7 +7,7 @@ import { useSyncExternalStore } from "react";
 const BESIDE_FROM = "(min-width: 40rem)";
 
 /** How much of the right of the screen a panel beside the island covers. */
-export const PANEL_COVERS = 432;
+export const PANEL_COVERS = 452;
 
 const watch = (changed: () => void): (() => void) => {
   const query = window.matchMedia(BESIDE_FROM);

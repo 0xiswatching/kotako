@@ -7,8 +7,10 @@ import type { Place } from "../../world/map.ts";
 import type { DiaryEntry, DiaryPage } from "../../world/pages.ts";
 import { describeDay } from "../diary/words.ts";
 import { usePage } from "../live/use-page.ts";
-import { Intro, Note } from "../shell.tsx";
+import { Note } from "../shell.tsx";
 import { Source } from "../source.tsx";
+import { Intro, SMALL } from "./page.tsx";
+import lookout from "./stamps/lookout.webp";
 
 /** How often today's page asks for what is new, in real milliseconds. */
 const REFRESH_MS = 15_000;
@@ -20,14 +22,20 @@ interface EntryProps {
   entry: DiaryEntry;
 }
 
+/** A line of the diary: the time down a margin in green, then what it was. */
 const Entry = ({ entry }: EntryProps) => (
-  <li className="flex gap-4 text-base/7 sm:text-sm/6">
-    <span className="text-ink/70 w-18 shrink-0 tabular-nums">
+  <li
+    className={`border-rule grid grid-cols-[4.75rem_1fr] gap-2.25 border-b py-2 sm:grid-cols-[4.0625rem_1fr] ${SMALL}`}
+  >
+    <time
+      className="text-forest text-sm/7 font-semibold tabular-nums sm:text-[0.8125rem]/5"
+      dateTime={new Date(entry.at).toISOString()}
+    >
       {formatClock(entry.at)}
-    </span>
+    </time>
     {entry.kind === "thought" ? (
       <div className="flex min-w-0 flex-col">
-        <blockquote className="text-ink text-pretty">
+        <blockquote className="text-ink font-medium text-pretty">
           &ldquo;{entry.text}&rdquo;
         </blockquote>
         {entry.mood === null || entry.place === null ? null : (
@@ -37,7 +45,7 @@ const Entry = ({ entry }: EntryProps) => (
         )}
       </div>
     ) : (
-      <p className="text-ink/80 min-w-0 text-pretty">
+      <p className="text-ink/85 min-w-0 text-pretty">
         {entry.text}
         {entry.link === null ? null : (
           <>
@@ -58,13 +66,16 @@ interface DaysProps {
 
 const TURN = "text-ink/70 hover:text-ink";
 
-/** The way to the day before and the day after. */
+/**
+ * The day that is open, on a tab stuck on a little askew, and the way to
+ * the day before and the day after.
+ */
 const Days = ({ page, onDay }: DaysProps) => (
   <nav
     aria-label="Days"
-    className="flex items-baseline gap-6 text-base/7 sm:text-sm/6"
+    className="flex items-center gap-5 text-base/7 font-semibold sm:text-sm/5"
   >
-    <span className="text-ink font-medium tabular-nums">
+    <span className="bg-forest text-page -rotate-2 rounded-[5px_8px_5px_7px] px-3.25 py-1 tabular-nums">
       {describeDay(page.today - page.day)}
     </span>
     {page.day > 1 ? (
@@ -102,7 +113,7 @@ export const Diary = () => {
 
   return (
     <>
-      <Intro>
+      <Intro stamp={lookout}>
         What Pikku thought, in Pikku&rsquo;s own words, and what happened around
         it. The newest is at the top.
       </Intro>
@@ -127,14 +138,14 @@ export const Diary = () => {
         </Note>
       ) : null}
       {loaded.status === "ready" ? (
-        <div className="border-ink/15 flex flex-col gap-6 border-t pt-6">
+        <div className="flex flex-col gap-2">
           <Days onDay={setAsked} page={loaded.data} />
           {loaded.data.entries.length === 0 ? (
-            <p className="text-ink/70 text-base/7 sm:text-sm/6">
+            <p className={`${SMALL} text-ink/70 pt-2`}>
               Nothing was written down on this day.
             </p>
           ) : (
-            <ol className="flex flex-col gap-3">
+            <ol className="flex flex-col">
               {loaded.data.entries.toReversed().map((entry) => (
                 <Entry
                   entry={entry}

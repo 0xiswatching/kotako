@@ -49,15 +49,6 @@ export const Note = ({ children }: NoteProps) => (
   </output>
 );
 
-interface IntroProps {
-  children: ReactNode;
-}
-
-/** A sentence or two at the top of a panel on what it shows. */
-export const Intro = ({ children }: IntroProps) => (
-  <p className="text-ink/80 text-base/7 text-pretty sm:text-sm/6">{children}</p>
-);
-
 interface PageHeadingProps {
   title: string;
   children: ReactNode;

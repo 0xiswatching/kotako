@@ -5,6 +5,8 @@ import { App } from "./app.tsx";
 
 import "allo-font/friendly";
 
+import "@fontsource/mali/latin-700.css";
+import "@fontsource/yellowtail/latin-400.css";
 import "./styles.css";
 
 const root = document.querySelector("#root");

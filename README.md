@@ -92,9 +92,9 @@ Notes and pictures are sent to OpenAI to be checked and judged, and the form say
 There is one page, and the island fills it. What is laid over the island is kept small and to the edges, as in a game, and is made to look like cream paper cut out by hand and printed in plum ink:
 
 - **Along the top:** the time on Pikku's clock, with the sky as the picture in the clock's round head: the weather, or the moon on a clear night, with three rays beside it when something is shining. A switch for sound is beside it, and in the middle is what Pikku is doing right now, such as "Walking to the Shed". Point at the clock for the weather's name.
-- **Over Pikku's head:** each thought as Pikku has it, in Pikku's own words, for ten seconds.
+- **Over Pikku's head:** each thought as Pikku has it, in Pikku's own words, for ten seconds. It has no quotation marks: the bubble points at who said it.
 - **Along the bottom:** a ring for each of Pikku's five needs and for mood and energy. A ring is fuller the better things are, and turns from jade to amber and then red as they get worse. Point at one for its name.
-- **In the top corner:** the diary, the memories, the gallery, the gifts and who Pikku is. Each opens in a panel beside the island, or up over it on a phone, and the picture moves over so that Pikku is not behind it. Each still has its own address, such as `/diary`, which opens the island with that panel showing.
+- **In the top corner:** the diary, the memories, the gallery, the gifts and who Pikku is. Each opens as a page of Pikku's almanac: a notebook with a green cover, laid beside the island, or over most of it on a phone. Its pages are headed in a sign painter's script and carry small pictures printed from rubber stamps. The picture of the island moves over so that Pikku is not behind it. Each still has its own address, such as `/diary`, which opens the island with that panel showing.
 
 ## How the island is drawn
 

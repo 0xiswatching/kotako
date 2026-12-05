@@ -1,6 +1,7 @@
 import type { BrainPage, NoteView } from "../../world/pages.ts";
 import { usePage } from "../live/use-page.ts";
-import { Intro, Note } from "../shell.tsx";
+import { Note } from "../shell.tsx";
+import { Heading, Intro, SMALL, Subheading } from "./page.tsx";
 
 const BULLET = "- ";
 
@@ -31,11 +32,11 @@ interface WrittenProps {
 }
 
 const Written = ({ persona }: WrittenProps) => (
-  <div className="text-ink/85 flex flex-col gap-4 text-base/7 sm:text-sm/6">
+  <div className={`text-ink/85 flex flex-col gap-3 ${SMALL}`}>
     {blocksOf(persona).map((block) =>
       block.list ? (
         <ul
-          className="flex list-disc flex-col gap-2 pl-5"
+          className="marker:text-coral flex list-disc flex-col gap-2 pl-5"
           key={block.lines.join("\n")}
         >
           {block.lines.map((line) => (
@@ -62,20 +63,15 @@ interface AddedProps {
 }
 
 const Added = ({ id, title, none, notes }: AddedProps) => (
-  <section aria-labelledby={id} className="flex flex-col gap-3">
-    <h3
-      className="text-ink text-base font-medium text-balance sm:text-sm"
-      id={id}
-    >
-      {title}
-    </h3>
+  <section aria-labelledby={id} className="flex flex-col gap-1">
+    <Subheading id={id}>{title}</Subheading>
     {notes.length === 0 ? (
-      <p className="text-ink/70 text-base/7 text-pretty sm:text-sm/6">{none}</p>
+      <p className={`${SMALL} text-ink/85`}>{none}</p>
     ) : (
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-2">
         {notes.map((note) => (
           <li
-            className="text-ink text-base/7 text-pretty sm:text-sm/6"
+            className={`${SMALL} text-ink`}
             key={`${note.madeOn}:${note.text}`}
           >
             {note.text}
@@ -91,23 +87,17 @@ interface MindProps {
 }
 
 const Mind = ({ page }: MindProps) => (
-  <div className="border-ink/15 flex flex-col gap-10 border-t pt-6">
-    <section aria-labelledby="written" className="flex flex-col gap-4">
-      <h2
-        className="text-ink text-base font-medium text-balance sm:text-sm"
-        id="written"
-      >
-        As written
-      </h2>
+  <div className="flex flex-col gap-4">
+    <section aria-labelledby="written" className="flex flex-col gap-2">
+      <Heading id="written">As written</Heading>
       <Written persona={page.persona} />
     </section>
-    <section aria-labelledby="added" className="flex flex-col gap-8">
-      <h2
-        className="text-ink text-base font-medium text-balance sm:text-sm"
-        id="added"
-      >
-        Added by Pikku
-      </h2>
+    {/* What Pikku added is ruled off from what was written for Pikku. */}
+    <section
+      aria-labelledby="added"
+      className="flex flex-col gap-4 border-t-2 border-[#a8b590] pt-3.5"
+    >
+      <Heading id="added">Added by Pikku</Heading>
       <Added
         id="traits"
         none="Pikku has not changed yet. It happens slowly, a little at a time."
@@ -130,7 +120,7 @@ export const Brain = () => {
 
   return (
     <>
-      <Intro>
+      <Intro stamp={null}>
         Pikku began with a few paragraphs about who Pikku is, which never
         change. Everything else here, Pikku added while asleep, from what the
         days were like.
