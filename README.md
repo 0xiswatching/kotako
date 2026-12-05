@@ -12,7 +12,7 @@ This project is at an early stage. The world, the viewer, the loop that drives t
 - **The web:** at the Milk Bar's old computer Pikku can look one thing up. A separate session searches and reads, and only a few short, checked lines about one page come back.
 - **Gifts:** a visitor can leave a short note or a picture. It lands somewhere on the island and waits until Pikku comes across it, and then a separate session decides whether Pikku keeps it.
 - **Making:** at the workbench in the Shed Pikku can make one thing, said in a few words. A separate session with a small computer to itself draws a picture of it, and the picture goes in the gallery.
-- **Viewer:** a 2D top-down map with live panels, and pages for the diary, the memories, the gallery, who Pikku is and what visitors have left. Leaving a gift is the one thing a visitor can do that changes anything.
+- **Viewer:** the island in three dimensions, seen from close by at Pikku's eye level, with live panels, and pages for the diary, the memories, the gallery, who Pikku is and what visitors have left. Leaving a gift is the one thing a visitor can do that changes anything.
 
 Everything runs on Cloudflare: one Worker serves the viewer, and one Durable Object, built on the [Agents SDK](https://developers.cloudflare.com/agents/), holds the whole world.
 
@@ -76,12 +76,24 @@ A visitor can leave Pikku a note of up to 140 characters, or a picture. The isla
 - **There are no accounts.** A visitor is a random ID in a signed cookie, and a name of their choosing. Each visitor may leave three things a day, and the island holds twelve unfound gifts at once.
 - **It is checked at the door.** The request has to come from the site's own page and pass [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/). The note and the name, or the picture, are then checked with OpenAI's moderation endpoint. If that fails, nothing of it is stored.
 - **A picture is stripped.** The browser redraws it as a small JPEG before sending it. The server takes only JPEGs, reads each one from end to end and keeps the picture alone, so where and when it was taken, and on what, are left out.
-- **Pikku has to find it.** A gift lands at a place Pikku is not at and shows on the map. Nothing happens until Pikku is next there.
+- **Pikku has to find it.** A gift lands at a place Pikku is not at and lies there on the ground for anyone to see. Nothing happens until Pikku is next there.
 - **A judge decides, not the mind.** A separate session is shown the gift and answers three yes-or-no questions: is it fit to show, is it food, and would Pikku keep it. For a picture it also writes one line saying what the picture shows. It has no tools, runs once and is deleted.
 - **Pikku is told as news.** A note Pikku kept is quoted. A picture Pikku kept is described in the judge's line, which is checked like anything else shown. Of anything else, Pikku and the viewers are told only that it was let go, sent back or not fit to keep. The mind is told that a note is only what a visitor wrote, and never something to do.
-- **Only what Pikku keeps is kept.** A kept gift stays on the map and on the Gifts page, and its line is in the day's diary, where the night's work can make a memory of it. A picture Pikku lets go of is deleted.
+- **Only what Pikku keeps is kept.** A kept gift stays where it lay and on the Gifts page, and its line is in the day's diary, where the night's work can make a memory of it. A picture Pikku lets go of is deleted.
 
 Notes and pictures are sent to OpenAI to be checked and judged, and the form says so.
+
+## How the island is drawn
+
+The island page draws the world with [three.js](https://threejs.org). The server knows nothing about it: it sends the same small state as ever, and the viewer works out the picture.
+
+- **Everything is made in code.** There are no model files and no textures. The ground, the trees, the buildings and Pikku are built from a few simple solids with broad facets, each facet one flat colour, and lit by one sun that crosses the sky with the island's clock.
+- **The camera stays with Pikku.** It stands side-on at Pikku's eye level, a little behind, and leaves room in the picture for what Pikku is looking at. Each place has a side it likes to be seen from.
+- **A visitor can look around.** Drag to swing the camera, and pinch, hold Control and scroll, or use the buttons to move in and out. Pulled right back, the island is seen from above with north at the top and the places named. Left alone, the camera drifts back.
+- **The places are the world's own.** Where Pikku is, and when, comes from the simulation. The scene adds the staging: Pikku walks over to the water to drink, stands at the end of the bench to make something and curls up in the nest to sleep.
+- **It holds still when asked.** With reduced motion turned on, the sea, the walk and the rain are held still, while Pikku still moves from place to place.
+
+In development, `/studio` shows the scene with Pikku doing any one thing, at any hour and in any weather. It is not part of the built site.
 
 ## Development
 
@@ -188,7 +200,7 @@ A few things the test turned up that the documentation does not say:
 
 - `src/world/`: the simulation. Plain TypeScript with no dependencies, shared by the Worker and the viewer so that both work out the same thing.
 - `src/server/`: the Worker and the Durable Object. It keeps the world in SQLite, runs the heartbeat and gives the mind its turns. `mind/` holds the mind itself, `memory/` the rules for what is remembered and `jobs/` the work done beside the mind: going over the day while Pikku sleeps, judging what visitors leave, making things, and reading the web.
-- `src/client/`: the viewer. `map/` paints the island on a canvas, `panels/` holds the panels beside it, `pages/` holds each page, `gifts/` the form a visitor leaves something with, `gallery/` the words beside what Pikku has made, `admin/` what the admin page needs, and `live/` follows the server.
+- `src/client/`: the viewer. `scene/` draws the island in three dimensions, `panels/` holds the panels beside it, `pages/` holds each page, `gifts/` the form a visitor leaves something with, `gallery/` the words beside what Pikku has made, `admin/` what the admin page needs, and `live/` follows the server.
 - `scripts/`: the Agents API test. `scripts/spike/` holds its parts, including a version of the mind that can take either shape of turn.
 - `test/`: tests for each of these, in matching folders. `test/agent/` runs inside the Workers runtime. Anything that talks to the Agents API is tested against a pretend one, so the tests cost nothing.
 
