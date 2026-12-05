@@ -1,0 +1,110 @@
+---
+title: Architecture
+description: One Worker and one Durable Object. What each part is, how a request finds its way, what is stored and why the world is deterministic.
+sidebar:
+  icon: blocks
+---
+
+Pikku is one Cloudflare Worker. The Worker serves the site, which is the viewer and these docs, and routes everything else to a single Durable Object. The Durable Object holds the whole world, runs the loop and gives the mind its turns.
+
+```mermaid
+flowchart LR
+  B[A visitor's browser]
+  subgraph CF[One Cloudflare Worker]
+    S[The built site: viewer and docs]
+    W[The Worker's own code]
+    D[(One Durable Object: the world, in SQLite)]
+    R[(R2: pictures)]
+  end
+  O[OpenAI: the mind, its helpers and the checks]
+  B -- pages --> S
+  B -- "/api and /agents" --> W
+  W --> D
+  D --> R
+  D --> O
+```
+
+## The parts
+
+- **The site** is built by [Blume](https://useblume.dev) into plain files in `dist/`, and the Worker serves them as static assets. A request for a built file never runs any code.
+- **The Worker** (`src/server/index.ts`) answers everything under `/api/` and `/agents/`. It holds nothing itself: it checks what a request is and hands it to the Durable Object.
+- **The Durable Object** (`src/server/creature-agent.ts`) is the one place the world lives. It is built on Cloudflare's [Agents SDK](https://developers.cloudflare.com/agents/), which gives it SQLite storage, a schedule and a state that is sent to every connected viewer. There is exactly one, named `pikku`.
+- **An R2 bucket** keeps pictures: the ones Pikku has made, and the ones from visitors that Pikku kept.
+- **OpenAI** is the only other service. The mind, the night's remembering, the reader, the maker and the judge are sessions on its Agents API, and every word shown is checked with its moderation endpoint.
+
+There is no database server, no queue and no second host.
+
+## How a request finds its way
+
+| A request for | Is answered by |
+| --- | --- |
+| A page, a script, a share card | The built site, with no code run |
+| `/docs` and everything under it | The built site |
+| `/api/docs/…` | The built site: the docs' own JSON |
+| Anything else under `/api/` | The Worker, which asks the Durable Object. See [the API](/docs/reference/api) |
+| `/agents/creature-agent/pikku` | The Durable Object itself, as a WebSocket. See [Following the world](/docs/viewer/live) |
+| Anything else | The site's 404 page |
+
+A request for a world by any other name is refused before it reaches a Durable Object, so there can only ever be one.
+
+## Three layers of code
+
+| Layer | Where | What it may do |
+| --- | --- | --- |
+| The world | `src/world/` | Plain TypeScript, with no dependencies and no imports from outside itself. It takes the time as an argument and its chance from the world's seed |
+| The server | `src/server/` | Holds the world, keeps the loop, talks to OpenAI, checks what comes in |
+| The viewer | `src/client/` | Draws the world in the browser. Nothing in it runs on the server |
+
+The world is shared by the other two. The server uses it to move Pikku, and the viewer uses the same code to work out where Pikku is between updates.
+
+## The world is deterministic
+
+The Worker and every viewer work the world out separately and have to agree. So `src/world/` never calls `Date.now()` or `Math.random()`:
+
+- **Time is always handed in.** Every function that needs the time takes it as an argument.
+- **Chance comes from the seed.** The weather, where a gift lands and what the animals did are all a hash of the world's seed and a number, so the same question always has the same answer.
+- **Nothing ticks.** The world is a snapshot and a set of rules for working out any later moment from it. Needs do not count down in a timer: they are worked out when somebody asks.
+
+This is why the tests of the world are simple, and why a viewer can draw a walk at sixty frames a second with nothing sent.
+
+## What is stored
+
+Everything is in the Durable Object's SQLite storage. Each step of a turn is saved in one transaction, so it is all kept or none of it is.
+
+| Table | What it holds |
+| --- | --- |
+| `world` | The world as it is: one row |
+| `loop` | The loop's own state: when the next heartbeat is due, the news the mind has not yet heard, a turn that is under way |
+| `clock` | The moment the island's clock is counted on from. It only matters in development, where the clock's speed gets changed |
+| `events` | Everything that has happened, for the diary |
+| `thoughts` | Everything Pikku has thought, with where, when and how Pikku felt |
+| `turns` | The log of the mind's turns, with what each cost. Kept for a week |
+| `actions` | Every action, under the ID of the call that asked for it, so that none is carried out twice |
+| `mind` | The mind's session: which one it is, and what a new one should be told |
+| `memory` | What Pikku remembers, has become and has worked out |
+| `memory_snapshots` | Memory as it was before each night's rewrite |
+| `sleeps` | Each night's work: what was proposed, what the rules did with it and what it cost |
+| `reads` | Each thing Pikku looked up, and what came back |
+| `interests` | What Pikku has been curious about lately |
+| `gifts` | What visitors have left, and what became of each |
+| `makes` | What Pikku has made, and each attempt that did not come together |
+| `seal` | The secret that visitors' cookies are signed with. The world makes its own, and it never leaves this database |
+
+Pictures are not in SQLite. They are in the R2 bucket, by key.
+
+## What crosses each line
+
+Most of the design is about what is allowed to cross from one part to another.
+
+- **Browser to server:** nothing, but for leaving a gift. The live connection is read-only, and every other request only reads.
+- **Server to viewer:** one small state, and the pages when asked for.
+- **Server to the mind:** a few plain lines about the world each turn. No picture, and no text a stranger wrote that has not been cut to length and checked.
+- **The mind to the world:** one action a turn, which the world may refuse.
+- **The mind to viewers:** a thought, and only once it has been checked.
+- **The web to the mind:** a short summary written by a separate session, checked, with any address removed.
+
+## Why Cloudflare, and why one of everything
+
+A Durable Object is a single-threaded thing with its own storage that can wake itself on a schedule. That is what a creature that lives on its own needs: one place the truth is kept, no two turns at once, and nothing to run when nobody is watching but the loop itself.
+
+One Worker means one deploy. The island, its docs and the server always go out together and cannot drift apart.

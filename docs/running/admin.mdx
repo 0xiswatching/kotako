@@ -1,0 +1,77 @@
+---
+title: The admin page
+description: The page for whoever runs Pikku. It shows how the loop is doing and what has been spent, and can pause Pikku or make something happen.
+sidebar:
+  icon: shield
+---
+
+The page at `/admin` is for whoever runs Pikku. It is not in the menu, it is not in the sitemap, and search engines are asked to leave it out. Without the admin secret it shows nothing.
+
+## The admin secret
+
+The page opens with the admin secret, which is checked on every request.
+
+Locally, add one of at least sixteen characters to `.dev.vars`:
+
+```sh title=".dev.vars"
+ADMIN_SECRET=something-long-and-random
+```
+
+A deployed Pikku has to have one, so that there is always a way to pause it. It is set with the first deploy, and changed afterwards with `bunx wrangler secret put ADMIN_SECRET`. See [Deploying](/docs/running/deploying).
+
+Make it long and random, such as the output of `openssl rand -base64 32`.
+
+- **A secret shorter than sixteen characters is treated as none at all**, so that a guessable one cannot open the page.
+- **With no secret there is no admin page.** Its requests are answered as if nothing were there.
+- **The browser keeps the secret only for as long as the tab stays open.** It is not stored.
+
+## What it shows
+
+**The island.** The island's time, which day of Pikku's life it is, how fast the clock is running and what Pikku is doing.
+
+**The loop.**
+
+- When the loop last ticked, and when the next heartbeat is due.
+- How many turns the mind has been given, ever.
+- The last turn: when, how long it took, what Pikku did, and whether it worked.
+- How many turns in a row have gone wrong, and the last five that did, with why.
+- What is under way beside the mind: a night's remembering, a look at the web, a gift being judged, a thing being made.
+- The share of recent input that came from the prompt cache.
+- Whether the stand-in is running in place of a model.
+
+**The money.**
+
+- The daily limit, what has been spent today and when the spending day ends.
+- The last fourteen days, each split by what the money went on: the mind, sleeping, reading, gifts and making.
+- Everything spent since Pikku was born.
+
+**Sessions and models.** Which session the mind is in and the day it was opened, any session that is making something, and the model each job runs on.
+
+## Pausing Pikku
+
+**Pause** puts Pikku to bed. Pikku finishes what Pikku is doing, walks home and sleeps. Nothing that costs money is started until Pikku is resumed: no turns, no reading, no making, no judging and no night's work.
+
+The world keeps its clock. Time passes on the island while Pikku sleeps through it.
+
+**Resume** lets Pikku up. By day Pikku wakes at once. By night Pikku sleeps on until six, as on any other night.
+
+Use it when something is wrong and you want it to stop while you look, or before a change you are not sure of.
+
+## Making something happen
+
+The page can make something happen on the island, in one sentence of up to 200 characters, such as a boat going past or a change in the wind.
+
+The sentence is checked like anything else that is shown. Then it goes in the diary for everyone to read, and Pikku is told of it at the next turn, as news.
+
+This is the one way to put words in front of the mind by hand, so it is worth being careful with. It tells Pikku what happened. It does not tell Pikku what to do, think or say, and what Pikku makes of it is Pikku's own.
+
+## Its API
+
+The page is a thin layer over four requests, which you can make yourself. Each has to carry the secret as a bearer token.
+
+```sh
+curl https://your-pikku.example/api/admin \
+  -H "Authorization: Bearer $ADMIN_SECRET"
+```
+
+See [the API reference](/docs/reference/api#the-admin-requests) for all four.

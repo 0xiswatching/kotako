@@ -1,0 +1,91 @@
+---
+title: How the island is drawn
+description: The island in three dimensions, made entirely in code, from the meadow and the weather to the camera and the animals.
+sidebar:
+  icon: mountain
+---
+
+The island is drawn in your browser with [three.js](https://threejs.org). The server knows nothing about the picture: it sends the same small state as ever, and the viewer works out what to draw.
+
+The look is low-poly: broad flat facets, matte flat colours and one sun.
+
+## Everything is made in code
+
+There are no model files and no textures. The ground, the trees, the buildings and Pikku are built from a few simple solids with broad facets, each facet one flat colour, and lit by one sun that crosses the sky with the island's clock.
+
+The shapes come from a small kit in `src/client/scene/kit.ts`, and every colour from `palette.ts`.
+
+## The island is grown, not placed
+
+Where there is soil a meadow grows: tens of thousands of tufts of grass with flowers in drifts, thickest by the water. Trees stand in groves, with shrubs, ferns and reeds between them. None of it grows on a track, on the sand, or between the camera and Pikku.
+
+A few benches, walls, boats and signposts are set out by hand.
+
+## One wind blows over all of it
+
+Grass, leaves, the flag and the washing on the line move together as gusts cross the island, harder on a breezy day. Clouds drift on the same wind and their shadows cross the ground.
+
+## The weather and the hour show
+
+Mist gathers before dawn and lifts with the morning. The air shimmers on a hot afternoon, and rain greys the sky. After dark the lamps come on, the moon is up and fireflies come out where it is damp.
+
+All of it follows the island's [clock](/docs/island/a-day) and [weather](/docs/island/weather), which the viewer works out for itself from the same rules the server uses.
+
+## The picture is finished after it is drawn
+
+Once the world is drawn, the picture is worked on before it reaches the screen:
+
+- the corners where things meet are darkened;
+- shafts of light come in when the sun is low;
+- bright things glow;
+- and the whole is graded.
+
+The sea shows what stands over it, foams at the shore and glitters under the sun.
+
+## It asks less of a small machine
+
+There are three levels of picture, and a device starts on one by what it says of itself.
+
+|  | Full | Lean | Plain |
+| --- | --- | --- | --- |
+| Starts on | A computer with eight or more cores | A smaller computer, or a phone with eight or more cores | A smaller phone |
+| Finished after drawing | Yes, with smoothed edges | Yes | No |
+| The sea shows what is over it | Yes | Yes | No |
+| Grass and flowers grown | All | Six tenths | Three tenths |
+| Shadows | Finest | Finer | Coarse |
+
+Any device that cannot keep up is stepped down while it runs: two and a half seconds of frames slower than 28 a second moves it to the next level down.
+
+## It times itself
+
+As it starts, the picture draws a few frames, waits for the graphics card to finish them, and settles on as many pixels as can be drawn sixty times a second. It does so again when the window changes size, when the tab comes back and when frames start to come late.
+
+## The camera stays with Pikku
+
+The camera stands side-on at Pikku's eye level, a little behind, and leaves room in the picture for what Pikku is looking at. Each place has a side it likes to be seen from.
+
+A visitor can look around: drag to swing the camera, and pinch or scroll to move in and out. Pulled right back, the island is seen from above with north at the top and the places named. Left alone, the camera drifts back.
+
+When one of the almanac's pages is open, the picture moves over so that Pikku is not behind it.
+
+## The places are the world's own
+
+Where Pikku is, and when, comes from the simulation. The scene adds the staging: Pikku walks over to the water to drink, stands at the end of the bench to make something and curls up on the bed in the Hollow to sleep. The bed is a round blue cushion, plump at the rim, and Pikku lies down in the middle of it.
+
+## The animals are the scene's own
+
+The world says only which [animals](/docs/island/neighbours) live beside which place. The scene gives each lot a patch of ground and works out from the time alone where every one of them is: sitting, nibbling, croaking or pecking, then a hop or a short flight to another spot. Rabbits and birds settle at dusk, and the frogs stay up.
+
+Nothing about them is kept from one moment to the next, so two people watching see the same rabbit in the same place.
+
+## It holds still when asked
+
+With reduced motion turned on, the sea, the walk and the rain are held still, while Pikku still moves from place to place.
+
+## The studio
+
+In development, `/studio` shows the island with Pikku doing any one thing, at any hour and in any weather. It is the way to look at a change to the scene, by day and by night. It is not part of the built site. See [The studio](/docs/running/development#the-studio).
+
+## Where it is written
+
+`src/client/scene/` holds all of it. `island-scene.tsx` puts the scene on the page, `stage.ts` builds it, and most other files are one part of the island each: `terrain.ts`, `meadow.ts`, `water.ts`, `sky.ts`, `pikku.ts`, `camera.ts`.

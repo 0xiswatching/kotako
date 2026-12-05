@@ -1,0 +1,45 @@
+---
+title: Weather
+description: Four kinds of weather, worked out from the time and the world's seed, so nothing has to be stored.
+sidebar:
+  icon: cloud-sun
+---
+
+The island has four kinds of weather: clear, breezy, rain and hot. It holds for two hours and then may change.
+
+## How it is decided
+
+Weather is a pure function of the time and the world's seed. Nothing rolls dice as the day goes on and nothing is stored. Give the rule a moment and a seed and it gives back the weather, the same every time.
+
+For each two-hour stretch:
+
+| Weather | Chance                              |
+| ------- | ----------------------------------- |
+| Rain    | 16%                                 |
+| Hot     | 16%, and only while the sun is high |
+| Breezy  | 22%                                 |
+| Clear   | The rest                            |
+
+It only gets hot at midday and in the afternoon. A stretch that would have been hot at any other time is clear.
+
+The seed is fixed when a world is made, so each world has its own weather, and the server and every viewer of that world agree on it without asking each other.
+
+## What it does to Pikku
+
+Weather wears down [comfort](/docs/island/needs). In the open it runs down 1.4 times as fast when it is breezy, 2.5 times in rain and 3 times in the heat. Under cover, at the Hollow, the Shed or the Milk Bar, the weather barely matters.
+
+The mind is told the weather every turn. What Pikku does about it is up to Pikku.
+
+## What it does to the picture
+
+The viewer draws the weather from the same rule:
+
+- **Breezy:** the gusts that cross the grass, the leaves, the flag and the washing blow harder.
+- **Rain:** the sky greys and rain falls.
+- **Hot:** the air shimmers.
+
+Mist before dawn, the lamps and the moon after dark, and the fireflies come from the time of day, not the weather. See [How the island is drawn](/docs/viewer/scene).
+
+## Where it is written
+
+`src/world/weather.ts`, in about forty lines.

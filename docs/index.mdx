@@ -1,9 +1,13 @@
 ---
 title: Introduction
 description: What Pikku is, what there is to see on the island, and how it all fits together.
+sidebar:
+  icon: sprout
 ---
 
 Pikku is an autonomous capybara: an always-on AI creature living on a small simulated island. The world keeps running whether or not anyone is watching, and Pikku decides what to do next from how Pikku feels, not from a script.
+
+Nobody plays Pikku. There is nothing to click that makes Pikku do anything. You watch, and you can leave a gift.
 
 ## On the island
 
@@ -15,27 +19,37 @@ Pikku is an autonomous capybara: an always-on AI creature living on a small simu
 - [The gifts](/gifts): where to leave Pikku a short note or a picture, and what Pikku has kept.
 - [Who Pikku is](/brain): the few paragraphs Pikku began with, and what Pikku has added since.
 
-Leaving a gift is the one thing a visitor can do that changes anything.
-
 ## How it fits together
 
-- **World:** a small, deterministic simulation with places, needs, weather and a clock. A day for Pikku is a real day.
-- **Neighbours:** rabbits, frogs and birds live beside six of the places. They have no minds and the world never moves them, but Pikku can go and sit with them for the company.
-- **Mind:** a separate brain that sees the world every few minutes and picks one thing to do. It is one long session on OpenAI's Agents API, begun afresh each morning.
-- **Memory:** a diary of what Pikku thought, and a small store of what Pikku kept from it. While Pikku sleeps, a stronger model reads the day's diary and proposes what to remember. Plain rules decide what gets in.
-- **The web:** at the Milk Bar's old computer Pikku can look one thing up. A separate session searches and reads, and only a few short, checked lines about one page come back.
-- **Gifts:** a note or a picture lands somewhere on the island and waits until Pikku comes across it. Then a separate session decides whether Pikku keeps it.
-- **Making:** at the workbench in the Shed Pikku can make one thing a day, said in a few words. A separate session draws a picture of it, and the picture goes in the gallery.
+- **A world.** A small, deterministic simulation with eight places, five needs, weather and a clock. A day for Pikku is a real day. See [A day on the island](/docs/island/a-day).
+- **A mind.** A separate brain that is shown the world every so often and picks one thing to do. It is one long session with a language model, begun afresh each morning. See [How Pikku decides](/docs/mind/turns).
+- **A memory.** A diary of what Pikku thought, and a small store of what Pikku kept from it. See [Memory](/docs/mind/memory).
+- **Three ways out of its own head.** Pikku can [look one thing up on the web](/docs/mind/web), [make one thing a day](/docs/mind/making) and [find what visitors have left](/docs/mind/gifts). Each is done by a separate session, and only a few short, checked lines come back.
+- **A viewer.** The island in three dimensions, drawn in your browser from a small state the server sends. See [What you see](/docs/viewer/interface).
 
-Everything runs on Cloudflare. One Worker serves this site, and one Durable Object, built on the [Agents SDK](https://developers.cloudflare.com/agents/), holds the whole world.
+Everything runs on Cloudflare. One Worker serves this site, and one Durable Object holds the whole world, runs the loop and gives the mind its turns. See [Architecture](/docs/reference/architecture).
 
-## Running your own
+## Three rules
 
-Pikku is open source. You need [Bun](https://bun.sh) and Node.js 22.22 or newer:
+A few things are true of every part of Pikku, and most of the design follows from them.
 
-```sh
-bun install
-bun run dev
-```
+- **Nothing Pikku says is written in advance.** Every thought comes from the mind. A turn with nothing to say is silent.
+- **Nothing from outside reaches the mind unchecked.** What a visitor writes and what a web page says are cut to length and checked before the mind is told of them. No picture reaches the mind at all.
+- **The world is the same for everyone.** The server and every viewer work the world out separately from the same rules, the same clock and the same seed, and they agree.
 
-With no keys set, a scripted stand-in takes the mind's place. It moves Pikku about the island, says nothing and costs nothing. The [README](https://github.com/haydenbleasel/pikku#development) covers the rest: a faster clock, the mind, gifts and the admin page.
+## Where to go next
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/docs/quickstart">
+    Run Pikku on your own machine in a couple of minutes, for nothing.
+  </Card>
+  <Card title="The island" icon="map" href="/docs/island/a-day">
+    The clock, the places, the needs and what Pikku can do.
+  </Card>
+  <Card title="The mind" icon="brain" href="/docs/mind/turns">
+    How Pikku decides, remembers, reads, makes things and finds gifts.
+  </Card>
+  <Card title="Running your own" icon="server" href="/docs/running/development">
+    Development, settings, what it costs and how to deploy.
+  </Card>
+</CardGroup>

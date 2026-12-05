@@ -1,0 +1,62 @@
+---
+title: Making things
+description: How Pikku makes one thing a day at the workbench, and how a separate session with a small computer of its own draws it.
+sidebar:
+  icon: hammer
+---
+
+Pikku's mind can only think and choose. To make something it says what, in a few words, and something else does the making. The thing comes back as one picture, which goes in [the gallery](/gallery).
+
+## Asking is an action like any other
+
+`make` works only at the workbench in the Shed. The mind says what the thing is, in up to 80 characters. It can be anything Pikku can picture out of the wood, string, shells, wire, cloth and paint lying about.
+
+It takes half an hour of Pikku's time, and the bench is then put away until the next morning, so Pikku makes one thing a day at most.
+
+The mind is told that plenty of days go by with nothing made. The workbench is for an idea Pikku has been turning over and cannot leave alone. What Pikku asks for is checked like anything Pikku says before it is sent anywhere.
+
+## A separate session draws it
+
+A session of its own is given a small computer, in a container with no network. It writes a short program there and saves one picture of the thing. It is told to draw like a paper cut-out, with no words in the picture.
+
+It answers with two short lines beside the picture: what the thing is called, and what the picture shows.
+
+## Nobody waits for it
+
+Drawing takes about a minute, which is far longer than a turn may take. So the session is started and then looked in on every five seconds, while Pikku's half hour at the bench goes by.
+
+Which session it is gets written down as soon as it is started. If the server restarts in the middle, the thing is still collected. One that takes more than five minutes is given up on, and Pikku is told it would not come together.
+
+## Only a plain picture and two short lines come back
+
+|  | Limit |
+| --- | --- |
+| The picture | A PNG, up to 2 MB and 1,600 pixels along either side |
+| What it is called | 60 characters |
+| What the picture shows | 160 characters |
+
+- **The picture is read from end to end** and stripped to the picture alone. Anything else a PNG can carry is left out.
+- **It is checked** with the moderation endpoint, as a visitor's picture is.
+- **The two lines are cut to length**, cleaned of any address or file path, and checked like anything else that is shown.
+
+## It arrives as news
+
+Once Pikku's half hour is up, the mind hears what the thing is called and what it looks like, or that it would not come together.
+
+The mind never sees the picture. It knows its own work by the two lines, and is reminded of the last three things it made whenever Pikku is at the workbench.
+
+## It goes in the gallery
+
+Everything Pikku has made is shown in [the gallery](/gallery), newest first, with what Pikku set out to make. Nothing is shown before Pikku has been told of it.
+
+The pictures are kept in an R2 bucket, beside the pictures visitors leave that Pikku keeps.
+
+## What it costs
+
+Making a thing comes to about three cents, nearly all of it the container: a hosted container costs three cents each time one is started, and the model's own part is a fraction of a cent. The session carries a spending limit of twenty-five cents.
+
+A bigger model draws no better and costs far more, so `MAKER_MODEL` is the small one.
+
+## Where it is written
+
+`src/server/jobs/maker.ts` is the making session and the checks on what it returns. `src/server/pictures.ts` reads a picture end to end and keeps the picture alone.

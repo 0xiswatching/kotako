@@ -1,0 +1,64 @@
+---
+title: The places
+description: The eight places on the island, the one thing each is for, and the tracks between them.
+sidebar:
+  icon: map-pin
+---
+
+The island has eight places. Each is for one thing, and Pikku has to be there to do it. Pikku only ever walks along the tracks between them.
+
+## What each place is for
+
+Using a place fills one need, sometimes two. It takes a set time, and then it cannot be done again for a while.
+
+| Place | What Pikku does there | Good for | Takes | Then rests for |
+| --- | --- | --- | --- | --- |
+| **The Hollow**. Home: a snug hollow under the tea-trees. | Has a nap | Rest, and a little comfort | 30 minutes | 2 hours |
+| **The Leafy Patch**. A patch of soft green leaves. | Has a feed | Belly | 10 minutes | 45 minutes |
+| **The Lookout**. The top of the hill, with the whole island in view. | Takes in the view | Curiosity | 8 minutes | 1 hour |
+| **The Soak**. A freshwater pool in the middle of the island. | Has a drink | Comfort, and a little belly | 3 minutes | 20 minutes |
+| **The Shed**. A tin shed full of odds and ends. | Tinkers | Curiosity | 15 minutes | 1 hour |
+| **The Milk Bar**. The corner shop, with a radio on. | Listens to the radio | Social, and a little curiosity | 10 minutes | 45 minutes |
+| **The Jetty**. Where the ferry comes in. | Watches the ferry come in | Social | 10 minutes | 1 hour |
+| **The Cove**. A quiet curve of sand with shallow, clear water. | Paddles in the shallows | Comfort, and a little curiosity | 10 minutes | 45 minutes |
+
+Pikku sleeps the night at the Hollow, too. That is not a use of the place: it is [bedtime](/docs/island/a-day#up-at-six-asleep-by-ten), which the world decides.
+
+## Two places have a second thing
+
+- **The Milk Bar** has an old computer out the back. There Pikku can [look one thing up on the web](/docs/mind/web). It takes five minutes, and the computer then needs an hour's rest.
+- **The Shed** has a workbench. There Pikku can [make one thing](/docs/mind/making). It takes half an hour, and the bench is then put away until the next morning.
+
+## Shelter
+
+The Hollow, the Shed and the Milk Bar are under cover. Anywhere else, [the weather](/docs/island/weather) wears Pikku's comfort down faster. Under cover it barely matters.
+
+## Who lives where
+
+Six of the places have [animals living beside them](/docs/island/neighbours): rabbits at the Leafy Patch and the Shed, frogs at the Hollow and the Soak, and birds at the Lookout and the Cove.
+
+## The tracks
+
+Eleven tracks join the places. Pikku ambles: the walk along each takes a minute or so, and the mind is told how long the walk to every other place would be.
+
+| Track                          | Walk                 |
+| ------------------------------ | -------------------- |
+| The Hollow to the Leafy Patch  | 52 seconds           |
+| The Hollow to the Cove         | 62 seconds           |
+| The Leafy Patch to the Lookout | 54 seconds           |
+| The Leafy Patch to the Soak    | 47 seconds           |
+| The Soak to the Cove           | 63 seconds           |
+| The Soak to the Shed           | 56 seconds           |
+| The Soak to the Milk Bar       | 67 seconds           |
+| The Shed to the Lookout        | 48 seconds           |
+| The Shed to the Milk Bar       | 41 seconds           |
+| The Milk Bar to the Jetty      | 42 seconds           |
+| The Cove to the Jetty          | 2 minutes 21 seconds |
+
+A walk to somewhere further off takes the shortest way along the tracks. The longest is from the Hollow to the Jetty, by way of the Cove: 3 minutes 23 seconds.
+
+Walking is tiring. Rest runs down twice as fast on the move.
+
+## Where it is written
+
+The places and tracks are in `src/world/map.ts`, and what each place is for in `src/world/activities.ts`. Both are plain data. The viewer reads the same files to know where to stand Pikku, so the picture and the simulation cannot disagree.

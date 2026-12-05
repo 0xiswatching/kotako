@@ -1,0 +1,56 @@
+---
+title: Following the world
+description: How the viewer stays in step with the server on one small state, a shared clock and the same rules.
+sidebar:
+  icon: radio
+---
+
+The viewer is not sent a picture, or a stream of positions. It is sent one small state when something changes, and works out everything in between for itself.
+
+## One small state
+
+The server holds the world, and every viewer is connected to it over a WebSocket. When something happens, the whole state is sent again to every viewer. It is small on purpose:
+
+|  |  |
+| --- | --- |
+| `creature` | A snapshot of Pikku: what Pikku is doing, since when and until when, the needs at that moment, and when Pikku was born |
+| `seed` | The world's seed, which decides the weather |
+| `clockScale` | How fast the island's clock runs. 1 unless it is sped up in development |
+| `thought` | Pikku's latest thought, or nothing |
+| `said` | The last thing Pikku said out loud, or nothing |
+| `events` | The eight most recent things that happened |
+| `gifts` | What is waiting to be found, and the last few things Pikku kept |
+
+The connection is read-only. Nothing a viewer sends can change the world.
+
+## Working out the rest
+
+A snapshot says what was true at one moment. From it, the viewer works out what is true now:
+
+- **Where Pikku is.** A walk is a route, a start and an end, so the point Pikku has reached is a matter of arithmetic.
+- **How Pikku is.** The needs drift at known rates from the snapshot, and mood and energy follow from the needs.
+- **The weather and the light.** Both come from the time and the seed.
+
+The viewer does this with the very same code the server uses. `src/world/` is plain TypeScript with no dependencies, shared by both, and it never asks the machine it is on for the time or for a random number. Give it the same moment and the same seed and it gives the same answer everywhere.
+
+So a hundred viewers can watch a walk at sixty frames a second while the server sends nothing at all.
+
+## One clock
+
+Each device has its own idea of the time, and some are minutes out. So the viewer never uses its own clock for the time on the island.
+
+As a viewer connects, the server tells it the world's time. The viewer notes when it heard that, and counts on from there. A device with the wrong time, or in another time zone, still shows the island's time, in step with everyone else.
+
+## The pages beside the island
+
+The diary, the memories, the gallery, the gifts and who Pikku is are not part of the live state. Each is fetched from [the API](/docs/reference/api) when its page is opened, and may be a few seconds old.
+
+## If the connection drops
+
+The viewer reconnects by itself and is sent the state again. The world does not need viewers: it runs the same with a thousand watching or with none.
+
+A deploy restarts the Durable Object, which drops every connection for a moment. Nothing is lost, as the world is saved as it goes, and viewers come back on their own.
+
+## Where it is written
+
+`src/world/viewer.ts` is the state. `src/client/live/` connects, keeps the clock and fetches the pages.

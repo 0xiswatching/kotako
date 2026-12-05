@@ -1,0 +1,78 @@
+---
+title: The Agents API test
+description: A script that measures how fast OpenAI's Agents API is and what a long session costs, by rehearsing real turns. What it does, how to run it and what it found.
+sidebar:
+  icon: flask-conical
+---
+
+Pikku's mind runs on OpenAI's Agents API, which is in beta and publishes no figures for how fast it is or what a long session costs. Before the mind was built on it, a script measured both by rehearsing real heartbeats against the real world. It is kept so that the figures can be checked again.
+
+:::warning
+
+This is the one thing in the project that spends real money when you run it. It does nothing until you give it a budget.
+
+:::
+
+## Running it
+
+```sh
+bun run spike              # says what it would do, and sends nothing
+bun run spike --budget 5   # runs it, spending no more than five dollars
+```
+
+It uses the same key as the mind, from `.dev.vars`. `bun run spike --help` lists the options.
+
+It reports:
+
+- which models the API accepts;
+- how long a turn takes;
+- what a turn costs, and what that comes to over a day.
+
+It does this for two shapes of turn: one where the model acts by calling a tool, and one where its answer is the action. The full results are saved under `.spike/`, which git ignores.
+
+## How it keeps to its budget
+
+The script keeps its own count of what it has spent and stops at the budget. Every session it opens also carries what is left of the budget as a spending limit of its own, so the API itself will stop a session that runs away.
+
+## Inside the Workers runtime
+
+To run a short rehearsal inside the local Workers runtime instead of Node:
+
+```sh
+bun run spike:worker
+curl "http://localhost:8799/run?budget=0.5"
+```
+
+## What it found
+
+Run in December 2026 with version 7.69 of the `openai` package: 100 heartbeats for each row, with a day's cost worked out at 5,000 heartbeats. That was the pace planned at the time. Pikku now lives in real time and takes a few hundred turns a day, so a day costs a small fraction of these figures.
+
+| Model | Shape of turn | Median | 95th percentile | Cost a day |
+| --- | --- | --- | --- | --- |
+| `gpt-6-luna` | Tool call | 5.7s | 7.8s | $1.55 |
+| `gpt-6-luna` | Answer is the action | 3.8s | 5.8s | $0.92 |
+| `gpt-6.1-terra` | Tool call | 6.0s | 8.7s | $10 |
+| `gpt-6.1-terra` | Answer is the action | 4.0s | 5.8s | $5.53 |
+
+Pikku's mind uses `gpt-6-luna` with the answer as the action. It was the quickest and the cheapest, and the thoughts read best: written together with the action, a thought says why Pikku is doing something. Written after a tool call, it tends to describe what Pikku is already doing.
+
+## What the documentation does not say
+
+A few things the test turned up:
+
+- **The API's built-in instructions add about 7,000 input tokens to every model call.** Nearly all of them are cached after a session's first turn.
+- **The event stream never carries a turn's token usage.** It is added to the turn about a second after the turn ends, so the cost of a turn has to be asked for afterwards.
+- **An `Idempotency-Key` does not stop a second session being created.** So the server writes down which session it opened, and does not rely on the API to notice a repeat.
+- **More than half of a short turn passes before the model starts.**
+
+Each of these shaped the mind: sessions are long so that the instructions stay cached, a turn's cost is collected after the turn, and every step is saved so that a restart never opens a second session by mistake. See [The loop](/docs/mind/loop).
+
+## Before changing the mind's code
+
+The shapes in `src/server/mind/` were checked against the installed `openai` package's types and the live service. The API is in beta and moves. Before writing code against it, read its current docs and the installed package's types, and do not work from memory.
+
+The tests never call OpenAI. Anything that talks to the Agents API is tested against a pretend one, in `test/fake-agents-api.ts`.
+
+## Where it is written
+
+`scripts/spike-agents-api.ts` is the script, and `scripts/spike/` holds its parts, including a version of the mind that can take either shape of turn.

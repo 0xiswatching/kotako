@@ -1,0 +1,70 @@
+---
+title: Taking gifts
+description: What has to be in place before visitors can leave Pikku a note or a picture, locally and on a deployed Pikku.
+sidebar:
+  icon: gift
+---
+
+Gifts are off until three things are in place: a mind, somewhere to keep pictures, and a check that a visitor is a person. Locally, the second and third look after themselves.
+
+See [Gifts](/docs/mind/gifts) for what happens to a gift once it is left.
+
+## Locally
+
+Gifts need an OpenAI key, because every one is checked and judged by a model. Put it in `.dev.vars`. See [The mind and what it costs](/docs/running/costs).
+
+Nothing else is needed:
+
+- **Pictures** go to a pretend R2 bucket on disk, under `.wrangler/state`.
+- **The check for a person** uses the testing keys Cloudflare publishes for Turnstile, which always pass. They are used on `localhost` only.
+
+Without a key, the Gifts page says that Pikku is not taking any.
+
+## On a deployed Pikku
+
+<Steps>
+  <Step title="Make the bucket">
+
+```sh
+bunx wrangler r2 bucket create pikku-pictures
+```
+
+A deployed Pikku needs this bucket whether or not it takes gifts, so you will have made it already when [deploying](/docs/running/deploying). The Worker is bound to it, and the pictures of what Pikku makes are kept there too.
+
+  </Step>
+  <Step title="Make a Turnstile widget">
+
+In the Cloudflare dashboard, add a [Turnstile](https://developers.cloudflare.com/turnstile/) widget for your site's hostname. It gives you a site key and a secret key.
+
+  </Step>
+  <Step title="Set the site key">
+
+Put the site key in `TURNSTILE_SITE_KEY`, in `wrangler.jsonc`. It is public, so it can be committed. The one in the repo belongs to `pikku.world`, so replace it with your own.
+
+  </Step>
+  <Step title="Set the secret key">
+
+```sh
+bunx wrangler secret put TURNSTILE_SECRET_KEY
+```
+
+  </Step>
+</Steps>
+
+Until both keys are set, the Gifts page says that Pikku is not taking any. The testing keys are refused anywhere but on a developer's own machine.
+
+## What a visitor is told
+
+The form says that notes and pictures are sent to OpenAI to be checked and judged. If you change who checks them, change the form.
+
+## The limits
+
+These are in `src/world/gifts.ts`, where the browser and the server both read them.
+
+|                             | Limit                                        |
+| --------------------------- | -------------------------------------------- |
+| A note                      | 140 characters                               |
+| A visitor's name            | 24 characters                                |
+| A picture                   | A JPEG of up to 1 MB and 2,048 pixels a side |
+| Gifts from one visitor      | Three a day                                  |
+| Gifts waiting on the island | Twelve                                       |

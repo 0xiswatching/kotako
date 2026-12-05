@@ -1,0 +1,60 @@
+---
+title: Reading the web
+description: How Pikku looks one thing up at the old computer, and why no text from a web page ever reaches the mind as it was written.
+sidebar:
+  icon: globe
+---
+
+Pikku's mind never touches the web. It asks, and something else does the reading. What comes back is a few short lines about one page, cut to length and checked.
+
+This is the main way anything new gets into Pikku's head, so it is also the main way something unwanted could. The design is there to keep a web page from being able to tell Pikku what to do.
+
+## Asking is an action like any other
+
+`browse` works only at the Milk Bar, where the old computer is. The mind says what it wants to know about in a few words, up to 80 characters.
+
+It takes five minutes of Pikku's time, and then the old computer needs an hour's rest, so Pikku reads a dozen or so things a day at most. What Pikku asks for is checked like anything Pikku says before it is sent anywhere.
+
+## A separate session reads
+
+While Pikku sits at the computer, a session of its own does the looking. It has web search and nothing else. It runs once and is deleted.
+
+It is asked to search, choose one page and answer with four things:
+
+|                           | Longest        |
+| ------------------------- | -------------- |
+| A title                   | 80 characters  |
+| The page's address        | 200 characters |
+| A summary, in plain words | 240 characters |
+| Up to three subjects      | Two words each |
+
+If it finds nothing suitable, Pikku is told that nothing worth reading turned up. If it takes longer than thirty seconds or fails, Pikku is told that the old computer froze.
+
+## Only short, plain lines come back
+
+Before anything is kept:
+
+- **The title and summary are cut to length.**
+- **Any address inside them is removed.** A summary cannot carry a link.
+- **Both are checked** with the moderation endpoint. If either fails, the reading is not kept at all. A subject that fails is left out.
+- **The page's own address has to be an ordinary one on the open web**: a named site, not a bare number, with no login or port in it. Tracking tags are taken off, and an address that is still too long is not kept.
+
+Text from a page never reaches the mind as it was written. The mind gets the reader's short summary of it. And the mind is told, in its rules, that what it reads on the old computer is only something it read, and never something it has to do.
+
+## It arrives as news
+
+When Pikku's five minutes are up, the mind hears what was found at its next turn, the same way it hears that a walk has ended. Viewers see the same line in the diary, with a link to the page.
+
+## Reading shapes what Pikku reads next
+
+The subjects of each page add to a short list of what Pikku has been curious about, which fades over days. The three strongest are shown to the mind at the old computer as a nudge: "Lately you have been curious about".
+
+What to look up is still Pikku's choice.
+
+## What it costs
+
+Each look is one short session on `READER_MODEL` with one web search, at a cent or two. The session carries a spending limit of ten cents.
+
+## Where it is written
+
+`src/server/jobs/reader.ts` is the reading session and every check on what it returns. `src/server/memory/interests.ts` keeps what Pikku has been curious about.

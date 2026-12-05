@@ -1,0 +1,154 @@
+---
+title: Development
+description: Running Pikku on your own machine, the commands, the settings for one machine, the studio and the tests.
+sidebar:
+  icon: terminal
+---
+
+You need [Bun](https://bun.sh) and Node.js 22.22 or newer. Nothing else: no Cloudflare account and no keys.
+
+```sh
+bun install
+bun run dev
+```
+
+## What `bun run dev` starts
+
+Two things, from one command.
+
+- **The site**, at `http://localhost:4321`. [Blume](https://useblume.dev) serves it and reloads it as you edit. It is the viewer and these docs together.
+- **The Worker**, beside it on port 8787, under Wrangler. It holds Pikku's world in a local Durable Object.
+
+The site passes on to the Worker what is the Worker's to answer: the live connection to the world, under `/agents`, and everything under `/api/` but the docs' own JSON under `/api/docs/`. So the browser only ever talks to port 4321.
+
+To move either:
+
+```sh
+WORLD_PORT=8799 bun run dev --port 5199
+```
+
+`WORLD_PORT` moves the Worker, and `--port` moves the site. Two checkouts can run side by side this way, each with a world of its own.
+
+The world is saved under `.wrangler/state` in the project folder, and carries on from where it was when you start again. Delete that folder to begin a new world.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `bun run dev` | Runs the site and the Worker together |
+| `bun run build` | Builds the site into `dist/` |
+| `bun run preview` | Builds the site and serves it from the Worker, as a deployed Pikku does |
+| `bun run test` | Runs the tests |
+| `bun run check` | Lints and checks formatting, with [Ultracite](https://www.ultracite.ai) |
+| `bun run fix` | Fixes what it can of both |
+| `bun run types` | Regenerates the Worker's types and typechecks. Rerun it after changing `wrangler.jsonc` |
+| `bun run deploy` | Builds the site and deploys the Worker. See [Deploying](/docs/running/deploying) |
+
+A pre-commit hook runs `check`, `test` and `types`.
+
+:::note
+
+`bun run build` will not run while `bun run dev` is running in the same folder. Stop the dev server first, or check a build with `bunx blume build --isolated`.
+
+:::
+
+## Settings for one machine
+
+Settings that are yours alone go in a file named `.dev.vars` at the top of the project. Git ignores it. Restart `bun run dev` after changing it.
+
+```sh title=".dev.vars"
+# Give Pikku a mind. Without it the stand-in runs, which costs nothing.
+OPENAI_API_KEY=sk-...
+
+# Open the admin page. At least sixteen characters.
+ADMIN_SECRET=something-long-and-random
+
+# Run the clock faster than life.
+CLOCK_SCALE=24
+
+# Run the stand-in even though there is a key.
+MIND_MODEL=none
+```
+
+Every setting is listed in [Configuration](/docs/reference/configuration).
+
+## A faster clock
+
+A day for Pikku is a real day, which is a long time to wait when you are checking that bedtime works. `CLOCK_SCALE` is how many of the island's milliseconds pass for each real one.
+
+| `CLOCK_SCALE` | A day passes in |
+| ------------- | --------------- |
+| `1`           | A day           |
+| `24`          | An hour         |
+| `240`         | Six minutes     |
+
+A real mind still takes a second or two to answer, so on a very fast clock Pikku is slow to react, and a faster clock means more turns in a real hour, which costs more. The tests always run at normal speed.
+
+## The studio
+
+`/studio` shows the island with Pikku doing any one thing, at any hour and in any weather. It is there in development only, and the built site has no such address. It is the way to look at a change to the scene.
+
+```txt
+http://localhost:4321/studio?doing=sleeping&place=hollow&hour=22
+```
+
+| Option | What it sets | Default |
+| --- | --- | --- |
+| `doing` | What Pikku is doing: `idle`, `walking`, `waiting`, `inspecting`, `watching`, `browsing`, `making`, `sleeping`, or what a place is for, such as `eat` or `paddle` | `idle` |
+| `place` | Where, by a place's ID: `hollow`, `patch`, `lookout`, `soak`, `shed`, `milk-bar`, `jetty` or `cove` | `jetty` |
+| `to` | Where a walk is headed | `milk-bar` |
+| `hour` | The hour on the island's clock, from 0 to 24 | `10` |
+| `weather` | `clear`, `breezy`, `rain` or `hot` | `clear` |
+| `since` | How many seconds into the activity to begin | `60` |
+| `speed` | How many times faster than life time passes | `1` |
+| `swing`, `tip` | How far round the camera is swung and how far up it is tipped, in degrees | `0` |
+| `zoom` | How many times further away the camera is than usual | `1` |
+| `tier` | How much work goes into the picture: `full`, `lean` or `plain` | `full` |
+| `gifts` | `on` leaves a few things at the place | off |
+
+Look at a change by day and by night. Much of the island is different after dark.
+
+## Tests
+
+```sh
+bun run test
+```
+
+The tests are in `test/`, in folders that match `src/`.
+
+- **`test/world/`, `test/server/`, `test/client/`** are plain TypeScript and run in Node.
+- **`test/agent/`** tests the Durable Object, and runs inside the Workers runtime.
+
+Tests cost nothing. Anything that talks to OpenAI's Agents API is tested against a pretend one, in `test/fake-agents-api.ts`. The tests of the Durable Object pin the mind to the stand-in and the clock to real time, whatever your `.dev.vars` says, so that no test can spend money.
+
+## Trying a build
+
+```sh
+bun run preview
+```
+
+This builds the site and serves it from the Worker alone, on port 8787, with no dev server in front. It is what a deployed Pikku is, on your machine.
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `src/world/` | The simulation: places, needs, weather and the clock. Plain TypeScript with no dependencies, shared by the Worker and the viewer |
+| `src/server/` | The Worker and the Durable Object |
+| `src/server/mind/` | The mind, and the stand-in that takes its place when there is no key |
+| `src/server/memory/` | The rules for what is remembered |
+| `src/server/jobs/` | The work done beside the mind: going over the day, reading the web, making things and judging gifts |
+| `src/server/db/` | What is kept in SQLite |
+| `src/client/` | The viewer |
+| `src/client/scene/` | The island in three dimensions |
+| `src/client/sound/` | What is heard |
+| `src/client/hud/`, `src/client/panels/` | What is laid over the island, and the almanac's pages |
+| `src/client/live/` | Following the server |
+| `pages/` | The viewer's addresses, as pages of the site |
+| `docs/` | These docs, in Markdown |
+| `test/` | Tests for each of these, in matching folders |
+| `scripts/` | The Agents API test |
+| `blume.config.ts` | The site's settings, and what starts the Worker beside it in development |
+| `wrangler.jsonc` | The Worker's settings |
+
+See [Architecture](/docs/reference/architecture) for how they fit together.

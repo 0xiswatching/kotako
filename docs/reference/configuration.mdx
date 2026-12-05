@@ -1,0 +1,95 @@
+---
+title: Configuration
+description: Every setting, secret and binding the Worker reads, with what each is for and where to set it.
+sidebar:
+  icon: sliders-horizontal
+---
+
+Pikku is configured in three places:
+
+- **`wrangler.jsonc`** holds the Worker's settings that are safe to commit.
+- **Secrets** are set with Wrangler and kept by Cloudflare.
+- **`.dev.vars`** holds settings for one machine. Git ignores it, and anything in it wins over `wrangler.jsonc` when running locally.
+
+## Settings
+
+These are in `vars`, in `wrangler.jsonc`. Each is a string.
+
+| Setting | Default | What it is |
+| --- | --- | --- |
+| `CLOCK_SCALE` | `1` | How many of the island's milliseconds pass for each real one. Set it higher in `.dev.vars` to watch a day go by in less than a day. See [A faster clock](/docs/running/development#a-faster-clock) |
+| `DAILY_BUDGET_DOLLARS` | `10` | The most that may be spent on models in a day, in US dollars. Once it is spent Pikku goes to bed early and sleeps until the next day begins, at midnight UTC |
+| `MIND_MODEL` | `gpt-6-luna` | The model Pikku's mind runs on. `none` runs the stand-in, which costs nothing |
+| `SLEEP_MODEL` | `gpt-6.1-terra` | The model that goes over each day while Pikku sleeps and proposes what to remember |
+| `READER_MODEL` | `gpt-6-luna` | The model that searches the web when Pikku looks something up |
+| `JUDGE_MODEL` | `gpt-6-luna` | The model that looks at what a visitor has left. It must be able to see pictures |
+| `MAKER_MODEL` | `gpt-6-luna` | The model that draws what Pikku makes at the workbench |
+| `TURNSTILE_SITE_KEY` | The key for `pikku.world` | The public key of the Turnstile widget that checks a visitor is a person. Replace it with your own |
+
+A model has to be in the table of prices in `src/server/mind/cost.ts`. See [Using another model](/docs/running/costs#using-another-model).
+
+## Secrets
+
+| Secret | Needed | What it is |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | To deploy, and for a mind | The key for OpenAI's API, with access to the Agents API. Locally, without it Pikku runs on the stand-in |
+| `ADMIN_SECRET` | To deploy, and for the admin page | Opens [the admin page](/docs/running/admin). One shorter than sixteen characters opens nothing |
+| `TURNSTILE_SECRET_KEY` | For gifts, on a deployed Pikku | The secret key of the Turnstile widget. Not needed on `localhost` |
+
+The first two are named as required in `wrangler.jsonc`, and are given with the first deploy. See [Deploying](/docs/running/deploying).
+
+Locally, the first two go in `.dev.vars`. The third is not needed there, as the check for a person uses Cloudflare's testing keys on `localhost`.
+
+```sh title=".dev.vars"
+OPENAI_API_KEY=sk-...
+ADMIN_SECRET=something-long-and-random
+```
+
+Keep keys out of the repo. `.dev.vars` and every `.env` file are ignored by git.
+
+## Bindings
+
+| Binding | Kind | What it is |
+| --- | --- | --- |
+| `CreatureAgent` | Durable Object, with SQLite storage | The world |
+| `PICTURES` | R2 bucket, `pikku-pictures` | Pictures Pikku has made, and pictures from visitors that Pikku kept |
+
+## Routing
+
+| Setting | As it comes | What it does |
+| --- | --- | --- |
+| `routes` | `pikku.world`, as a custom domain | The address the Worker answers at. Change it to your own |
+| `assets.directory` | `./dist` | Where the built site is |
+| `assets.run_worker_first` | `/agents/*`, `/api/*`, but not `/api/docs/*` | The paths that always reach the Worker's code. Everything else is a built file or the 404 page |
+| `assets.not_found_handling` | `404-page` | An unknown address gets the site's 404 page |
+| `assets.html_handling` | `drop-trailing-slash` | Pages are served without a slash on the end, as `/docs/quickstart` |
+| `observability` | On | Keeps the Worker's logs, where a failed turn or a model with no price says why |
+
+## The site
+
+`blume.config.ts` holds the site's own settings.
+
+| Setting | What it is |
+| --- | --- |
+| `deployment.site` | The site's address. Canonical links, the sitemap and share cards are built from it |
+| `title`, `description` | The site's name and its one-line description |
+| `github` | The repository the docs' "Edit on GitHub" links point at |
+| `theme.accent` | The docs' accent colour, by light and by dark |
+| `seo.og` | The colours and titles of the share cards |
+
+## In development only
+
+| Setting | Where | What it does |
+| --- | --- | --- |
+| `WORLD_PORT` | The environment, as in `WORLD_PORT=8799 bun run dev` | The port the Worker runs on beside the site. 8787 unless set |
+| `--port` | After `bun run dev` | The port the site is served on. 4321 unless set |
+
+## What is not a setting
+
+Most of what shapes Pikku's life is in code, on purpose, because the server and the viewer both have to read it:
+
+- how fast each need runs down, and what fills it: `src/world/needs.ts` and `src/world/activities.ts`
+- when Pikku wakes and sleeps, and which clock the island keeps: `src/world/clock.ts`
+- who Pikku is: `PERSONA` in `src/server/mind/brief.ts`
+- how much room memory has: `src/server/memory/memory.ts`
+- the limits on gifts: `src/world/gifts.ts`

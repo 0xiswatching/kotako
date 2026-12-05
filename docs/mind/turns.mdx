@@ -1,0 +1,101 @@
+---
+title: How Pikku decides
+description: What the mind is told at the start of a session and at each turn, what it answers with, and what stands in for it when there is no key.
+sidebar:
+  icon: brain
+---
+
+Pikku's mind is a language model that is shown the world and picks one thing to do. It runs as one long session on OpenAI's Agents API. The world is not inside it: the mind is told how things are, answers, and is told how that went.
+
+## A session
+
+A session is one long conversation. It remembers its own turns, so the model sees its recent life without being told it again, and most of what it reads each turn comes from the prompt cache, which is what keeps a turn cheap.
+
+A new session is started:
+
+- **each morning**, when Pikku wakes;
+- **when one has grown too big to be cheap**, which is when a single call reads more than 20,000 tokens;
+- **after anything goes wrong with one**, such as a turn that fails or is cut short by a restart.
+
+A new session is told the last three things Pikku thought, and reminded of the six lasting memories Pikku holds most firmly, so that a new session is not a new Pikku.
+
+## What a session begins with
+
+Every session is given the same instructions, in this order:
+
+1. **The persona.** A few paragraphs on who Pikku is: optimistic, curious, a maker now and then, very fond of a snack, easy-going but not unbothered, and on its own for now. It also says how Pikku talks: short, plain and warm, with a bit of cheek. You can read all of it on [Who Pikku is](/brain).
+2. **What Pikku has become.** Up to two lines Pikku has added to the persona over time. See [Memory](/docs/mind/memory#the-persona-is-never-rewritten).
+3. **The places.** Each of [the eight places](/docs/island/places), what it is for and how long that takes.
+4. **The rules of a turn.** What an answer looks like, and [the eight things Pikku can do](/docs/island/actions).
+5. **What Pikku has worked out.** Up to six short practical notes, also from memory.
+
+The persona always comes first and whole. Nothing is ever put in its place.
+
+## What a turn is told
+
+Each turn is one short message, built from the world as it is at that moment:
+
+```txt
+Day 3, 2:14 pm (afternoon). Weather: breezy. Bedtime in 8 hours.
+You are at milk-bar, idle.
+Needs: belly 71, rest 64, social 58, curiosity 43, comfort 80. Mood: cheerful. Energy: steady.
+Using this place (listen, for social): ready now. Looking around: ready in 12 minutes.
+Walks from here: hollow 3 minutes, patch 2 minutes, lookout 89 seconds, soak 67 seconds, shed 41 seconds, jetty 42 seconds, cove 2 minutes.
+The old computer (browse): ready now. Lately you have been curious about: tides, driftwood.
+Since you last looked: Pikku reached the Milk Bar.
+```
+
+Some lines are only there when they apply: the animals where any live, the old computer at the Milk Bar, the workbench in the Shed, the news when there is any, and a last line of up to two memories that what is going on [brings to mind](/docs/mind/memory#recall-is-plain-word-matching).
+
+How the last thing Pikku asked for went, whether it was done or refused and why, is told at the start of the next turn.
+
+## What a turn answers
+
+The model answers once, with one JSON object: the one thing Pikku will do next, and a thought.
+
+```json
+{
+  "do": { "action": "go_to", "place": "lookout" },
+  "thought": ""
+}
+```
+
+The answer has to fit a schema, so it cannot name an action that does not exist, leave out a detail its action needs or carry one it does not.
+
+The thought is whatever is on Pikku's mind, under twenty words. It is always there in the answer and is left empty for a turn with nothing in it to say. An empty thought is a silent turn: nothing goes in the diary and no bubble shows over Pikku's head.
+
+The answer is the action. The model does not call a tool to act, which was measured to be slower, dearer and worse for the thoughts. See [The Agents API test](/docs/reference/agents-api#what-it-found).
+
+## From answer to island
+
+<Steps>
+  <Step title="The answer is read">
+    If it does not fit, the turn has failed. Pikku does nothing, and the next
+    turn starts a new session.
+  </Step>
+  <Step title="The words are checked">
+    The thought, and anything Pikku is to say, look up or make, is checked with
+    OpenAI's moderation endpoint. A thought that does not pass is kept to Pikku:
+    nobody is shown it, and the turn carries on. Words to say, look up or make
+    that do not pass are not acted on, and the mind is told that the words would
+    not come out.
+  </Step>
+  <Step title="The world is asked">
+    The action is handed to the world, which carries it out or [refuses
+    it](/docs/island/actions#being-refused) with a reason.
+  </Step>
+  <Step title="Everyone is told">
+    The thought goes in the diary, the new state of the world is saved, and
+    every viewer is sent it.
+  </Step>
+</Steps>
+
+## The stand-in
+
+Without an OpenAI key, or with `MIND_MODEL=none`, a scripted stand-in takes the mind's place. It walks from place to place looking after whichever need is lowest, and it costs nothing.
+
+The stand-in says nothing at all. It also remembers nothing, never looks anything up, never makes anything, and gifts cannot be left for it. It is there so that the world, the viewer and the tests can run without a model. It is not what Pikku is like.
+
+## Where it is written
+
+`src/server/mind/` holds the mind: `brief.ts` is everything the model is told, `observation.ts` builds a turn's message, `session-mind.ts` runs the session and `wanderer.ts` is the stand-in.

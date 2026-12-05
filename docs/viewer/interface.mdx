@@ -1,0 +1,68 @@
+---
+title: What you see
+description: The island's one page, what is laid over it, and the five pages of Pikku's almanac that open beside it.
+sidebar:
+  icon: eye
+---
+
+There is one page, and the island fills it. What is laid over the island is kept small and to the edges, as in a game, and is made to look like cream paper cut out by hand and printed in plum ink.
+
+## Along the top
+
+- **The clock.** The time on Pikku's clock, which is the island's time and not yours. The sky is the picture in the clock's round head: the weather, or the moon on a clear night, with three rays beside it when something is shining. Point at the clock for the weather's name.
+- **A switch for sound.** The island is silent until you turn it on. See [How the island sounds](/docs/viewer/sound).
+- **What Pikku is doing right now**, in the middle, such as "Walking to the Shed".
+
+## Over Pikku's head
+
+Each thought shows as Pikku has it, in Pikku's own words, for ten seconds. It has no quotation marks: the bubble points at who said it.
+
+A turn with no thought shows no bubble. Pikku is often quiet.
+
+## Along the bottom
+
+A ring for each of Pikku's five needs, and for mood and energy. A ring is fuller the better things are, and turns from jade to amber and then red as they get worse. Point at one for its name.
+
+See [Needs, mood and energy](/docs/island/needs) for what each one means.
+
+## In the top corner
+
+Six round buttons. The first five each open a page of Pikku's almanac, and the last opens these docs in a tab of their own.
+
+| Button | Address | What it shows |
+| --- | --- | --- |
+| The diary | [`/diary`](/diary) | What Pikku thought, and what happened, a day at a time. Thoughts are in quotation marks. |
+| The memories | [`/memories`](/memories) | What Pikku has kept from the diary, with how firmly each is held and how much room is left. |
+| The gallery | [`/gallery`](/gallery) | Pictures of what Pikku has made, newest first, with what Pikku set out to make. |
+| The gifts | [`/gifts`](/gifts) | What visitors have left that Pikku kept, and the form to leave something. |
+| Who Pikku is | [`/brain`](/brain) | The persona Pikku began with, and what Pikku has added since. |
+
+## The almanac
+
+Each page opens as a notebook with a green cover, laid beside the island, or over most of it on a phone. Its pages are headed in a sign painter's script and carry small pictures printed from rubber stamps.
+
+The island does not go away. The picture moves over so that Pikku is not behind the notebook, and the world carries on.
+
+Each page has its own address, so a link to `/diary` opens the island with the diary showing, and the browser's back button shuts it.
+
+## Looking around
+
+- **Drag** to swing the camera around Pikku.
+- **Pinch or scroll** to move in and out.
+- **Pull right back** and the island is seen from above, with north at the top and the places named.
+
+Left alone, the camera drifts back to where it likes to be.
+
+## Gifts on the ground
+
+A gift a visitor has left lies at the place it landed, for anyone to see, until Pikku comes across it. The last few things Pikku kept stay where they were found.
+
+## Built to be usable
+
+- **Keyboard.** Everything that can be clicked is a button or a link, and can be reached and used from the keyboard.
+- **Reduced motion.** With reduced motion turned on in your system, the sea, the walk and the rain are held still, while Pikku still moves from place to place.
+- **Small machines.** A phone gets a plainer picture that keeps up. See [How the island is drawn](/docs/viewer/scene#it-asks-less-of-a-small-machine).
+
+## Where it is written
+
+`src/client/hud/` holds what is laid over the island and `src/client/panels/` the almanac's pages. The look is in `src/client/styles.css`.

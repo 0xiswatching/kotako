@@ -1,0 +1,121 @@
+---
+title: Deploying
+description: Putting your own Pikku on Cloudflare, as one Worker with one Durable Object, an R2 bucket and two secrets.
+sidebar:
+  icon: cloud-upload
+---
+
+A deployed Pikku is one Cloudflare Worker. It serves the site, which is the viewer and these docs, and it holds the world in one Durable Object. There is nothing else to host.
+
+## Before you start
+
+You need:
+
+- **A Cloudflare account.** The Worker uses a Durable Object with SQLite storage and an R2 bucket.
+- **An OpenAI key** with access to the Agents API. See [what it costs](/docs/running/costs).
+- **The project running locally.** See [Development](/docs/running/development).
+
+## Make it yours
+
+Three things in the repo point at `pikku.world`. Change them before you deploy.
+
+| File | Setting | Change it to |
+| --- | --- | --- |
+| `wrangler.jsonc` | `routes` | Your own domain, or remove it to use the `workers.dev` address |
+| `wrangler.jsonc` | `TURNSTILE_SITE_KEY` | Your own widget's site key, if you are [taking gifts](/docs/running/gifts) |
+| `blume.config.ts` | `deployment.site` | Your site's address, which canonical links, the sitemap and share cards are built from |
+
+You may also want another `name` for the Worker in `wrangler.jsonc`, and to point `github` in `blume.config.ts` at your own repo.
+
+## Deploy
+
+<Steps>
+  <Step title="Log in to Cloudflare">
+
+```sh
+bunx wrangler login
+```
+
+  </Step>
+  <Step title="Make the bucket">
+
+```sh
+bunx wrangler r2 bucket create pikku-pictures
+```
+
+The Worker is bound to this bucket. Pictures of what Pikku makes are kept there, beside the pictures from visitors that Pikku keeps.
+
+  </Step>
+  <Step title="Write down the secrets">
+
+`wrangler.jsonc` names two secrets the Worker cannot do without, and Wrangler will not deploy a new Worker until it has both. Put them in a file that git ignores, such as `.env.deploy`:
+
+```sh title=".env.deploy"
+OPENAI_API_KEY=sk-...
+ADMIN_SECRET=...
+```
+
+Make the admin secret long and random, such as the output of `openssl rand -base64 32`. It is what opens [the admin page](/docs/running/admin), where Pikku can be paused.
+
+  </Step>
+  <Step title="Deploy for the first time">
+
+```sh
+bun run build
+bunx wrangler deploy --secrets-file .env.deploy
+```
+
+This builds the site into `dist/` and deploys the Worker with its secrets. The Worker serves the built files beside the Durable Object.
+
+Then delete `.env.deploy`. The secrets are kept by Cloudflare from here on.
+
+  </Step>
+  <Step title="Look in on it">
+
+Open your site, and then `/admin` with the secret. The admin page says whether the loop is ticking, which models are in use and whether the stand-in is running.
+
+  </Step>
+</Steps>
+
+## Deploying again
+
+```sh
+bun run deploy
+```
+
+After the first time, one command builds the site and deploys the Worker. The secrets stay as they are.
+
+To change a secret, or to add the one for [taking gifts](/docs/running/gifts):
+
+```sh
+bunx wrangler secret put ADMIN_SECRET
+bunx wrangler secret put TURNSTILE_SECRET_KEY
+```
+
+Setting a secret deploys a new version of the Worker straight away.
+
+## What a deploy does
+
+- **The site and the Worker go out together.** One deploy carries the island, the docs and the server.
+- **The world carries on.** Everything is saved in the Durable Object's SQLite storage as it happens, and a deploy does not touch it. Pikku is where Pikku was.
+- **Viewers reconnect.** A deploy restarts the Durable Object, which drops every viewer's connection for a moment. They come back on their own. A turn that was under way is picked up again, and nothing is done twice. See [The loop](/docs/mind/loop#nothing-happens-twice).
+
+That is true of a docs-only deploy as well, as the docs are part of the same Worker.
+
+## There is only one Pikku
+
+A Worker runs exactly one world, named `pikku`. A request for a world by any other name is refused, so nobody can start a second one that would run, and spend, for ever.
+
+The Durable Object is asked to live in eastern North America, near the model it talks to. That is a hint to Cloudflare, and only counts the first time the object is created.
+
+## Starting again
+
+To begin a new world on a deployed Pikku you have to delete the Durable Object's storage, which cannot be undone: the diary, the memories and everything Pikku has made go with it. There is no command for it in this project.
+
+## Keeping an eye on the bill
+
+- Set `DAILY_BUDGET_DOLLARS` in `wrangler.jsonc` to the most you are willing to spend in a day. It is 10 as it comes.
+- Look at the admin page now and then. It shows each day's spending, by job.
+- Pause Pikku from the admin page if anything looks wrong.
+
+Cloudflare charges separately for the Worker, the Durable Object and the bucket. The loop wakes the Durable Object every two seconds, all day, so look at [Cloudflare's pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) for what that comes to on your plan.

@@ -1,0 +1,43 @@
+---
+title: How the island sounds
+description: The island is silent until asked. What you then hear is made in code, and follows where the camera is.
+sidebar:
+  icon: volume-2
+---
+
+The island has sound, and none of it is a recording.
+
+## It is silent until asked
+
+A switch beside the clock turns the sound on, and what you chose is remembered for next time.
+
+A browser will not let a page make a noise before a click, a tap or a key. So sound that was left on comes back at the first of those, and not the moment the page opens.
+
+## Everything is made in code
+
+The sea, the wind in the leaves, the rain, the crickets, the frogs and the birds are each worked out once, sample by sample, as a few seconds that go round and round without a join.
+
+That is done in a worker, so the picture does not stop for it. None of it is fetched or worked out until sound is first wanted, so a visitor who never turns it on pays nothing for it.
+
+## What is heard is what is near
+
+The mix follows the camera and the hour.
+
+- **The sea** is loud at the water's edge and faint in the meadow.
+- **Leaves** are heard among trees, and more when it blows.
+- **Rain** is heard when it rains.
+- **Frogs** are heard by the water they live at, most of all after dark.
+- **Birds** are heard where they roost, most of all just after sunrise.
+- **Crickets** come out at night, and the rain hushes them.
+
+Pull the camera back to take in the whole island and it is mostly the sea.
+
+The whole is kept quiet. It is the island in the background, not something to listen to.
+
+## A panel pops
+
+Opening one of the almanac's pages makes a soft note that slides up, and shutting one a note that slides down. No two are quite the same pitch.
+
+## Where it is written
+
+`src/client/sound/` holds it. `beds.ts` makes each sound, `render.worker.ts` does that off the main thread, `mix.ts` decides how loud each is from where the camera is, and `engine.ts` plays them.

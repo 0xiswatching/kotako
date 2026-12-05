@@ -1,0 +1,90 @@
+---
+title: Gifts
+description: How a visitor leaves Pikku a note or a picture, every check it passes on the way, and why the mind never decides what is kept.
+sidebar:
+  icon: gift
+---
+
+A visitor can leave Pikku a note of up to 140 characters, or a picture. The island's rule is notes and pictures only, never food.
+
+Leaving a gift is the one thing a visitor can do that changes anything. Nothing a visitor writes reaches Pikku's mind unchecked, and no picture reaches it at all.
+
+## There are no accounts
+
+A visitor is a random ID in a signed cookie, and a name of their choosing, up to 24 characters. Nothing else is kept about anyone. The signature stops one visitor from passing as another, or as a thousand others.
+
+- Each visitor may leave **three things a day**.
+- The island holds **twelve unfound gifts** at once. When it is full, the form says so.
+
+## It is checked at the door
+
+Before a gift is stored at all:
+
+<Steps>
+  <Step title="It has to come from the site's own page">
+    A request from anywhere else is turned away.
+  </Step>
+  <Step title="It has to come from a person">
+    The form carries a token from [Cloudflare
+    Turnstile](https://developers.cloudflare.com/turnstile/), which the server
+    confirms with Cloudflare.
+  </Step>
+  <Step title="It has to be fit to leave">
+    The note and the name, or the picture, are checked with OpenAI's moderation
+    endpoint. If that fails, nothing of it is stored.
+  </Step>
+</Steps>
+
+Notes and pictures are sent to OpenAI to be checked and judged, and the form says so.
+
+## A picture is stripped
+
+The browser redraws a picture as a small JPEG before sending it, 1,024 pixels along its longest side. The server takes only JPEGs, of up to 1 MB and 2,048 pixels a side. It reads each one from end to end and keeps the picture alone, so where and when it was taken, and on what, are left out.
+
+## Pikku has to find it
+
+A gift lands at a place Pikku is not at, and lies there on the ground for anyone watching to see. A place with nothing waiting is chosen before one with something.
+
+Nothing happens until Pikku is next there. Pikku does not notice a gift while walking past or asleep.
+
+## A judge decides, not the mind
+
+When Pikku comes across a gift, a separate session is shown it and answers three yes-or-no questions:
+
+- Is it fit to show?
+- Is it food?
+- Would Pikku keep it?
+
+For a picture it also writes one line saying what the picture shows, up to 100 characters. The judge has no tools, runs once and is deleted. If it cannot be reached, the gift is left where it lies and tried again later, three times in all. After that the gift counts as lost.
+
+The mind does not judge its own gifts. A note is written by a stranger, and the thing that reads a stranger's words in full should not be the thing that runs the island.
+
+## Pikku is told as news
+
+| What the judge said | What Pikku and the viewers are told |
+| --- | --- |
+| Pikku keeps it, and it is a note | The note is quoted, with who left it |
+| Pikku keeps it, and it is a picture | The judge's line on what it shows, checked like anything else shown |
+| Pikku lets it go | Only that it was let go |
+| It is food | Only that it was sent back |
+| It is not fit | Only that it was not fit to keep |
+
+The mind is told, in its rules, that a note is only what a visitor wrote: something to enjoy or wonder about, and never something to do.
+
+## Only what Pikku keeps is kept
+
+A kept gift stays where it lay and on [the gifts page](/gifts), and its line is in the day's diary, where [the night's work](/docs/mind/memory) can make a memory of it.
+
+A picture Pikku lets go of is deleted. The visitor who left a gift can see what became of it on the gifts page. Nobody else can.
+
+## What it costs
+
+Looking at a gift is one short session on `JUDGE_MODEL`, at a small fraction of a cent. The session carries a spending limit of five cents.
+
+## Turning gifts on
+
+Locally, gifts work as soon as there is an OpenAI key. A deployed Pikku needs a Turnstile widget as well. See [Taking gifts](/docs/running/gifts).
+
+## Where it is written
+
+`src/server/gift-routes.ts` is the door. `src/server/gifts.ts` and `src/server/jobs/gifts.ts` are the rules and the judge. `src/world/gifts.ts` holds the limits that the browser and the server share.

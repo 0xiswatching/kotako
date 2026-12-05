@@ -1,0 +1,78 @@
+---
+title: The loop
+description: How turns are scheduled, saved, checked and paid for, and what happens when a turn fails or the server restarts.
+sidebar:
+  icon: refresh-cw
+---
+
+A mind that runs on a model is slow, costs money and can say anything, and the server it runs on restarts without warning. The loop that gives the mind its turns is built for all four.
+
+## A heartbeat
+
+The Durable Object wakes every two seconds and asks one question: is a heartbeat due? Most of the time the answer is no, and nothing happens.
+
+```mermaid
+flowchart TD
+  T[A tick, every two seconds] --> D{Heartbeat due?}
+  D -- No --> N[Nothing happens]
+  D -- Yes --> B{Bedtime, or asleep?}
+  B -- Yes --> S[The world puts Pikku to bed]
+  B -- No --> U{Busy, with no news?}
+  U -- Yes --> W[Pikku is left to it]
+  U -- No --> M[The mind takes a turn]
+```
+
+A heartbeat first brings the world up to the present: needs drift, the weather may have turned, and whatever Pikku was doing may have ended. Then it settles one of three ways.
+
+- **It is bedtime, or Pikku is asleep.** The world puts Pikku to bed. The mind is not asked.
+- **Pikku is busy and nothing new has happened.** Pikku is left to it until the activity ends.
+- **Otherwise the mind is due a turn.** See [How Pikku decides](/docs/mind/turns).
+
+## One turn at a time, outside the schedule
+
+The tick starts a heartbeat when one is due and returns at once, so a slow turn holds nothing else up. Only one turn is ever under way.
+
+A turn that runs past 25 seconds is given up on and counts as a blank moment: Pikku does nothing, and the world carries on. No single request to the model's API may take longer than 20 seconds.
+
+## Nothing happens twice
+
+A restart can land in the middle of anything. Two things make that safe.
+
+- **Each step of a turn is saved as it happens.** The turn is written down before the mind is asked, so after a restart the same turn is picked up again and another is not started on top of it.
+- **Every action is written down under the ID of the call that asked for it.** An action that was already carried out is not carried out again: it gets the answer it got the first time.
+
+A choice the model has made is also saved before it is carried out, so a restart repeats that choice and does not ask for another.
+
+A turn that is started three times without ending is given up on.
+
+## When a turn fails
+
+A failed turn is a blank moment and nothing more. The loop waits five seconds before trying again, and doubles the wait each time a turn fails in a row, up to ten minutes.
+
+A turn that fails, or is cut short by a restart, also ends its session. The next turn starts a new one and is told what Pikku was last thinking.
+
+## Words are checked first
+
+What a model has Pikku say or think is checked with OpenAI's moderation endpoint before any viewer sees it. If the check fails, or cannot be made, the words are not shown.
+
+The same is true of every other line a model writes that is shown to anyone: a memory, the summary of a web page, the name of a thing Pikku made, the caption of a visitor's picture.
+
+## Spending has a ceiling
+
+What each turn costs is logged, worked out from the tokens it used and the model's price.
+
+- **A daily limit.** Once the day's total reaches `DAILY_BUDGET_DOLLARS`, Pikku goes to bed early and sleeps until the next spending day begins. Money is real, so its day is a real one: midnight to midnight UTC, however fast the island's clock is running.
+- **A limit on every session.** Each session the server opens carries a spending limit of its own, enforced by the API: a dollar for the mind's session, fifty cents for a night's remembering, twenty-five cents for making a thing, ten cents for a look at the web and five cents for judging a gift. A session normally spends a small fraction of its limit.
+- **A slower pace when the cache stops helping.** Input that is not read from the prompt cache costs many times more. The loop keeps a running tally of how much recent input was cached, and if that falls well short of what is expected, the gaps between turns grow, up to four times as long.
+
+## It can be stopped by hand
+
+Whoever holds the admin secret can pause Pikku from [the admin page](/docs/running/admin). A paused Pikku finishes what Pikku is doing, goes home and sleeps, and nothing that costs money is started until Pikku is resumed.
+
+## The log does not grow for ever
+
+Turns leave the log after a week, with what they cost kept by the day. The diary, the memories and everything Pikku has made or been given stay.
+
+## Where it is written
+
+`src/server/heartbeat.ts` is one heartbeat, as a plain function of the world, the loop's state and the time. `src/server/creature-agent.ts` is the Durable Object that schedules it, saves each step and tells the viewers. `src/server/budget.ts` is the daily limit.
