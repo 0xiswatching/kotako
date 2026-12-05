@@ -70,16 +70,16 @@ describe("staging Pikku in the scene", () => {
     const idling = creatureDoing({
       endsAt: null,
       kind: "idle",
-      placeId: "lookout",
+      placeId: "soak",
       startedAt: 0,
     });
 
     const staged = stage(idling, 5000);
 
-    expect(staged.at).toStrictEqual(PLACES.lookout);
+    expect(staged.at).toStrictEqual(PLACES.soak);
     expect(staged.stance).toBe("standing");
-    expect(Math.sin(staged.heading)).toBeCloseTo(-1);
-    expect(OUTLOOK.lookout.y).toBeLessThan(PLACES.lookout.y);
+    expect(Math.sin(staged.heading)).toBeGreaterThan(0.9);
+    expect(OUTLOOK.soak.y).toBeGreaterThan(PLACES.soak.y);
   });
 
   it("walks over to the water at a walking pace, then drinks facing it", () => {

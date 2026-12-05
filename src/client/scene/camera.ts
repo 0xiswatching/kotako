@@ -16,14 +16,14 @@ const DEGREES = Math.PI / 180;
  * south. Each is picked so that what the place is for shows behind Pikku.
  */
 const SIDE: Readonly<Record<PlaceId, number>> = {
-  cove: 165 * DEGREES,
-  hollow: 105 * DEGREES,
-  jetty: 120 * DEGREES,
-  lookout: -165 * DEGREES,
-  "milk-bar": 46 * DEGREES,
-  patch: 149 * DEGREES,
-  shed: 55 * DEGREES,
-  soak: 2 * DEGREES,
+  cove: -20 * DEGREES,
+  hollow: 82 * DEGREES,
+  jetty: 205 * DEGREES,
+  lookout: -125 * DEGREES,
+  "milk-bar": 80 * DEGREES,
+  patch: 116 * DEGREES,
+  shed: 140 * DEGREES,
+  soak: 180 * DEGREES,
 };
 
 /**
@@ -45,14 +45,14 @@ const likedSideAt = (point: Point): number => {
 };
 
 /** How far round from the way Pikku faces the camera stands. */
-const BESIDE_STANDING = 72 * DEGREES;
-const BESIDE_WALKING = 98 * DEGREES;
+const BESIDE_STANDING = 106 * DEGREES;
+const BESIDE_WALKING = 100 * DEGREES;
 
 /**
- * Which side of Pikku the camera stands on: a little ahead of side-on when
- * Pikku is standing, so that Pikku's face shows, and a little behind when
- * Pikku is walking. Of the two sides that leaves, it takes the one nearer
- * to the side the place likes.
+ * Which side of Pikku the camera stands on: side-on and a little behind, so
+ * that Pikku shows in profile and what Pikku is looking at shows beyond. Of
+ * the two sides that leaves, it takes the one nearer to the side the place
+ * likes.
  */
 export const sideAt = (
   point: Point,
@@ -83,6 +83,13 @@ const TILT_UP = 40 * DEGREES;
 
 /** How far above the ground Pikku is looked at, in metres. */
 const EYE_LEVEL = 0.52;
+/**
+ * How far ahead of Pikku the camera looks, as a share of how far back it
+ * is, so that Pikku has room in the picture to look into. And the most that
+ * can come to, in metres.
+ */
+const LEAD = 0.2;
+const LONGEST_LEAD = 2.4;
 /** How far back the camera is before it looks at the island, not at Pikku. */
 const WHOLE_ISLAND_FROM = 45;
 /** How far above the ground or the sea the camera keeps. */
@@ -106,6 +113,8 @@ export interface Subject {
   z: number;
   /** Which side the camera should stand on, from `sideAt`. */
   side: number;
+  /** The way Pikku faces, as an angle on the map. Left out, it is ignored. */
+  heading?: number;
 }
 
 export interface Rig {
@@ -151,10 +160,15 @@ export const createRig = (): Rig => {
       const far = smoothstep(
         (distance - WHOLE_ISLAND_FROM) / (FURTHEST - WHOLE_ISLAND_FROM)
       );
+      const lead =
+        subject.heading === undefined
+          ? 0
+          : Math.min(LONGEST_LEAD, distance * LEAD);
+      const facing = subject.heading ?? 0;
       const aim: [number, number, number] = [
-        mix(subject.x, 0, far),
+        mix(subject.x + Math.cos(facing) * lead, 0, far),
         mix(subject.y + EYE_LEVEL, 2, far),
-        mix(subject.z, 0, far),
+        mix(subject.z + Math.sin(facing) * lead, 0, far),
       ];
       const settle = focus === null ? 1 : approach(5, elapsed);
       focus ??= aim;

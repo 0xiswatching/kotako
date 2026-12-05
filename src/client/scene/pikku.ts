@@ -372,7 +372,7 @@ const coatMesh = (shape: Shape, material: MeshLambertMaterial): Mesh => {
 const TUCK_FRONT = 1.36;
 const TUCK_HIND = 1.2;
 /** The steepest ground Pikku leans into, as rise over run. */
-const STEEPEST = 0.5;
+const STEEPEST = 0.32;
 
 export const createPikku = (): Pikku => {
   const coat = new MeshLambertMaterial({ vertexColors: true });

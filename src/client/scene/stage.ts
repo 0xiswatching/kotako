@@ -205,6 +205,7 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
     const at = pikku.group.position;
     const framing = rig.frame(
       {
+        heading: view.pikku.heading,
         side: sideAt(
           view.pikku.at,
           view.pikku.heading,

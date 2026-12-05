@@ -75,11 +75,11 @@ export interface Stand {
 export const RADIO_AT: Point = fromBuilding(SHOP, SHOP.depth / 2 + 1, -10);
 /** The old computer under the lean-to at the side of the Milk Bar. */
 export const COMPUTER_AT: Point = fromBuilding(SHOP, 3, SHOP.width / 2 + 5);
-/** The workbench in the Shed. */
-export const BENCH_AT: Point = fromBuilding(SHED, 1, 2);
+/** The workbench in the Shed, which Pikku stands at the end of. */
+export const BENCH_AT: Point = fromBuilding(SHED, 2, 6.5);
 
 const SHED_SPOT: Stand = {
-  at: fromBuilding(SHED, 8, 2),
+  at: fromBuilding(SHED, 2, -1),
   facing: BENCH_AT,
 };
 
@@ -89,9 +89,9 @@ export const SPOTS: Readonly<Partial<Record<ActivityKind, Stand>>> = {
     at: fromBuilding(SHOP, 3, SHOP.width / 2 + 12),
     facing: COMPUTER_AT,
   },
-  drink: { at: { x: 507, y: 401 }, facing: POOL },
+  drink: { at: { x: 508, y: 405 }, facing: POOL },
   eat: { at: { x: 386, y: 207 }, facing: PATCH },
-  gaze: { at: { x: 590, y: 106 }, facing: { x: 590, y: 0 } },
+  gaze: { at: { x: 594, y: 114 }, facing: { x: 720, y: 96 } },
   greet: { at: onJetty(72, 0), facing: FERRY_BERTH },
   listen: {
     at: fromBuilding(SHOP, SHOP.depth / 2 + 9, -10),
@@ -111,8 +111,8 @@ export const SPOTS: Readonly<Partial<Record<ActivityKind, Stand>>> = {
 export const OUTLOOK: Readonly<Record<PlaceId, Point>> = {
   cove: { x: 300, y: 700 },
   hollow: NEST,
-  jetty: onJetty(96, 0),
-  lookout: { x: 590, y: 0 },
+  jetty: { x: 838, y: 640 },
+  lookout: FLAG_AT,
   "milk-bar": SHOP_AT,
   patch: PATCH,
   shed: SHED_AT,

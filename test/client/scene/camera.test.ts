@@ -21,29 +21,25 @@ const distanceBetween = (
 ): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 describe("which side the camera stands on", () => {
-  it("stands a little ahead of side-on when Pikku is standing still", () => {
+  it("stands side-on and a little behind Pikku", () => {
     const heading = 40 * DEGREES;
 
-    const side = sideAt(PLACES.jetty, heading, false);
+    const standing = sideAt(PLACES.jetty, heading, false);
+    const walking = sideAt(PLACES.soak, -100 * DEGREES, true);
 
-    expect(Math.abs(turnBetween(heading, side)) / DEGREES).toBeCloseTo(72);
-  });
-
-  it("drops a little behind when Pikku is walking", () => {
-    const heading = -100 * DEGREES;
-
-    const side = sideAt(PLACES.soak, heading, true);
-
-    expect(Math.abs(turnBetween(heading, side)) / DEGREES).toBeCloseTo(98);
+    expect(Math.abs(turnBetween(heading, standing)) / DEGREES).toBeCloseTo(106);
+    expect(
+      Math.abs(turnBetween(-100 * DEGREES, walking)) / DEGREES
+    ).toBeCloseTo(100);
   });
 
   it("takes the side of Pikku that the place likes", () => {
     const facingSouth = 90 * DEGREES;
 
-    // At the Cove the camera likes the west, so the sea is on its right.
+    // At the Cove the camera likes the east, looking along the sand.
     const side = sideAt(PLACES.cove, facingSouth, false);
 
-    expect(Math.cos(side)).toBeLessThan(0);
+    expect(Math.cos(side)).toBeGreaterThan(0);
   });
 });
 
@@ -56,6 +52,19 @@ describe("the camera", () => {
     expect(distanceBetween(framing.position, framing.target)).toBeCloseTo(6.5);
     expect(framing.position[1] - SUBJECT.y).toBeGreaterThan(0.6);
     expect(framing.position[1] - SUBJECT.y).toBeLessThan(1.8);
+  });
+
+  it("leaves Pikku room in the picture to look into", () => {
+    const facingEast = createRig().frame({ ...SUBJECT, heading: 0 }, 0, FLAT);
+    const facingSouth = createRig().frame(
+      { ...SUBJECT, heading: 90 * DEGREES },
+      0,
+      FLAT
+    );
+
+    expect(facingEast.target[0] - SUBJECT.x).toBeCloseTo(1.3);
+    expect(facingEast.target[2]).toBeCloseTo(SUBJECT.z);
+    expect(facingSouth.target[2] - SUBJECT.z).toBeCloseTo(1.3);
   });
 
   it("never goes under the ground or the sea", () => {
