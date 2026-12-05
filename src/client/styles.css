@@ -1,4 +1,10 @@
-@import "tailwindcss";
+/*
+ * The site is built by Blume from a folder of its own, so the files to look
+ * through for class names are named here.
+ */
+@import "tailwindcss" source(none);
+@source "./";
+@source "../../pages";
 
 @theme {
   --font-sans: "Allo", ui-sans-serif, system-ui, sans-serif;

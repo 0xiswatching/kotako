@@ -1,0 +1,72 @@
+---
+import data from "blume:data";
+
+import { SITE } from "../src/client/shell.tsx";
+import { Viewer } from "../src/client/viewer.tsx";
+
+import "allo-font/friendly";
+import "@fontsource/mali/latin-700.css";
+import "@fontsource/yellowtail/latin-400.css";
+import "../src/client/styles.css";
+
+// The page every address of the viewer is served as. The viewer is drawn in
+// the browser, so the page itself is only a head and somewhere to put it. It
+// takes none of the docs' own header, sidebar or styles.
+interface Props {
+  /** What the browser's tab says, before the name of the site. */
+  title?: string;
+  /** Whether to ask search engines to leave the page out. */
+  hidden?: boolean;
+}
+
+const { title, hidden = false } = Astro.props;
+const pageTitle = title === undefined ? SITE : `${title} · ${SITE}`;
+const { description, og, site } = data.config;
+const { pathname } = Astro.url;
+const address = site ? new URL(pathname, site).href : undefined;
+// Blume draws a card for each page of the site, named after its address.
+const card =
+  site && og.enabled && !hidden
+    ? new URL(`/og${pathname === "/" ? "/index" : pathname}.png`, site).href
+    : undefined;
+---
+
+<!doctype html>
+<html class="antialiased" lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+      name="viewport"
+    />
+    <title>{pageTitle}</title>
+    {description && <meta content={description} name="description" />}
+    {hidden && <meta content="noindex" name="robots" />}
+    {address && !hidden && <link href={address} rel="canonical" />}
+    <link href="/favicon.svg" rel="icon" type="image/svg+xml" />
+    <meta content="website" property="og:type" />
+    <meta content={SITE} property="og:site_name" />
+    <meta content={pageTitle} property="og:title" />
+    {description && <meta content={description} property="og:description" />}
+    {address && <meta content={address} property="og:url" />}
+    {
+      card && (
+        <>
+          <meta content={card} property="og:image" />
+          <meta content="image/png" property="og:image:type" />
+          <meta content="1200" property="og:image:width" />
+          <meta content="630" property="og:image:height" />
+          <meta content={pageTitle} property="og:image:alt" />
+          <meta content={card} name="twitter:image" />
+          <meta content={pageTitle} name="twitter:image:alt" />
+        </>
+      )
+    }
+    <meta content={card ? "summary_large_image" : "summary"} name="twitter:card" />
+    <meta content={pageTitle} name="twitter:title" />
+    {description && <meta content={description} name="twitter:description" />}
+  </head>
+  <body>
+    <Viewer client:only="react" />
+  </body>
+</html>

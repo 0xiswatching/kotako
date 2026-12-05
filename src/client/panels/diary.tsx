@@ -10,7 +10,7 @@ import { usePage } from "../live/use-page.ts";
 import { Note } from "../shell.tsx";
 import { Source } from "../source.tsx";
 import { Intro, SMALL } from "./page.tsx";
-import lookout from "./stamps/lookout.webp";
+import lookout from "./stamps/lookout.webp?url";
 
 /** How often today's page asks for what is new, in real milliseconds. */
 const REFRESH_MS = 15_000;

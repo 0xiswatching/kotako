@@ -8,6 +8,12 @@ import {
   panelFor,
 } from "../../src/client/routes.ts";
 
+/** The files the site is built from, which Blume makes a page of each. */
+const BUILT = Object.keys(import.meta.glob("../../pages/**/*.astro"));
+
+const isBuilt = (file: string): boolean =>
+  BUILT.includes(`../../pages/${file}`);
+
 describe("which page an address is for", () => {
   it("is the island for the bare address", () => {
     expect(pageFor("/")).toBe("island");
@@ -74,5 +80,20 @@ describe("which panel an address opens over the island", () => {
     expect(PANELS.map((panel) => hrefFor(panel.id))).toStrictEqual(
       PANELS.map((panel) => panel.href)
     );
+  });
+});
+
+describe("the pages the site is built from", () => {
+  it("has one for every address in the menu", () => {
+    const missing = PAGES.map((page) =>
+      page.href === "/" ? "index.astro" : `${page.href.slice(1)}.astro`
+    ).filter((file) => !isBuilt(file));
+
+    expect(missing).toStrictEqual([]);
+  });
+
+  it("has one each for the admin page and the studio, kept out of the sitemap", () => {
+    expect(isBuilt("admin/[...view].astro")).toBeTruthy();
+    expect(isBuilt("studio/[...view].astro")).toBeTruthy();
   });
 });

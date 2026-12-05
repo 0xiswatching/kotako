@@ -4,7 +4,7 @@ import type { MemoriesPage, MemoryView } from "../../world/pages.ts";
 import { usePage } from "../live/use-page.ts";
 import { Note } from "../shell.tsx";
 import { Count, Heading, Intro, LINE, SMALL, Stamp } from "./page.tsx";
-import sleeping from "./stamps/sleeping-pikku.webp";
+import sleeping from "./stamps/sleeping-pikku.webp?url";
 
 const PERCENT = 100;
 /** Below this a memory is close to being lost, and is picked out. */

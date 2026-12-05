@@ -26,6 +26,9 @@ Pikku's source code is hosted on GitHub at [haydenbleasel/pikku](https://github.
   - `scene/` - The island in three dimensions
   - `sound/` - What is heard
   - `hud/` and `panels/` - What is laid over the island, and what opens beside it
+- `pages/` - The viewer's addresses, as pages of the site
+- `docs/` - The docs, in Markdown
+- `blume.config.ts` - The site's settings. The site is built with [Blume](https://useblume.dev).
 - `test/` - Tests for each of these, in matching folders. Those in `test/agent/` run inside workerd, the Workers runtime.
 
 ## Getting Started
@@ -33,7 +36,7 @@ Pikku's source code is hosted on GitHub at [haydenbleasel/pikku](https://github.
 1. Fork the repository on GitHub
 2. Clone your fork: `git clone https://github.com/YOUR_USERNAME/pikku.git`
 3. Install dependencies: `bun install`. You need [Bun](https://bun.sh) and Node.js 22.22 or newer.
-4. Run it: `bun run dev`. Vite prints the address, usually `http://localhost:5173`.
+4. Run it: `bun run dev`. The site is at `http://localhost:4321`, and the Worker runs beside it.
 5. Create a new branch for your feature or bug fix: `git checkout -b feature/your-feature-name`
 6. Make your changes
 7. Run the checks: `bun run fix`, `bun run check`, `bun run types`, `bun run test`
@@ -70,7 +73,8 @@ In development, `/studio` shows the island with Pikku doing any one thing, at an
 | `bun run check` | Lints and checks formatting |
 | `bun run types` | Regenerates the Worker's types and typechecks |
 | `bun run test` | Runs the tests |
-| `bun run build` | Builds the Worker and the viewer into `dist/` |
+| `bun run build` | Builds the site into `dist/` |
+| `bun run preview` | Builds the site and serves it from the Worker, as a deployed Pikku does |
 
 ## Making Changes
 
@@ -80,6 +84,7 @@ In development, `/studio` shows the island with Pikku doing any one thing, at an
 - **What visitors send:** nothing a visitor writes reaches Pikku's mind unchecked, and no picture reaches it at all. A change to gifts has to keep that true, and so does anything new that lets words in from outside.
 - **The island:** it is low-poly, with broad flat facets and matte colours. Build from the kit in `src/client/scene/kit.ts` and take colours from `palette.ts`.
 - **The interface:** it is cut paper and a notebook. Build from what is in `src/client/styles.css` and `src/client/hud/` before adding anything new.
+- **The docs:** they are Markdown in `docs/`, written plainly and for someone who has not seen the code. Check your links with `bunx blume validate`.
 - **The README:** it says how each part behaves. If you change the behaviour, update it in the same pull request.
 - **Secrets:** keys live in `.dev.vars` and in Worker secrets, never in the code or in a commit.
 

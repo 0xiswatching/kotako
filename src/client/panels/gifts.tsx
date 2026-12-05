@@ -13,7 +13,7 @@ import { usePage } from "../live/use-page.ts";
 import type { Loaded } from "../live/use-page.ts";
 import { Note } from "../shell.tsx";
 import { Count, Heading, Intro, LINE, Rule, SMALL } from "./page.tsx";
-import envelope from "./stamps/envelope.webp";
+import envelope from "./stamps/envelope.webp?url";
 
 const REFRESH_MS = 30_000;
 

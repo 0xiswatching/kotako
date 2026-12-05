@@ -1,6 +1,6 @@
 # Pikku
 
-Pikku is an autonomous capybara: an always-on AI creature living on a small simulated island. It is one Cloudflare Worker. The Worker serves the viewer's static files and routes everything else to a single Durable Object, which holds the whole world, runs the heartbeat and gives the mind its turns. The README explains how each part behaves; read the part you mean to change first.
+Pikku is an autonomous capybara: an always-on AI creature living on a small simulated island. It is one Cloudflare Worker. The Worker serves the site, which is the viewer and the docs, and routes everything else to a single Durable Object, which holds the whole world, runs the heartbeat and gives the mind its turns. The README explains how each part behaves; read the part you mean to change first.
 
 | Path | What |
 | --- | --- |
@@ -9,15 +9,18 @@ Pikku is an autonomous capybara: an always-on AI creature living on a small simu
 | `src/server/mind/` | The mind: one long-lived session on OpenAI's Agents API, and the scripted stand-in that takes its place when there is no key |
 | `src/server/memory/` | The rules for what is remembered |
 | `src/server/jobs/` | The work done beside the mind: going over the day, judging gifts, making things and reading the web |
-| `src/client/` | The viewer: Vite, React and Tailwind |
+| `src/client/` | The viewer: React and Tailwind, drawn in the browser |
 | `src/client/scene/` | The island in three dimensions, drawn with `three` |
 | `src/client/hud/`, `src/client/panels/` | What is laid over the island, and the pages that open beside it |
+| `pages/` | The viewer's addresses, as custom pages of the [Blume](https://useblume.dev) site. `_viewer.astro` is the page they share |
+| `docs/` | The docs, in Markdown, served under `/docs` |
 | `test/` | Tests for each of these, in matching folders |
 
 Commands (Bun, and Node.js 22.22 or newer):
 
-- `bun run dev`: run the Worker and the viewer together. With no keys set, the stand-in runs in place of the mind and costs nothing. Settings for one machine go in `.dev.vars`, which git ignores
-- `bun run build`: build the Worker and the viewer into `dist/`
+- `bun run dev`: run the site and the Worker together. Blume serves the site on port 4321 and starts the Worker beside it under Wrangler, on port 8787 (`WORLD_PORT` moves it). With no keys set, the stand-in runs in place of the mind and costs nothing. Settings for one machine go in `.dev.vars`, which git ignores
+- `bun run build`: build the site into `dist/`, which the Worker serves as static assets
+- `bun run preview`: build the site and serve it from the Worker, as a deployed Pikku does
 - `bun run types`: regenerate `worker-configuration.d.ts` with `wrangler types`, then typecheck with `tsc --build`. Rerun it after changing `wrangler.jsonc`
 - `bun run test`: run Vitest. `test/agent/` runs inside workerd through `@cloudflare/vitest-plugin`; everything else runs in Node
 - `bun run check` / `bun run fix`: lint and format with Ultracite (oxlint + oxfmt). The husky pre-commit hook runs `check`, `test` and `types`
@@ -35,6 +38,8 @@ What to keep true:
 Before writing code against a moving API, read its current docs and the installed package's types; don't work from memory. That goes for the Cloudflare Agents SDK (`agents`), for Wrangler's config, and for OpenAI's Agents API, whose shapes in `src/server/mind/` were checked against the `openai` package and the live service (see "Testing the Agents API" in the README).
 
 The island is low-poly: broad flat facets, matte flat colours and one directional sun. Build shapes from the kit in `src/client/scene/kit.ts` and take colours from `palette.ts`. In development, `/studio` shows the island with Pikku doing any one thing, at any hour and in any weather (`?doing=sleeping&place=hollow&hour=22`); look at a change to the scene there, by day and by night. The interface is cut paper and a notebook: build from `src/client/styles.css` and `src/client/hud/` before adding anything new.
+
+The site is built with Blume, which generates an Astro project in `.blume/` and drives it for `dev` and `build`. Settings go in `blume.config.ts`, docs pages in `docs/`, and the viewer's addresses in `pages/`. The viewer takes none of the docs' chrome: its pages mount `src/client/viewer.tsx` with `client:only`, so nothing in `src/client/` runs on the server. Import an image the viewer shows with `?url`, since a bare image import gives an object under Astro and not an address. Blume's own docs ship in `node_modules/blume/docs`; read them for the installed version. `blume build` will not run while `blume dev` is running in the same folder: stop it, or use `blume build --isolated` to check a build.
 
 The README says how each part behaves. When you change the behaviour, update it in the same commit.
 

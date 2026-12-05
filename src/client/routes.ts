@@ -1,4 +1,9 @@
-/** The pages there are, in the order the menu lists them. */
+/**
+ * The pages there are, in the order the menu lists them.
+ *
+ * The site is built from the files under `pages/`, one for each address, so
+ * an address added here needs a page added there.
+ */
 export const PAGES = [
   { href: "/", id: "island", label: "Island" },
   { href: "/diary", id: "diary", label: "Diary" },

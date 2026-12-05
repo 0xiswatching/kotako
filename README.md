@@ -15,7 +15,7 @@ This project is at an early stage. The world, the viewer, the loop that drives t
 - **Making:** at the workbench in the Shed Pikku can make one thing a day, said in a few words. A separate session with a small computer to itself draws a picture of it, and the picture goes in the gallery.
 - **Viewer:** the island in three dimensions, filling the window and seen from close by at Pikku's eye level, with how Pikku is doing laid over it. The diary, the memories, the gallery, who Pikku is and what visitors have left open over the island without leaving it. Leaving a gift is the one thing a visitor can do that changes anything.
 
-Everything runs on Cloudflare: one Worker serves the viewer, and one Durable Object, built on the [Agents SDK](https://developers.cloudflare.com/agents/), holds the whole world.
+Everything runs on Cloudflare: one Worker serves the site, and one Durable Object, built on the [Agents SDK](https://developers.cloudflare.com/agents/), holds the whole world. The site is the viewer and the docs together, built with [Blume](https://useblume.dev): the island is a page of its own, and the docs are Markdown under `/docs`.
 
 ## A day on the island
 
@@ -131,12 +131,17 @@ bun install
 bun run dev
 ```
 
+`bun run dev` starts two things. Blume serves the site at `http://localhost:4321` and reloads it as you edit. The Worker runs beside it under Wrangler, on port 8787, and Blume passes on to it what is the Worker's to answer: the live connection to the world, and everything under `/api/` but the docs' own JSON. Set `WORLD_PORT` to move the Worker to another port.
+
 Other commands:
 
 - `bun run test`: run the tests
 - `bun run check` and `bun run fix`: lint and format with [Ultracite](https://www.ultracite.ai)
 - `bun run types`: regenerate the Worker's types and typecheck
-- `bun run build`: build the Worker and the viewer into `dist/`
+- `bun run build`: build the site into `dist/`
+- `bun run preview`: build the site and serve it from the Worker, as a deployed Pikku does
+
+A deployed Pikku is one Worker. `blume build` writes the site to `dist/` as plain files, and the Worker serves them beside the Durable Object, so the island and its docs go out together in one deploy.
 
 ### A faster clock
 
@@ -228,6 +233,9 @@ A few things the test turned up that the documentation does not say:
 - `src/world/`: the simulation. Plain TypeScript with no dependencies, shared by the Worker and the viewer so that both work out the same thing.
 - `src/server/`: the Worker and the Durable Object. It keeps the world in SQLite, runs the heartbeat and gives the mind its turns. `mind/` holds the mind itself, `memory/` the rules for what is remembered and `jobs/` the work done beside the mind: going over the day while Pikku sleeps, judging what visitors leave, making things, and reading the web.
 - `src/client/`: the viewer. `scene/` draws the island in three dimensions, `sound/` makes what is heard and plays it, `hud/` holds what is laid over it, `panels/` what opens beside it, `pages/` the island's page and the two that are apart from it, `gifts/` the form a visitor leaves something with, `gallery/` the words beside what Pikku has made, `admin/` what the admin page needs, and `live/` follows the server.
+- `pages/`: the addresses of the viewer, as pages of the site. Each is a few lines that put the viewer on the screen, and `_viewer.astro` is the page they share.
+- `docs/`: the docs, in Markdown, served under `/docs`.
+- `blume.config.ts`: the site's settings, and what starts the Worker beside it in development.
 - `scripts/`: the Agents API test. `scripts/spike/` holds its parts, including a version of the mind that can take either shape of turn.
 - `test/`: tests for each of these, in matching folders. `test/agent/` runs inside the Workers runtime. Anything that talks to the Agents API is tested against a pretend one, so the tests cost nothing.
 

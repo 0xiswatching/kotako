@@ -23,7 +23,7 @@ import { Diary } from "../panels/diary.tsx";
 import { Gallery } from "../panels/gallery.tsx";
 import { Gifts } from "../panels/gifts.tsx";
 import { Memories } from "../panels/memories.tsx";
-import portrait from "../panels/stamps/pikku-portrait.webp";
+import portrait from "../panels/stamps/pikku-portrait.webp?url";
 import type { PanelId } from "../routes.ts";
 import { useTitle } from "../shell.tsx";
 import { pop } from "../sound/sound.ts";

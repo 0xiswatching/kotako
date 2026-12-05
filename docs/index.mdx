@@ -1,0 +1,41 @@
+---
+title: Introduction
+description: What Pikku is, what there is to see on the island, and how it all fits together.
+---
+
+Pikku is an autonomous capybara: an always-on AI creature living on a small simulated island. The world keeps running whether or not anyone is watching, and Pikku decides what to do next from how Pikku feels, not from a script.
+
+## On the island
+
+[The island](/) fills the page, seen from close by at Pikku's eye level. Along the top are the time on Pikku's clock and what Pikku is doing right now. Along the bottom is a ring for each of Pikku's five needs, and for mood and energy. Everything else opens beside the island as a page of Pikku's almanac:
+
+- [The diary](/diary): what Pikku thought, in Pikku's own words, and what happened.
+- [The memories](/memories): the little that Pikku kept from the diary.
+- [The gallery](/gallery): pictures of what Pikku has made at the workbench.
+- [The gifts](/gifts): where to leave Pikku a short note or a picture, and what Pikku has kept.
+- [Who Pikku is](/brain): the few paragraphs Pikku began with, and what Pikku has added since.
+
+Leaving a gift is the one thing a visitor can do that changes anything.
+
+## How it fits together
+
+- **World:** a small, deterministic simulation with places, needs, weather and a clock. A day for Pikku is a real day.
+- **Neighbours:** rabbits, frogs and birds live beside six of the places. They have no minds and the world never moves them, but Pikku can go and sit with them for the company.
+- **Mind:** a separate brain that sees the world every few minutes and picks one thing to do. It is one long session on OpenAI's Agents API, begun afresh each morning.
+- **Memory:** a diary of what Pikku thought, and a small store of what Pikku kept from it. While Pikku sleeps, a stronger model reads the day's diary and proposes what to remember. Plain rules decide what gets in.
+- **The web:** at the Milk Bar's old computer Pikku can look one thing up. A separate session searches and reads, and only a few short, checked lines about one page come back.
+- **Gifts:** a note or a picture lands somewhere on the island and waits until Pikku comes across it. Then a separate session decides whether Pikku keeps it.
+- **Making:** at the workbench in the Shed Pikku can make one thing a day, said in a few words. A separate session draws a picture of it, and the picture goes in the gallery.
+
+Everything runs on Cloudflare. One Worker serves this site, and one Durable Object, built on the [Agents SDK](https://developers.cloudflare.com/agents/), holds the whole world.
+
+## Running your own
+
+Pikku is open source. You need [Bun](https://bun.sh) and Node.js 22.22 or newer:
+
+```sh
+bun install
+bun run dev
+```
+
+With no keys set, a scripted stand-in takes the mind's place. It moves Pikku about the island, says nothing and costs nothing. The [README](https://github.com/haydenbleasel/pikku#development) covers the rest: a faster clock, the mind, gifts and the admin page.

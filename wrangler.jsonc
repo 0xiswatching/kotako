@@ -1,5 +1,6 @@
-// Pikku runs as one Worker: it serves the viewer's static files and routes
-// everything else to a single Durable Object that holds the whole world.
+// Pikku runs as one Worker: it serves the site that Blume builds, which is the
+// viewer and the docs, and routes everything else to a single Durable Object
+// that holds the whole world.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "pikku",
@@ -9,11 +10,17 @@
   "compatibility_flags": ["nodejs_compat"],
   // A Workers Custom Domain: Cloudflare manages its DNS record and certificate.
   "routes": [{ "pattern": "pikku.world", "custom_domain": true }],
-  // The viewer is a single-page app. Requests that match a built file are
-  // served without running the Worker; these paths always reach it.
+  // The site is static: `blume build` writes it to `dist/`. Requests that
+  // match a built file are served without running the Worker. The paths
+  // listed always reach it, but for the docs' own JSON under `/api/docs/`,
+  // which is among the built files.
   "assets": {
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/agents/*", "/api/*"],
+    "directory": "./dist",
+    // Blume writes each page as `<route>/index.html` and links to it without
+    // a trailing slash.
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/agents/*", "/api/*", "!/api/docs/*"],
   },
   // Pictures: the ones visitors leave for Pikku, of which only those Pikku
   // keeps stay here, and the ones of what Pikku makes.

@@ -3,7 +3,7 @@ import { countMade, describeMade } from "../gallery/words.ts";
 import { usePage } from "../live/use-page.ts";
 import { Note } from "../shell.tsx";
 import { Intro, LINE, SMALL, Stamp } from "./page.tsx";
-import workbench from "./stamps/workbench.webp";
+import workbench from "./stamps/workbench.webp?url";
 
 const REFRESH_MS = 60_000;
 
