@@ -40,13 +40,6 @@
 
   /* Under a piece of cut paper: a hard edge close by and a soft one beyond. */
   --shadow-cut: 1px 2px 0 rgb(40 16 28 / 0.42), 0 6px 14px rgb(20 10 30 / 0.16);
-
-  /* Pikku's coat. */
-  --color-pikku-body: #a07c56;
-  --color-pikku-ears: #8b6b4a;
-  --color-pikku-belly: #d9bc98;
-  --color-pikku-cheeks: #b8936b;
-  --color-pikku-features: #2a1d12;
 }
 
 /*
