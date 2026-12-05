@@ -10,6 +10,7 @@ export const BEDS = [
   "crickets",
   "frogs",
   "birds",
+  "radio",
 ] as const;
 
 export type Bed = (typeof BEDS)[number];
@@ -21,6 +22,7 @@ export const SILENCE: Mix = {
   crickets: 0,
   frogs: 0,
   leaves: 0,
+  radio: 0,
   rain: 0,
   surf: 0,
 };

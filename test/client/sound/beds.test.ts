@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  RATE,
   SECONDS,
-  loudness,
   renderBed,
   renderPop,
 } from "../../../src/client/sound/beds.ts";
-import type { Sound } from "../../../src/client/sound/beds.ts";
 import { BEDS } from "../../../src/client/sound/mix.ts";
+import { RATE, loudness } from "../../../src/client/sound/samples.ts";
+import type { Sound } from "../../../src/client/sound/samples.ts";
 
 const RENDERED = new Map(BEDS.map((bed) => [bed, renderBed(bed)] as const));
 

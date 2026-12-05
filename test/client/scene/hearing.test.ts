@@ -7,7 +7,7 @@ import {
   shoreFrom,
   treesBy,
 } from "../../../src/client/scene/hearing.ts";
-import { HAUNTS } from "../../../src/client/scene/layout.ts";
+import { HAUNTS, SEATS } from "../../../src/client/scene/layout.ts";
 import { TREES } from "../../../src/client/scene/planting.ts";
 import { BEDS } from "../../../src/client/sound/mix.ts";
 import { PLACES } from "../../../src/world/map.ts";
@@ -28,6 +28,7 @@ const heard = (over: Partial<Heard> = {}): Heard => ({
   at: INLAND,
   back: CLOSE,
   hour: NOON,
+  radio: false,
   weather: "clear",
   ...over,
 });
@@ -65,7 +66,9 @@ describe("what the island sounds like", () => {
       [0, 3, 6, 9, 12, 15, 18, 21].flatMap((hour) =>
         [CLOSE, 60, WHOLE_ISLAND].flatMap((back) =>
           Object.values(PLACES).flatMap((at) =>
-            BEDS.map((bed) => mixFor({ at, back, hour, weather })[bed])
+            BEDS.map(
+              (bed) => mixFor({ at, back, hour, radio: true, weather })[bed]
+            )
           )
         )
       )
@@ -104,6 +107,19 @@ describe("what the island sounds like", () => {
   it("rains only when it rains", () => {
     expect(mixFor(heard({ weather: "rain" })).rain).toBe(1);
     expect(mixFor(heard({ weather: "breezy" })).rain).toBe(0);
+  });
+
+  it("has the radio only while it is on, and only near the Cafe", () => {
+    const beside = SEATS.cafe.at;
+
+    expect(mixFor(heard({ at: beside })).radio).toBe(0);
+    expect(mixFor(heard({ at: beside, radio: true })).radio).toBeGreaterThan(
+      0.9
+    );
+    expect(mixFor(heard({ at: PLACES.soak, radio: true })).radio).toBe(0);
+    expect(
+      mixFor(heard({ at: beside, back: WHOLE_ISLAND, radio: true })).radio
+    ).toBe(0);
   });
 
   it("has crickets at night, which the rain hushes", () => {

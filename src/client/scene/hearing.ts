@@ -5,7 +5,7 @@ import type { Point } from "../../world/map.ts";
 import type { Weather } from "../../world/weather.ts";
 import type { Mix } from "../sound/mix.ts";
 import { METRES_PER_UNIT, SHORE } from "./island.ts";
-import { HAUNTS } from "./layout.ts";
+import { HAUNTS, RADIO_AT } from "./layout.ts";
 import { SUNRISE, SUNSET } from "./light.ts";
 import { clamp, smoothstep } from "./maths.ts";
 import { TREES } from "./planting.ts";
@@ -15,7 +15,8 @@ import { STRENGTH } from "./wind.ts";
 /**
  * What the island sounds like from where the camera is. Close in, it is what
  * is near Pikku: the sea if the shore is, leaves if trees are, whoever lives
- * by. Pulled back to take in the whole island, it is mostly the sea.
+ * by, and the radio while Pikku listens to it. Pulled back to take in the
+ * whole island, it is mostly the sea.
  */
 
 /** What the camera is trained on, and how far back from it the camera is. */
@@ -29,6 +30,8 @@ export interface Heard extends Ear {
   /** The hour on the island's clock, from 0 up to 24. */
   hour: number;
   weather: Weather;
+  /** Whether the radio at the Cafe is on, which it is while Pikku listens. */
+  radio: boolean;
 }
 
 /** How far a point is from the nearest stretch of shore, in metres. */
@@ -121,8 +124,19 @@ const SURF_REACH = 42;
 const WHOLE_FROM = 40;
 const WHOLE_BY = 160;
 
+/** The radio is a small one: it is heard from this far off, in metres. */
+const RADIO_REACH = 30;
+
+/** How near a point is to the radio: 1 is beside it. */
+const nearRadio = (point: Point): number =>
+  1 -
+  smoothstep(
+    (Math.hypot(RADIO_AT.x - point.x, RADIO_AT.y - point.y) * METRES_PER_UNIT) /
+      RADIO_REACH
+  );
+
 /** How loud each of the island's sounds is, from where the camera is. */
-export const mixFor = ({ at, back, hour, weather }: Heard): Mix => {
+export const mixFor = ({ at, back, hour, radio, weather }: Heard): Mix => {
   const far = smoothstep((back - WHOLE_FROM) / (WHOLE_BY - WHOLE_FROM));
   const wet = weather === "rain";
   const wind = STRENGTH[weather];
@@ -139,6 +153,7 @@ export const mixFor = ({ at, back, hour, weather }: Heard): Mix => {
     crickets: night * (wet ? 0.15 : 1) * (1 - 0.75 * far),
     frogs: nearTo("frogs", at) * (wet ? 1 : 0.3 + 0.7 * night) * (1 - far),
     leaves: wind * (0.3 + 0.7 * trees) * (1 - 0.4 * far),
+    radio: radio ? nearRadio(at) * (1 - far) : 0,
     rain: wet ? 1 : 0,
     surf:
       clamp(

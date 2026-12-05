@@ -1,7 +1,8 @@
-import { RATE, renderBed, renderPop } from "./beds.ts";
-import type { Sound } from "./beds.ts";
+import { renderBed, renderPop } from "./beds.ts";
 import { BEDS } from "./mix.ts";
 import type { Bed } from "./mix.ts";
+import { RATE } from "./samples.ts";
+import type { Sound } from "./samples.ts";
 
 /**
  * Works the island's sounds out away from the page, which would stop

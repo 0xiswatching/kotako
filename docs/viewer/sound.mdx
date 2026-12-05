@@ -1,6 +1,6 @@
 ---
 title: How the island sounds
-description: The island is silent until asked. What you then hear is made in code, and follows where the camera is.
+description: The island is silent until asked. What you then hear is made in code, down to the tune on the radio, and follows where the camera is.
 sidebar:
   icon: volume-2
 ---
@@ -15,7 +15,7 @@ A browser will not let a page make a noise before a click, a tap or a key. So so
 
 ## Everything is made in code
 
-The sea, the wind in the leaves, the rain, the crickets, the frogs and the birds are each worked out once, sample by sample, as a few seconds that go round and round without a join.
+The sea, the wind in the leaves, the rain, the crickets, the frogs, the birds and the tune on the radio are each worked out once, sample by sample, as a few seconds that go round and round without a join.
 
 That is done in a worker, so the picture does not stop for it. None of it is fetched or worked out until sound is first wanted, so a visitor who never turns it on pays nothing for it.
 
@@ -29,10 +29,19 @@ The mix follows the camera and the hour.
 - **Frogs** are heard by the water they live at, most of all after dark.
 - **Birds** are heard where they roost, most of all just after sunrise.
 - **Crickets** come out at night, and the rain hushes them.
+- **The radio** plays while Pikku listens to it at the Cafe, and is heard from near the Cafe.
 
 Pull the camera back to take in the whole island and it is mostly the sea.
 
 The whole is kept quiet. It is the island in the background, not something to listen to.
+
+## The radio plays one tune
+
+The tune on the Cafe's radio is the island's own, written out note by note in the code: sixteen bars at 96 beats a minute for a vibraphone, keys, a bass and a shaker. It lasts 40 seconds and then comes round again, so it is the same tune every time.
+
+It is played as a small speaker would play it, with little below 330 hertz or above 3,100, its loudest moments rounded off and a little hiss under it. Both ears hear the same.
+
+The radio is on for as long as Pikku is listening. The tune goes round whether it is heard or not, so Pikku comes in wherever it has got to.
 
 ## A panel pops
 
@@ -40,4 +49,4 @@ Opening one of the almanac's pages makes a soft note that slides up, and shuttin
 
 ## Where it is written
 
-`src/client/sound/` holds it. `beds.ts` makes each sound, `render.worker.ts` does that off the main thread, `mix.ts` decides how loud each is from where the camera is, and `engine.ts` plays them.
+`src/client/sound/` holds it. `beds.ts` makes each sound and `radio.ts` the tune, out of the few things done to samples in `samples.ts`. `render.worker.ts` does that off the main thread, `mix.ts` names the sounds and `engine.ts` plays them. How loud each is from where the camera is, is decided in `src/client/scene/hearing.ts`.

@@ -383,7 +383,14 @@ export const IslandScene = ({
 
       if (time / MS_PER_SECOND - listened > LISTENS_EVERY) {
         listened = time / MS_PER_SECOND;
-        hear(mixFor({ ...built.ear(), hour, weather }));
+        hear(
+          mixFor({
+            ...built.ear(),
+            hour,
+            radio: pikku.kind === "listen" && pikku.stance !== "walking",
+            weather,
+          })
+        );
       }
 
       if (names.current) {
