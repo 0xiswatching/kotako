@@ -87,6 +87,33 @@ In development, `/studio` shows the island with Pikku doing any one thing, at an
 - **The docs:** they are Markdown in `docs/`, written plainly and for someone who has not seen the code. They say how each part behaves, so if you change the behaviour, update the page that describes it in the same pull request. Check your links with `bunx blume validate`.
 - **Secrets:** keys live in `.dev.vars` and in Worker secrets, never in the code or in a commit.
 
+## Changesets
+
+Versions and the changelog are managed with [Changesets](https://github.com/changesets/changesets). Pikku is not published to npm: a version marks what is running on the island, and the changelog says what changed for someone watching Pikku or running one of their own.
+
+When a change should be in the changelog, add a changeset to it:
+
+1. Run `bun changeset`
+2. Choose the bump:
+   - `patch`: a fix or a small change
+   - `minor`: something new
+   - `major`: a change that someone running their own Pikku has to act on, such as a new secret or a saved world that has to be started again
+3. Describe the change in a sentence or two, for a reader who has not seen the code
+4. Commit the file it writes in `.changeset/` with your change
+
+**Add a changeset for:**
+
+- A fix
+- Something new that Pikku, the island or the viewer does
+- A change in what running a Pikku costs or needs
+- A change to anything the docs' reference describes
+
+**Leave it out for:**
+
+- Refactoring that changes no behaviour
+- Tests and tooling
+- Docs that only say the same thing better
+
 ## Pull Request Guidelines
 
 - Ensure your PR addresses a specific issue or adds value to the project
@@ -96,6 +123,7 @@ In development, `/studio` shows the island with Pikku doing any one thing, at an
 - Include tests for any change in behaviour
 - Add screenshots when the island or the interface looks different
 - Update the docs as needed
+- Add a changeset if someone watching Pikku or running their own would notice the change
 - Ensure all checks pass: `bun run check`, `bun run types` and `bun run test`
 - Write clear commit messages
 

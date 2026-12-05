@@ -24,6 +24,7 @@ Commands (Bun, and Node.js 22.22 or newer):
 - `bun run types`: regenerate `worker-configuration.d.ts` with `wrangler types`, then typecheck with `tsc --build`. Rerun it after changing `wrangler.jsonc`
 - `bun run test`: run Vitest. `test/agent/` runs inside workerd through `@cloudflare/vitest-plugin`; everything else runs in Node
 - `bun run check` / `bun run fix`: lint and format with Ultracite (oxlint + oxfmt). The husky pre-commit hook runs `check`, `test` and `types`
+- `bun changeset`: note a change for the changelog, as a file in `.changeset/`. A change that someone watching Pikku or running their own would notice needs one; `.github/CONTRIBUTING.md` says which bump is which
 
 What to keep true:
 

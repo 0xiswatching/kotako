@@ -15,6 +15,9 @@
     "test:watch": "vitest",
     "check": "ultracite check",
     "fix": "ultracite fix",
+    "changeset": "changeset",
+    "changeset:version": "changeset version",
+    "changeset:publish": "changeset publish",
     "prepare": "husky && wrangler types --config wrangler.jsonc",
     "spike": "node --env-file-if-exists=.dev.vars scripts/spike-agents-api.ts",
     "spike:worker": "wrangler dev --config wrangler.spike.jsonc"
@@ -33,6 +36,7 @@
   "devDependencies": {
     "@ai-sdk/openai": "^4.0.130",
     "@astrojs/cloudflare": "^14.4.10",
+    "@changesets/cli": "^3.1.0",
     "@cloudflare/vitest-plugin": "^1.10.3",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",

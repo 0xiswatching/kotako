@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Pikku is not released in versions. Fixes land on `main`, and only the latest `main` is supported with security updates.
+Fixes land on `main` and go out in the next release. Only the latest release is supported with security updates.
 
 ## Reporting a Vulnerability
 
