@@ -231,6 +231,10 @@ A few things the test turned up that the documentation does not say:
 - `scripts/`: the Agents API test. `scripts/spike/` holds its parts, including a version of the mind that can take either shape of turn.
 - `test/`: tests for each of these, in matching folders. `test/agent/` runs inside the Workers runtime. Anything that talks to the Agents API is tested against a pretend one, so the tests cost nothing.
 
+## Contributing
+
+Bug reports, fixes and improvements to this README are welcome. Read the [contributing guide](.github/CONTRIBUTING.md) first, and please report security issues [privately](.github/SECURITY.md).
+
 ## License
 
 Pikku is released under the [MIT License](LICENSE).
