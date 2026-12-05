@@ -14,6 +14,7 @@ Pikku is an autonomous capybara: an always-on AI creature living on a small simu
 | `src/client/hud/`, `src/client/panels/` | What is laid over the island, and the pages that open beside it |
 | `pages/` | The viewer's addresses, as custom pages of the [Blume](https://useblume.dev) site. `_viewer.astro` is the page they share |
 | `docs/` | The docs, in Markdown, served under `/docs` |
+| `.github/workflows/` | The release: `release.yml` versions and tags with Changesets, and `deploy.yml` builds the site and deploys the Worker |
 | `scripts/` | What is run from a terminal: the last step of the build, the admin commands and the paid test of the Agents API |
 | `test/` | Tests for each of these, in matching folders |
 
@@ -26,7 +27,7 @@ Commands (Bun, and Node.js 22.22 or newer):
 - `bun run test`: run Vitest. `test/agent/` runs inside workerd through `@cloudflare/vitest-plugin`; everything else runs in Node
 - `bun run check` / `bun run fix`: lint and format with Ultracite (oxlint + oxfmt). The husky pre-commit hook runs `check`, `test` and `types`
 - `bun run admin <command>`: look after a running Pikku. `status` says how it is doing, `gifts` lists what visitors have left with their IDs, `remove-gift <id>` takes one off the island for good, `pause` and `resume` put Pikku to bed and let it up, and `happen "<sentence>"` makes something happen. It asks the Pikku on this machine, or the deployed one with `--live` (its address and secret are in `.env.live`). All but `status` and `gifts` change a running world, so run those only when asked to, and say which Pikku was asked. `docs/running/admin.mdx` has the rest
-- `bun changeset`: note a change for the changelog, as a file in `.changeset/`. A change that someone watching Pikku or running their own would notice needs one; `.github/CONTRIBUTING.md` says which bump is which
+- `bun changeset`: note a change for the changelog, as a file in `.changeset/`. A change that someone watching Pikku or running their own would notice needs one; `.github/CONTRIBUTING.md` says which bump is which. `changeset:version` and `changeset:publish` are the release's to run, not yours
 
 What to keep true:
 
@@ -35,7 +36,7 @@ What to keep true:
 - **Tests cost nothing.** Anything that talks to the Agents API is tested against the pretend one in `test/fake-agents-api.ts`. Never add a test that calls OpenAI, and never run the paid test (`bun run spike`) without being asked: it spends real money.
 - **Nothing a visitor writes reaches the mind unchecked**, and no picture reaches it at all. A change to gifts, or anything new that lets words in from outside, has to keep that true.
 - **Secrets stay out of the repo.** Keys live in `.dev.vars` and in Worker secrets. Don't print them, and don't commit them.
-- **Hosting is Cloudflare**: one Worker and one Durable Object. Don't add another host, and don't deploy without being asked.
+- **Hosting is Cloudflare**: one Worker and one Durable Object. Don't add another host, and don't deploy without being asked. A release deploys: merging the Version Packages pull request tags a version, and the Deploy workflow then ships it. Don't merge that pull request, run that workflow or push a version tag unless asked to.
 - **Pikku is its own character and world.** Don't bring in names, characters, art, places or text from other works.
 
 Before writing code against a moving API, read its current docs and the installed package's types; don't work from memory. That goes for the Cloudflare Agents SDK (`agents`), for Wrangler's config, and for OpenAI's Agents API, whose shapes in `src/server/mind/` were checked against the `openai` package and the live service (see `docs/reference/agents-api.mdx`).

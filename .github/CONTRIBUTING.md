@@ -114,6 +114,8 @@ When a change should be in the changelog, add a changeset to it:
 - Tests and tooling
 - Docs that only say the same thing better
 
+Changesets wait on `main` until a release. A pull request named **Version Packages** gathers them: it bumps the version and writes the changelog. When a maintainer merges it, the version is tagged and deployed. See [Releases](../docs/running/deploying.mdx#releases).
+
 ## Pull Request Guidelines
 
 - Ensure your PR addresses a specific issue or adds value to the project

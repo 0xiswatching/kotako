@@ -94,6 +94,45 @@ bunx wrangler secret put TURNSTILE_SECRET_KEY
 
 Setting a secret deploys a new version of the Worker straight away.
 
+## Releases
+
+The repo can also deploy itself when a release is cut. Two GitHub workflows do it, and a fork has them too. They ship nothing until you set them up.
+
+A release goes like this:
+
+1. A change that belongs in the changelog comes with a changeset, which is a small file saying what changed. `bun changeset` writes one.
+2. On every push to `main`, the Release workflow runs the checks. While there are changesets, it opens a pull request named **Version Packages**, or brings it up to date. That pull request bumps the version and writes `CHANGELOG.md`.
+3. Merging that pull request cuts the release. The workflow tags the version, writes the release on GitHub and runs the Deploy workflow, which builds the site and deploys the Worker.
+
+A push to `main` that is not that merge deploys nothing. The Deploy workflow can also be run by hand, from the repo's Actions tab.
+
+To set it up for a Pikku of your own:
+
+<Steps>
+  <Step title="Deploy once by hand">
+
+The first deploy carries the Worker's secrets, so do it [as above](#deploy). The workflow only ever deploys again, and the secrets stay with Cloudflare. GitHub never holds them.
+
+  </Step>
+  <Step title="Make an API token">
+
+In the Cloudflare dashboard, create an API token from the **Edit Cloudflare Workers** template. Give it your account alone. If the Worker is on a domain of your own, give it that domain's zone as well: a custom domain needs _Zone > Workers Routes > Write_. See [Cloudflare's guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/).
+
+  </Step>
+  <Step title="Give GitHub the token">
+
+Under the repo's _Settings > Secrets and variables > Actions_, add two repository secrets: `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_ACCOUNT_ID` with the ID of your account.
+
+  </Step>
+  <Step title="Let the workflow open its pull request">
+
+Under _Settings > Actions > General_, turn on **Allow GitHub Actions to create and approve pull requests**. Until it is on, the Release workflow fails when it gets to the pull request.
+
+  </Step>
+</Steps>
+
+The workflows are `.github/workflows/release.yml` and `deploy.yml`.
+
 ## What a deploy does
 
 - **The site and the Worker go out together.** One deploy carries the island, the docs and the server.

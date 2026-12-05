@@ -1,0 +1,81 @@
+name: Release
+
+# Runs on every push to main, and does one of two things. While there are
+# changesets, it opens the Version Packages pull request, or brings it up to
+# date. Once that pull request has been merged, it tags the new version,
+# writes its release on GitHub, and deploys. Nothing else deploys: a push to
+# main that is not that merge ships nothing.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# One at a time, so that two pushes cannot both tag the same version.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    outputs:
+      published: ${{ steps.changesets.outputs.published }}
+
+    if: "!contains(github.event.head_commit.message, 'ci skip') && !contains(github.event.head_commit.message, 'skip ci')"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Changesets tells a version that has been released from one that has
+      # not by its tag, so it needs the tags.
+      - name: Prepare repository
+        run: git fetch --unshallow --tags
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        name: Install Bun
+        with:
+          bun-version: 1.4.5
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        name: Setup Bun cache
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Check linting and formatting
+        run: bun run check
+
+      - name: Check types
+        run: bun run types
+
+      - name: Run tests
+        run: bun run test
+
+      # Pikku is not published to npm. "Publishing" here is tagging the
+      # version, which is what the deploy below waits for.
+      - name: Open the release pull request, or tag the release
+        id: changesets
+        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          version-script: bun run changeset:version
+          publish-script: bun run changeset:publish
+
+  # The only deploy that happens by itself: once a version has been tagged.
+  deploy:
+    needs: release
+    if: needs.release.outputs.published == 'true'
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
