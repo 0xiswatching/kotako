@@ -54,7 +54,7 @@
     // `wrangler secret put TURNSTILE_SECRET_KEY`. Until both are set nothing
     // can be left, except on a developer's own machine, where Cloudflare's
     // testing keys are used.
-    "TURNSTILE_SITE_KEY": "",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGg5Rf8GG8ZHk3Lt",
   },
   // Both are set with `wrangler secret put`, and for local development in
   // `.dev.vars`, which only hands over the secrets named here.
