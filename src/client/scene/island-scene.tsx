@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { hourOfDay } from "../../world/clock.ts";
 import { advanceCreature } from "../../world/creature.ts";
@@ -9,6 +9,8 @@ import { weatherAt } from "../../world/weather.ts";
 import { ferryAt } from "./ferry.ts";
 import { describeGifts } from "./gifts.ts";
 import { smoothstep } from "./maths.ts";
+import { below, createPace, tierFor } from "./quality.ts";
+import type { Tier } from "./quality.ts";
 import { createStage } from "./stage.ts";
 import type { Stage } from "./stage.ts";
 import { stage as stagePikku } from "./staging.ts";
@@ -28,7 +30,16 @@ interface IslandSceneProps {
   /** The place Pikku is at or heading for, which is picked out by name. */
   activePlace?: PlaceId;
   shot?: Shot;
+  /** How much work goes into each frame. Left out, the device decides. */
+  tier?: Tier;
 }
+
+/** Where this device starts, before any frame has been timed. */
+const startingTier = (): Tier =>
+  tierFor({
+    cores: navigator.hardwareConcurrency || 4,
+    touch: window.matchMedia("(pointer: coarse)").matches,
+  });
 
 /** A place's name as a label: "the Leafy Patch" becomes "Leafy Patch". */
 const labelFor = (name: string): string => name.replace(/^the /u, "");
@@ -133,7 +144,9 @@ export const IslandScene = ({
   getNow,
   activePlace,
   shot,
+  tier: asked,
 }: IslandSceneProps) => {
+  const [tier, setTier] = useState<Tier>(() => asked ?? startingTier());
   const canvas = useRef<HTMLCanvasElement>(null);
   const names = useRef<HTMLUListElement>(null);
   const latest = useRef(state);
@@ -149,7 +162,8 @@ export const IslandScene = ({
     if (!element) {
       return;
     }
-    const built = createStage(element);
+    const built = createStage(element, tier);
+    const pace = createPace();
     stage.current = built;
     if (shot) {
       built.rig.swing(shot.swing * DEGREES, shot.tip * DEGREES);
@@ -168,11 +182,15 @@ export const IslandScene = ({
     let before: number | null = null;
     const draw = (time: number): void => {
       frame = requestAnimationFrame(draw);
-      const elapsed =
-        before === null
-          ? 0
-          : Math.min(LONGEST_FRAME, (time - before) / MS_PER_SECOND);
+      const took = before === null ? 0 : (time - before) / MS_PER_SECOND;
+      const elapsed = Math.min(LONGEST_FRAME, took);
       before = time;
+      // A device that cannot keep up is given less to do. The canvas is
+      // made afresh for it, as how a canvas draws is settled only once.
+      const lower = asked ? null : below(tier);
+      if (lower && pace.tooSlow(took)) {
+        setTier(lower);
+      }
       const now = getNow();
       const { creature, gifts, seed } = latest.current;
       const current = advanceCreature(creature, now, seed).creature;
@@ -202,7 +220,7 @@ export const IslandScene = ({
       built.dispose();
       stage.current = null;
     };
-  }, [getNow, shot]);
+  }, [asked, getNow, shot, tier]);
 
   const gifts = describeGifts(state.gifts ?? []);
 
@@ -219,6 +237,7 @@ export const IslandScene = ({
     <div className="relative overflow-hidden rounded-[min(2vw,16px)] bg-sky-200 outline -outline-offset-1 outline-stone-950/10">
       <canvas
         className="block aspect-4/3 w-full cursor-grab touch-pan-y active:cursor-grabbing sm:aspect-video lg:aspect-21/9"
+        key={tier}
         ref={canvas}
       >
         The island, with Pikku on it.

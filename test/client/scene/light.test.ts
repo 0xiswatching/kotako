@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   SUNRISE,
   SUNSET,
+  heatAt,
   lampGlowAt,
   lightAt,
+  shaftsAt,
 } from "../../../src/client/scene/light.ts";
 import type { Rgb } from "../../../src/client/scene/palette.ts";
 
@@ -58,5 +60,21 @@ describe("the light over the island", () => {
     expect(lampGlowAt(21)).toBe(1);
     expect(lampGlowAt(2)).toBe(1);
     expect(lightAt(12, "clear").stars).toBe(0);
+  });
+
+  it("shimmers with heat in the afternoon, and not in the cool of the day", () => {
+    expect(heatAt(6)).toBe(0);
+    expect(heatAt(14)).toBeGreaterThan(0.9);
+    expect(heatAt(21)).toBe(0);
+  });
+
+  it("pours in shafts when the sun is low, faintly at noon, never in rain", () => {
+    const early = shaftsAt(SUNRISE + 1.5, "clear");
+    const noon = shaftsAt((SUNRISE + SUNSET) / 2, "clear");
+
+    expect(early).toBeGreaterThan(noon * 1.5);
+    expect(noon).toBeGreaterThan(0);
+    expect(shaftsAt(SUNRISE + 1.5, "rain")).toBe(0);
+    expect(shaftsAt(1, "clear")).toBeLessThan(noon);
   });
 });

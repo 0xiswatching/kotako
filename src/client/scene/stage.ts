@@ -5,6 +5,7 @@ import {
   HemisphereLight,
   Mesh,
   MeshLambertMaterial,
+  NeutralToneMapping,
   PCFShadowMap,
   PerspectiveCamera,
   PointLight,
@@ -21,11 +22,15 @@ import type { Rig } from "./camera.ts";
 import { createGround } from "./ground.ts";
 import { toGround } from "./island.ts";
 import { createLife } from "./life.ts";
-import { lightAt } from "./light.ts";
+import { heatAt, lightAt, shaftsAt } from "./light.ts";
+import type { Light } from "./light.ts";
 import { approach, clamp, smoothstep, turnBetween } from "./maths.ts";
 import { createMirror } from "./mirror.ts";
 import { LAMP_GLASS } from "./palette.ts";
+import { createPicture } from "./picture.ts";
 import { createPikku } from "./pikku.ts";
+import { QUALITIES } from "./quality.ts";
+import type { Tier } from "./quality.ts";
 import { buildScenery } from "./scenery.ts";
 import { createSky } from "./sky.ts";
 import type { Staged } from "./staging.ts";
@@ -78,8 +83,6 @@ export interface Stage {
   dispose: () => void;
 }
 
-/** Sharper than this costs a lot for little gain. */
-const MAX_PIXEL_RATIO = 2;
 /** How wide the camera sees, in degrees, on a wide screen and a tall one. */
 const FIELD_WIDE = 32;
 const FIELD_TALL = 44;
@@ -100,7 +103,6 @@ const SHINE = 0.5;
 const SHINE_FROM = 50;
 const SHINE_GONE = 120;
 
-const SHADOW_MAP = 2048;
 /** How far the sun stands off from what it lights, in metres. */
 const SUN_DISTANCE = 300;
 /** How quickly Pikku turns to face a new way. */
@@ -108,8 +110,14 @@ const TURN_RATE = 5;
 /** How far ahead and behind the ground is felt for its slope, in metres. */
 const SLOPE_REACH = 0.4;
 
-export const createStage = (canvas: HTMLCanvasElement): Stage => {
-  const renderer = new WebGLRenderer({ antialias: true, canvas });
+export const createStage = (
+  canvas: HTMLCanvasElement,
+  tier: Tier = "full"
+): Stage => {
+  const quality = QUALITIES[tier];
+  // A worked picture smooths its own edges, so the canvas need not.
+  const renderer = new WebGLRenderer({ antialias: !quality.worked, canvas });
+  renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   // The world can be drawn twice in a frame, and its shadows are the same
@@ -162,7 +170,7 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
   const glow = new HemisphereLight(0xff_ff_ff, 0xff_ff_ff, FULL);
   const sun = new DirectionalLight(0xff_ff_ff, FULL);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
+  sun.shadow.mapSize.set(quality.shadows, quality.shadows);
   sun.shadow.radius = 2.5;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
@@ -170,6 +178,8 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
 
   const pikku = createPikku();
   scene.add(pikku.group);
+
+  const picture = createPicture(renderer, scene, camera, quality);
   let heading: number | null = null;
   let looking = { distance: 0, target: [0, 0, 0] as readonly number[] };
   const seen = new Vector3();
@@ -181,16 +191,17 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
       return;
     }
     renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO)
+      Math.min(window.devicePixelRatio || 1, quality.sharpness)
     );
     renderer.setSize(width, height, false);
     mirror.resize(canvas.width, canvas.height);
+    picture.resize(canvas.width, canvas.height);
     camera.aspect = width / height;
     camera.fov = camera.aspect < 1.2 ? FIELD_TALL : FIELD_WIDE;
     camera.updateProjectionMatrix();
   };
 
-  const light = (view: View): number => {
+  const light = (view: View): Light => {
     const now = lightAt(view.hour, view.weather);
     glow.color.setRGB(...now.sky);
     glow.groundColor.setRGB(...now.bounce);
@@ -209,7 +220,7 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
       sun.target.position.y + y * SUN_DISTANCE,
       sun.target.position.z + z * SUN_DISTANCE
     );
-    return now.lamps;
+    return now;
   };
 
   const placePikku = (view: View, seconds: number, elapsed: number): void => {
@@ -296,6 +307,7 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
   return {
     dispose: () => {
       mirror.dispose();
+      picture.dispose();
       renderer.dispose();
       scene.traverse((thing) => {
         if (thing instanceof Mesh) {
@@ -306,13 +318,14 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
     render: (view, seconds, elapsed) => {
       placePikku(view, seconds, elapsed);
       frame(view, elapsed);
+      const now = light(view);
       const shine =
-        SHINE *
+        (quality.mirrored ? SHINE : 0) *
         (1 -
           smoothstep(
             (looking.distance - SHINE_FROM) / (SHINE_GONE - SHINE_FROM)
           ));
-      water.update(seconds, light(view), shine);
+      water.update(seconds, now.lamps, shine);
       life.update(view, seconds, [
         looking.target[0] ?? 0,
         looking.target[1] ?? 0,
@@ -322,7 +335,13 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
       if (shine > 0) {
         reflect();
       }
-      renderer.render(scene, camera);
+      picture.draw({
+        heat: view.weather === "hot" ? heatAt(view.hour) : 0,
+        seconds,
+        shafts: shaftsAt(view.hour, view.weather),
+        sun: now.sun,
+        towardsSun: now.towardsSun,
+      });
     },
     resize,
     rig,

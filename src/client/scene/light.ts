@@ -41,17 +41,17 @@ const DARK: Rgb = [0, 0, 0];
 const NIGHT: Omit<Moment, "hour"> = {
   bounce: hex("#3A4370"),
   horizon: hex("#2B3A6B"),
-  sky: hex("#56689F"),
+  sky: hex("#4A5A8E"),
   sun: hex("#5A6C9E"),
   zenith: hex("#111B3D"),
 };
 
 const DAY: Omit<Moment, "hour"> = {
-  bounce: hex("#C8AE8E"),
+  bounce: hex("#B7A183"),
   horizon: hex("#A8D0F6"),
-  sky: hex("#D0CAC2"),
-  sun: shade(hex("#FFF6E6"), 0.46),
-  zenith: hex("#5C9BEE"),
+  sky: hex("#AFB9CA"),
+  sun: shade(hex("#FFF1D8"), 0.98),
+  zenith: hex("#4F92EC"),
 };
 
 /** The light at each hour it turns at. In between, it blends. */
@@ -67,29 +67,29 @@ const MOMENTS: readonly Moment[] = [
     zenith: hex("#3E4C8C"),
   },
   {
-    bounce: hex("#9C8A7C"),
+    bounce: hex("#8C7B6E"),
     horizon: hex("#F5CFAE"),
     hour: 6.6,
-    sky: hex("#C4B6B4"),
-    sun: shade(hex("#FFC08A"), 0.3),
+    sky: hex("#A9A1B2"),
+    sun: shade(hex("#FFBE86"), 0.7),
     zenith: hex("#6E9BDC"),
   },
   { hour: 8, ...DAY },
   { hour: 16, ...DAY },
   {
-    bounce: hex("#A48C76"),
+    bounce: hex("#96826C"),
     horizon: hex("#F6D2A8"),
     hour: 17.6,
-    sky: hex("#CDC2BA"),
-    sun: shade(hex("#FFD29A"), 0.34),
+    sky: hex("#AFA9B2"),
+    sun: shade(hex("#FFCF96"), 0.8),
     zenith: hex("#6A98DC"),
   },
   {
-    bounce: hex("#6E5C74"),
+    bounce: hex("#66566E"),
     horizon: hex("#F09A7E"),
     hour: 19,
-    sky: hex("#A58FB0"),
-    sun: shade(hex("#FF9460"), 0.2),
+    sky: hex("#8F80A8"),
+    sun: shade(hex("#FF8E58"), 0.55),
     zenith: hex("#4A5AA0"),
   },
   {
@@ -195,6 +195,27 @@ const starsAt = (hour: number, weather: Weather): number => {
   return hour >= STARS_UNTIL && hour < STARS_FROM
     ? 1 - smoothstep(hour - STARS_UNTIL + 0.6)
     : smoothstep(mix(1, hour - STARS_FROM, hour >= STARS_FROM ? 1 : 0));
+};
+
+/** How much the air shimmers on a hot day: most in the early afternoon. */
+export const heatAt = (hour: number): number =>
+  smoothstep((hour - 9.5) / 3) * (1 - smoothstep((hour - 16.5) / 2.5));
+
+/**
+ * How strongly shafts of light show. They are strongest when the sun is
+ * low, faint at noon and under the moon, and gone in the rain.
+ */
+export const shaftsAt = (hour: number, weather: Weather): number => {
+  if (weather === "rain") {
+    return 0;
+  }
+  const day = (hour - SUNRISE) / (SUNSET - SUNRISE);
+  if (day <= 0 || day >= 1) {
+    return 0.12;
+  }
+  const low = 1 - Math.sin(day * Math.PI);
+  const up = smoothstep(day / 0.06) * smoothstep((1 - day) / 0.06);
+  return up * (0.28 + 0.6 * low * low);
 };
 
 /** The light at an hour on Pikku's clock, in the given weather. */

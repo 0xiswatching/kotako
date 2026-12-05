@@ -14,6 +14,7 @@ import type { ViewerState } from "../../world/viewer.ts";
 import type { Weather } from "../../world/weather.ts";
 import { weatherAt } from "../../world/weather.ts";
 import { IslandScene } from "../scene/island-scene.tsx";
+import type { Tier } from "../scene/quality.ts";
 import { PageHeading } from "../shell.tsx";
 
 /**
@@ -21,6 +22,8 @@ import { PageHeading } from "../shell.tsx";
  * development. It shows the scene with Pikku doing any one thing, at any
  * hour and in any weather, with no world behind it.
  */
+
+const TIERS: readonly Tier[] = ["full", "lean", "plain"];
 
 const KINDS: readonly ActivityKind[] = [
   "idle",
@@ -92,6 +95,8 @@ interface Setting {
   zoom: number;
   /** Whether a few things have been left at the place. */
   gifts: boolean;
+  /** How much work goes into each frame. */
+  tier: Tier;
 }
 
 const readSetting = (search: string): Setting => {
@@ -100,6 +105,7 @@ const readSetting = (search: string): Setting => {
     doing: oneOf(KINDS, asked.get("doing"), "idle"),
     hour: numberOr(asked.get("hour"), 10),
     gifts: asked.get("gifts") === "on",
+    tier: oneOf(TIERS, asked.get("tier"), "full"),
     place: oneOf(PLACE_IDS, asked.get("place"), "jetty"),
     since: numberOr(asked.get("since"), 60),
     speed: numberOr(asked.get("speed"), 1),
@@ -221,6 +227,13 @@ export const Studio = () => {
 
   return (
     <>
+      <IslandScene
+        activePlace={setting.place}
+        getNow={getNow}
+        shot={{ swing: setting.swing, tip: setting.tip, zoom: setting.zoom }}
+        state={state}
+        tier={setting.tier}
+      />
       <PageHeading title="Studio">
         The island with Pikku doing one thing, for looking at while building it.
         This page is not part of the site.
@@ -256,6 +269,7 @@ export const Studio = () => {
         <Amount label="Swing" name="swing" value={setting.swing} />
         <Amount label="Tip" name="tip" value={setting.tip} />
         <Amount label="Zoom" name="zoom" value={setting.zoom} />
+        <Choice label="Tier" name="tier" options={TIERS} value={setting.tier} />
         <label className="flex items-center gap-2 pb-1.5 text-sm/6 font-medium text-stone-700">
           <input defaultChecked={setting.gifts} name="gifts" type="checkbox" />
           Gifts
@@ -267,12 +281,6 @@ export const Studio = () => {
           Show
         </button>
       </form>
-      <IslandScene
-        activePlace={setting.place}
-        getNow={getNow}
-        shot={{ swing: setting.swing, tip: setting.tip, zoom: setting.zoom }}
-        state={state}
-      />
     </>
   );
 };

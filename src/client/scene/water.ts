@@ -182,7 +182,6 @@ export const createWater = (ground: Ground, mirror: Mirror): Water => {
 
   const sheet = (mirrored: boolean): MeshLambertMaterial => {
     const material = new MeshLambertMaterial({
-      depthWrite: false,
       flatShading: true,
       transparent: true,
       vertexColors: true,
