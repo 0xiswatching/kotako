@@ -59,19 +59,27 @@ const start = async (): Promise<void> => {
   engine.mix(levels);
 };
 
-const GESTURES = ["pointerdown", "keydown"] as const;
+const GESTURES = ["pointerdown", "pointerup", "keydown"] as const;
 
-const startFromGesture = (): void => {
-  for (const gesture of GESTURES) {
-    globalThis.removeEventListener(gesture, startFromGesture);
+/**
+ * Sound that was on last time comes back at the first click, tap or key.
+ * A browser can also hold sound back later on, as a phone does when the
+ * page has been away, and the next one of those lets it go again.
+ */
+const onGesture = (): void => {
+  if (!on) {
+    return;
   }
-  void start();
+  if (engine) {
+    engine.wake();
+  } else {
+    void start();
+  }
 };
 
-// Sound that was on last time comes back at the first click, tap or key.
-if (on && "addEventListener" in globalThis) {
+if ("addEventListener" in globalThis) {
   for (const gesture of GESTURES) {
-    globalThis.addEventListener(gesture, startFromGesture);
+    globalThis.addEventListener(gesture, onGesture, { passive: true });
   }
 }
 

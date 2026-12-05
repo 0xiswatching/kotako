@@ -12,6 +12,11 @@ export interface Engine {
   mix: (levels: Mix) => void;
   /** A little pop: rising for something opened, falling for something shut. */
   pop: (rising: boolean) => void;
+  /**
+   * Gets the sound going again if the browser is holding it back. It only
+   * works from inside a click, a tap or a key.
+   */
+  wake: () => void;
   /** Fades everything out, and lets go of it. */
   stop: () => void;
 }
@@ -108,6 +113,12 @@ export const startEngine = (context: AudioContext): Engine => {
       gain.gain.value = POP;
       source.connect(gain).connect(master);
       source.start();
+    },
+    wake: () => {
+      if (context.state !== "running") {
+        // oxlint-disable-next-line promise/prefer-await-to-then -- nobody waits for it.
+        context.resume().catch(() => null);
+      }
     },
     stop: () => {
       worker.terminate();
