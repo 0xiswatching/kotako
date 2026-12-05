@@ -8,14 +8,14 @@ import {
   pointAlong,
   routeLine,
 } from "../../world/map.ts";
-import { OUTLOOK, standFor } from "./layout.ts";
+import { OUTLOOK, shelterFor, standFor } from "./layout.ts";
 import type { Stance } from "./pikku.ts";
 
 /**
  * Where to put Pikku, and which way round. The world only knows which place
  * Pikku is at; the scene adds a little staging on top, so Pikku walks over
- * to the water to drink and curls up on the bed to sleep. None of this
- * changes the world.
+ * to the water to drink, curls up on the bed to sleep and comes in under
+ * cover when it rains. None of this changes the world.
  */
 
 export interface Staged {
@@ -36,6 +36,15 @@ const LONGEST_SHARE = 1 / 3;
 const LOOK_AHEAD = 2;
 
 const RESTFUL: ReadonlySet<ActivityKind> = new Set(["nap", "sleeping"]);
+
+/** How Pikku holds itself once it has got to where a thing is done. */
+const stanceAt = (kind: ActivityKind, sheltering: boolean): Stance => {
+  if (RESTFUL.has(kind)) {
+    return "curled";
+  }
+
+  return sheltering ? "sat" : "standing";
+};
 
 const headingTo = (from: Point, to: Point): number =>
   Math.atan2(to.y - from.y, to.x - from.x);
@@ -75,7 +84,16 @@ const walkingAlong = (creature: Creature, at: number): Staged | null => {
 const walkTime = (from: Point, to: Point): number =>
   (Math.hypot(to.x - from.x, to.y - from.y) / WALK_SPEED) * MS_PER_SECOND;
 
-export const stage = (creature: Creature, at: number): Staged => {
+/**
+ * Where Pikku is and which way round, at a moment. When it rains Pikku
+ * comes in under cover, where the place has any, and sits down there for
+ * what can be done sat down.
+ */
+export const stage = (
+  creature: Creature,
+  at: number,
+  raining = false
+): Staged => {
   const walking = walkingAlong(creature, at);
 
   if (walking) {
@@ -86,7 +104,8 @@ export const stage = (creature: Creature, at: number): Staged => {
   const { kind } = activity;
   const place = placeOf(creature);
   const home = PLACES[place];
-  const spot = standFor(kind, place);
+  const shelter = raining ? shelterFor(kind, place) : null;
+  const spot = shelter ?? standFor(kind, place);
 
   if (!spot) {
     return {
@@ -120,7 +139,7 @@ export const stage = (creature: Creature, at: number): Staged => {
       at: spot.at,
       heading: headingTo(spot.at, spot.facing),
       kind,
-      stance: RESTFUL.has(kind) ? "curled" : "standing",
+      stance: stanceAt(kind, shelter !== null),
     };
   }
 

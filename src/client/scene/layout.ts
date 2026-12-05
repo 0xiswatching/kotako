@@ -397,6 +397,26 @@ export const hauntWatchedFrom = (
 };
 
 /**
+ * What Pikku comes in out of the rain to do, where the place's seat has
+ * something over it: the things with nothing to keep Pikku out in the open.
+ */
+const UNDER_COVER: ReadonlySet<ActivityKind> = new Set([
+  "gaze",
+  "idle",
+  "listen",
+]);
+
+/**
+ * Where Pikku sits out of the rain to do a thing at a place, or null where
+ * there is nothing overhead or the thing cannot be done sat down.
+ */
+export const shelterFor = (kind: ActivityKind, place: PlaceId): Seat | null => {
+  const seat = SEATS[place];
+
+  return seat.covered && UNDER_COVER.has(kind) ? seat : null;
+};
+
+/**
  * The spot Pikku steps over to for a thing done at a place, or null where
  * it is done at the place itself. Pikku waits sat down at the place's seat.
  */

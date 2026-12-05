@@ -3,6 +3,7 @@ import { HOME } from "../../world/actions.ts";
 import { USES, USE_KINDS } from "../../world/activities.ts";
 import { ANIMAL_PLACES } from "../../world/animals.ts";
 import type { PlaceId } from "../../world/map.ts";
+import { PLACES } from "../../world/map.ts";
 import type { NeedId } from "../../world/needs.ts";
 import { NEED_IDS } from "../../world/needs.ts";
 import { createRandom, hash32 } from "../../world/random.ts";
@@ -12,8 +13,9 @@ import type { Observation } from "./observation.ts";
 
 /**
  * A stand-in mind with no AI in it. It looks after whichever need is lowest,
- * wanders when all is well, and heads home before bed. It exists so the world
- * and the viewer can run, and be tested, before the real mind is connected.
+ * wanders when all is well, comes in under cover when it rains and heads
+ * home before bed. It exists so the world and the viewer can run, and be
+ * tested, before the real mind is connected.
  *
  * It never says a word. Anything it said would be a line somebody wrote for
  * it, said over and over, and Pikku's thoughts are meant to be Pikku's own.
@@ -122,11 +124,29 @@ const LOOK_CHANCE = 0.15;
 const WAIT_MIN_MINUTES = 2;
 const WAIT_SPREAD_MINUTES = 8;
 
+/** The nearest other place with something to get under. */
+const nearestCover = (observation: Observation): PlaceId | undefined =>
+  observation.elsewhere
+    .filter((other) => PLACES[other.place].sheltered)
+    .toSorted((one, other) => one.walkSeconds - other.walkSeconds)
+    .at(0)?.place;
+
 const passTheTime = (observation: Observation, random: Random): Action => {
+  const raining = observation.weather === "rain";
+
+  // With nothing pressing, rain is a reason to come in, and to stay in.
+  if (raining && !PLACES[observation.place].sheltered) {
+    const cover = nearestCover(observation);
+
+    if (cover) {
+      return { place: cover, type: "go_to" };
+    }
+  }
+
   const roll = random();
   const somewhere = pick(observation.elsewhere, random);
 
-  if (roll < WANDER_CHANCE && somewhere) {
+  if (roll < WANDER_CHANCE && somewhere && !raining) {
     return { place: somewhere.place, type: "go_to" };
   }
 

@@ -304,7 +304,7 @@ export const createLife = (ground: Ground, matte: Material): Life => {
       return { at: [spot.x, y + 0.75, spot.z], material: sleep };
     }
 
-    if (pikku.kind === "listen" && pikku.stance === "standing") {
+    if (pikku.kind === "listen" && pikku.stance !== "walking") {
       const radio = toGround(RADIO_AT);
 
       return {

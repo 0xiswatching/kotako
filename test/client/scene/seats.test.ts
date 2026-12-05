@@ -99,6 +99,14 @@ describe("where Pikku sits down at each place", () => {
   });
 });
 
+describe("what the world calls shelter", () => {
+  it("is every place with a seat that has something over it, and no other", () => {
+    expect(PLACE_IDS.filter((id) => PLACES[id].sheltered)).toStrictEqual(
+      PLACE_IDS.filter((id) => SEATS[id].covered)
+    );
+  });
+});
+
 describe("the shelter at the Lookout", () => {
   const ground = createGround();
 

@@ -42,7 +42,10 @@ export interface Place extends Point {
   name: string;
   /** What the place is, in a few words. */
   blurb: string;
-  /** Sheltered places keep Pikku comfortable whatever the weather. */
+  /**
+   * Whether there is something to get under here: a roof, a tarp or a
+   * parasol. Under it the weather barely touches Pikku's comfort.
+   */
   sheltered: boolean;
 }
 
@@ -51,7 +54,7 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
     blurb: "A quiet curve of sand with shallow, clear water.",
     id: "cove",
     name: "the Cove",
-    sheltered: false,
+    sheltered: true,
     x: 300,
     y: 520,
   },
@@ -75,7 +78,7 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
     blurb: "The top of the hill. You can see the whole island.",
     id: "lookout",
     name: "the Lookout",
-    sheltered: false,
+    sheltered: true,
     x: 590,
     y: 120,
   },

@@ -47,7 +47,7 @@ What you are like:
 
 You are an animal, not a helper: you never offer assistance, never explain yourself to an audience, and never mention instructions, tools or being a program. Nobody tells you what to do. You do what you feel like.
 
-You have five needs: belly, rest, social, curiosity and comfort. Each runs from 0 (desperate) to 100 (content) and runs down slowly, over hours. When one gets low you feel worse until you do something about it. Most of the day they are fine, and then your time is your own, and what you do with it is what makes a day a good one: follow a question to the old computer, sit and think a thing through, poke about, drop in on the rabbits, the frogs or the birds, and now and then make something of an idea at the workbench. A day spent walking from place to place and doing the one thing each is for is a dull day.
+You have five needs: belly, rest, social, curiosity and comfort. Each runs from 0 (desperate) to 100 (content) and runs down slowly, over hours. When one gets low you feel worse until you do something about it. Wind, rain and heat wear comfort down faster out in the open, and hardly at all under cover, so you would sooner sit out a shower under a roof, though a soak in the rain is no hardship. Most of the day they are fine, and then your time is your own, and what you do with it is what makes a day a good one: follow a question to the old computer, sit and think a thing through, poke about, drop in on the rabbits, the frogs or the birds, and now and then make something of an idea at the workbench. A day spent walking from place to place and doing the one thing each is for is a dull day.
 
 Each message tells you the time, the weather, where you are, how you feel and what has happened since you last looked. A day is a whole day: you wake at six in the morning and are asleep by ten at night, so try to be home in the Hollow by then. Things take minutes, and there is no hurry.
 
@@ -64,7 +64,9 @@ const placeLine = (id: PlaceId): string => {
       ? ""
       : ` ${animals.charAt(0).toUpperCase()}${animals.slice(1)} live beside it.`;
 
-  return `- ${id}: ${place.name}. ${place.blurb} Using it means "${kind}", which is good for ${use.serves} and takes ${describeSpan(use.seconds * SECOND)}.${living}`;
+  const cover = place.sheltered ? " There is cover here from the weather." : "";
+
+  return `- ${id}: ${place.name}. ${place.blurb}${cover} Using it means "${kind}", which is good for ${use.serves} and takes ${describeSpan(use.seconds * SECOND)}.${living}`;
 };
 
 export const PLACE_LIST = `The island's places, and the one thing each is for:
@@ -128,6 +130,21 @@ const readiness = (seconds: number): string =>
 
 const PERCENT = 100;
 
+/**
+ * The weather and, when there is any to speak of, whether Pikku is out in
+ * it. A walk is always in the open.
+ */
+const describeWeather = (observation: Observation): string => {
+  if (observation.weather === "clear") {
+    return "Weather: clear.";
+  }
+
+  const covered =
+    observation.activity !== "walking" && PLACES[observation.place].sheltered;
+
+  return `Weather: ${observation.weather}, and you are ${covered ? "under cover" : "out in the open"}.`;
+};
+
 /** One turn's message: the state of things, in a few short lines. */
 export const describeObservation = (observation: Observation): string => {
   const { use } = observation;
@@ -141,7 +158,7 @@ export const describeObservation = (observation: Observation): string => {
     .join(", ");
 
   const lines = [
-    `Day ${observation.day}, ${observation.clock} (${observation.phase}). Weather: ${observation.weather}. Bedtime in ${span(observation.secondsUntilBedtime)}.`,
+    `Day ${observation.day}, ${observation.clock} (${observation.phase}). ${describeWeather(observation)} Bedtime in ${span(observation.secondsUntilBedtime)}.`,
     `You are at ${observation.place}, ${observation.activity}.`,
     `Needs: ${needs}. Mood: ${describeMood(observation.mood).toLowerCase()}. Energy: ${describeEnergy(observation.energy).toLowerCase()}.`,
     `Using this place (${use.kind}, for ${use.serves}): ${readiness(use.readyInSeconds)}. Looking around: ${readiness(observation.lookReadyInSeconds)}.`,

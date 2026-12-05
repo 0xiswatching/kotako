@@ -86,6 +86,67 @@ describe("what the model is told", () => {
   });
 });
 
+describe("what Pikku is told about the weather", () => {
+  const world = createWorld(1, START);
+
+  const seen = (
+    placeId: "lookout" | "soak",
+    weather: "clear" | "rain" | "hot",
+    kind: "idle" | "walking" = "idle"
+  ): string =>
+    describeObservation({
+      ...observe(
+        {
+          ...world,
+          creature: {
+            ...world.creature,
+            activity: { ...world.creature.activity, kind, placeId },
+          },
+        },
+        START,
+        1,
+        []
+      ),
+      weather,
+    });
+
+  it("is which places have cover, and what cover is good for", () => {
+    const covered = PLACE_IDS.filter((id) =>
+      new RegExp(
+        `- ${id}: .+ There is cover here from the weather\\.`,
+        "u"
+      ).test(INSTRUCTIONS)
+    );
+
+    expect(covered.toSorted()).toStrictEqual([
+      "cafe",
+      "cove",
+      "hollow",
+      "lookout",
+      "shed",
+    ]);
+    expect(PERSONA).toContain(
+      "Wind, rain and heat wear comfort down faster out in the open, and hardly at all under cover"
+    );
+  });
+
+  it("is whether Pikku is out in it, when there is any to speak of", () => {
+    expect(seen("lookout", "rain")).toContain(
+      "Weather: rain, and you are under cover. Bedtime"
+    );
+    expect(seen("soak", "rain")).toContain(
+      "Weather: rain, and you are out in the open. Bedtime"
+    );
+    expect(seen("soak", "hot")).toContain(
+      "Weather: hot, and you are out in the open."
+    );
+    expect(seen("lookout", "rain", "walking")).toContain(
+      "Weather: rain, and you are out in the open."
+    );
+    expect(seen("soak", "clear")).toContain("Weather: clear. Bedtime");
+  });
+});
+
 describe("what Pikku is told about its own time", () => {
   it("has finding things out, and now and then making one, as a good day", () => {
     expect(PERSONA).toContain("- A maker, now and then.");

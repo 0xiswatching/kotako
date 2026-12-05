@@ -42,7 +42,7 @@ import {
 /** How much smaller than built Pikku is drawn. */
 export const PIKKU_SIZE = 0.86;
 
-export type Stance = "walking" | "standing" | "curled";
+export type Stance = "walking" | "standing" | "sat" | "curled";
 
 const SIDES = 7;
 
@@ -264,10 +264,11 @@ const STANDING: Pose = {
  */
 const SAT_PITCH = 0.45;
 const SAT_HEAD = -0.34;
+const SAT_LIFT = -0.1;
 
 const SAT: Partial<Pose> = {
   headPitch: SAT_HEAD,
-  lift: -0.1,
+  lift: SAT_LIFT,
   pitch: SAT_PITCH,
   sit: 1,
 };
@@ -416,7 +417,20 @@ const poseFor = (stance: Stance, kind: ActivityKind, seconds: number): Pose => {
     };
   }
 
-  return { ...awake, ...standingFor(kind, seconds) };
+  const still = standingFor(kind, seconds);
+
+  if (stance === "sat") {
+    // Sat down to it: the same head, on its haunches.
+    return {
+      ...awake,
+      ...still,
+      ...SAT,
+      headPitch: SAT_HEAD + (still.headPitch ?? 0),
+      lift: SAT_LIFT + (still.lift ?? 0),
+    };
+  }
+
+  return { ...awake, ...still };
 };
 
 const POSE_KEYS = [

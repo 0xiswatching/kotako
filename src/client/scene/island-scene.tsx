@@ -347,7 +347,13 @@ export const IslandScene = ({
       const current = advanceCreature(creature, now, seed).creature;
       const hour = hourOfDay(now);
       const weather = weatherAt(now, seed);
-      const pikku = follow(drawn, stagePikku(current, now), now);
+
+      const pikku = follow(
+        drawn,
+        stagePikku(current, now, weather === "rain"),
+        now
+      );
+
       drawn = { at: pikku.at, when: now };
       built.render(
         {

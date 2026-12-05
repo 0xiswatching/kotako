@@ -180,6 +180,108 @@ describe("staging Pikku in the scene", () => {
     expect(sat).toStrictEqual(PLACE_IDS.map((id) => SEATS[id].at));
   });
 
+  it("comes in under cover when it rains, and sits down there", () => {
+    const idle = creatureDoing({
+      endsAt: null,
+      kind: "idle",
+      placeId: "lookout",
+      startedAt: 0,
+    });
+
+    const dry = stage(idle, 5 * MINUTES);
+    const wet = stage(idle, 5 * MINUTES, true);
+
+    expect(dry).toMatchObject({ at: PLACES.lookout, stance: "standing" });
+    expect(stage(idle, 1000, true).stance).toBe("walking");
+    expect(wet).toMatchObject({ at: SEATS.lookout.at, stance: "sat" });
+  });
+
+  it("sits under every cover there is, and stays out where there is none", () => {
+    const sat = PLACE_IDS.filter((placeId) => {
+      const idle = creatureDoing({
+        endsAt: null,
+        kind: "idle",
+        placeId,
+        startedAt: 0,
+      });
+
+      const staged = stage(idle, 5 * MINUTES, true);
+
+      return staged.stance === "sat" && staged.at === SEATS[placeId].at;
+    });
+
+    const out = PLACE_IDS.filter((placeId) => {
+      const idle = creatureDoing({
+        endsAt: null,
+        kind: "idle",
+        placeId,
+        startedAt: 0,
+      });
+
+      return stage(idle, 5 * MINUTES, true).at === PLACES[placeId];
+    });
+
+    expect(sat).toStrictEqual(PLACE_IDS.filter((id) => SEATS[id].covered));
+    expect(out).toStrictEqual(PLACE_IDS.filter((id) => !SEATS[id].covered));
+  });
+
+  it("looks at the view and hears the radio from under cover in the rain", () => {
+    const gazing = creatureDoing({
+      endsAt: 10 * MINUTES,
+      kind: "gaze",
+      placeId: "lookout",
+      startedAt: 0,
+    });
+
+    const listening = creatureDoing({
+      endsAt: 10 * MINUTES,
+      kind: "listen",
+      placeId: "cafe",
+      startedAt: 0,
+    });
+
+    expect(stage(gazing, 5 * MINUTES).at).toStrictEqual(SPOTS.gaze?.at);
+    expect(stage(gazing, 5 * MINUTES, true)).toMatchObject({
+      at: SEATS.lookout.at,
+      stance: "sat",
+    });
+    expect(stage(gazing, 10 * MINUTES - 1000, true).stance).toBe("walking");
+    expect(stage(listening, 5 * MINUTES, true)).toMatchObject({
+      at: SEATS.cafe.at,
+      stance: "sat",
+    });
+  });
+
+  it("leaves the rest of what Pikku does where it is done, rain or no rain", () => {
+    const moved = (
+      [
+        ["drink", "soak"],
+        ["eat", "patch"],
+        ["paddle", "cove"],
+        ["greet", "jetty"],
+        ["tinker", "shed"],
+        ["inspecting", "lookout"],
+        ["watching", "soak"],
+        ["waiting", "cafe"],
+        ["sleeping", "hollow"],
+      ] as const
+    ).filter(([kind, placeId]) => {
+      const doing = creatureDoing({
+        endsAt: 30 * MINUTES,
+        kind,
+        placeId,
+        startedAt: 0,
+      });
+
+      const dry = stage(doing, 15 * MINUTES);
+      const wet = stage(doing, 15 * MINUTES, true);
+
+      return dry.at !== wet.at || dry.stance !== wet.stance;
+    });
+
+    expect(moved).toStrictEqual([]);
+  });
+
   it("curls up on the bed to sleep", () => {
     const sleeping = creatureDoing({
       endsAt: 8 * 60 * MINUTES,

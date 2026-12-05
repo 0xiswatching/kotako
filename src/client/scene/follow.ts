@@ -5,9 +5,9 @@ import type { Staged } from "./staging.ts";
 /**
  * Makes a walk of a jump. The staging says where Pikku should be at each
  * moment, and nearly always that moves at a walk. It jumps when something
- * happens that it could not see coming: a sit is cut short, or a thing with
- * no set end is over. Whoever is watching then sees Pikku walk the gap, and
- * not skip it. None of this is the world's, and nothing is kept between
+ * happens that it could not see coming: a sit is cut short, a thing with
+ * no set end is over, or the rain starts. Whoever is watching then sees
+ * Pikku walk the gap, and not skip it. None of this is the world's, and nothing is kept between
  * frames but where Pikku was drawn last.
  */
 

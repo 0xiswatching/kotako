@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { beat, createLoop } from "../../src/server/heartbeat.ts";
+import { observe } from "../../src/server/mind/observation.ts";
 import { createWanderer } from "../../src/server/mind/wanderer.ts";
+import type { Action } from "../../src/world/actions.ts";
 import { isUse } from "../../src/world/activities.ts";
 import { ANIMAL_KINDS, animalsAt } from "../../src/world/animals.ts";
 import {
@@ -13,6 +15,7 @@ import {
   isSleepTime,
 } from "../../src/world/clock.ts";
 import { moodOf } from "../../src/world/feelings.ts";
+import type { PlaceId } from "../../src/world/map.ts";
 import type { NeedId } from "../../src/world/needs.ts";
 import { NEED_IDS } from "../../src/world/needs.ts";
 import type { WorldEvent } from "../../src/world/world.ts";
@@ -82,6 +85,72 @@ const live = async (seed: number) => {
     watched,
   };
 };
+
+/** What the wanderer asks for with nothing pressing, at a place in the rain. */
+const inTheRain = async (
+  placeId: PlaceId,
+  heartbeat: number
+): Promise<Action | null> => {
+  const world = createWorld(1, START);
+  let asked: Action | null = null;
+
+  await createWanderer(1).takeTurn(
+    {
+      ...observe(
+        {
+          ...world,
+          creature: {
+            ...world.creature,
+            activity: { ...world.creature.activity, placeId },
+            needs: { belly: 1, comfort: 1, curiosity: 1, rest: 1, social: 1 },
+          },
+        },
+        START,
+        heartbeat,
+        []
+      ),
+      weather: "rain",
+    },
+    (call) => {
+      asked = call.action;
+
+      return { ok: true, summary: "" };
+    }
+  );
+
+  return asked;
+};
+
+const HEARTBEATS = Array.from({ length: 40 }, (_, index) => index + 1);
+
+describe("the wanderer in the rain", () => {
+  it("comes in to the nearest cover when it is out in the open", async () => {
+    const from = ["soak", "patch", "jetty"] as const;
+
+    const asked = await Promise.all(
+      from.map((placeId) => inTheRain(placeId, 1))
+    );
+
+    expect(asked).toStrictEqual([
+      { place: "shed", type: "go_to" },
+      { place: "hollow", type: "go_to" },
+      { place: "cafe", type: "go_to" },
+    ]);
+  });
+
+  it("stays in while it is under cover", async () => {
+    const asked = await Promise.all(
+      HEARTBEATS.map((heartbeat) => inTheRain("lookout", heartbeat))
+    );
+
+    expect(asked.filter((action) => action?.type === "go_to")).toStrictEqual(
+      []
+    );
+    expect(new Set(asked.map((action) => action?.type)).size).toBeGreaterThan(
+      1
+    );
+  });
+});
 
 describe.each([1, 2, 3])("the wanderer, seed %i", (seed) => {
   const lived = live(seed);
