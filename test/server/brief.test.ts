@@ -70,6 +70,27 @@ describe("what the model is told", () => {
   });
 });
 
+describe("what Pikku is told about its own time", () => {
+  it("has making things and finding things out as what makes a day good", () => {
+    expect(PERSONA).toContain("- A maker.");
+    expect(PERSONA).toContain("follow a question to the old computer");
+    expect(PERSONA).toContain("make something of an idea at the workbench");
+  });
+
+  it("calls a day of doing one thing at each place a dull one", () => {
+    expect(PERSONA).toContain("is a dull day");
+  });
+
+  it("does not ask for every thought to say what comes next", () => {
+    expect(INSTRUCTIONS).toContain("You need not say what you are about to do");
+    expect(INSTRUCTIONS).not.toContain("what you are up to and why, as you");
+  });
+
+  it("asks for something new each time at the workbench", () => {
+    expect(INSTRUCTIONS).toContain("not the same sort of thing twice running");
+  });
+});
+
 describe("what Pikku has added to the instructions", () => {
   const grown = instructionsWith({
     skills: ["A nap only works when I am tired."],
