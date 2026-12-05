@@ -11,7 +11,7 @@ import { approach } from "./maths.ts";
  */
 
 /** How hard it blows in each weather, where 1 is a full breeze. */
-const STRENGTH: Readonly<Record<Weather, number>> = {
+export const STRENGTH: Readonly<Record<Weather, number>> = {
   breezy: 1,
   clear: 0.45,
   hot: 0.22,
