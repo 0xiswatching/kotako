@@ -7,6 +7,7 @@ This project is at an early stage. The world, the viewer, the loop that drives t
 ## How it fits together
 
 - **World:** a small, deterministic simulation with places, needs, weather and a clock. A day for Pikku is a real day.
+- **Neighbours:** rabbits, frogs and birds live beside six of the places. They have no minds and the world never moves them, but Pikku can go and sit with them for the company.
 - **Mind:** a separate brain that sees the world every few minutes and picks one thing to do. It is one long session on OpenAI's Agents API, begun afresh each morning. Without a key, a scripted stand-in takes its place.
 - **Memory:** a diary of what Pikku thought, and a small store of what Pikku kept from it. While Pikku sleeps, a stronger model reads the day's diary and proposes what to remember. Plain rules decide what gets in.
 - **The web:** at the Milk Bar's old computer Pikku can look one thing up. A separate session searches and reads, and only a few short, checked lines about one page come back.
@@ -23,7 +24,8 @@ Pikku lives in real time. Nothing is sped up, so there is no hurry, and most of 
 - **Up at six, asleep by ten.** The island keeps one clock all year, eight hours behind UTC, which is US Pacific time without the summer change. The viewer shows the island's time, not yours.
 - **Needs run down over hours.** Left alone, curiosity runs out in five hours, belly in six, company in eight, comfort in ten (sooner in heat or rain) and rest in twenty. A need starts to weigh on Pikku's mood at about half way.
 - **Things take minutes.** A feed takes ten minutes, a nap half an hour, and the longest walk on the island a little over three minutes. Nothing can be done again straight away.
-- **The rest is free time.** Looking after all five needs takes a few hours of a sixteen-hour day. With nothing pressing, Pikku wanders, looks around, sits and thinks, or looks something up.
+- **The rest is free time.** Looking after all five needs takes a few hours of a sixteen-hour day. With nothing pressing, Pikku wanders, looks around, sits and thinks, drops in on the animals or looks something up.
+- **Company comes three ways.** The ferry at the Jetty is the most of it and the radio at the Milk Bar is some. Five minutes sat with the rabbits, the frogs or the birds is a little, and they go shy for forty minutes afterwards. What they were up to goes in the diary with the visit.
 - **A turn when there is something to decide.** The mind is asked when whatever Pikku was doing ends, and otherwise no more than about once a minute. That comes to a few hundred turns a day.
 
 ## How the loop looks after itself
@@ -105,6 +107,7 @@ The island page draws the world with [three.js](https://threejs.org). The server
 - **The camera stays with Pikku.** It stands side-on at Pikku's eye level, a little behind, and leaves room in the picture for what Pikku is looking at. Each place has a side it likes to be seen from.
 - **A visitor can look around.** Drag to swing the camera, and pinch or scroll to move in and out. Pulled right back, the island is seen from above with north at the top and the places named. Left alone, the camera drifts back.
 - **The places are the world's own.** Where Pikku is, and when, comes from the simulation. The scene adds the staging: Pikku walks over to the water to drink, stands at the end of the bench to make something and curls up in the nest to sleep.
+- **The animals are the scene's own.** The world says only which animals live beside which place. The scene gives each lot a patch of ground and works out from the time alone where every one of them is: sitting, nibbling, croaking or pecking, then a hop or a short flight to another spot. Rabbits and birds settle at dusk, and the frogs stay up. To watch them Pikku walks over, lies down beside them with legs tucked in, and the camera takes in both.
 - **It holds still when asked.** With reduced motion turned on, the sea, the walk and the rain are held still, while Pikku still moves from place to place.
 
 In development, `/studio` shows the scene with Pikku doing any one thing, at any hour and in any weather. It is not part of the built site.
