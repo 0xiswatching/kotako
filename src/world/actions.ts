@@ -5,7 +5,6 @@ import {
   BROWSE_SECONDS,
   INSPECT_COOLDOWN_SECONDS,
   INSPECT_SECONDS,
-  MAKE_COOLDOWN_SECONDS,
   MAKE_PLACE,
   MAKE_SECONDS,
   USES,
@@ -385,8 +384,8 @@ const startMake = (world: World, what: string, at: number): Acted => {
     return refuse(
       world,
       at,
-      `The workbench is still covered in bits from last time. Give it another ${describeSpan(readyAt - at)}.`,
-      "Pikku went to make something else, but the workbench needs clearing first."
+      "You have made your one thing for today. The workbench is put away until tomorrow.",
+      "Pikku went to make something else, but one thing a day is the rule."
     );
   }
   const endsAt = at + MAKE_SECONDS * SECOND;
@@ -395,7 +394,8 @@ const startMake = (world: World, what: string, at: number): Acted => {
     // Making a thing is its own reward, however it comes out.
     { endsAt, kind: "making", placeId: here, rewarding: true, startedAt: at },
     MAKE_KEY,
-    { key: MAKE_KEY, until: endsAt + MAKE_COOLDOWN_SECONDS * SECOND }
+    // One thing a day: the bench is not Pikku's again until Pikku next wakes.
+    { key: MAKE_KEY, until: nextWakeAt(at) }
   );
 };
 

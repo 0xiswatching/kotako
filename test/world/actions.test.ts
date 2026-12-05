@@ -526,17 +526,17 @@ describe("making something", () => {
     });
   });
 
-  it("leaves the workbench to be cleared before the next thing", () => {
+  it("makes one thing a day at the most", () => {
     const first = complete(act(worldAt("shed"), make, START).world, START);
-    const soon = act(first.world, make, first.at + 60 * MINUTE);
-    const later = act(first.world, make, first.at + 3 * 60 * MINUTE);
+    const sameDay = act(first.world, make, START + 10 * 60 * MINUTE);
+    const nextDay = act(first.world, make, START + DAY_MS);
 
-    expect(soon.result).toStrictEqual({
+    expect(sameDay.result).toStrictEqual({
       ok: false,
       reason:
-        "The workbench is still covered in bits from last time. Give it another 2 hours.",
+        "You have made your one thing for today. The workbench is put away until tomorrow.",
     });
-    expect(later.result.ok).toBeTruthy();
+    expect(nextDay.result.ok).toBeTruthy();
   });
 
   it("is a different thing from tinkering, which stays as it was", () => {

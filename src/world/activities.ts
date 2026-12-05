@@ -133,12 +133,11 @@ const BROWSE_GAIN = 0.4;
 
 /**
  * The Shed has a second thing to do as well: making one thing, start to
- * finish, at the workbench. It takes a good while, and the bench needs
- * clearing afterwards, so Pikku makes a few things a day at most.
+ * finish, at the workbench. It takes a good while, and Pikku makes one thing
+ * a day at most: the bench is put away until the next morning.
  */
 export const MAKE_PLACE: PlaceId = "shed";
 export const MAKE_SECONDS = 30 * MINUTES;
-export const MAKE_COOLDOWN_SECONDS = 3 * HOURS;
 const MAKE_GAIN = 0.5;
 
 export const INSPECT_SECONDS = 2 * MINUTES;

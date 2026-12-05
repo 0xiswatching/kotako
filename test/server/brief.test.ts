@@ -71,10 +71,12 @@ describe("what the model is told", () => {
 });
 
 describe("what Pikku is told about its own time", () => {
-  it("has making things and finding things out as what makes a day good", () => {
-    expect(PERSONA).toContain("- A maker.");
+  it("has finding things out, and now and then making one, as a good day", () => {
+    expect(PERSONA).toContain("- A maker, now and then.");
     expect(PERSONA).toContain("follow a question to the old computer");
-    expect(PERSONA).toContain("make something of an idea at the workbench");
+    expect(PERSONA).toContain(
+      "now and then make something of an idea at the workbench"
+    );
   });
 
   it("calls a day of doing one thing at each place a dull one", () => {
@@ -87,7 +89,17 @@ describe("what Pikku is told about its own time", () => {
   });
 
   it("asks for something new each time at the workbench", () => {
-    expect(INSTRUCTIONS).toContain("not the same sort of thing twice running");
+    expect(INSTRUCTIONS).toContain("Never the same sort of thing as last time");
+  });
+
+  it("says a thing is made once a day at most, and often not at all", () => {
+    expect(INSTRUCTIONS).toContain("one thing a day at the very most");
+    expect(INSTRUCTIONS).toContain("on plenty of days nothing at all");
+  });
+
+  it("lets a turn go by with nothing said", () => {
+    expect(INSTRUCTIONS).toContain("Not every turn has a thought in it");
+    expect(INSTRUCTIONS).toContain("never think the same thing twice");
   });
 });
 
@@ -253,7 +265,7 @@ describe("the workbench", () => {
     expect(home.workbench).toBeNull();
     expect(describeObservation(home)).not.toContain("workbench");
     expect(describeObservation(there)).toContain(
-      "The workbench (make): ready now. You have not made anything yet."
+      "The workbench (make): free, and you have made nothing today. You have not made anything yet."
     );
   });
 
@@ -265,7 +277,7 @@ describe("the workbench", () => {
     };
 
     expect(describeObservation(seen)).toContain(
-      "The workbench (make): ready in 2 hours. The last things you made: Tins and Shells, Leaf Kite."
+      "The workbench (make): put away until tomorrow, as you have made today's thing. The last things you made: Tins and Shells, Leaf Kite."
     );
   });
 
@@ -363,6 +375,17 @@ describe("reading what the model asked for", () => {
     });
   });
 
+  it("reads an empty thought as a turn taken in silence", () => {
+    const empty = JSON.stringify({ do: { action: "inspect" }, thought: "" });
+    const blank = JSON.stringify({ do: { action: "inspect" }, thought: " \n" });
+
+    expect(parseAnswer(empty)).toStrictEqual({
+      ok: true,
+      value: { action: { type: "inspect" }, thought: null },
+    });
+    expect(parseAnswer(blank)).toMatchObject({ value: { thought: null } });
+  });
+
   it("turns down an answer that is not a decision", () => {
     expect(parseAnswer("Off to the patch!").ok).toBeFalsy();
     expect(parseAnswer('{"thought":"Hm."}').ok).toBeFalsy();
@@ -375,17 +398,6 @@ describe("reading what the model asked for", () => {
     expect(parseAnswer(text)).toStrictEqual({
       ok: false,
       reason: "Waiting needs a number of minutes.",
-  it("reads an empty thought as a turn taken in silence", () => {
-    const empty = JSON.stringify({ do: { action: "inspect" }, thought: "" });
-    const blank = JSON.stringify({ do: { action: "inspect" }, thought: " \n" });
-
-    expect(parseAnswer(empty)).toStrictEqual({
-      ok: true,
-      value: { action: { type: "inspect" }, thought: null },
-    });
-    expect(parseAnswer(blank)).toMatchObject({ value: { thought: null } });
-  });
-
     });
   });
 });
