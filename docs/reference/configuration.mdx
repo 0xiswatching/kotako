@@ -77,8 +77,12 @@ Keep keys out of the repo. `.dev.vars` and every `.env` file are ignored by git.
 | `github` | The repository the docs' "Edit on GitHub" links point at |
 | `ai.assistant` | The docs' [assistant](/docs/running/costs#the-docs-assistant): whether it is on, its model, the questions it offers and where it sends a reader it cannot help |
 | `rateLimit` | How often one reader may ask the assistant: ten times a minute, counted by Cloudflare |
-| `theme.accent` | The docs' accent colour, by light and by dark |
+| `footer` | The foot of each docs page: the copyright line, the links and the X account |
+| `agents.llmsTxt.details` | The lines at the top of `/llms.txt` that tell an agent what Pikku is and where to start |
+| `markdown.code.theme` | The colours code is shown in, by light and by dark |
+| `theme.accent`, `theme.background` | The docs' accent colour, by light and by dark, and the colour of the page by day |
 | `seo.og` | The colours of the share cards that are drawn for the docs. The island's own pages are shared with one picture, `public/og.png` |
+| `seo.organization`, `seo.x` | Who is behind the site, as search engines and X's cards are told |
 
 ## In development only
 

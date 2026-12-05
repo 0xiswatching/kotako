@@ -67,6 +67,18 @@ const startWorld = (): void => {
 const REPO = "https://github.com/haydenbleasel/pikku";
 
 export default defineConfig({
+  agents: {
+    // Guidance at the top of llms.txt: what this is, and where an agent
+    // should start.
+    llmsTxt: {
+      details: [
+        "Pikku is an autonomous capybara: an always-on AI creature living on a small simulated island. These docs explain how the island, the mind and the viewer work, and how to run a Pikku of your own on Cloudflare with OpenAI's Agents API.",
+        "",
+        `To run one locally, clone ${REPO}, then \`bun install\` and \`bun run dev\`. With no keys set a scripted stand-in takes the mind's place, so it costs nothing to try. Start with the quickstart, and use the reference pages for the settings and the API.`,
+      ].join("\n"),
+    },
+  },
+
   // The docs' assistant. It reads OPENAI_API_KEY when it is asked something:
   // the same key as the mind's, from `.dev.vars` or the Worker's secrets.
   ai: {
@@ -101,6 +113,18 @@ export default defineConfig({
 
   description:
     "Pikku is a capybara living on a small island and deciding what to do next. Come and watch.",
+
+  // The foot of each docs page. The repository's link comes from `github`,
+  // below.
+  footer: {
+    copyright: `© ${new Date().getFullYear()} Pikku. MIT licensed.`,
+    links: [
+      { href: "/", label: "The island" },
+      { href: "https://github.com/sponsors/haydenbleasel", label: "Sponsor" },
+      { href: `${REPO}/issues`, label: "Report an issue" },
+    ],
+    socials: { x: "https://x.com/haydenbleasel" },
+  },
 
   // The repository link in the docs' footer, and each page's link to its
   // source.
@@ -145,6 +169,11 @@ export default defineConfig({
 
   logo: { image: "/favicon.svg", text: "Pikku" },
 
+  // Syntax highlighting: Shiki's Vitesse pair.
+  markdown: {
+    code: { theme: { dark: "vitesse-dark", light: "vitesse-light" } },
+  },
+
   // The assistant spends the key each time it is asked something, and
   // anyone can ask. Cloudflare counts each reader's questions, and stops at
   // ten a minute.
@@ -165,11 +194,21 @@ export default defineConfig({
         muted: "rgb(72 36 52 / 0.7)",
       },
     },
+    // JSON-LD: who is behind the site.
+    organization: {
+      logo: "/favicon.svg",
+      name: "Pikku",
+      sameAs: [REPO, "https://x.com/haydenbleasel"],
+    },
+    // twitter:site and twitter:creator on every docs page.
+    x: { creator: "haydenbleasel", handle: "haydenbleasel" },
   },
 
   theme: {
     // The almanac's forest green by day and the jade of its gauges by night.
     accent: { dark: "#06a56d", light: "#285e48" },
+    // A paler sheet of the almanac's paper by day. Night keeps Blume's own.
+    background: { light: "#fff8e6" },
   },
 
   title: "Pikku",
