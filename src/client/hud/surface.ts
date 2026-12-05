@@ -23,3 +23,12 @@ export const ICON = "shrink-0 stroke-ink stroke-[2.3]";
  */
 export const FOCUS =
   "rounded-full focus-visible:ring-[6px] focus-visible:ring-paper-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+
+/**
+ * Where a part of what is laid over the island sits among the rest, for a
+ * part with a tip in it. It is under an open panel, as all of them are,
+ * until one of its tips is showing. Then it is over the panel, because a
+ * tip cannot be drawn over anything the part it is in is under.
+ */
+export const TIPPED =
+  "z-10 has-[.group:hover]:z-30 has-[.group_:focus-visible]:z-30";

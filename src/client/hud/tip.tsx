@@ -16,7 +16,8 @@ interface TipProps {
  * A name for something that is only an icon. It shows while the icon is
  * pointed at or reached by the keyboard. The thing named must sit beside it
  * in an element with the classes `group relative`, and carry its own label
- * for anyone who cannot see this.
+ * for anyone who cannot see this. The part of the page they are both in
+ * takes `TIPPED`, so that the tip shows over an open panel.
  */
 export const Tip = ({ side, edge, children }: TipProps) => (
   <p

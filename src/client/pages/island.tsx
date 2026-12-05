@@ -11,7 +11,7 @@ import { Menu } from "../hud/menu.tsx";
 import { Panel } from "../hud/panel.tsx";
 import { SoundSwitch } from "../hud/sound-switch.tsx";
 import { Doing, Time } from "../hud/status.tsx";
-import { PAPER } from "../hud/surface.ts";
+import { PAPER, TIPPED } from "../hud/surface.ts";
 import { Thought } from "../hud/thought.tsx";
 import { PANEL_COVERS, useBeside } from "../hud/use-beside.ts";
 import { usePanel } from "../hud/use-panel.ts";
@@ -110,7 +110,9 @@ const World = ({ state, connected, getNow, covered }: WorldProps) => {
           />
         </Suspense>
       </div>
-      <div className="pointer-events-none fixed top-(--edge-top) left-(--edge-left) z-10 flex gap-2.5 *:pointer-events-auto">
+      <div
+        className={`pointer-events-none fixed top-(--edge-top) left-(--edge-left) flex gap-2.5 *:pointer-events-auto ${TIPPED}`}
+      >
         <Time
           now={now}
           phase={dayPhase(now)}
@@ -121,7 +123,9 @@ const World = ({ state, connected, getNow, covered }: WorldProps) => {
       <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--edge-top)+--spacing(13))] z-10 flex justify-center px-16 *:pointer-events-auto sm:px-4 lg:top-(--edge-top) lg:px-64">
         <Doing activity={creature.activity} />
       </div>
-      <div className="pointer-events-none fixed inset-x-0 bottom-(--edge-bottom) z-10 flex flex-col items-center gap-3 px-3 *:pointer-events-auto">
+      <div
+        className={`pointer-events-none fixed inset-x-0 bottom-(--edge-bottom) flex flex-col items-center gap-3 px-3 *:pointer-events-auto ${TIPPED}`}
+      >
         {connected ? null : (
           <output className={NOTICE}>
             Lost touch with the island. Trying again.
@@ -180,7 +184,7 @@ export const Island = ({ opened }: IslandProps) => {
       )}
       {/* On a narrow screen an open panel covers most of the menu. */}
       <div
-        className="fixed top-(--edge-top) right-(--edge-right) z-10 data-open:max-sm:hidden"
+        className={`fixed top-(--edge-top) right-(--edge-right) data-open:max-sm:hidden ${TIPPED}`}
         data-open={panel === null ? undefined : ""}
       >
         <Menu onOpen={open} open={panel} />
