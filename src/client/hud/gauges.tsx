@@ -33,9 +33,11 @@ const faceFor = (mood: number): LucideIcon => {
   if (mood >= 0.75) {
     return Laugh;
   }
+
   if (mood >= 0.15) {
     return Smile;
   }
+
   return mood >= -0.15 ? Meh : Frown;
 };
 

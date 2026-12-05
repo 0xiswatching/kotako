@@ -29,8 +29,10 @@ export const passOn = async (
       "The world runs beside the site in development, and nothing says where. Start both with `bun run dev`."
     );
   }
+
   const { pathname, search } = new URL(request.url);
   const onward = new Request(new URL(`${pathname}${search}`, world), request);
+
   try {
     // A redirect is the browser's to follow, not ours.
     return await send(onward, { redirect: "manual" });

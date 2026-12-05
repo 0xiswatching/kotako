@@ -121,17 +121,23 @@ export const usageOf = async (
   wait: UsageWait = USAGE_WAIT
 ): Promise<Usage | null> => {
   const until = performance.now() + wait.forMs;
+
   const read = async (): Promise<Usage | null> => {
     const found = await turns.retrieve(turn.turnId, {
       session_id: turn.sessionId,
     });
+
     const usage = toUsage(found.usage);
+
     if (usage !== null || performance.now() >= until) {
       return usage;
     }
+
     await sleep(wait.everyMs);
+
     return await read();
   };
+
   try {
     return await read();
   } catch {
@@ -146,10 +152,13 @@ export const withUsage = async (
   wait: UsageWait = USAGE_WAIT
 ): Promise<TurnOutcome> => {
   const { sessionId, turnId } = outcome;
+
   if (outcome.usage !== null || turnId === null) {
     return outcome;
   }
+
   const usage = await usageOf(turns, { sessionId, turnId }, wait);
+
   return usage === null ? outcome : { ...outcome, usage };
 };
 
@@ -170,6 +179,7 @@ const finish = (progress: Progress, status: TurnStatus): TurnOutcome => {
   if (progress.sessionId === null) {
     throw new Error("The stream ended a turn without naming its session.");
   }
+
   return {
     calls: progress.calls,
     error: progress.error,
@@ -189,12 +199,15 @@ const answer = async (
   call: ToolCall
 ): Promise<void> => {
   const belongs = progress.turnId === null || call.turnId === progress.turnId;
+
   if (!belongs || progress.answered.has(call.callId)) {
     return;
   }
+
   if (progress.sessionId === null) {
     throw new Error("A tool call arrived before the session was named.");
   }
+
   progress.answered.add(call.callId);
   progress.marks.firstCall ??= options.elapsed();
 
@@ -221,10 +234,13 @@ const noteItem = (
   event: ItemEvent
 ): void => {
   const { item } = event;
+
   if (item.turn_id !== progress.turnId) {
     return;
   }
+
   progress.items[item.type] = (progress.items[item.type] ?? 0) + 1;
+
   // Commentary is the agent talking while it works. The answer comes last.
   if (item.type === "message" && item.phase !== "commentary") {
     progress.text = item.content.map((part) => part.text).join("");
@@ -256,6 +272,7 @@ const noteEnd = (
   if (event.turn_id !== progress.turnId) {
     return;
   }
+
   const { error } = event.turn;
   progress.status = STATUSES[event.type];
   progress.usage = toUsage(event.usage ?? event.turn.usage);
@@ -275,6 +292,7 @@ type CallSource =
 const callsIn = (event: CallSource): ToolCall[] => {
   if (event.type === "agent.session.turn.item.added") {
     const { item } = event;
+
     return item.type === "function_call"
       ? [
           {
@@ -286,6 +304,7 @@ const callsIn = (event: CallSource): ToolCall[] => {
         ]
       : [];
   }
+
   return event.session.required_actions
     .filter((action) => action.type === "function_call")
     .map((action) => ({
@@ -308,26 +327,32 @@ const stepTurn = async (
         progress.turnId = event.turn_id;
         progress.marks.created = options.elapsed();
       }
+
       break;
     }
+
     case "agent.session.turn.item.added":
     case "agent.session.requires_action": {
       for (const call of callsIn(event)) {
         // oxlint-disable-next-line no-await-in-loop -- answered in order.
         await answer(progress, options, call);
       }
+
       break;
     }
+
     case "agent.session.turn.item.done": {
       noteItem(progress, options, event);
       break;
     }
+
     case "agent.session.turn.completed":
     case "agent.session.turn.failed":
     case "agent.session.turn.cancelled": {
       noteEnd(progress, options, event);
       break;
     }
+
     default: {
       break;
     }
@@ -348,30 +373,41 @@ const stepSession = (
     case "agent.session.created": {
       progress.sessionId = event.session.id;
       options.onSession?.(event.session.id);
+
       return null;
     }
+
     case "agent.session.idle": {
       if (progress.status === null) {
         return null;
       }
+
       progress.marks.idle = options.elapsed();
+
       return finish(progress, progress.status);
     }
+
     case "agent.session.failed": {
       progress.sessionId ??= event.session.id;
       progress.error ??= event.session.error ?? "The session failed.";
+
       return finish(progress, "failed");
     }
+
     case "agent.session.budget_reached": {
       progress.sessionId ??= event.session.id;
       progress.error ??= "The session reached its spending limit.";
+
       return finish(progress, progress.status ?? "failed");
     }
+
     case "error": {
       const { error } = event;
       progress.error = `${error.code ?? error.type}: ${error.message}`;
+
       return null;
     }
+
     default: {
       return null;
     }
@@ -403,9 +439,11 @@ export const followTurn = async (
   for await (const event of options.events) {
     await stepTurn(progress, options, event);
     const outcome = stepSession(progress, options, event);
+
     if (outcome !== null) {
       return outcome;
     }
   }
+
   throw new Error("The event stream ended before the turn did.");
 };

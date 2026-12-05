@@ -13,14 +13,18 @@ const text = (bytes: Uint8Array): string =>
 const markers = (bytes: Uint8Array): number[] => {
   const found: number[] = [];
   let at = 2;
+
   while (at + 3 < bytes.length) {
     const marker = bytes[at + 1] ?? 0;
     found.push(marker);
+
     if (marker === 0xda) {
       break;
     }
+
     at += 2 + (bytes[at + 2] ?? 0) * 256 + (bytes[at + 3] ?? 0);
   }
+
   return found;
 };
 
@@ -37,6 +41,7 @@ const resized = (width: number, height: number): Uint8Array => {
     ],
     frame + 5
   );
+
   return bytes;
 };
 
@@ -66,6 +71,7 @@ describe("a picture from a visitor", () => {
 
   it("loses a small copy of itself, and anything dressed up as colour notes", () => {
     const original = tinyJpeg();
+
     // A second header with room for a thumbnail, and an oversized colour note.
     const thumbnail = Uint8Array.of(
       0xff,
@@ -79,7 +85,9 @@ describe("a picture from a visitor", () => {
       0,
       0x10
     );
+
     const stuffed = Uint8Array.of(0xff, 0xee, 0, 6, 0x53, 0x50, 0x59, 0x21);
+
     const adobe = Uint8Array.of(
       0xff,
       0xee,
@@ -98,6 +106,7 @@ describe("a picture from a visitor", () => {
       0,
       1
     );
+
     const padded = new Uint8Array([
       ...original.subarray(0, 2),
       ...thumbnail,
@@ -105,6 +114,7 @@ describe("a picture from a visitor", () => {
       ...adobe,
       ...original.subarray(2),
     ]);
+
     const cleaned = cleanPicture(padded);
     const after = cleaned.ok ? cleaned.bytes : new Uint8Array();
 
@@ -162,15 +172,18 @@ describe("a picture from a visitor", () => {
 const parts = (bytes: Uint8Array): string[] => {
   const found: string[] = [];
   let at = 8;
+
   while (at + 8 <= bytes.length) {
     const length =
       (((bytes[at] ?? 0) * 256 + (bytes[at + 1] ?? 0)) * 256 +
         (bytes[at + 2] ?? 0)) *
         256 +
       (bytes[at + 3] ?? 0);
+
     found.push(text(bytes.subarray(at + 4, at + 8)));
     at += 12 + length;
   }
+
   return found;
 };
 
@@ -179,6 +192,7 @@ const redrawn = (width: number, height: number): Uint8Array => {
   const bytes = tinyPng();
   bytes.set([Math.floor(width / 256), width % 256], 18);
   bytes.set([Math.floor(height / 256), height % 256], 22);
+
   return bytes;
 };
 
@@ -237,6 +251,7 @@ describe("a picture of something Pikku made", () => {
     // The same picture with its first two parts the other way round.
     const header = whole.subarray(8, 33);
     const note = whole.subarray(33, 33 + 12 + 25);
+
     const shuffled = new Uint8Array([
       ...whole.subarray(0, 8),
       ...note,

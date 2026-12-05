@@ -9,6 +9,7 @@
 
 /** The docs' assistant, which Blume builds and answers. */
 const ASSISTANT = "/api/ask";
+
 /** The docs as JSON, and the search over them: Blume's too. */
 const DOCS = "/api/docs/";
 

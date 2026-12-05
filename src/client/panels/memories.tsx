@@ -7,6 +7,7 @@ import { Count, Heading, Intro, LINE, SMALL, Stamp } from "./page.tsx";
 import sleeping from "./stamps/sleeping-pikku.webp?url";
 
 const PERCENT = 100;
+
 /** Below this a memory is close to being lost, and is picked out. */
 const FAINT = 0.15;
 const REFRESH_MS = 60_000;
@@ -29,6 +30,7 @@ const timesText = (recalls: number): string => {
   if (recalls === 0) {
     return "Has not come to mind since";
   }
+
   return recalls === 1
     ? "Came to mind on 1 day since"
     : `Came to mind on ${recalls} days since`;
@@ -50,6 +52,7 @@ const Slots = ({ memories, room }: SlotsProps) => (
   <div aria-hidden="true" className="grid grid-cols-16 gap-1">
     {Array.from({ length: room }, (_, slot) => {
       const memory = memories[slot];
+
       return memory ? (
         <div
           className={`${SLOT} border-forest bg-forest opacity-(--held)`}
@@ -139,6 +142,7 @@ const Held = ({ page }: HeldProps) => {
           const memories = page.memories.filter(
             (memory) => memory.tier === tier.id
           );
+
           return (
             <section
               aria-labelledby={`tier-${tier.id}`}

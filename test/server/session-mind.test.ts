@@ -16,10 +16,12 @@ import { createFakeApi } from "../fake-agents-api.ts";
 
 const START = 200 * DAY_MS;
 const PRICE = { cached: 0.01, input: 0.1, output: 0.5 };
+
 const WORKED: ActionResult = {
   ok: true,
   summary: "Walking to the Leafy Patch.",
 };
+
 const WORLD = "world-1";
 
 /** A pretend Pikku who walks to the patch and says which turn it is. */
@@ -50,9 +52,11 @@ const setUp = (
     usageAfterReads: 1,
     ...fake,
   });
+
   let state = stored;
   let traits: string[] = [];
   const lines: string[] = [];
+
   const mind = createSessionMind({
     client: api.client,
     effort: "low",
@@ -75,26 +79,32 @@ const setUp = (
   const world = createWorld(1, START);
   const calls: ActionCall[] = [];
   let beats = 0;
+
   const turn = async (options: TurnOptions = {}): Promise<Turn> => {
     beats = options.heartbeat ?? beats + 1;
     const at = START + (options.day ?? 0) * DAY_MS + beats * SECOND;
+
     return await mind.takeTurn(
       { ...observe(world, at, beats, []), known: options.known ?? [] },
       (call) => {
         calls.push(call);
+
         return options.result ?? WORKED;
       },
       options.signal
     );
   };
+
   /** Changes what the mind remembers, as if it had come to remember it. */
   const alter = (changes: Partial<SessionState>): void => {
     state = { ...state, ...changes };
   };
+
   /** Changes Pikku, as a night's sleep might. */
   const become = (trait: string): void => {
     traits = [trait];
   };
+
   return { alter, api, become, calls, lines, remembered: () => state, turn };
 };
 
@@ -110,6 +120,7 @@ const openStray = async (
     metadata: { purpose: "pikku-mind", world },
     stream: true,
   });
+
   for await (const event of events) {
     if (event.type === "agent.session.idle") {
       break;
@@ -295,6 +306,7 @@ describe("starting a new session", () => {
           ? { fail: "server_error", text: "" }
           : toThePatch(asked),
     });
+
     await turn();
     await expect(turn()).rejects.toThrow("server_error: It went wrong.");
     await turn();
@@ -327,6 +339,7 @@ describe("a turn that fails", () => {
           ? { fail: "server_error", text: "" }
           : toThePatch(asked),
     });
+
     await turn();
     const failure = await turn().catch((error: unknown) => error);
 
@@ -343,6 +356,7 @@ describe("a turn that fails", () => {
           ? { fail: "server_error", text: "" }
           : toThePatch(asked),
     });
+
     await turn();
     await expect(turn()).rejects.toThrow("server_error");
     await turn();
@@ -379,6 +393,7 @@ describe("after a restart", () => {
         sessionId: "sess_before",
       }
     );
+
     const again = await turn({ heartbeat: 7 });
 
     expect(again.thought).toBe("A paddle, I think.");
@@ -407,9 +422,11 @@ describe("after a restart", () => {
 describe("sessions nobody is using", () => {
   it("are removed each morning, if they are this world's", async () => {
     let longAgo = true;
+
     const { api, turn } = setUp({
       createdAt: () => (longAgo ? 0 : Date.now() / 1000),
     });
+
     await openStray(api, WORLD);
     await openStray(api, "another-world");
     longAgo = false;

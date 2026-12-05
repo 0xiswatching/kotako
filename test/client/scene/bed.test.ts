@@ -12,6 +12,7 @@ import { PLACES } from "../../../src/world/map.ts";
 
 /** How high the plump rim of the cushion stands, in metres. */
 const CREST = Math.max(...BED_RINGS.map(([, height]) => height));
+
 /** How far out the rim's crest is, in metres. */
 const CREST_OUT =
   BED_RADIUS * (BED_RINGS.find(([, height]) => height === CREST)?.[0] ?? 0);
@@ -30,6 +31,7 @@ describe("Pikku's bed", () => {
 
   it("is stepped up onto and not jumped onto", () => {
     let steepest = 0;
+
     for (let out = 0; out < BED_RADIUS + 1; out += 0.01) {
       steepest = Math.max(
         steepest,
@@ -42,6 +44,7 @@ describe("Pikku's bed", () => {
 
   it("has Pikku lie in the middle of it", () => {
     const spot = SPOTS.sleeping?.at ?? PLACES.hollow;
+
     const off =
       Math.hypot(spot.x - BED_AT.x, spot.y - BED_AT.y) * METRES_PER_UNIT;
 

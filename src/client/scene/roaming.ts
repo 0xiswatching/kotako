@@ -83,26 +83,33 @@ export interface Animal {
 
 /** Spreads points evenly over a round patch, as seeds are in a flower head. */
 const GOLDEN_TURN = Math.PI * (3 - Math.sqrt(5));
+
 /** The share of a haunt that one animal may have to itself, at most. */
 const OWN_SHARE = 0.55;
 
 const animalsIn = (place: PlaceId): Animal[] => {
   const haunt = HAUNTS[place];
   const kind = animalsAt(place);
+
   if (!haunt || kind === null) {
     return [];
   }
+
   const habit = HABITS[kind];
+
   const strays = Math.min(
     habit.strays / METRES_PER_UNIT,
     haunt.reach * OWN_SHARE
   );
+
   const count = HOW_MANY[place] ?? 3;
   const base = PLACE_IDS.indexOf(place) * 100;
+
   return Array.from({ length: count }, (_, index): Animal => {
     const seed = base + index + 1;
     const round = index * GOLDEN_TURN + hashUnit(seed, 1) * 0.6;
     const out = (haunt.reach - strays) * Math.sqrt((index + 0.5) / count);
+
     return {
       every: mix(habit.every[0], habit.every[1], hashUnit(seed, 2)),
       home: {
@@ -145,6 +152,7 @@ export interface Whereabouts {
 const spotFor = (animal: Animal, sit: number): Point => {
   const round = hashUnit(animal.seed * 31 + 7, sit) * TAU;
   const out = Math.sqrt(hashUnit(animal.seed * 31 + 8, sit)) * animal.strays;
+
   return {
     x: animal.home.x + Math.cos(round) * out,
     y: animal.home.y + Math.sin(round) * out,
@@ -154,6 +162,7 @@ const spotFor = (animal: Animal, sit: number): Point => {
 /** How long a flight takes, and how high it goes, for how far it is. */
 const FLIGHT_SECONDS = [0.55, 0.4] as const;
 const FLIGHT_HEIGHT = [0.3, 0.3] as const;
+
 /** How long an animal takes to turn to face the way it is about to go. */
 const TURN_SECONDS = 0.28;
 
@@ -172,6 +181,7 @@ const moveOf = (habit: Habit, metres: number, into: number): Move => {
   if (habit.fliesFrom !== null && metres > habit.fliesFrom) {
     const takes = FLIGHT_SECONDS[0] + metres * FLIGHT_SECONDS[1];
     const share = Math.min(1, into / takes);
+
     return {
       along: smoothstep(share),
       flying: share < 1,
@@ -182,12 +192,14 @@ const moveOf = (habit: Habit, metres: number, into: number): Move => {
       takes,
     };
   }
+
   const [length, height, seconds] = habit.hop;
   const hops = Math.max(1, Math.round(metres / length));
   const takes = hops * seconds;
   const done = Math.min(hops, into / seconds);
   const whole = Math.min(hops - 1, Math.floor(done));
   const within = done >= hops ? 0 : done - whole;
+
   return {
     along: done >= hops ? 1 : (whole + smoothstep(within)) / hops,
     flying: false,
@@ -224,6 +236,7 @@ export const whereabouts = (
 
   const was = headingBetween(before, from);
   const turned = smoothstep(into / TURN_SECONDS);
+
   return {
     at: {
       x: mix(mix(from.x, to.x, move.along), animal.home.x, settled),
@@ -267,9 +280,11 @@ const makeRoom = (
   const dx = other.at.x - one.at.x;
   const dy = other.at.y - one.at.y;
   const apart = Math.hypot(dx, dy);
+
   if (apart >= least || apart < 1e-6) {
     return;
   }
+
   const shift = ((least - apart) / 2) * minds;
   one.at.x -= (dx / apart) * shift;
   one.at.y -= (dy / apart) * shift;
@@ -289,18 +304,23 @@ export const roam = (
   const found = ANIMALS.map((animal) =>
     whereabouts(animal, seconds, settled(animal.kind))
   );
+
   const minds = found.map((where, index) =>
     mindsOf(where, settled(ANIMALS[index]?.kind ?? "frogs"))
   );
+
   for (const [index, animal] of ANIMALS.entries()) {
     const least = ROOM[animal.kind] / METRES_PER_UNIT;
+
     for (let next = index + 1; next < ANIMALS.length; next += 1) {
       const one = found[index];
       const other = found[next];
+
       if (one && other && ANIMALS[next]?.place === animal.place) {
         makeRoom(one, other, least, (minds[index] ?? 0) * (minds[next] ?? 0));
       }
     }
   }
+
   return found;
 };

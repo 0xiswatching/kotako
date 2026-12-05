@@ -14,16 +14,19 @@ interface Block {
 /** Splits the persona, which is plain text, into paragraphs and lists. */
 const blocksOf = (text: string): Block[] => {
   const blocks: Block[] = [];
+
   for (const line of text.split("\n")) {
     const list = line.startsWith(BULLET);
     const words = (list ? line.slice(BULLET.length) : line).trim();
     const last = blocks.at(-1);
+
     if (list && last?.list) {
       last.lines.push(words);
     } else if (words !== "") {
       blocks.push({ lines: [words], list });
     }
   }
+
   return blocks;
 };
 

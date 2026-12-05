@@ -17,6 +17,7 @@ const MADE_PATH = /^\/api\/gallery\/(?<id>[1-9]\d{0,8})\.png$/u;
 /** The made thing a path asks for the picture of, if it is such a path. */
 export const madeIdOf = (path: string): number | null => {
   const id = MADE_PATH.exec(path)?.groups?.id;
+
   return id === undefined ? null : Number(id);
 };
 

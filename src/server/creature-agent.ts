@@ -164,50 +164,68 @@ import { newVisitorId, visitorOf } from "./visitors.ts";
 
 /** How often the loop checks whether a heartbeat is due, in seconds. */
 const TICK_SECONDS = 2;
+
 /** With the clock sped up for development, check as often as allowed. */
 const FAST_TICK_SECONDS = 1;
 
 /** A turn that runs longer than this is given up on. */
 const TURN_LIMIT_MS = 25_000;
+
 /** No single request to the model's API may take longer than this. */
 const REQUEST_LIMIT_MS = 20_000;
+
 /** How hard the model thinks: the least that was found to behave. */
 const MIND_EFFORT = "low";
+
 /** Going over a day is given up on if it takes longer than this. */
 const SLEEP_LIMIT_MS = 120_000;
 const SLEEP_EFFORT = "low";
+
 /** Looking something up is given up on if it takes longer than this. */
 const READ_LIMIT_MS = 30_000;
 const READER_EFFORT = "low";
+
 /** How many of the things Pikku has been curious about the mind is told. */
 const CURIOUS_SHOWN = 3;
+
 /** Looking at a gift is given up on if it takes longer than this. */
 const JUDGE_LIMIT_MS = 30_000;
 const JUDGE_EFFORT = "low";
+
 /** A gift that could not be looked at is tried this many times in all. */
 const JUDGE_ATTEMPTS = 3;
+
 /** How long a gift that could not be looked at is left alone, in world time. */
 const JUDGE_RETRY_MS = 10 * MINUTE;
 const MAKER_EFFORT = "low";
+
 /** Starting on a thing is given up on if it takes longer than this. */
 const MAKE_BEGIN_LIMIT_MS = 20_000;
+
 /** How often a thing that is being made is looked in on, in real time. */
 const MAKE_CHECK_MS = 5000;
+
 /** One look in on it is given up on if it takes longer than this. */
 const MAKE_CHECK_LIMIT_MS = 30_000;
+
 /** A thing that is not made within this long, in real time, is given up on. */
 const MAKE_LIMIT_MS = 5 * 60_000;
+
 /**
  * How long a paused Pikku is sent to bed for, in Pikku's time. Resuming ends
  * it sooner, and a pause that outlasts it sends Pikku back to bed.
  */
 const PAUSE_REST_MS = 30 * DAY_MS;
+
 /** How many real days of turns the log keeps. */
 const TURN_LOG_DAYS = 7;
+
 /** How many of the things Pikku has made the gallery shows. */
 const MADE_SHOWN = 60;
+
 /** How many of the things Pikku has kept the gifts page shows. */
 const KEPT_SHOWN = 48;
+
 /** How many of their own gifts a visitor is shown. */
 const OWN_SHOWN = 12;
 
@@ -258,11 +276,15 @@ interface Tidy {
 /** Tidies what was offered, or says why it cannot be taken. */
 const tidyOffer = (offer: Offer): Tidy | GiftRefusal => {
   const name = tidyName(offer.name);
+
   if (offer.kind === "note") {
     const note = tidyNote(offer.note ?? "");
+
     return note === null ? "empty" : { bytes: null, kind: "note", name, note };
   }
+
   const cleaned = cleanPicture(offer.picture ?? new Uint8Array());
+
   return cleaned.ok
     ? { bytes: cleaned.bytes, kind: "picture", name, note: null }
     : "picture";
@@ -271,6 +293,7 @@ const tidyOffer = (offer: Offer): Tidy | GiftRefusal => {
 /** What Pikku is told, and viewers are shown, when a look is over. */
 const newsOf = (looked: Looked, at: number): WorldEvent => {
   const { reading } = looked;
+
   if (reading !== null) {
     return {
       at,
@@ -279,6 +302,7 @@ const newsOf = (looked: Looked, at: number): WorldEvent => {
       text: `Pikku read \u201C${reading.title}\u201D on ${reading.site}: ${reading.summary}`,
     };
   }
+
   return {
     at,
     kind: "read",
@@ -357,6 +381,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** How many world milliseconds pass for each real one. */
   get #clockScale(): number {
     const scale = Number(this.env.CLOCK_SCALE);
+
     return Number.isFinite(scale) && scale > 0 ? scale : 1;
   }
 
@@ -365,16 +390,19 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     if (this.#anchor === null) {
       const stored = loadClock(this.#sql);
       this.#anchor = anchorFor(stored, this.#clockScale, real);
+
       if (this.#anchor !== stored) {
         saveClock(this.#sql, this.#anchor);
       }
     }
+
     return this.#anchor;
   }
 
   /** The world time right now. */
   #now(): number {
     const real = Date.now();
+
     return readClock(this.#clock(real), real);
   }
 
@@ -385,6 +413,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   #spentUntil(real: number): number | null {
     const budget = readBudget(this.env.DAILY_BUDGET_DOLLARS);
     const spent = spentSince(this.#sql, spendingDayStart(real));
+
     return restUntil(budget, spent, real, this.#clock(real));
   }
 
@@ -415,6 +444,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         saveLoop(this.#sql, createLoop(at));
       });
     }
+
     // Viewers are sent the world as this version of the code describes it.
     this.#publish();
 
@@ -422,12 +452,14 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     // chain of one-off schedules would if one of them failed.
     const seconds = this.#clockScale > 1 ? FAST_TICK_SECONDS : TICK_SECONDS;
     const schedules = await this.listSchedules({ type: "interval" });
+
     const stale = schedules.filter(
       (schedule) =>
         schedule.callback === "tick" &&
         schedule.type === "interval" &&
         schedule.intervalSeconds !== seconds
     );
+
     await Promise.all(
       stale.map((schedule) => this.cancelSchedule(schedule.id))
     );
@@ -468,10 +500,13 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   startRead(): boolean {
     const world = loadWorld(this.#sql);
     const next = this.#reading === null ? nextRead(this.#sql) : null;
+
     if (world === null || next === null) {
       return false;
     }
+
     const reader = this.#readerFor(world.seed);
+
     // It costs money, so nothing is looked up once the day's is spent.
     if (reader === null || this.#restUntil(Date.now()) !== null) {
       endRead(this.#sql, next.id, {
@@ -481,8 +516,10 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         reading: null,
         spend: null,
       });
+
       return false;
     }
+
     beginRead(this.#sql, next.id);
     this.#mind ??= this.#createMind(world.seed);
     const { moderate } = this.#mind;
@@ -491,6 +528,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         this.#look(reader, moderate, next.id, next.topic)
       )
     );
+
     return true;
   }
 
@@ -519,11 +557,14 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     const startedAt = Date.now();
     // What looking cost is kept even if what follows the looking fails.
     let spend: Spend | null = null;
+
     try {
       const read = await reader(topic, AbortSignal.timeout(READ_LIMIT_MS));
       ({ spend } = read);
+
       const reading =
         read.reading === null ? null : await fitReading(read.reading, moderate);
+
       endRead(this.#sql, id, {
         error: null,
         ms: Date.now() - startedAt,
@@ -553,17 +594,21 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     const world = loadWorld(this.#sql);
     const loop = loadLoop(this.#sql);
     const over = this.#beating === null ? untoldReads(this.#sql) : [];
+
     if (world === null || loop === null || over.length === 0) {
       return false;
     }
+
     const news = over.map((looked) => newsOf(looked, at));
     const subjects = over.flatMap((looked) => looked.reading?.subjects ?? []);
     this.ctx.storage.transactionSync(() => {
       appendEvents(this.#sql, news);
       saveLoop(this.#sql, { ...loop, inbox: [...loop.inbox, ...news] });
+
       for (const looked of over) {
         markTold(this.#sql, looked.id, at);
       }
+
       // What Pikku reads about is what Pikku is taken to be curious about.
       saveInterests(
         this.#sql,
@@ -571,6 +616,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       );
     });
     this.#publish();
+
     return true;
   }
 
@@ -585,6 +631,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   tendMake(now: number = Date.now()): boolean {
     const world = loadWorld(this.#sql);
     const next = this.#making === null ? nextMake(this.#sql) : null;
+
     if (
       world === null ||
       next === null ||
@@ -592,9 +639,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     ) {
       return false;
     }
+
     const maker = this.#makerFor(world.seed);
     // It costs money, so nothing new is started once the day's is spent.
     const spent = next.status === "pending" && this.#restUntil(now) !== null;
+
     if (maker === null || spent) {
       endMake(this.#sql, next.id, {
         error: "There was nothing to make it with.",
@@ -603,8 +652,10 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         picture: null,
         spend: null,
       });
+
       return false;
     }
+
     this.#madeCheckedAt = now;
     this.#mind ??= this.#createMind(world.seed);
     const { moderate } = this.#mind;
@@ -619,6 +670,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
             })
       )
     );
+
     return true;
   }
 
@@ -644,6 +696,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         next.what,
         AbortSignal.timeout(MAKE_BEGIN_LIMIT_MS)
       );
+
       beginMake(this.#sql, next.id, session, now);
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
@@ -669,6 +722,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     going: { next: Making; session: string; ms: number }
   ): Promise<void> {
     const { ms, next, session } = going;
+
     if (ms > MAKE_LIMIT_MS) {
       const spend = await maker.stop(session);
       endMake(this.#sql, next.id, {
@@ -678,9 +732,12 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         picture: null,
         spend,
       });
+
       return;
     }
+
     let checked: Checked | null = null;
+
     try {
       checked = await maker.check(
         session,
@@ -690,17 +747,21 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       const why = error instanceof Error ? error.message : String(error);
       console.warn(`Looking in on "${next.what}" failed: ${why}`);
     }
+
     if (checked === null || checked.state === "going") {
       return;
     }
+
     // The session has gone by now, so whatever happens next, this is the end.
     let end = nothingMade(checked.why);
+
     try {
       end = await this.#keepMade(moderate, next.id, checked);
     } catch (error) {
       end.error = error instanceof Error ? error.message : String(error);
       console.warn(`Keeping "${next.what}" failed: ${end.error}`);
     }
+
     endMake(this.#sql, next.id, { ...end, ms, spend: checked.spend });
   }
 
@@ -717,24 +778,31 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     if (checked.made === null || checked.picture === null) {
       return nothingMade(checked.why);
     }
+
     const made = await fitMade(checked.made, moderate);
     const drawn = cleanDrawing(checked.picture);
+
     if (made === null || !drawn.ok) {
       return nothingMade(
         drawn.ok ? "Its name was not fit to show." : drawn.why
       );
     }
+
     const checks = this.#giftChecks();
+
     const fit =
       checks !== null &&
       (await isFitToShow(checks.picture, pictureUrl(drawn.bytes, MADE_TYPE)));
+
     if (!fit) {
       return nothingMade("Its picture was not fit to show.");
     }
+
     const key = madeKey(id);
     await this.env.PICTURES.put(key, drawn.bytes, {
       httpMetadata: { contentType: MADE_TYPE },
     });
+
     return {
       error: null,
       made,
@@ -751,12 +819,15 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     const world = loadWorld(this.#sql);
     const loop = loadLoop(this.#sql);
     const over = this.#beating === null ? untoldMakes(this.#sql) : [];
+
     if (world === null || loop === null || over.length === 0) {
       return false;
     }
+
     // The picture is drawn in a minute, but a thing takes Pikku half an hour
     // to make, so nothing is said of it until the tools are down.
     const { activity } = world.creature;
+
     if (
       activity.kind === "making" &&
       activity.endsAt !== null &&
@@ -764,15 +835,18 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     ) {
       return false;
     }
+
     const news = over.map((finished) => newsOfMake(finished, at));
     this.ctx.storage.transactionSync(() => {
       appendEvents(this.#sql, news);
       saveLoop(this.#sql, { ...loop, inbox: [...loop.inbox, ...news] });
+
       for (const finished of over) {
         markMakeTold(this.#sql, finished.id, at);
       }
     });
     this.#publish();
+
     return true;
   }
 
@@ -784,10 +858,12 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     cookie: string | null
   ): Promise<{ id: string; sealed: string | null }> {
     let secret = loadSeal(this.#sql);
+
     if (secret === null) {
       secret = `${newVisitorId()}${newVisitorId()}`;
       saveSeal(this.#sql, secret);
     }
+
     return await visitorOf(secret, cookie);
   }
 
@@ -796,12 +872,14 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     if (leftBy(this.#sql, visitor, realAt - DAY_MS) >= GIFTS_PER_VISITOR) {
       return "limit";
     }
+
     return waitingPlaces(this.#sql).length >= GIFTS_WAITING ? "full" : null;
   }
 
   /** Where the next gift lands: somewhere Pikku is not, and is not headed. */
   #landing(world: World): PlaceId {
     const { activity } = world.creature;
+
     return landingPlace(
       activity.route?.at(-1) ?? activity.placeId,
       waitingPlaces(this.#sql),
@@ -817,6 +895,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    */
   async leaveGift(offer: Offer): Promise<{ answer: GiftAnswer } & Sealed> {
     const visitor = await this.#visitor(offer.cookie);
+
     return {
       answer: await this.#accept(visitor.id, offer),
       sealed: visitor.sealed,
@@ -826,6 +905,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   async #accept(visitor: string, offer: Offer): Promise<GiftAnswer> {
     const world = loadWorld(this.#sql);
     const checks = this.#giftChecks();
+
     if (
       world === null ||
       checks === null ||
@@ -833,8 +913,10 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     ) {
       return refuse("closed");
     }
+
     // The cheap reasons to say no come before anything is sent anywhere.
     const tidy = this.#turnedAway(visitor, Date.now()) ?? tidyOffer(offer);
+
     if (typeof tidy === "string") {
       return refuse(tidy);
     }
@@ -844,7 +926,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       tidy.bytes === null ||
         isFitToShow(checks.picture, pictureUrl(tidy.bytes)),
     ]);
+
     const id = crypto.randomUUID();
+
     const stamp = {
       at: this.#now(),
       id,
@@ -852,25 +936,32 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       realAt: Date.now(),
       visitor,
     };
+
     if (!words || !picture) {
       addRefused(this.#sql, stamp);
+
       return refuse("unfit");
     }
 
     const key = tidy.bytes === null ? null : pictureKey(id);
+
     if (tidy.bytes !== null && key !== null) {
       await this.env.PICTURES.put(key, tidy.bytes, {
         httpMetadata: { contentType: PICTURE_TYPE },
       });
     }
+
     // Others may have left things while this one was being checked.
     const late = this.#turnedAway(visitor, stamp.realAt);
+
     if (late !== null) {
       if (key !== null) {
         await this.env.PICTURES.delete(key);
       }
+
       return refuse(late);
     }
+
     const place = this.#landing(loadWorld(this.#sql) ?? world);
     addGift(this.#sql, {
       ...stamp,
@@ -880,6 +971,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       place,
     });
     this.#publish();
+
     return {
       gift: { fate: null, id, kind: tidy.kind, leftAt: stamp.realAt, place },
       ok: true,
@@ -892,26 +984,33 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    */
   startJudging(at: number): boolean {
     const world = loadWorld(this.#sql);
+
     const place =
       world === null || this.#judging !== null
         ? null
         : noticingAt(world.creature.activity);
+
     const found =
       place === null ? null : waitingAt(this.#sql, place, at, JUDGE_RETRY_MS);
+
     if (world === null || found === null) {
       return false;
     }
+
     const judge = this.#judgeFor(world.seed);
+
     // It costs money, so the gift waits once the day's is spent.
     if (judge === null || this.#restUntil(Date.now()) !== null) {
       return false;
     }
+
     beginJudging(this.#sql, found.id, at);
     this.#mind ??= this.#createMind(world.seed);
     const { moderate } = this.#mind;
     this.#judging = this.#settleJudging(
       this.runFiber("gift", () => this.#open(judge, moderate, found))
     );
+
     return true;
   }
 
@@ -935,10 +1034,13 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     if (found.picture === null) {
       return null;
     }
+
     const kept = await this.env.PICTURES.get(found.picture);
+
     if (kept === null) {
       throw new Error("The picture has gone missing.");
     }
+
     return pictureUrl(new Uint8Array(await kept.arrayBuffer()));
   }
 
@@ -952,6 +1054,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     let spend: Spend | null = null;
     let judged: Judged | null = null;
     let why: string | null = null;
+
     try {
       const judging = await judge(
         {
@@ -962,6 +1065,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         },
         AbortSignal.timeout(JUDGE_LIMIT_MS)
       );
+
       ({ spend } = judging);
       judged = await fitJudged(judging.judged, moderate);
     } catch (error) {
@@ -969,6 +1073,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       console.warn(`Looking at a gift failed: ${why}`);
       spend = error instanceof TurnError ? error.spend : spend;
     }
+
     const fate = endJudging(this.#sql, found.id, {
       attempts: JUDGE_ATTEMPTS,
       error: why,
@@ -977,6 +1082,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       realAt: Date.now(),
       spend,
     });
+
     if (fate !== null && fate !== "kept" && found.picture !== null) {
       await this.env.PICTURES.delete(found.picture);
       forgetPicture(this.#sql, found.id);
@@ -991,18 +1097,22 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   tellGifts(at: number): boolean {
     const loop = loadLoop(this.#sql);
     const over = this.#beating === null ? untoldGifts(this.#sql) : [];
+
     if (loop === null || over.length === 0) {
       return false;
     }
+
     const news = over.map((opened) => newsOfGift(opened, at));
     this.ctx.storage.transactionSync(() => {
       appendEvents(this.#sql, news);
       saveLoop(this.#sql, { ...loop, inbox: [...loop.inbox, ...news] });
+
       for (const opened of over) {
         markGiftTold(this.#sql, opened.id, at);
       }
     });
     this.#publish();
+
     return true;
   }
 
@@ -1017,6 +1127,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           }
         : null;
     }
+
     return this.#checks;
   }
 
@@ -1045,6 +1156,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
             })
           : null;
     }
+
     return this.#judge;
   }
 
@@ -1061,9 +1173,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** What Pikku has kept, and whether anything can be left at the moment. */
   readGifts(): Omit<GiftsPage, "siteKey"> | null {
     const world = loadWorld(this.#sql);
+
     if (world === null) {
       return null;
     }
+
     return {
       kept: keptGifts(this.#sql, KEPT_SHOWN).map((row) =>
         keptView(row, world.creature)
@@ -1077,6 +1191,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   async readOwnGifts(cookie: string | null): Promise<OwnGiftsPage> {
     const visitor = await this.#visitor(cookie);
     const since = Date.now() - DAY_MS;
+
     return {
       gifts: giftsOf(this.#sql, visitor.id, OWN_SHOWN).map((row) =>
         ownView(row)
@@ -1108,10 +1223,12 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     if (this.#beating !== null || this.#sleeping !== null || !this.#isDue(at)) {
       return false;
     }
+
     // A fiber keeps this object awake until the heartbeat is done.
     this.#beating = this.#settle(
       this.runFiber("heartbeat", () => this.beatAt(at))
     );
+
     return true;
   }
 
@@ -1128,30 +1245,39 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     if (this.#sleeping !== null || !isSleepTime(at)) {
       return false;
     }
+
     const world = loadWorld(this.#sql);
+
     if (world === null || world.creature.activity.kind !== "sleeping") {
       return false;
     }
+
     const sleeper = this.#sleeperFor(world.seed);
+
     // It costs money, so it waits with everything else once the day's is spent.
     if (sleeper === null || this.#restUntil(Date.now()) !== null) {
       return false;
     }
+
     const day = dayNumber(world.creature, at);
+
     const start = {
       at,
       attempts: SLEEP_ATTEMPTS,
       realAt: Date.now(),
       retryAfterMs: SLEEP_RETRY_MS,
     };
+
     if (!beginSleep(this.#sql, day, start)) {
       return false;
     }
+
     this.#mind ??= this.#createMind(world.seed);
     const { moderate } = this.#mind;
     this.#sleeping = this.#settleSleep(
       this.runFiber("sleep", () => this.#goOver(sleeper, moderate, day, at))
     );
+
     return true;
   }
 
@@ -1185,14 +1311,17 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     const thoughts = thoughtsOn(this.#sql, day);
     const events = eventsBetween(this.#sql, dayStartAt(at), at + 1);
     const blank = { error: null, proposal: null, report: null, spend: null };
+
     if (thoughts.length === 0) {
       // A day with no thoughts in it leaves nothing to remember.
       endSleep(this.#sql, day, { ...blank, ms: 0, ok: true });
+
       return;
     }
 
     // What asking cost is kept even if what follows the asking fails.
     let spend: Spend | null = null;
+
     try {
       const slept = await sleeper(
         {
@@ -1202,6 +1331,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         },
         AbortSignal.timeout(SLEEP_LIMIT_MS)
       );
+
       ({ spend } = slept);
       const fit = await fitOnly(slept.proposal, moderate);
       this.ctx.storage.transactionSync(() => {
@@ -1240,6 +1370,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         ? new OpenAI({ apiKey: key, maxRetries: 0, timeout: REQUEST_LIMIT_MS })
         : null;
     }
+
     return this.#client;
   }
 
@@ -1267,6 +1398,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
             })
           : null;
     }
+
     return this.#sleeper;
   }
 
@@ -1294,6 +1426,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
             })
           : null;
     }
+
     return this.#reader;
   }
 
@@ -1327,6 +1460,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
             })
           : null;
     }
+
     return this.#maker;
   }
 
@@ -1338,6 +1472,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** Everything Pikku has made, newest first. */
   readGallery(): GalleryPage | null {
     const world = loadWorld(this.#sql);
+
     return world === null
       ? null
       : {
@@ -1377,11 +1512,14 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     const client = this.#openai();
     const model: string = this.env.MIND_MODEL;
     const price = PRICES[model];
+
     if (!client || !price) {
       const why = client
         ? `no price is known for the model "${model}"`
         : "no OPENAI_API_KEY is set";
+
       console.warn(`Pikku is running on the stand-in mind: ${why}.`);
+
       return createWanderer(seed);
     }
 
@@ -1391,6 +1529,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       // What Pikku has become and worked out goes into the instructions.
       growth: () => {
         const { skills, traits } = loadMemory(this.#sql);
+
         return {
           skills: skills.map((note) => note.text),
           traits: traits.map((note) => note.text),
@@ -1429,6 +1568,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   #isDue(at: number): boolean {
     const loop = loadLoop(this.#sql);
+
     return loop !== null && at >= loop.nextBeatAt;
   }
 
@@ -1436,6 +1576,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   async beatAt(at: number): Promise<void> {
     const world = loadWorld(this.#sql);
     const loop = loadLoop(this.#sql);
+
     if (world === null || loop === null || at < loop.nextBeatAt) {
       return;
     }
@@ -1451,19 +1592,23 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         saveWorld(this.#sql, step.world);
         saveLoop(this.#sql, step.loop);
         appendEvents(this.#sql, step.events);
+
         if (step.done !== null) {
           recordAction(this.#sql, step.done);
           this.#queueLook(step);
           this.#queueMake(step);
         }
+
         if (step.turn !== null) {
           logTurn(this.#sql, step.turn, { ms: Date.now() - realAt, realAt });
           this.#keepThought(step);
         }
+
         for (const settled of step.settled) {
           settleTurn(this.#sql, settled);
         }
       });
+
       // The turn log is only kept here, so a failure is put where the
       // platform's own logs will have it too.
       if (step.turn !== null && !step.turn.ok) {
@@ -1471,6 +1616,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           `Turn ${step.turn.heartbeat} failed: ${step.turn.error ?? "no reason given"}`
         );
       }
+
       this.#publish();
     };
 
@@ -1483,9 +1629,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       remember: (observation) => {
         const memory = loadMemory(this.#sql);
         const found = remember(memory, observation);
+
         if (found.state !== memory) {
           saveMemory(this.#sql, found.state);
         }
+
         return {
           ...found.remembered,
           curious: keenest(
@@ -1504,9 +1652,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** Puts what Pikku sat down to look up in the queue for the reader. */
   #queueLook(step: Step): void {
     const { done } = step;
+
     if (done === null || done.action.type !== "browse" || !done.result.ok) {
       return;
     }
+
     queueRead(this.#sql, {
       at: done.at,
       callId: done.callId,
@@ -1519,9 +1669,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** Puts what Pikku stood at the workbench to make in the queue for the maker. */
   #queueMake(step: Step): void {
     const { done } = step;
+
     if (done === null || done.action.type !== "make" || !done.result.ok) {
       return;
     }
+
     queueMake(this.#sql, {
       at: done.at,
       callId: done.callId,
@@ -1534,9 +1686,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** Writes the thought a turn ended with, if it had one, into the diary. */
   #keepThought(step: Step): void {
     const { turn } = step;
+
     if (turn === null || turn.thought === null) {
       return;
     }
+
     const { creature } = step.world;
     logThought(this.#sql, {
       accepted: turn.accepted === null ? null : Number(turn.accepted),
@@ -1557,14 +1711,18 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    */
   readDiary(day: number | null): DiaryPage | null {
     const world = loadWorld(this.#sql);
+
     if (world === null) {
       return null;
     }
+
     const today = dayNumber(world.creature, this.#now());
     const wanted = day ?? today;
+
     if (wanted < 1 || wanted > today) {
       return null;
     }
+
     return {
       day: wanted,
       entries: diaryOf(
@@ -1582,6 +1740,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** Who Pikku is: the persona, and what Pikku has added to it. */
   readBrain(): BrainPage {
     const { skills, traits } = loadMemory(this.#sql);
+
     return {
       persona: PERSONA,
       skills: skills.map(({ madeOn, text }) => ({ madeOn, text })),
@@ -1592,10 +1751,13 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** What Pikku remembers, with how firmly each memory is held today. */
   readMemories(): MemoriesPage | null {
     const world = loadWorld(this.#sql);
+
     if (world === null) {
       return null;
     }
+
     const today = dayNumber(world.creature, this.#now());
+
     const memories = loadMemory(this.#sql).memories.map((memory) => ({
       id: memory.id,
       madeOn: memory.madeOn,
@@ -1604,6 +1766,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       text: memory.text,
       tier: memory.tier,
     }));
+
     return {
       memories: memories.toSorted(
         (first, second) => second.strength - first.strength
@@ -1620,10 +1783,13 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    */
   prune(real: number = Date.now()): number {
     const today = spendingDayStart(real);
+
     if (this.#prunedOn === today) {
       return 0;
     }
+
     this.#prunedOn = today;
+
     return pruneTurns(this.#sql, today - TURN_LOG_DAYS * REAL_DAY_MS);
   }
 
@@ -1633,6 +1799,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    */
   pause(): AdminPage | null {
     setPaused(this.#sql, Date.now());
+
     return this.readAdmin();
   }
 
@@ -1648,6 +1815,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     clearPaused(this.#sql);
     const world = loadWorld(this.#sql);
     const loop = loadLoop(this.#sql);
+
     if (
       world !== null &&
       loop !== null &&
@@ -1669,6 +1837,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       });
       this.#publish();
     }
+
     return this.readAdmin();
   }
 
@@ -1679,24 +1848,31 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    */
   async placeEvent(text: string): Promise<HappeningAnswer> {
     const line = tidyHappening(text);
+
     if (line === null) {
       return { ok: false, why: "empty" };
     }
+
     const checks = this.#giftChecks();
+
     if (checks !== null && !(await isFitToShow(checks.words, line))) {
       return { ok: false, why: "unfit" };
     }
+
     await this.#beating;
     const loop = loadLoop(this.#sql);
+
     if (loop === null) {
       return { ok: false, why: "empty" };
     }
+
     const news = happening(line, this.#now());
     this.ctx.storage.transactionSync(() => {
       appendEvents(this.#sql, [news]);
       saveLoop(this.#sql, { ...loop, inbox: [...loop.inbox, news] });
     });
     this.#publish();
+
     return { ok: true, text: line };
   }
 
@@ -1709,12 +1885,14 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       ["gift", this.#judging],
       ["make", this.#making],
     ];
+
     return under.flatMap(([name, work]) => (work === null ? [] : [name]));
   }
 
   /** How the loop is doing, for the admin page. */
   #loopSeen(loop: LoopState): AdminPage["loop"] {
     const [lastTurn = null] = latestTurns(this.#sql, 1, "any");
+
     return {
       busy: this.#busy(),
       cachedShare:
@@ -1741,6 +1919,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   #moneySeen(real: number): AdminPage["money"] {
     const today = spendingDayStart(real);
     const since = today - (SPEND_DAYS_SHOWN - 1) * REAL_DAY_MS;
+
     return {
       budget: readBudget(this.env.DAILY_BUDGET_DOLLARS),
       dayEndsAt: today + REAL_DAY_MS,
@@ -1755,14 +1934,17 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   readAdmin(): AdminPage | null {
     const world = loadWorld(this.#sql);
     const loop = loadLoop(this.#sql);
+
     if (world === null || loop === null) {
       return null;
     }
+
     const real = Date.now();
     const at = readClock(this.#clock(real), real);
     const paused = pausedSince(this.#sql);
     const mind = loadMind(this.#sql);
     const making = nextMake(this.#sql);
+
     return {
       island: {
         at,
@@ -1798,9 +1980,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   #publish(): void {
     const world = loadWorld(this.#sql);
     const loop = loadLoop(this.#sql);
+
     if (world === null || loop === null) {
       return;
     }
+
     this.setState({
       clockScale: this.#clockScale,
       creature: world.creature,

@@ -52,6 +52,7 @@ const SOME_DAY = dayStartAt(DAY_MS * 20_000);
 const HOURS_PER_DAY = 24;
 const SEEDS_TRIED = 2000;
 const MS_PER_SECOND = 1000;
+
 /** When the page was opened. Each look at the studio loads it afresh. */
 const OPENED = Date.now();
 
@@ -63,12 +64,14 @@ const oneOf = <T extends string>(
 
 const numberOr = (value: string | null, otherwise: number): number => {
   const parsed = value === null || value === "" ? Number.NaN : Number(value);
+
   return Number.isFinite(parsed) ? parsed : otherwise;
 };
 
 /** The moment on the island's clock when it is a given hour. */
 const momentAt = (hour: number): number => {
   const sinceWaking = (hour - WAKE_HOUR + HOURS_PER_DAY) % HOURS_PER_DAY;
+
   return SOME_DAY + sinceWaking * HOUR;
 };
 
@@ -79,6 +82,7 @@ const seedFor = (weather: Weather, at: number): number => {
       return seed;
     }
   }
+
   return 1;
 };
 
@@ -103,6 +107,7 @@ interface Setting {
 
 const readSetting = (search: string): Setting => {
   const asked = new URLSearchParams(search);
+
   return {
     doing: oneOf(KINDS, asked.get("doing"), "idle"),
     hour: numberOr(asked.get("hour"), 10),
@@ -122,6 +127,7 @@ const readSetting = (search: string): Setting => {
 const activityFor = (setting: Setting, start: number): Activity => {
   if (setting.doing === "walking") {
     const route = findRoute(setting.place, setting.to);
+
     return {
       endsAt: start + routeDuration(route),
       kind: "walking",
@@ -130,6 +136,7 @@ const activityFor = (setting: Setting, start: number): Activity => {
       startedAt: start,
     };
   }
+
   return {
     endsAt: setting.doing === "idle" ? null : start + 20 * MINUTE,
     kind: setting.doing,
@@ -139,6 +146,7 @@ const activityFor = (setting: Setting, start: number): Activity => {
 };
 
 const FIELD = "flex flex-col gap-1 text-sm/6 font-medium text-stone-700";
+
 const INPUT =
   "rounded-lg bg-white px-2 py-1 text-sm/6 font-normal text-stone-950 outline -outline-offset-1 outline-stone-950/15";
 
@@ -185,6 +193,7 @@ export const Studio = () => {
 
   const state = useMemo((): ViewerState => {
     const seed = seedFor(setting.weather, start);
+
     return {
       clockScale: setting.speed,
       creature: {

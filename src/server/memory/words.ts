@@ -45,16 +45,20 @@ const singular = (word: string): string =>
 /** The subjects of some text: each word that says something, once, in order. */
 export const subjectsOf = (text: string): string[] => {
   let plain = text;
+
   for (const { id, name } of PLACE_NAMES) {
     plain = plain.replaceAll(name, ` ${id} `);
   }
+
   const words = plain.toLowerCase().match(/[a-z]+(?:-[a-z]+)*/gu) ?? [];
   const subjects = new Set<string>();
+
   for (const word of words) {
     if (word.length >= MIN_LETTERS && !DULL.has(word)) {
       subjects.add(singular(word));
     }
   }
+
   return [...subjects];
 };
 
@@ -62,10 +66,12 @@ export const subjectsOf = (text: string): string[] => {
 export const pairsOf = (subjects: readonly string[]): string[] => {
   const sorted = subjects.toSorted();
   const pairs: string[] = [];
+
   for (const [index, first] of sorted.entries()) {
     for (const second of sorted.slice(index + 1)) {
       pairs.push(`${first}+${second}`);
     }
   }
+
   return pairs;
 };

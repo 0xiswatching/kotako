@@ -56,6 +56,7 @@ const MOSS_OVER = 0.4;
 export const mossed = (stone: Shape, share: number, seed: number): Shape => {
   const colours = [...stone.colours];
   const at = stone.positions;
+
   for (let index = 0; index + 8 < at.length; index += 9) {
     const [
       ax = 0,
@@ -68,25 +69,30 @@ export const mossed = (stone: Shape, share: number, seed: number): Shape => {
       cy = 0,
       cz = 0,
     ] = at.slice(index, index + 9);
+
     const nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay);
     const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
     const nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
     const level = ny / (Math.hypot(nx, ny, nz) || 1);
+
     const grown =
       Math.min(1, Math.max(0, (level - MOSS_FROM) / MOSS_OVER)) *
       share *
       between(0.55, 1, roll(seed, index));
+
     if (grown > 0.04) {
       const green = blend(
         [colours[index] ?? 0, colours[index + 1] ?? 0, colours[index + 2] ?? 0],
         MOSS,
         grown
       );
+
       for (let corner = 0; corner < 3; corner += 1) {
         colours.splice(index + corner * 3, 3, ...green);
       }
     }
   }
+
   return { colours, positions: stone.positions };
 };
 
@@ -123,16 +129,19 @@ export const ledge = (
   const sides = 6 + Math.floor(roll(seed, 1) * 3);
   const turn = roll(seed, 2) * TAU;
   const long = between(1, 1.5, roll(seed, 3));
+
   const outline = Array.from({ length: sides }, (_, index) => {
     const angle = ((index + roll(seed, 10 + index) * 0.5) / sides) * TAU;
     const reach = radius * between(0.78, 1.08, roll(seed, 30 + index));
     const along = Math.cos(angle) * reach * long;
     const across = Math.sin(angle) * reach;
+
     return [
       x + along * Math.cos(turn) - across * Math.sin(turn),
       z + along * Math.sin(turn) + across * Math.cos(turn),
     ] as const;
   });
+
   slab(into, outline, [y - sunk, y + height], {
     bevel: Math.min(0.1, height * 0.45),
     side: vary(STONE_FACE, roll(seed, 4), 0.05),
@@ -170,6 +179,7 @@ export const tree = (
     Math.cos(towards + turn) * reach,
     Math.sin(towards + turn) * reach,
   ];
+
   const [kneeX, kneeZ] = out(height * 0.46 * Math.tan(lean));
   const knee: Vec = [x + kneeX, y + height * 0.46, z + kneeZ];
   const [topX, topZ] = out(height * 0.8 * Math.tan(lean * 1.5));
@@ -187,16 +197,19 @@ export const tree = (
     spread,
     seed + 1
   );
+
   for (const [index, side] of [1, -1].entries()) {
     const [sideX, sideZ] = out(
       spread * between(0.8, 1.05, roll(seed, 5 + index)),
       side * between(1.1, 1.9, roll(seed, 7 + index))
     );
+
     const at: Vec = [
       knee[0] + sideX,
       knee[1] + height * between(0.08, 0.2, roll(seed, 9 + index)),
       knee[2] + sideZ,
     ];
+
     beam(into, knee, at, [girth * 0.5, girth * 0.3], shade(bark, 0.94), 4);
     crown(
       into,
@@ -220,11 +233,13 @@ export const blade = (
   const along: Vec = [tip[0] - base[0], tip[1] - base[1], tip[2] - base[2]];
   const flat = Math.hypot(along[0], along[2]) || 1;
   const side: Vec = [(-along[2] / flat) * width, 0, (along[0] / flat) * width];
+
   const wide = (sign: number): Vec => [
     base[0] + along[0] * part + side[0] * sign,
     base[1] + along[1] * part - width * 0.5,
     base[2] + along[2] * part + side[2] * sign,
   ];
+
   const left = wide(1);
   const right = wide(-1);
   const dark = shade(colour, 0.86);
@@ -243,6 +258,7 @@ export const agave = (
   colour: Rgb = AGAVE
 ): void => {
   const leaves = 6 + Math.floor(roll(seed, 1) * 3);
+
   for (let index = 0; index < leaves; index += 1) {
     const round = ((index + roll(seed, 10 + index) * 0.6) / leaves) * TAU;
     const up = between(0.6, 1.25, roll(seed, 20 + index));
@@ -272,6 +288,7 @@ export const leafy = (
   colour: Rgb
 ): void => {
   const leaves = 5 + Math.floor(roll(seed, 1) * 3);
+
   for (let index = 0; index < leaves; index += 1) {
     const round = ((index + roll(seed, 10 + index) * 0.7) / leaves) * TAU;
     const up = between(0.2, 0.75, roll(seed, 20 + index));
@@ -392,8 +409,10 @@ export const tiledSlope = (
     topRight[1] - topLeft[1],
     topRight[2] - topLeft[2]
   );
+
   const rows = Math.floor(width / TILE_ROW);
   const margin = (width - rows * TILE_ROW) / 2;
+
   for (let row = 0; row <= rows; row += 1) {
     const share = (margin + row * TILE_ROW) / width;
     const top = along(topLeft, topRight, share, TILE_RISE);
@@ -426,6 +445,7 @@ export const tiledRoof = (
   { width, depth, eaves, ridge }: RoofLook
 ): void => {
   const half = width / 2;
+
   for (const side of [-1, 1]) {
     tiledSlope(
       into,
@@ -439,6 +459,7 @@ export const tiledRoof = (
       ]
     );
   }
+
   beam(
     into,
     [-half - 0.05, ridge + TILE_RISE + 0.05, 0],
@@ -459,6 +480,7 @@ export const table = (
     side: shade(colour, 0.92),
     top: shade(colour, 1.05),
   });
+
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       box(

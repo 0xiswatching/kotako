@@ -6,9 +6,11 @@
  */
 
 export const VISITOR_COOKIE = "pikku_visitor";
+
 /** A year, in seconds. */
 const COOKIE_MAX_AGE = 31_536_000;
 const ID_BYTES = 16;
+
 /** A signature is cut to this many bytes, which is plenty for a cookie. */
 const SIGNATURE_BYTES = 16;
 
@@ -32,18 +34,22 @@ const sign = async (secret: string, id: string): Promise<string> => {
     false,
     ["sign"]
   );
+
   const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(id));
+
   return toText(new Uint8Array(signature).subarray(0, SIGNATURE_BYTES));
 };
 
 /** Whether two strings are the same, taking as long whichever way it goes. */
 const same = (first: string, second: string): boolean => {
   let difference = Math.abs(first.length - second.length);
+
   for (let at = 0; at < first.length; at += 1) {
     difference += Math.abs(
       (first.codePointAt(at) ?? 0) - (second.codePointAt(at) ?? 0)
     );
   }
+
   return difference === 0;
 };
 
@@ -61,6 +67,7 @@ export const openVisitor = async (
   sealed: string
 ): Promise<string | null> => {
   const [id, signature, ...rest] = sealed.split(".");
+
   if (
     id === undefined ||
     signature === undefined ||
@@ -69,6 +76,7 @@ export const openVisitor = async (
   ) {
     return null;
   }
+
   return same(signature, await sign(secret, id)) ? id : null;
 };
 
@@ -76,10 +84,12 @@ export const openVisitor = async (
 export const cookieOf = (header: string | null): string | null => {
   for (const part of (header ?? "").split(";")) {
     const [name, ...value] = part.trim().split("=");
+
     if (name === VISITOR_COOKIE) {
       return value.join("=");
     }
   }
+
   return null;
 };
 
@@ -104,9 +114,12 @@ export const visitorOf = async (
 ): Promise<{ id: string; sealed: string | null }> => {
   const held = cookieOf(cookieHeader);
   const known = held === null ? null : await openVisitor(secret, held);
+
   if (known !== null) {
     return { id: known, sealed: null };
   }
+
   const id = newVisitorId();
+
   return { id, sealed: await sealVisitor(secret, id) };
 };

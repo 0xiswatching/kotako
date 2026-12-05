@@ -2,9 +2,11 @@
 
 export const sum = (values: readonly number[]): number => {
   let total = 0;
+
   for (const value of values) {
     total += value;
   }
+
   return total;
 };
 
@@ -23,9 +25,11 @@ export const percentile = (
   if (values.length === 0) {
     return Number.NaN;
   }
+
   const sorted = values.toSorted((a, b) => a - b);
   const rank = Math.ceil((percent / 100) * sorted.length);
   const index = Math.min(sorted.length, Math.max(1, rank)) - 1;
+
   return sorted[index] ?? Number.NaN;
 };
 

@@ -19,8 +19,10 @@ import type { Point } from "../../../src/world/map.ts";
 
 /** How close a tree's trunk may stand to a track, in map units. */
 const CLEAR_OF_TRACK = 9;
+
 /** A building keeps this far back from every track, in map units. */
 const CLEAR_OF_WALLS = 4;
+
 /** How close a trunk may come to the camera's line of sight, in map units. */
 const CLEAR_OF_SIGHT = 5;
 
@@ -32,6 +34,7 @@ const isInside = (
   const dy = point.y - building.at.y;
   const forward = dx * building.front.x + dy * building.front.y;
   const across = -dx * building.front.y + dy * building.front.x;
+
   return (
     Math.abs(forward) < building.depth / 2 &&
     Math.abs(across) < building.width / 2
@@ -77,8 +80,10 @@ describe("where the camera looks", () => {
     const [stop] = STOPS;
     const focus = stop && focusFor(stop);
     const camera = stop && cameraFor(stop);
+
     const lead =
       stop && focus && Math.hypot(focus.x - stop.at.x, focus.y - stop.at.y);
+
     const back =
       camera && focus && Math.hypot(camera.x - focus.x, camera.y - focus.y);
 
@@ -90,6 +95,7 @@ describe("where the camera looks", () => {
     const [stop] = STOPS;
     const camera = stop && cameraFor(stop);
     const focus = stop && focusFor(stop);
+
     const between = camera &&
       focus && { x: (camera.x + focus.x) / 2, y: (camera.y + focus.y) / 2 };
 
@@ -115,6 +121,7 @@ describe("what is built on the island", () => {
           const dy = point.y - building.at.y;
           const forward = dx * building.front.x + dy * building.front.y;
           const across = -dx * building.front.y + dy * building.front.x;
+
           return (
             Math.abs(forward) < building.depth / 2 + CLEAR_OF_WALLS &&
             Math.abs(across) < building.width / 2 + CLEAR_OF_WALLS

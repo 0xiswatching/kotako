@@ -24,10 +24,13 @@ import { Note, PageHeading } from "../shell.tsx";
 const HEADING = "text-base font-medium text-balance text-stone-950 sm:text-sm";
 const LINE = "text-base/7 text-pretty sm:text-sm/6";
 const LABEL = "text-base/7 font-medium text-stone-950 sm:text-sm/6";
+
 const FIELD =
   "block w-full rounded-lg bg-white px-3 py-1.5 text-base/7 text-stone-950 outline -outline-offset-1 outline-stone-950/15 placeholder:text-stone-400 focus:outline-2 focus:-outline-offset-1 focus:outline-stone-950 sm:text-sm/6";
+
 const BUTTON =
   "rounded-lg px-3 py-1.5 text-sm/6 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-950";
+
 const PRIMARY = `${BUTTON} bg-stone-950 text-white hover:bg-stone-800 disabled:bg-stone-950/40`;
 const SOFT = `${BUTTON} bg-stone-950/5 text-stone-950 hover:bg-stone-950/10 disabled:text-stone-950/40`;
 
@@ -46,8 +49,10 @@ interface SignInProps {
 const SignIn = ({ why, onOpen }: SignInProps) => {
   const id = useId();
   const [secret, setSecret] = useState("");
+
   const submit = (event: FormEvent): void => {
     event.preventDefault();
+
     if (secret !== "") {
       onOpen(secret);
     }
@@ -306,11 +311,13 @@ const Happen = ({ onHappen }: HappenProps) => {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     setSending(true);
     const answer = await onHappen(text);
     setSending(false);
+
     if (answer?.ok) {
       setText("");
       setSaid(`It happened: “${answer.text}”`);
@@ -369,6 +376,7 @@ const Open = ({ page, admin }: OpenProps) => {
   const { happen, lock, pause, resume } = admin;
   const [changing, setChanging] = useState(false);
   const paused = page.paused !== null;
+
   const toggle = async (): Promise<void> => {
     setChanging(true);
     await (paused ? resume() : pause());

@@ -140,6 +140,7 @@ const Door = ({ page, left, onLeft }: DoorProps) => {
 export const Gifts = () => {
   const [left, setLeft] = useState(0);
   const loaded = usePage<GiftsPage>(`/api/gifts?left=${left}`, REFRESH_MS);
+
   const onLeft = useCallback(() => {
     setLeft((was) => was + 1);
   }, []);

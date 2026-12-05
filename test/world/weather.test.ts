@@ -29,9 +29,11 @@ describe("weather", () => {
 
   it("brings every kind of weather sooner or later", () => {
     const seen = new Set<string>();
+
     for (let slot = 0; slot < SLOTS; slot += 1) {
       seen.add(weatherAt(slot * WEATHER_SLOT_MS, SEED));
     }
+
     expect([...seen].toSorted()).toStrictEqual([
       "breezy",
       "clear",
@@ -42,11 +44,13 @@ describe("weather", () => {
 
   it("is never hot after dark", () => {
     const afterDark: string[] = [];
+
     for (let at = 0; at < 100 * DAY_MS; at += WEATHER_SLOT_MS) {
       if (dayPhase(at) === "night") {
         afterDark.push(weatherAt(at, SEED));
       }
     }
+
     expect(afterDark.length).toBeGreaterThan(0);
     expect(afterDark).not.toContain("hot");
   });
@@ -57,6 +61,7 @@ describe("weather", () => {
         weatherAt(slot * WEATHER_SLOT_MS, 1) !==
         weatherAt(slot * WEATHER_SLOT_MS, 2)
     );
+
     expect(differs).toBeTruthy();
   });
 });

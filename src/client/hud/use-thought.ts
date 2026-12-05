@@ -31,9 +31,11 @@ export const useThought = (thought: string | null, since: number): Thinking => {
     if (key === null) {
       return;
     }
+
     const timer = setTimeout(() => {
       setOver(key);
     }, SHOWN_FOR_MS);
+
     return () => {
       clearTimeout(timer);
     };

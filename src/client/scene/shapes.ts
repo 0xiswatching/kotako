@@ -16,14 +16,18 @@ const SAMPLES_PER_CORNER = 10;
  */
 export const roundedLoop = (corners: readonly Point[]): Point[] => {
   const loop: Point[] = [];
+
   for (const [index, corner] of corners.entries()) {
     const previous = corners.at(index - 1);
     const next = corners[(index + 1) % corners.length];
+
     if (!(previous && next)) {
       continue;
     }
+
     const from = midpoint(previous, corner);
     const to = midpoint(corner, next);
+
     for (let step = 0; step < SAMPLES_PER_CORNER; step += 1) {
       const t = step / SAMPLES_PER_CORNER;
       const a = (1 - t) ** 2;
@@ -35,18 +39,23 @@ export const roundedLoop = (corners: readonly Point[]): Point[] => {
       });
     }
   }
+
   return loop;
 };
 
 /** Whether a point is inside a closed loop of points. */
 export const isInside = (loop: readonly Point[], point: Point): boolean => {
   let inside = false;
+
   for (const [index, a] of loop.entries()) {
     const b = loop.at(index - 1);
+
     if (!b) {
       continue;
     }
+
     const straddles = a.y > point.y !== b.y > point.y;
+
     if (
       straddles &&
       point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x
@@ -54,17 +63,21 @@ export const isInside = (loop: readonly Point[], point: Point): boolean => {
       inside = !inside;
     }
   }
+
   return inside;
 };
 
 const distanceToSegment = (point: Point, a: Point, b: Point): number => {
   const lengthSquared = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+
   const along =
     lengthSquared === 0
       ? 0
       : ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) /
         lengthSquared;
+
   const t = Math.min(1, Math.max(0, along));
+
   return Math.hypot(
     point.x - (a.x + (b.x - a.x) * t),
     point.y - (a.y + (b.y - a.y) * t)
@@ -78,12 +91,15 @@ export const distanceToLine = (
   closed = false
 ): number => {
   let nearest = Infinity;
+
   for (const [index, b] of line.entries()) {
     const a = index === 0 && closed ? line.at(-1) : line[index - 1];
+
     if (a) {
       nearest = Math.min(nearest, distanceToSegment(point, a, b));
     }
   }
+
   return nearest;
 };
 

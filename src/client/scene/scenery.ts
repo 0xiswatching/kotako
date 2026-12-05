@@ -41,6 +41,7 @@ export const buildScenery = (ground: Ground): Scenery => {
   setOut(site);
   const rooted = site.growing.sways.length;
   fillIn(site);
+
   return {
     glass: toGeometry(site.glass),
     growing: growingGeometry(site.growing),

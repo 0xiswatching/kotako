@@ -106,6 +106,7 @@ const Days = ({ page, onDay }: DaysProps) => (
 /** What Pikku thought and what happened, a day at a time. */
 export const Diary = () => {
   const [asked, setAsked] = useState<number | null>(null);
+
   const loaded = usePage<DiaryPage>(
     asked === null ? "/api/diary" : `/api/diary?day=${asked}`,
     asked === null ? REFRESH_MS : null

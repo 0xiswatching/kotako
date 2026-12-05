@@ -94,6 +94,7 @@ const list = (value: string): string[] =>
 
 const positive = (name: string, value: string): number => {
   const parsed = Number(value);
+
   return Number.isFinite(parsed) && parsed > 0
     ? parsed
     : fail(`--${name} must be a number above zero, not "${value}".`);
@@ -112,14 +113,18 @@ const readOptions = () => {
   const shapes = list(flags.shapes).map((shape) =>
     isShape(shape) ? shape : fail(`"${shape}" is not a shape.`)
   );
+
   const effort = isEffort(flags.effort)
     ? flags.effort
     : fail(`"${flags.effort}" is not a reasoning effort.`);
+
   const skip = list(flags.skip).map((part) =>
     PARTS.has(part) ? part : fail(`"${part}" is not a part of the run.`)
   );
+
   const models = list(flags.models);
   const checkModels = list(flags["check-models"]);
+
   for (const model of [...models, ...checkModels]) {
     if (!PRICES[model]) {
       fail(
@@ -148,16 +153,19 @@ type Options = ReturnType<typeof readOptions>;
 const describePlan = (options: Options): string => {
   const { checkModels, models, shapes, skip, turns } = options;
   const lines = ["This run would:"];
+
   if (!skip.includes("models")) {
     lines.push(
       `- ask whether the API accepts ${checkModels.join(", ")}, with one tiny turn each`
     );
   }
+
   if (!skip.includes("rehearsals")) {
     lines.push(
       `- rehearse ${turns} heartbeats on each of ${models.join(", ")}, in each shape (${shapes.join(", ")}), at "${options.effort}" reasoning effort`
     );
   }
+
   if (!skip.includes("extras")) {
     lines.push(
       "- try web search and a picture with no sandbox, with one turn each",
@@ -165,6 +173,7 @@ const describePlan = (options: Options): string => {
       `- leave one tool call unanswered for at least ${options.toolWaitMs / SECOND} seconds, then answer it`
     );
   }
+
   return lines.join("\n");
 };
 
@@ -185,21 +194,25 @@ const runRehearsals = async (
   models: string[]
 ): Promise<Results["rehearsals"]> => {
   const rehearsals: Results["rehearsals"] = [];
+
   const runs = models.flatMap((model) =>
     options.shapes.map((shape) => ({ model, shape }))
   );
 
   for (const [index, { model, shape }] of runs.entries()) {
     const price = PRICES[model];
+
     if (!price || budget.isSpent()) {
       continue;
     }
+
     // Each rehearsal gets an even share of what is left, so that a dear one
     // cannot leave nothing for those after it.
     const share = createBudget(budget.left() / (runs.length - index));
     log(
       `\nRehearsing ${options.turns} turns on ${model}, ${shape} shape, with up to $${share.limit.toFixed(2)}:`
     );
+
     // oxlint-disable-next-line no-await-in-loop -- one at a time, to time each fairly.
     const rehearsal = await rehearse({
       budget: share,
@@ -214,9 +227,11 @@ const runRehearsals = async (
       timeoutMs: options.timeoutMs,
       turns: options.turns,
     });
+
     budget.spend(share.spent());
     rehearsals.push(rehearsal);
   }
+
   return rehearsals;
 };
 
@@ -232,6 +247,7 @@ const run = async (
 ): Promise<Results> => {
   // No retries: a request that fails should show up in the numbers.
   const client = new OpenAI({ apiKey, maxRetries: 0 });
+
   const context: ProbeContext = {
     budget,
     client,
@@ -239,6 +255,7 @@ const run = async (
     log,
     timeoutMs: options.timeoutMs,
   };
+
   const results: Results = {
     budget: budget.limit,
     defaults: null,
@@ -255,8 +272,10 @@ const run = async (
   };
 
   let accepted = [...new Set([...options.checkModels, ...options.models])];
+
   if (!options.skip.includes("models")) {
     log("Asking which models the API accepts:");
+
     for (const model of options.checkModels) {
       // oxlint-disable-next-line no-await-in-loop -- one at a time, to time each fairly.
       const probe = await probeModel(context, model);
@@ -265,16 +284,19 @@ const run = async (
         `  ${model}: ${probe.accepted ? "accepted" : `not accepted (${probe.error ?? "no reason given"})`}`
       );
     }
+
     const refused = new Set(
       results.models
         .filter((probe) => !probe.accepted)
         .map((probe) => probe.model)
     );
+
     accepted = accepted.filter((model) => !refused.has(model));
   }
 
   const extras = options.skip.includes("extras") ? null : cheapest(accepted);
   let held: HeldCall | { error: string } | null = null;
+
   if (extras !== null) {
     log(`\nLeaving a tool call unanswered on ${extras}.`);
     held = await holdToolCall(context, extras);
@@ -299,24 +321,29 @@ const run = async (
 
   if (held !== null && "call" in held) {
     const remaining = options.toolWaitMs - (Date.now() - held.heldAt);
+
     if (remaining > 0) {
       log(`\nWaiting ${Math.ceil(remaining / SECOND)}s before answering.`);
       await sleep(remaining);
     }
+
     results.toolWait = await answerHeldCall(context, held);
   } else {
     results.toolWait = held;
   }
 
   results.spent = budget.spent();
+
   return results;
 };
 
 const main = async (): Promise<void> => {
   if (flags.help) {
     log(HELP);
+
     return;
   }
+
   const options = readOptions();
   log(describePlan(options));
 
@@ -324,15 +351,19 @@ const main = async (): Promise<void> => {
     log(
       "\nNothing was sent. Add --budget <dollars> to run it, for example --budget 5."
     );
+
     return;
   }
+
   const budget = createBudget(positive("budget", flags.budget));
   const apiKey = process.env.OPENAI_API_KEY ?? "";
+
   if (apiKey === "") {
     fail(
       "\nOPENAI_API_KEY is not set. Put it in .dev.vars as OPENAI_API_KEY=... and run this again."
     );
   }
+
   log(`\nIt will stop once it has spent $${budget.limit.toFixed(2)}.\n`);
 
   const results = await run(apiKey, options, budget);

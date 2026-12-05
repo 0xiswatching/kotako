@@ -35,22 +35,28 @@ export const accessFor = async (
   if (secret === undefined || secret.length < SECRET_MIN_LENGTH) {
     return "off";
   }
+
   const given = BEARER.exec(authorization ?? "")?.groups?.given;
+
   if (given === undefined) {
     return "denied";
   }
+
   const [mine, theirs] = await Promise.all([digest(secret), digest(given)]);
   // Every byte is looked at, wherever the first difference is.
   let different = 0;
+
   for (const [index, byte] of mine.entries()) {
     different += byte === theirs[index] ? 0 : 1;
   }
+
   return different === 0 ? "allowed" : "denied";
 };
 
 /** What an admin asked to happen, as one line, or null if it is nothing. */
 export const tidyHappening = (text: unknown): string | null => {
   const line = typeof text === "string" ? clip(text, HAPPENING_MAX_LENGTH) : "";
+
   return line === "" ? null : line;
 };
 
@@ -84,6 +90,7 @@ const emptyDay = (dayStart: number): SpendDay => ({
 /** Lays the spending out a day at a time, newest first. */
 export const spendDays = (rows: readonly SpendRow[]): SpendDay[] => {
   const days = new Map<number, SpendDay>();
+
   for (const row of rows) {
     const day = days.get(row.day_start) ?? emptyDay(row.day_start);
     day[row.kind] += row.dollars;
@@ -91,6 +98,7 @@ export const spendDays = (rows: readonly SpendRow[]): SpendDay[] => {
     day.turns += row.kind === "mind" ? row.calls : 0;
     days.set(row.day_start, day);
   }
+
   return [...days.values()].toSorted(
     (first, second) => second.dayStart - first.dayStart
   );

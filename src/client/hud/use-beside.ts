@@ -12,6 +12,7 @@ export const PANEL_COVERS = 452;
 const watch = (changed: () => void): (() => void) => {
   const query = window.matchMedia(BESIDE_FROM);
   query.addEventListener("change", changed);
+
   return () => {
     query.removeEventListener("change", changed);
   };

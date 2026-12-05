@@ -14,10 +14,13 @@ export interface Interest {
 
 /** A subject loses half its pull in this many days. */
 export const INTEREST_HALF_LIFE_DAYS = 3;
+
 /** How many subjects are kept at most. */
 export const INTEREST_SLOTS = 24;
+
 /** A subject fainter than this is dropped. */
 const FORGET_BELOW = 0.05;
+
 /** No subject grows past this, however often it comes up. */
 const WEIGHT_CEILING = 4;
 const SUBJECT_MAX_LENGTH = 24;
@@ -38,11 +41,14 @@ export const tidySubject = (text: string): string | null => {
     .toLowerCase()
     .replace(/^[^\p{L}\p{N}]+/u, "")
     .replace(/[^\p{L}\p{N}]+$/u, "");
+
   // Anything but words is not a subject: an address, say, or a sum.
   if (!/^[\p{L}\s-]+$/u.test(bare)) {
     return null;
   }
+
   const subject = bare.split(/\s+/u).slice(0, SUBJECT_MAX_WORDS).join(" ");
+
   return subject.length >= 3 && subject.length <= SUBJECT_MAX_LENGTH
     ? subject
     : null;
@@ -56,12 +62,15 @@ export const feed = (
   by = 1
 ): Interest[] => {
   const held = new Map<string, number>();
+
   for (const interest of interests) {
     held.set(interest.subject, weightOn(interest, day));
   }
+
   for (const subject of new Set(subjects)) {
     held.set(subject, Math.min(WEIGHT_CEILING, (held.get(subject) ?? 0) + by));
   }
+
   return [...held]
     .map(([subject, weight]) => ({ subject, touchedOn: day, weight }))
     .filter((interest) => interest.weight >= FORGET_BELOW)

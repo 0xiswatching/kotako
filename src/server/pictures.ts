@@ -18,6 +18,7 @@ const MARKER = 0xff;
 const START_OF_IMAGE = 0xd8;
 const END_OF_IMAGE = 0xd9;
 const START_OF_SCAN = 0xda;
+
 /**
  * The marker that says how the colours are stored. Without it some pictures
  * change colour. It is always this long, and is only kept if it is.
@@ -30,6 +31,7 @@ const COMMENT = 0xfe;
 const RESTART_FIRST = 0xd0;
 const RESTART_LAST = 0xd7;
 const STUFFING = 0x00;
+
 /** Frame headers, which carry the size. Three in the same range are not. */
 const FRAME_FIRST = 0xc0;
 const FRAME_LAST = 0xcf;
@@ -81,18 +83,23 @@ const isFrame = (marker: number): boolean =>
 /** Where the compressed picture data that starts at `from` ends. */
 const endOfScan = (bytes: Uint8Array, from: number): number => {
   let at = from;
+
   while (at + 1 < bytes.length) {
     const next = bytes[at + 1] ?? 0;
+
     const inData =
       bytes[at] !== MARKER ||
       next === STUFFING ||
       next === MARKER ||
       (next >= RESTART_FIRST && next <= RESTART_LAST);
+
     if (!inData) {
       return at;
     }
+
     at += 1;
   }
+
   return bytes.length;
 };
 
@@ -107,44 +114,59 @@ interface Walk {
 const walk = (bytes: Uint8Array): Walk | string => {
   const found: Walk = { ended: false, height: 0, kept: [], width: 0 };
   let at = 2;
+
   while (at + 1 < bytes.length) {
     if (bytes[at] !== MARKER) {
       return "It is not put together like a JPEG.";
     }
+
     const marker = bytes[at + 1] ?? 0;
+
     if (marker === END_OF_IMAGE) {
       found.ended = true;
+
       return found;
     }
+
     const length = (bytes[at + 2] ?? 0) * BYTE + (bytes[at + 3] ?? 0);
     const end = at + 2 + length;
+
     if (length < 2 || end > bytes.length) {
       return "It stops part of the way through.";
     }
+
     if (isFrame(marker)) {
       found.height = (bytes[at + 5] ?? 0) * BYTE + (bytes[at + 6] ?? 0);
       found.width = (bytes[at + 7] ?? 0) * BYTE + (bytes[at + 8] ?? 0);
     }
+
     const scanEnd = marker === START_OF_SCAN ? endOfScan(bytes, end) : end;
+
     if (!isDropped(marker, length)) {
       found.kept.push(bytes.subarray(at, scanEnd));
     }
+
     at = scanEnd;
   }
+
   return found;
 };
 
 const join = (parts: readonly Uint8Array[]): Uint8Array => {
   let size = 0;
+
   for (const part of parts) {
     size += part.length;
   }
+
   const whole = new Uint8Array(size);
   let at = 0;
+
   for (const part of parts) {
     whole.set(part, at);
     at += part.length;
   }
+
   return whole;
 };
 
@@ -156,19 +178,25 @@ export const cleanPicture = (bytes: Uint8Array): Cleaned => {
   if (bytes.length > PICTURE_MAX_BYTES) {
     return bad("It is too big.");
   }
+
   if (bytes[0] !== MARKER || bytes[1] !== START_OF_IMAGE) {
     return bad("It is not a JPEG.");
   }
+
   const found = walk(bytes);
+
   if (typeof found === "string") {
     return bad(found);
   }
+
   if (!found.ended || found.width === 0 || found.height === 0) {
     return bad("It stops part of the way through.");
   }
+
   if (found.width > PICTURE_MAX_SIDE || found.height > PICTURE_MAX_SIDE) {
     return bad("It is too large across.");
   }
+
   return {
     bytes: join([HEADER, ...found.kept, Uint8Array.of(MARKER, END_OF_IMAGE)]),
     height: found.height,
@@ -181,14 +209,17 @@ export const cleanPicture = (bytes: Uint8Array): Cleaned => {
 const PNG_START: readonly number[] = [
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ];
+
 /** A PNG's parts each begin with a length and a name, and end with a check. */
 const PART_HEAD = 8;
 const PART_CHECK = 4;
+
 /** The first part, which says how big the picture is, is always this long. */
 const HEADER_PART = "IHDR";
 const HEADER_LENGTH = 13;
 const DATA_PART = "IDAT";
 const END_PART = "IEND";
+
 /**
  * The parts a picture cannot be shown without: its size, its colours, its
  * see-through colours and the picture itself. Every other part is left out.
@@ -222,32 +253,43 @@ const readParts = (bytes: Uint8Array): Parts | string => {
     kept: [],
     width: 0,
   };
+
   let at = PNG_START.length;
+
   while (at + PART_HEAD <= bytes.length && !found.ended) {
     const length = fourBytes(bytes, at);
     const name = nameAt(bytes, at + 4);
     const end = at + PART_HEAD + length + PART_CHECK;
+
     if (end > bytes.length) {
       return "It stops part of the way through.";
     }
+
     const first = at === PNG_START.length;
+
     if (first !== (name === HEADER_PART)) {
       return "It is not put together like a PNG.";
     }
+
     if (name === HEADER_PART) {
       if (length !== HEADER_LENGTH) {
         return "It is not put together like a PNG.";
       }
+
       found.width = fourBytes(bytes, at + PART_HEAD);
       found.height = fourBytes(bytes, at + PART_HEAD + 4);
     }
+
     found.drawn ||= name === DATA_PART;
     found.ended = name === END_PART;
+
     if (NEEDED_PARTS.has(name) || found.ended) {
       found.kept.push(bytes.subarray(at, end));
     }
+
     at = end;
   }
+
   return found;
 };
 
@@ -259,19 +301,25 @@ export const cleanDrawing = (bytes: Uint8Array): Cleaned => {
   if (bytes.length > MADE_MAX_BYTES) {
     return bad("It is too big.");
   }
+
   if (PNG_START.some((byte, index) => bytes[index] !== byte)) {
     return bad("It is not a PNG.");
   }
+
   const found = readParts(bytes);
+
   if (typeof found === "string") {
     return bad(found);
   }
+
   if (!found.ended || !found.drawn || found.width === 0 || found.height === 0) {
     return bad("It stops part of the way through.");
   }
+
   if (found.width > MADE_MAX_SIDE || found.height > MADE_MAX_SIDE) {
     return bad("It is too large across.");
   }
+
   return {
     bytes: join([Uint8Array.from(PNG_START), ...found.kept]),
     height: found.height,

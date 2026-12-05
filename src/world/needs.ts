@@ -65,8 +65,10 @@ export const driftNeeds = (
 ): Needs => {
   const seconds = ms / MS_PER_SECOND;
   const next = { ...needs };
+
   for (const id of NEED_IDS) {
     next[id] = clampUnit(needs[id] + ratesPerSecond[id] * seconds);
   }
+
   return next;
 };

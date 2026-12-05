@@ -38,13 +38,16 @@ export const BED_RINGS: readonly BedRing[] = [
   [0.38, 0.215],
   [0.26, 0.25],
 ];
+
 /** The ring its top begins at. The rings before it are its side. */
 export const BED_SEAM = 4;
+
 /** How high the middle of the button is. */
 export const BED_MIDDLE = 0.275;
 
 /** How far Pikku sinks into the cushion, in metres. */
 const SINK = 0.07;
+
 /** How far out from the cushion Pikku begins to step up onto it. */
 const STEP = 0.35;
 
@@ -65,11 +68,14 @@ const HELD: readonly BedRing[] = [
  */
 export const bedLiftAt = (distance: number): number => {
   const reach = distance / BED_RADIUS;
+
   for (const [index, [outer, lift]] of HELD.entries()) {
     const next = HELD[index + 1];
+
     if (next && reach <= outer && reach >= next[0]) {
       return mix(lift, next[1], (outer - reach) / (outer - next[0]));
     }
   }
+
   return 0;
 };

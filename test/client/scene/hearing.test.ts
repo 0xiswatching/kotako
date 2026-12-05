@@ -15,6 +15,7 @@ import type { Point } from "../../../src/world/map.ts";
 import type { Weather } from "../../../src/world/weather.ts";
 
 const WEATHERS: readonly Weather[] = ["clear", "breezy", "rain", "hot"];
+
 /** The middle of the meadow, as far from the sea as the island gets. */
 const INLAND: Point = { x: 480, y: 330 };
 const NOON = 12;

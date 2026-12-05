@@ -89,6 +89,7 @@ describe("summing up a rehearsal", () => {
       sample(3, { endedMs: 26_000 }),
       sample(4, { endedMs: null, error: "Timed out.", ok: false, usage: null }),
     ];
+
     const summary = summarise(rehearsal(mixed), 5000);
 
     expect(summary).toMatchObject({ failed: 1, refused: 1, slow: 2, turns: 4 });
@@ -162,6 +163,7 @@ describe("the report", () => {
       turnsPerDay: 5000,
       webSearch: null,
     };
+
     const report = renderReport(results);
 
     expect(report).toContain("gpt-6.2-sol    no");

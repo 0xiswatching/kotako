@@ -21,6 +21,7 @@ import type { World } from "../../src/world/world.ts";
 import { createWorld } from "../../src/world/world.ts";
 
 const SEED = 5;
+
 /** A morning, as Pikku wakes. */
 const START = dayStartAt(200 * DAY_MS);
 
@@ -32,17 +33,21 @@ const scripted = (
 ) => {
   const seen: Observation[] = [];
   const results: ActionResult[] = [];
+
   const mind: Mind = {
     moderate,
     takeTurn: async (observation, act) => {
       seen.push(observation);
+
       for (const action of actions) {
         // oxlint-disable-next-line no-await-in-loop -- actions happen in order.
         results.push(await act({ action, id: `test-${seen.length}` }));
       }
+
       return { thought };
     },
   };
+
   return { mind, results, seen };
 };
 
@@ -67,15 +72,18 @@ const down: Moderate = () => Promise.reject(new Error("No answer."));
 const remembering = () => {
   const steps: Step[] = [];
   const results = new Map<string, ActionResult>();
+
   const progress: Progress = {
     resultOf: (callId) => results.get(callId) ?? null,
     save: (step) => {
       steps.push(step);
+
       if (step.done !== null) {
         results.set(step.done.callId, step.done.result);
       }
     },
   };
+
   return { progress, steps };
 };
 
@@ -109,6 +117,7 @@ describe("heartbeat", () => {
       mind,
       START + SECOND
     );
+
     expect(seen).toHaveLength(1);
     expect(midway.loop.turns).toBe(1);
     expect(midway.loop.nextBeatAt).toBe(arrival);
@@ -121,12 +130,14 @@ describe("heartbeat", () => {
     const arrival = walking.world.creature.activity.endsAt ?? 0;
 
     const watcher = scripted([]);
+
     const arrived = await beat(
       walking.world,
       walking.loop,
       watcher.mind,
       arrival
     );
+
     expect(seen).toHaveLength(1);
     expect(watcher.seen[0]?.news).toMatchObject([{ kind: "arrived" }]);
     expect(watcher.seen[0]?.place).toBe("patch");
@@ -164,10 +175,12 @@ describe("heartbeat", () => {
 
   it("lets the mind do only one thing each turn", async () => {
     const { world, loop } = fresh();
+
     const { mind, results } = scripted([
       { place: "patch", type: "go_to" },
       { place: "cove", type: "go_to" },
     ]);
+
     const next = await beat(world, loop, mind, START);
     expect(results.map((result) => result.ok)).toStrictEqual([true, false]);
     expect(next.world.creature.activity.route).toStrictEqual([
@@ -202,6 +215,7 @@ describe("heartbeat", () => {
 
   it("backs off further each time the mind fails, then recovers", async () => {
     const { world, loop } = fresh();
+
     const broken: Mind = {
       moderate: trustWords,
       takeTurn: (_observation: Observation, _act: Act) =>
@@ -218,21 +232,25 @@ describe("heartbeat", () => {
     expect(second.loop.nextBeatAt - retryAt).toBe(firstWait * 2);
 
     const { mind } = scripted([]);
+
     const recovered = await beat(
       second.world,
       second.loop,
       mind,
       second.loop.nextBeatAt
     );
+
     expect(recovered.loop.failures).toBe(0);
   });
 
   it("never waits more than ten minutes after a failure", async () => {
     const { world, loop } = fresh();
+
     const broken: Mind = {
       moderate: trustWords,
       takeTurn: () => Promise.reject(new Error("The mind is unreachable.")),
     };
+
     const next = await beat(world, { ...loop, failures: 30 }, broken, START);
     expect(next.loop.nextBeatAt - START).toBe(10 * MINUTE);
   });
@@ -259,6 +277,7 @@ describe("the record of a turn", () => {
   it("says what Pikku thought, unless the thought was not fit to show", async () => {
     const { world, loop } = fresh();
     const shown = await beat(world, loop, scripted([]).mind, START);
+
     const hidden = await beat(
       world,
       loop,
@@ -281,10 +300,12 @@ describe("the record of a turn", () => {
   it("still counts the cost of a turn that went wrong", async () => {
     const { world, loop } = fresh();
     const spend = spendOf(4000, 0);
+
     const broken: Mind = {
       moderate: trustWords,
       takeTurn: () => Promise.reject(new TurnError("It timed out.", spend)),
     };
+
     const { turn } = await beat(world, loop, broken, START);
 
     expect(turn).toMatchObject({ error: "It timed out.", ok: false, spend });
@@ -294,10 +315,12 @@ describe("the record of a turn", () => {
     const { world, loop } = fresh();
     const { progress, steps } = remembering();
     const settled = [{ heartbeat: 4, spend: spendOf(30_000, 27_000) }];
+
     const late: Mind = {
       moderate: trustWords,
       takeTurn: () => Promise.resolve({ settled, thought: null }),
     };
+
     const after = await beat(world, loop, late, START, { progress });
 
     expect(steps.at(-1)?.settled).toStrictEqual(settled);
@@ -310,10 +333,12 @@ describe("the record of a turn", () => {
     const { world, loop } = fresh();
     const { progress, steps } = remembering();
     const settled = [{ heartbeat: 4, spend: spendOf(30_000, 27_000) }];
+
     const broken: Mind = {
       moderate: trustWords,
       takeTurn: () => Promise.reject(new TurnError("It broke.", null, settled)),
     };
+
     const { turn } = await beat(world, loop, broken, START, { progress });
 
     expect(turn).toMatchObject({ error: "It broke.", ok: false });
@@ -374,12 +399,14 @@ describe("the pace", () => {
 
   it("leaves longer between turns when the cache stops helping", async () => {
     const { world, loop } = fresh();
+
     const warm = await beat(
       world,
       loop,
       costing(spendOf(30_000, 27_000)),
       START
     );
+
     const cold = await beat(world, loop, costing(spendOf(30_000, 0)), START);
 
     expect(cold.loop.nextBeatAt - START).toBe(
@@ -414,6 +441,7 @@ describe("checking Pikku's words", () => {
 
   it("never looks up words that fail it either", async () => {
     const start = fresh();
+
     const world = {
       ...start.world,
       creature: {
@@ -424,6 +452,7 @@ describe("checking Pikku's words", () => {
         },
       },
     };
+
     const look: Action = { topic: "something unkind", type: "browse" };
     const refused = scripted([look], "Just because.", unfit);
     const allowed = scripted([look]);
@@ -438,6 +467,7 @@ describe("checking Pikku's words", () => {
 
   it("never makes what is asked for in words that fail it", async () => {
     const start = fresh();
+
     const world = {
       ...start.world,
       creature: {
@@ -448,6 +478,7 @@ describe("checking Pikku's words", () => {
         },
       },
     };
+
     const make: Action = { type: "make", what: "something unkind" };
     const refused = scripted([make], "Just because.", unfit);
     const allowed = scripted([make]);
@@ -463,6 +494,7 @@ describe("checking Pikku's words", () => {
   it("keeps a thought that fails it to Pikku", async () => {
     const { world, loop } = fresh();
     const { mind } = scripted([], "Something unkind.", unfit);
+
     const next = await beat(
       world,
       { ...loop, thought: "Before." },
@@ -486,15 +518,19 @@ describe("checking Pikku's words", () => {
   it("checks only what will be shown", async () => {
     const { world, loop } = fresh();
     const checked: string[] = [];
+
     const noting: Moderate = (text) => {
       checked.push(text);
+
       return Promise.resolve(true);
     };
+
     const { mind } = scripted(
       [{ place: "patch", type: "go_to" }],
       "Off I go.",
       noting
     );
+
     await beat(world, loop, mind, START);
 
     expect(checked).toStrictEqual(["Off I go."]);
@@ -542,10 +578,12 @@ describe("saving progress", () => {
   it("gives each thing that happened to exactly one step", async () => {
     const { world, loop } = fresh();
     const { progress, steps } = remembering();
+
     const { mind } = scripted([
       { text: "Morning!", type: "say" },
       { text: "Still morning!", type: "say" },
     ]);
+
     const next = await beat(world, loop, mind, START, { progress });
 
     expect(steps.flatMap((step) => step.events)).toStrictEqual(next.events);
@@ -574,9 +612,11 @@ describe("a restart part-way through a turn", () => {
     const { mind } = scripted([toPatch]);
     await beat(world, loop, mind, START, { progress });
     const [, acted] = steps;
+
     if (!acted) {
       throw new Error("The turn never acted.");
     }
+
     return { acted, progress };
   };
 
@@ -608,13 +648,16 @@ describe("a restart part-way through a turn", () => {
   it("does not let the turn do a second, different thing", async () => {
     const { acted, progress } = await interrupted();
     const results: ActionResult[] = [];
+
     const mind: Mind = {
       moderate: trustWords,
       takeTurn: async (_observation, act) => {
         results.push(await act({ action: { type: "inspect" }, id: "other" }));
+
         return { thought: null };
       },
     };
+
     await beat(acted.world, acted.loop, mind, START + 2 * SECOND, { progress });
 
     expect(results[0]).toMatchObject({ ok: false });
@@ -624,6 +667,7 @@ describe("a restart part-way through a turn", () => {
     const { acted, progress } = await interrupted();
     const { mind, seen } = scripted([toPatch]);
     const stuck = { ...acted.loop.pending, attempts: 3 };
+
     const next = await beat(
       acted.world,
       { ...acted.loop, pending: stuck } as LoopState,
@@ -642,15 +686,18 @@ describe("a restart part-way through a turn", () => {
 const slow = (ms: number) => {
   const results: ActionResult[] = [];
   const signals: (AbortSignal | undefined)[] = [];
+
   const mind: Mind = {
     moderate: trustWords,
     takeTurn: async (_observation, act, signal) => {
       signals.push(signal);
       await sleep(ms);
       results.push(await act({ action: { type: "inspect" }, id: "slow-1" }));
+
       return { thought: "Sorry, miles away." };
     },
   };
+
   return { mind, results, signals };
 };
 

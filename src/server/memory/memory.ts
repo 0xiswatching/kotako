@@ -56,14 +56,19 @@ export const emptyMemory = (): MemoryState => ({
 
 /** How many memories of each kind there is room for. */
 export const SLOTS: Record<Tier, number> = { long: 32, short: 16 };
+
 /** How many of Pikku's days it takes a memory to fade to half. */
 const HALF_LIFE_DAYS: Record<Tier, number> = { long: 240, short: 12 };
+
 /** How firmly a new memory is held. */
 export const NEW_STRENGTH = 0.5;
+
 /** How much firmer a memory gets on a day it comes to mind. */
 const RECALL_BOOST = 0.15;
+
 /** A memory fainter than this is forgotten at the next sleep. */
 const FORGET_BELOW = 0.05;
+
 /** A recent memory that has come to mind on this many days becomes a lasting one. */
 export const LASTING_AFTER_RECALLS = 3;
 
@@ -74,10 +79,13 @@ export const PAIR_CEILING = 2;
 /** The most that one sleep may add or rewrite. */
 export const MEMORIES_PER_SLEEP = 4;
 export const SKILLS_PER_SLEEP = 1;
+
 /** How many things learnt there is room for. The oldest goes first. */
 export const SKILL_SLOTS = 6;
+
 /** Pikku may grow by this many traits beyond the persona, and no more. */
 export const TRAIT_SLOTS = 2;
+
 /** At least this many days must pass between one new trait and the next. */
 export const TRAIT_EVERY_DAYS = 7;
 
@@ -87,6 +95,7 @@ export const MAX_LENGTH = { memory: 160, skill: 120, trait: 100 } as const;
 /** How firmly a memory is held on a given day. */
 export const strengthOn = (memory: Memory, day: number): number => {
   const days = Math.max(0, day - memory.touchedOn);
+
   return memory.strength * 0.5 ** (days / HALF_LIFE_DAYS[memory.tier]);
 };
 
@@ -99,6 +108,7 @@ const sameText = (first: string, second: string): boolean =>
 /** The weakest of some memories on a day, or null if there are none. */
 const weakestOf = (memories: readonly Memory[], day: number): Memory | null => {
   let weakest: Memory | null = null;
+
   for (const memory of memories) {
     if (
       weakest === null ||
@@ -107,6 +117,7 @@ const weakestOf = (memories: readonly Memory[], day: number): Memory | null => {
       weakest = memory;
     }
   }
+
   return weakest;
 };
 
@@ -131,14 +142,17 @@ export const recall = (
   const subjects = new Set(subjectsOf(cue));
 
   const matches: { memory: Memory; shared: number }[] = [];
+
   for (const memory of state.memories) {
     const shared = subjectsOf(memory.text).filter((subject) =>
       subjects.has(subject)
     ).length;
+
     if (shared > 0 && !told.includes(memory.id)) {
       matches.push({ memory, shared });
     }
   }
+
   const chosen = matches
     .toSorted(
       (first, second) =>
@@ -147,11 +161,13 @@ export const recall = (
     )
     .slice(0, limit)
     .map(({ memory }) => memory);
+
   if (chosen.length === 0) {
     return { memories: [], state };
   }
 
   const ids = new Set(chosen.map((memory) => memory.id));
+
   const firmer = (memory: Memory): Memory =>
     ids.has(memory.id) && memory.touchedOn !== day
       ? {
@@ -161,6 +177,7 @@ export const recall = (
           touchedOn: day,
         }
       : memory;
+
   return {
     memories: chosen,
     state: {
@@ -234,15 +251,18 @@ const forget = (night: Night, gone: readonly Memory[]): void => {
 /** Makes lasting memories of the recent ones that keep coming to mind. */
 const settleIn = (night: Night): string[] => {
   const lasting: string[] = [];
+
   const ready = night.memories.filter(
     (memory) =>
       memory.tier === "short" && memory.recalls >= LASTING_AFTER_RECALLS
   );
+
   for (const memory of ready) {
     const held = night.memories.filter((other) => other.tier === "long");
     const weakest = weakestOf(held, night.day);
     const strength = strengthOn(memory, night.day);
     const full = held.length >= SLOTS.long;
+
     if (
       full &&
       weakest !== null &&
@@ -253,6 +273,7 @@ const settleIn = (night: Night): string[] => {
       if (full && weakest !== null) {
         forget(night, [weakest]);
       }
+
       night.memories = night.memories.map((other) =>
         other.id === memory.id
           ? { ...other, strength, tier: "long", touchedOn: night.day }
@@ -261,6 +282,7 @@ const settleIn = (night: Night): string[] => {
       lasting.push(memory.id);
     }
   }
+
   return lasting;
 };
 
@@ -278,21 +300,25 @@ const crowdedOut = (
     .filter((memory) => memory.id !== except)
     .map((memory) => {
       const subjects = subjectsOf(memory.text);
+
       return {
         memory,
         pairs: new Set(pairsOf(subjects)),
         subjects: new Set(subjects),
       };
     });
+
   const subjects = subjectsOf(text);
   const out = new Map<string, Memory>();
 
   const check = (holders: Memory[], ceiling: number): void => {
     const weakest = weakestOf(holders, night.day);
+
     if (holders.length >= ceiling && weakest !== null) {
       out.set(weakest.id, weakest);
     }
   };
+
   for (const subject of subjects) {
     check(
       others
@@ -301,6 +327,7 @@ const crowdedOut = (
       SUBJECT_CEILING
     );
   }
+
   for (const pair of pairsOf(subjects)) {
     check(
       others
@@ -309,26 +336,32 @@ const crowdedOut = (
       PAIR_CEILING
     );
   }
+
   return [...out.values()];
 };
 
 /** Tries to keep one proposed memory, and says how it went. */
 const keepMemory = (night: Night, proposed: Proposed): Verdict => {
   const text = tidy(proposed.text);
+
   const verdict = (kept: boolean, why: string): Verdict => ({
     kept,
     kind: "memory",
     text,
     why,
   });
+
   if (text === "") {
     return verdict(false, "There was nothing in it.");
   }
+
   if (text.length > MAX_LENGTH.memory) {
     return verdict(false, "It was too long.");
   }
+
   const revised =
     night.memories.find((memory) => memory.id === proposed.revises) ?? null;
+
   if (
     night.memories.some(
       (memory) => memory.id !== revised?.id && sameText(memory.text, text)
@@ -341,9 +374,11 @@ const keepMemory = (night: Night, proposed: Proposed): Verdict => {
     NEW_STRENGTH,
     revised === null ? 0 : strengthOn(revised, night.day)
   );
+
   // A subject Pikku already has plenty of memories about only gets another
   // by pushing a fainter one out.
   const crowded = crowdedOut(night, text, revised?.id ?? null);
+
   if (crowded.some((memory) => strengthOn(memory, night.day) >= strength)) {
     return verdict(false, "Pikku has enough memories about that already.");
   }
@@ -355,6 +390,7 @@ const keepMemory = (night: Night, proposed: Proposed): Verdict => {
         ? { ...memory, strength, text, touchedOn: night.day }
         : memory
     );
+
     return verdict(true, `It took the place of "${revised.text}"`);
   }
 
@@ -363,14 +399,17 @@ const keepMemory = (night: Night, proposed: Proposed): Verdict => {
     (memory) =>
       memory.tier === "short" && !crowded.some((gone) => gone.id === memory.id)
   );
+
   const weakest = weakestOf(recent, night.day);
   const full = recent.length >= SLOTS.short;
+
   if (full && weakest !== null && strengthOn(weakest, night.day) >= strength) {
     return verdict(
       false,
       "There was no room, and nothing fainter to let go of."
     );
   }
+
   forget(night, full && weakest !== null ? [...crowded, weakest] : crowded);
   night.made += 1;
   night.memories.push({
@@ -382,6 +421,7 @@ const keepMemory = (night: Night, proposed: Proposed): Verdict => {
     tier: "short",
     touchedOn: night.day,
   });
+
   return verdict(true, "Kept as a new memory.");
 };
 
@@ -393,9 +433,11 @@ const withNote = (
   slots: number
 ): Note[] => {
   const revised = notes.some((other) => other.id === proposed.revises);
+
   const next = revised
     ? notes.map((other) => (other.id === proposed.revises ? note : other))
     : [...notes, note];
+
   // With no room left, the oldest goes.
   return next.slice(-slots);
 };
@@ -416,6 +458,7 @@ export const consolidate = (
     made: state.made,
     memories: [...state.memories],
   };
+
   forget(
     night,
     night.memories.filter((memory) => strengthOn(memory, day) < FORGET_BELOW)
@@ -423,6 +466,7 @@ export const consolidate = (
   const lasting = settleIn(night);
 
   const verdicts: Verdict[] = [];
+
   for (const [index, proposed] of proposal.memories.entries()) {
     verdicts.push(
       index < MEMORIES_PER_SLEEP
@@ -437,12 +481,15 @@ export const consolidate = (
   }
 
   let { skills, traits } = state;
+
   for (const [index, proposed] of proposal.skills.entries()) {
     const text = tidy(proposed.text);
+
     const fits =
       index < SKILLS_PER_SLEEP &&
       text !== "" &&
       text.length <= MAX_LENGTH.skill;
+
     if (fits) {
       night.made += 1;
       skills = withNote(
@@ -452,6 +499,7 @@ export const consolidate = (
         SKILL_SLOTS
       );
     }
+
     verdicts.push({
       kept: fits,
       kind: "skill",
@@ -463,10 +511,12 @@ export const consolidate = (
   }
 
   const trait = tidy(proposal.trait ?? "");
+
   if (trait !== "") {
     const latest = Math.max(...traits.map((note) => note.madeOn));
     const fits = trait.length <= MAX_LENGTH.trait;
     const due = traits.length === 0 || day - latest >= TRAIT_EVERY_DAYS;
+
     if (fits && due) {
       night.made += 1;
       traits = withNote(
@@ -476,12 +526,15 @@ export const consolidate = (
         TRAIT_SLOTS
       );
     }
+
     let why = "Pikku changed a little.";
+
     if (!fits) {
       why = "It was too long.";
     } else if (!due) {
       why = "Pikku changed not long ago, and does not change that fast.";
     }
+
     verdicts.push({ kept: fits && due, kind: "trait", text: trait, why });
   }
 

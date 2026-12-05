@@ -57,6 +57,7 @@ export const askOnce = async (options: AskOptions): Promise<TurnOutcome> => {
       },
       { signal }
     );
+
     const outcome = await followTurn({
       elapsed: () => performance.now() - sentAt,
       events,
@@ -69,20 +70,24 @@ export const askOnce = async (options: AskOptions): Promise<TurnOutcome> => {
       },
       sessionId: null,
     });
+
     if (outcome.turnId === null) {
       return outcome;
     }
+
     // The cost has to be read before the session goes, and its turns with it.
     const usage = await usageOf(
       api.turns,
       { sessionId: outcome.sessionId, turnId: outcome.turnId },
       COST_WAIT
     );
+
     return { ...outcome, usage };
   } finally {
     if (opened !== null) {
       await removeSession(api, opened, log);
     }
+
     await removeStrays(api, options.metadata, STRAY_AFTER_SECONDS, log);
   }
 };

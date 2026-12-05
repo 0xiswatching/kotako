@@ -22,6 +22,7 @@ const siteOf = (link: string): string =>
  */
 export const Source = ({ link }: SourceProps) => {
   const own = OWN[link];
+
   if (own !== undefined) {
     return (
       <a className={LINK} href={link}>

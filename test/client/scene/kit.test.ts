@@ -14,11 +14,14 @@ const FACET = CORNER * 3;
 /** How far up each facet of a shape faces: more than 0 is towards the sky. */
 const upOf = (shape: Shape): number[] => {
   const ups: number[] = [];
+
   for (let index = 0; index < shape.positions.length; index += FACET) {
     const [ax = 0, , az = 0, bx = 0, , bz = 0, cx = 0, , cz = 0] =
       shape.positions.slice(index, index + FACET);
+
     ups.push((bz - az) * (cx - ax) - (bx - ax) * (cz - az));
   }
+
   return ups;
 };
 

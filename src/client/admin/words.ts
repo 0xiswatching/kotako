@@ -19,6 +19,7 @@ export const dollars = (amount: number): string => {
   if (amount === 0) {
     return "$0";
   }
+
   return `$${amount.toFixed(amount < SMALL_DOLLARS ? 3 : 2)}`;
 };
 
@@ -30,7 +31,9 @@ export const span = (ms: number): string => {
     [MINUTE, "min"],
     [SECOND, "s"],
   ];
+
   const [size, unit] = steps.find(([step]) => ms >= step) ?? [SECOND, "s"];
+
   return `${Math.max(0, Math.floor(ms / size))} ${unit}`;
 };
 
@@ -63,7 +66,9 @@ export const describeTurn = (turn: TurnSeen | null, now: number): string => {
   if (turn === null) {
     return "None yet";
   }
+
   const when = `${ago(now, turn.realAt)}, took ${span(turn.ms)}`;
+
   return turn.ok
     ? `${when}: ${turn.action ?? "no action"}`
     : `${when}, failed: ${turn.error ?? "no reason given"}`;
@@ -92,9 +97,11 @@ export const describeState = (page: AdminPage): string => {
   if (page.paused !== null) {
     return `Paused ${ago(page.now, page.paused.since)}. Pikku sleeps until resumed, and nothing that costs money is started.`;
   }
+
   if (page.money.spent) {
     return "The day’s money is spent. Pikku is in bed until the next day begins.";
   }
+
   return page.loop.standIn
     ? "Running on the scripted stand-in, which costs nothing."
     : "Running.";

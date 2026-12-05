@@ -93,17 +93,21 @@ const plain = (text: string, max: number): string =>
  */
 export const parseMade = (text: string): Parsed<Made | null> => {
   const fields = readRecord(text);
+
   if (fields === null) {
     return { ok: false, reason: "The answer was not a JSON object." };
   }
+
   const title =
     typeof fields.title === "string"
       ? plain(fields.title, TITLE_MAX_LENGTH)
       : "";
+
   const shows =
     typeof fields.shows === "string"
       ? plain(fields.shows, SHOWS_MAX_LENGTH)
       : "";
+
   return {
     ok: true,
     value:
@@ -201,10 +205,12 @@ const usedBy = async (
   sessionId: string
 ): Promise<Usage | null> => {
   let total: Usage | null = NO_USAGE;
+
   for await (const turn of api.turns.list(sessionId)) {
     const usage = toUsage(turn.usage);
     total = usage === null || total === null ? null : add(total, usage);
   }
+
   return total;
 };
 
@@ -219,14 +225,19 @@ const usageOfSession = async (
   wait: UsageWait
 ): Promise<Usage> => {
   const until = performance.now() + wait.forMs;
+
   const read = async (): Promise<Usage> => {
     const used = await usedBy(api, sessionId);
+
     if (used !== null || performance.now() >= until) {
       return used ?? NO_USAGE;
     }
+
     await sleep(wait.everyMs);
+
     return await read();
   };
+
   try {
     return await read();
   } catch {
@@ -242,12 +253,15 @@ const hasEnded = async (
   sessionId: string
 ): Promise<boolean> => {
   let turns = 0;
+
   for await (const turn of api.turns.list(sessionId)) {
     if (!ENDED.has(turn.status)) {
       return false;
     }
+
     turns += 1;
   }
+
   return turns > 0;
 };
 
@@ -263,6 +277,7 @@ const answerOf = async (
         .join("");
     }
   }
+
   return "";
 };
 
@@ -276,12 +291,15 @@ const pictureOf = async (
       if (artifact.size_bytes > MADE_MAX_BYTES) {
         return null;
       }
+
       const response = await api.artifacts.content(artifact.id, {
         session_id: sessionId,
       });
+
       return new Uint8Array(await response.arrayBuffer());
     }
   }
+
   return null;
 };
 
@@ -295,6 +313,7 @@ export const createMaker = (options: MakerOptions): Maker => {
     wait: UsageWait = options.usageWait ?? USAGE_WAIT
   ): Promise<Spend> => {
     const usage = await usageOfSession(api, sessionId, wait);
+
     return {
       dollars: costOf(usage, options.price) + CONTAINER_DOLLARS,
       model,
@@ -305,6 +324,7 @@ export const createMaker = (options: MakerOptions): Maker => {
   return {
     begin: async (what, signal) => {
       await removeStrays(api, metadata, STRAY_AFTER_SECONDS, log);
+
       const session = await api.create(
         {
           agent: {
@@ -329,11 +349,13 @@ export const createMaker = (options: MakerOptions): Maker => {
         },
         { signal }
       );
+
       return session.id;
     },
 
     check: async (sessionId, signal) => {
       const session = await api.retrieve(sessionId, { signal });
+
       // A session can be idle before its first turn has begun, while its
       // computer is being got ready.
       if (
@@ -342,13 +364,17 @@ export const createMaker = (options: MakerOptions): Maker => {
       ) {
         return { state: "going" };
       }
+
       const finished = session.status === "idle";
+
       const answer = finished
         ? parseMade(await answerOf(api, sessionId))
         : null;
+
       const made = answer?.ok ? answer.value : null;
       const picture = made === null ? null : await pictureOf(api, sessionId);
       let why: string | null = null;
+
       if (!finished) {
         why = session.error ?? `The session was ${session.status}.`;
       } else if (answer !== null && !answer.ok) {
@@ -358,9 +384,11 @@ export const createMaker = (options: MakerOptions): Maker => {
       } else if (picture === null) {
         why = "No picture was saved, or it was too big.";
       }
+
       // The cost has to be read before the session goes, and its turns with it.
       const spend = await spendOf(sessionId);
       await removeSession(api, sessionId, log);
+
       return { made, picture, spend, state: "over", why };
     },
 
@@ -369,6 +397,7 @@ export const createMaker = (options: MakerOptions): Maker => {
       // known now is all that is asked for.
       const spend = await spendOf(sessionId, NO_WAIT);
       await removeSession(api, sessionId, log);
+
       return spend;
     },
   };

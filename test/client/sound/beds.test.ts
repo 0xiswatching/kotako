@@ -14,49 +14,59 @@ const RENDERED = new Map(BEDS.map((bed) => [bed, renderBed(bed)] as const));
 
 const bedOf = (bed: (typeof BEDS)[number]): Sound => {
   const sound = RENDERED.get(bed);
+
   if (!sound) {
     throw new Error(`No ${bed} was rendered.`);
   }
+
   return sound;
 };
 
 const peakOf = (samples: Float32Array): number => {
   let most = 0;
+
   for (const sample of samples) {
     most = Math.max(most, Math.abs(sample));
   }
+
   return most;
 };
 
 /** The biggest step from one sample to the next anywhere in a sound. */
 const biggestStep = (samples: Float32Array): number => {
   let most = 0;
+
   for (let index = 1; index < samples.length; index += 1) {
     most = Math.max(
       most,
       Math.abs((samples[index] ?? 0) - (samples[index - 1] ?? 0))
     );
   }
+
   return most;
 };
 
 /** How loud each second of a sound is. */
 const bySecond = (samples: Float32Array): number[] => {
   const seconds: number[] = [];
+
   for (let start = 0; start + RATE <= samples.length; start += RATE) {
     seconds.push(loudness(samples.subarray(start, start + RATE)));
   }
+
   return seconds;
 };
 
 /** How many times a second a sound crosses nothing, which goes up with pitch. */
 const crossings = (samples: Float32Array): number => {
   let count = 0;
+
   for (let index = 1; index < samples.length; index += 1) {
     if ((samples[index] ?? 0) >= 0 !== (samples[index - 1] ?? 0) >= 0) {
       count += 1;
     }
   }
+
   return (count * RATE) / samples.length;
 };
 
@@ -68,6 +78,7 @@ const quiet = (bed: "frogs" | "birds"): number =>
 const halves = (rising: boolean): [number, number] => {
   const { left } = renderPop(rising);
   const middle = Math.floor(left.length / 4);
+
   return [
     crossings(left.subarray(0, middle)),
     crossings(left.subarray(middle, middle * 2)),

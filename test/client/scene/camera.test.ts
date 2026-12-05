@@ -57,6 +57,7 @@ describe("the camera", () => {
 
   it("leaves Pikku room in the picture to look into", () => {
     const facingEast = createRig().frame({ ...SUBJECT, heading: 0 }, 0, FLAT);
+
     const facingSouth = createRig().frame(
       { ...SUBJECT, heading: 90 * DEGREES },
       0,
@@ -74,6 +75,7 @@ describe("the camera", () => {
       0,
       FLAT
     );
+
     const glancing = createRig().frame(
       { ...SUBJECT, ahead: 1, heading: 0 },
       0,
@@ -98,6 +100,7 @@ describe("the camera", () => {
     rig.zoom(1000);
 
     let framing = rig.frame(SUBJECT, 0, FLAT);
+
     for (let step = 0; step < 200; step += 1) {
       framing = rig.frame(SUBJECT, 0.1, FLAT);
     }
@@ -112,6 +115,7 @@ describe("the camera", () => {
     rig.zoom(0.001);
 
     let framing = rig.frame(SUBJECT, 0, FLAT);
+
     for (let step = 0; step < 100; step += 1) {
       framing = rig.frame(SUBJECT, 0.1, FLAT);
     }
@@ -126,6 +130,7 @@ describe("the camera", () => {
 
     const swung = rig.frame(SUBJECT, 0.1, FLAT);
     let later = swung;
+
     for (let step = 0; step < 300; step += 1) {
       later = rig.frame(SUBJECT, 0.1, FLAT);
     }

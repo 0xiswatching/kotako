@@ -12,6 +12,7 @@ export const useNow = (getNow: () => number, everyMs: number): number => {
     const timer = setInterval(() => {
       setNow(getNow());
     }, everyMs);
+
     return () => {
       clearInterval(timer);
     };

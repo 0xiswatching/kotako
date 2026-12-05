@@ -33,6 +33,7 @@ export const createSite = (ground: Ground): Site => ({
 /** A point on the map as a spot on the ground, at the ground's own height. */
 export const onGround = (site: Site, point: Point, lift = 0): Vec => {
   const { x, z } = toGround(point);
+
   return [x, site.ground.heightAt(x, z) + lift, z];
 };
 
@@ -62,6 +63,7 @@ export const setDown = (
   const matrix = new Matrix4().makeRotationY(turn).setPosition(x, y, z);
   add(site.solid, piece.solid, matrix);
   add(site.glass, piece.glass, matrix);
+
   for (const lamp of piece.lamps) {
     const at = new Vector3(...lamp).applyMatrix4(matrix);
     site.lamps.push([at.x, at.y, at.z]);

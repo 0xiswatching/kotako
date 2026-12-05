@@ -88,5 +88,6 @@ export const THOUGHT_SCHEMA: Schema = {
 /** Reads the `tool` shape's closing answer, or null if it is not one. */
 export const parseThought = (text: string): string | null => {
   const fields = readRecord(text);
+
   return typeof fields?.thought === "string" ? fields.thought : null;
 };

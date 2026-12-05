@@ -76,6 +76,7 @@ export const tierFor = ({ cores, touch }: Device): Tier => {
   if (touch) {
     return cores >= 8 ? "lean" : "plain";
   }
+
   return cores >= 8 ? "full" : "lean";
 };
 
@@ -84,13 +85,16 @@ export const below = (tier: Tier): Tier | null => {
   if (tier === "full") {
     return "lean";
   }
+
   return tier === "lean" ? "plain" : null;
 };
 
 /** A frame slower than this, in seconds, is too slow. */
 const TOO_SLOW = 1 / 28;
+
 /** How many seconds of slow frames it takes to step down. */
 const PATIENCE = 2.5;
+
 /** Frames longer than this are a stall, not slowness, and are not counted. */
 const STALL = 0.25;
 
@@ -105,16 +109,21 @@ export interface Pace {
 /** Watches how long frames take. */
 export const createPace = (): Pace => {
   let slowFor = 0;
+
   return {
     tooSlow: (elapsed) => {
       if (elapsed <= 0 || elapsed > STALL) {
         return false;
       }
+
       slowFor = elapsed > TOO_SLOW ? slowFor + elapsed : 0;
+
       if (slowFor < PATIENCE) {
         return false;
       }
+
       slowFor = 0;
+
       return true;
     },
   };

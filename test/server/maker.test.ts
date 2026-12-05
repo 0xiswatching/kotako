@@ -53,6 +53,7 @@ const pretend = (session: Pretend) => {
     created: [] as SessionCreateParams[],
     deleted: [] as string[],
   };
+
   const sessions = {
     artifacts: {
       content: (id: string) =>
@@ -68,15 +69,18 @@ const pretend = (session: Pretend) => {
     },
     create: (params: SessionCreateParams) => {
       asked.created.push(params);
+
       return Promise.resolve({ id: "sess_1", status: "in_progress" });
     },
     delete: (id: string) => {
       asked.deleted.push(id);
+
       return Promise.resolve({ deleted: true, id });
     },
     events: {
       create: (id: string) => {
         asked.cancelled.push(id);
+
         return Promise.resolve({});
       },
     },
@@ -112,6 +116,7 @@ const pretend = (session: Pretend) => {
         ),
     },
   };
+
   const maker = createMaker({
     client: { beta: { agents: { sessions } } } as unknown as OpenAI,
     effort: "low",
@@ -123,6 +128,7 @@ const pretend = (session: Pretend) => {
     usageWait: { everyMs: 1, forMs: 5 },
     world: "7",
   });
+
   return { asked, maker };
 };
 
@@ -149,6 +155,7 @@ describe("what the maker says of what it made", () => {
         title: "Frogs' Boat https://example.com/boat",
       })
     );
+
     const pathed = parseMade(
       JSON.stringify({
         made: true,
@@ -183,6 +190,7 @@ describe("what the maker says of what it made", () => {
 
   it("counts for nothing if nothing was made, or it has no name", () => {
     const notMade = JSON.stringify({ made: false, shows: "x", title: "y" });
+
     const unnamed = JSON.stringify({
       made: true,
       shows: "A boat.",
@@ -241,6 +249,7 @@ describe("looking in on what is being made", () => {
   it("says it is still going while the session is at work", async () => {
     const working = pretend(finished({ status: "in_progress" }));
     const starting = pretend(finished({ turns: [] }));
+
     const queued = pretend(
       finished({ turns: [{ status: "queued", tokens: null }] })
     );
@@ -292,6 +301,7 @@ describe("looking in on what is being made", () => {
     const { maker } = pretend(
       finished({ turns: [{ status: "completed", tokens: null }] })
     );
+
     const checked = await maker.check("sess_1");
 
     expect(checked.state === "over" && checked.spend.dollars).toBeCloseTo(
@@ -303,8 +313,10 @@ describe("looking in on what is being made", () => {
     const failed = pretend(
       finished({ error: "It fell over.", status: "failed" })
     );
+
     const spent = pretend(finished({ status: "budget_reached" }));
     const unsaved = pretend(finished({ artifacts: [] }));
+
     const refused = pretend(
       finished({
         answer: JSON.stringify({ made: false, shows: "", title: "" }),
@@ -337,6 +349,7 @@ describe("looking in on what is being made", () => {
         ],
       })
     );
+
     const huge = pretend(
       finished({
         artifacts: [

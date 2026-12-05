@@ -21,6 +21,7 @@ import { PLACES, findRoute, routeDuration } from "../../src/world/map.ts";
 import { NEED_IDS } from "../../src/world/needs.ts";
 
 const SEED = 7;
+
 /** A morning, as Pikku wakes. */
 const START = dayStartAt(100 * DAY_MS);
 
@@ -35,6 +36,7 @@ const idleAt = (overrides: Partial<Creature> = {}): Creature => ({
 
 const walking = (): Creature => {
   const route = findRoute("hollow", "lookout");
+
   return idleAt({
     activity: {
       endsAt: START + routeDuration(route),
@@ -50,15 +52,18 @@ describe("creature", () => {
   it("lets every need run down while idle", () => {
     const later = START + 30 * MINUTE;
     const { creature } = advanceCreature(idleAt(), later, SEED);
+
     for (const id of NEED_IDS) {
       expect(creature.needs[id]).toBeLessThan(0.8);
       expect(creature.needs[id]).toBeGreaterThan(0.6);
     }
+
     expect(creature.at).toBe(later);
   });
 
   it("never lets a need drop below empty", () => {
     const { creature } = advanceCreature(idleAt(), START + 10 * DAY_MS, SEED);
+
     for (const id of NEED_IDS) {
       expect(creature.needs[id]).toBe(0);
     }
@@ -68,13 +73,17 @@ describe("creature", () => {
     const end = START + 3 * DAY_MS;
     const once = advanceCreature(walking(), end, SEED).creature;
     let stepped = walking();
+
     for (let at = START; at <= end; at += 97 * SECOND) {
       stepped = advanceCreature(stepped, at, SEED).creature;
     }
+
     stepped = advanceCreature(stepped, end, SEED).creature;
+
     for (const id of NEED_IDS) {
       expect(stepped.needs[id]).toBeCloseTo(once.needs[id], 9);
     }
+
     expect(stepped.activity).toStrictEqual(once.activity);
   });
 
@@ -138,11 +147,13 @@ describe("creature", () => {
         startedAt: START,
       },
     });
+
     const { creature } = advanceCreature(
       eating,
       START + USES.eat.seconds * SECOND,
       SEED
     );
+
     expect(creature.moodBump).toBeCloseTo(SUCCESS_LIFT);
     expect(creature.needs.belly).toBeGreaterThan(0.8);
   });
@@ -172,11 +183,13 @@ describe("creature", () => {
         rest: 0.2,
       },
     });
+
     const { creature, finished } = advanceCreature(
       asleep,
       START + SLEEP_MS,
       SEED
     );
+
     expect(creature.needs.rest).toBe(1);
     expect(creature.needs.social).toBe(0.5);
     expect(creature.needs.belly).toBeGreaterThan(0.3);

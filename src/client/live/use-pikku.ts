@@ -30,8 +30,10 @@ const readClock = (data: unknown): ClockMessage | null => {
   if (typeof data !== "string") {
     return null;
   }
+
   try {
     const parsed: unknown = JSON.parse(data);
+
     return isClockMessage(parsed) ? parsed : null;
   } catch {
     return null;
@@ -56,6 +58,7 @@ export const usePikku = (): Live => {
     },
     onMessage: (message) => {
       const clock = readClock(message.data);
+
       if (clock) {
         sync.current = { heardAt: Date.now(), serverNow: clock.now };
         setSynced(true);

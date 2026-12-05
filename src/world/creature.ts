@@ -29,10 +29,12 @@ const MS_PER_SECOND = 1000;
 
 /** How much finishing something worthwhile lifts the mood bump. */
 export const SUCCESS_LIFT = 0.04;
+
 /** How much a refused action knocks it down: seven times a success. */
 export const REFUSAL_HIT = SUCCESS_LIFT * 7;
 export const MOOD_BUMP_MAX = 0.3;
 export const MOOD_BUMP_MIN = -0.8;
+
 /** How much of the mood bump fades each second. A refusal stings for about 20 minutes. */
 const MOOD_BUMP_FADE = 0.00025;
 
@@ -41,6 +43,7 @@ export const clampMoodBump = (value: number): number =>
 
 const fadeMoodBump = (bump: number, ms: number): number => {
   const fade = (MOOD_BUMP_FADE * ms) / MS_PER_SECOND;
+
   return bump > 0 ? Math.max(0, bump - fade) : Math.min(0, bump + fade);
 };
 
@@ -71,9 +74,11 @@ export const advanceCreature = (
 
     if (at >= activityEnd) {
       finished.push(activity);
+
       if (activity.rewarding) {
         moodBump = clampMoodBump(moodBump + SUCCESS_LIFT);
       }
+
       activity = {
         endsAt: null,
         kind: "idle",
@@ -112,6 +117,7 @@ const LOOK_AHEAD = 0.02;
 /** Where Pikku is on the map at a moment during the current activity. */
 export const poseAt = (creature: Creature, at: number): Pose => {
   const { activity } = creature;
+
   const walking =
     activity.kind === "walking" &&
     activity.route !== undefined &&
@@ -120,6 +126,7 @@ export const poseAt = (creature: Creature, at: number): Pose => {
 
   if (!(walking && activity.route && activity.endsAt !== null)) {
     const place = PLACES[placeAfter(activity)];
+
     return { facing: 1, moving: false, x: place.x, y: place.y };
   }
 
@@ -128,6 +135,7 @@ export const poseAt = (creature: Creature, at: number): Pose => {
   const fraction = Math.max(0, (at - activity.startedAt) / duration);
   const here = pointAlong(line, fraction);
   const ahead = pointAlong(line, fraction + LOOK_AHEAD);
+
   return {
     facing: ahead.x >= here.x ? 1 : -1,
     moving: true,

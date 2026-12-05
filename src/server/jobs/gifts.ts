@@ -78,9 +78,11 @@ const outcomeOf = (fit: boolean, food: boolean, keep: boolean): Outcome => {
   if (!fit) {
     return "unfit";
   }
+
   if (food) {
     return "food";
   }
+
   return keep ? "kept" : "gone";
 };
 
@@ -90,24 +92,30 @@ const outcomeOf = (fit: boolean, food: boolean, keep: boolean): Outcome => {
  */
 export const parseJudged = (text: string, kind: GiftKind): Parsed<Judged> => {
   const fields = readRecord(text);
+
   if (fields === null) {
     return { ok: false, reason: "The answer was not a JSON object." };
   }
+
   const outcome = outcomeOf(
     fields.fit === true,
     fields.food === true,
     fields.keep === true
   );
+
   const said =
     kind === "picture" && typeof fields.caption === "string"
       ? clip(fields.caption.replaceAll(ADDRESS_IN_TEXT, ""), CAPTION_MAX)
       : "";
+
   if (outcome === "unfit") {
     return { ok: true, value: { caption: null, outcome } };
   }
+
   if (kind === "picture" && said === "") {
     return { ok: true, value: { caption: null, outcome: "unfit" } };
   }
+
   return {
     ok: true,
     value: { caption: kind === "picture" ? said : null, outcome },
@@ -168,6 +176,7 @@ export const createJudge =
   (options: JudgeOptions): Judge =>
   async (offering, signal) => {
     const { model } = options;
+
     const outcome = await askOnce({
       agent: {
         instructions: JUDGE_INSTRUCTIONS,
@@ -202,6 +211,7 @@ export const createJudge =
       metadata: { purpose: "pikku-judge", world: options.world },
       signal,
     });
+
     const spend: Spend | null =
       outcome.usage === null
         ? null
@@ -210,15 +220,19 @@ export const createJudge =
             model,
             usage: outcome.usage,
           };
+
     if (outcome.status !== "completed") {
       throw new TurnError(
         outcome.error ?? `The turn was ${outcome.status}.`,
         spend
       );
     }
+
     const judged = parseJudged(outcome.text, offering.kind);
+
     if (!judged.ok) {
       throw new TurnError(judged.reason, spend);
     }
+
     return { judged: judged.value, spend };
   };

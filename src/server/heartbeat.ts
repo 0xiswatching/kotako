@@ -172,6 +172,7 @@ const INBOX_LIMIT = 20;
 /** How long until the next turn: shorter the livelier Pikku feels. */
 const beatDelay = (energy: number): number => {
   const liveliness = (energy + 1) / 2;
+
   return Math.round(
     SLOWEST_BEAT_MS - (SLOWEST_BEAT_MS - QUICKEST_BEAT_MS) * liveliness
   );
@@ -179,10 +180,13 @@ const beatDelay = (energy: number): number => {
 
 /** Each older turn counts for this much of the one after it. */
 const CACHE_MEMORY = 0.9;
+
 /** Fewer recent tokens than this is too little to judge the cache by. */
 const CACHE_MIN_TOKENS = 20_000;
+
 /** The share of input the prompt cache is expected to cover. */
 const EXPECTED_CACHED_SHARE = 0.6;
+
 /** With no help from the cache, the gaps between turns grow by this much. */
 const SLOWEST_PACE = 4;
 
@@ -201,9 +205,11 @@ const tallyAll = (
   settled: readonly Settled[]
 ): CacheTally => {
   let sum = tally(cache, spend);
+
   for (const earlier of settled) {
     sum = tally(sum, earlier.spend);
   }
+
   return sum;
 };
 
@@ -216,9 +222,12 @@ export const paceOf = (cache: CacheTally): number => {
   if (cache.input < CACHE_MIN_TOKENS) {
     return 1;
   }
+
   const share = cache.cached / cache.input;
+
   const shortfall =
     Math.max(0, EXPECTED_CACHED_SHARE - share) / EXPECTED_CACHED_SHARE;
+
   return 1 + (SLOWEST_PACE - 1) * shortfall;
 };
 
@@ -233,9 +242,11 @@ const wordsOf = (action: Action): string | null => {
   if (action.type === "say") {
     return action.text;
   }
+
   if (action.type === "make") {
     return action.what;
   }
+
   return action.type === "browse" ? action.topic : null;
 };
 
@@ -262,6 +273,7 @@ const whenAborted = (signal: AbortSignal): Promise<never> =>
     const stop = (): void => {
       reject(new TurnError("The turn took too long."));
     };
+
     if (signal.aborted) {
       stop();
     } else {
@@ -277,6 +289,7 @@ const withinTime = async (
   if (!signal) {
     return await thinking;
   }
+
   try {
     return await Promise.race([thinking, whenAborted(signal)]);
   } finally {
@@ -311,6 +324,7 @@ const settle = (
     const bed = putToBed(world, at, resting ? restUntil : at);
     const all = [...events, ...bed.events];
     const { activity } = bed.world.creature;
+
     return {
       events: all,
       loop: {
@@ -326,6 +340,7 @@ const settle = (
 
   // Part-way through something with nothing new to react to: leave Pikku be.
   const { activity } = world.creature;
+
   if (isUnderWay(activity, at) && events.length === 0) {
     return {
       events,
@@ -334,6 +349,7 @@ const settle = (
       world,
     };
   }
+
   return null;
 };
 
@@ -355,10 +371,12 @@ const takeTurn = async (
     loop.pending === null
       ? { accepted: null, action: null, attempts: 1, heartbeat: loop.turns + 1 }
       : { ...loop.pending, attempts: loop.pending.attempts + 1 };
+
   const { heartbeat } = pending;
   const begun: LoopState = { ...loop, inbox, pending, turns: heartbeat };
 
   let saved = 0;
+
   const save = (
     state: LoopState,
     done: Done | null,
@@ -383,6 +401,7 @@ const takeTurn = async (
   ): Beat => {
     over = true;
     save(state, null, turn, settled);
+
     return { events, loop: state, turn, world: current };
   };
 
@@ -404,6 +423,7 @@ const takeTurn = async (
     settled: readonly Settled[]
   ): Beat => {
     const failures = loop.failures + 1;
+
     return end(
       {
         ...begun,
@@ -420,21 +440,26 @@ const takeTurn = async (
   if (pending.attempts > MAX_ATTEMPTS) {
     return fail("The turn was interrupted too many times.", null, []);
   }
+
   // Saved before the mind is asked, so a restart knows a turn was under way.
   save(begun, null, null);
 
   const perform = async (call: ActionCall): Promise<ActionResult> => {
     // A call that was carried out before a restart gets the answer it got then.
     const before = progress.resultOf(call.id);
+
     if (before !== null) {
       return before;
     }
+
     if (over) {
       return { ok: false, reason: "That turn is over." };
     }
+
     if (pending.action !== null) {
       return { ok: false, reason: "You can only do one thing each turn." };
     }
+
     const { action } = call;
     pending = { ...pending, accepted: false, action: labelAction(action) };
 
@@ -442,12 +467,14 @@ const takeTurn = async (
     // Words that fail the check are never said or looked up, so nobody sees
     // them and they are sent nowhere.
     const words = wordsOf(action);
+
     if (words === null || (await isFitToShow(mind.moderate, words))) {
       const outcome = act(current, action, at);
       current = outcome.world;
       events.push(...outcome.events);
       ({ result } = outcome);
     }
+
     pending = { ...pending, accepted: result.ok };
     // The action and the world it left are saved as one, before the mind
     // hears how it went.
@@ -456,16 +483,19 @@ const takeTurn = async (
       { action, at, callId: call.id, heartbeat, result },
       null
     );
+
     return result;
   };
 
   try {
     const seen = observe(current, at, heartbeat, inbox);
     const shown = { ...seen, ...remember?.(seen) };
+
     const turn = await withinTime(
       mind.takeTurn(shown, perform, signal),
       signal
     );
+
     const spend = turn.spend ?? null;
     const settled = turn.settled ?? [];
     const cache = tallyAll(loop.cache, spend, settled);
@@ -474,6 +504,7 @@ const takeTurn = async (
     const delay = beatDelay(energyOf(current.creature));
     // A mind that is costing more than it should gets its turns further apart.
     const extra = Math.round((paceOf(cache) - 1) * delay);
+
     return end(
       {
         cache,
@@ -512,10 +543,13 @@ export const beat = async (
     loop.pending === null
       ? settle(advanced.world, loop, events, at, options.restUntil ?? null)
       : null;
+
   if (settled !== null) {
     progress.save({ ...settled, done: null, settled: [] });
+
     return settled;
   }
+
   return await takeTurn(
     { events, loop, turn: null, world: advanced.world },
     mind,

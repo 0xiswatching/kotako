@@ -8,6 +8,7 @@ export const clamp = (value: number, low: number, high: number): number =>
 /** Eases from 0 to 1 as `value` goes from 0 to 1, slow at both ends. */
 export const smoothstep = (value: number): number => {
   const t = clamp(value, 0, 1);
+
   return t * t * (3 - 2 * t);
 };
 
@@ -18,9 +19,11 @@ export const mix = (from: number, to: number, amount: number): number =>
 /** The shortest turn from one angle to another, between -π and π. */
 export const turnBetween = (from: number, to: number): number => {
   const turn = (to - from) % TAU;
+
   if (turn > Math.PI) {
     return turn - TAU;
   }
+
   return turn < -Math.PI ? turn + TAU : turn;
 };
 

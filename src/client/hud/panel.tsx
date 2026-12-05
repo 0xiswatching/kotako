@@ -27,6 +27,7 @@ export const Panel = ({ title, stamp, onClose, children }: PanelProps) => {
   useEffect(() => {
     const before = document.activeElement;
     panel.current?.focus({ preventScroll: true });
+
     return () => {
       if (before instanceof HTMLElement && before.isConnected) {
         before.focus({ preventScroll: true });
@@ -40,7 +41,9 @@ export const Panel = ({ title, stamp, onClose, children }: PanelProps) => {
         onClose();
       }
     };
+
     document.addEventListener("keydown", shut);
+
     return () => {
       document.removeEventListener("keydown", shut);
     };

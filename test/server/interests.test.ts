@@ -72,9 +72,11 @@ describe("what Pikku has been curious about", () => {
 
   it("never grows without end, in size or in number", () => {
     let interests = feed([], [], 1);
+
     for (let count = 0; count < 10; count += 1) {
       interests = feed(interests, ["tides"], 1);
     }
+
     const many = Array.from(
       { length: 40 },
       (_, index) =>

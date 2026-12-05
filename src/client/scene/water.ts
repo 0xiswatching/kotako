@@ -25,8 +25,10 @@ import { POOL_WATER, SEA, SEA_DEEP, SEA_SHALLOW, blend } from "./palette.ts";
 
 /** How many squares the sea is across. */
 const SQUARES = 150;
+
 /** Half the width of the part with fine squares, in metres. */
 const NEAR = 130;
+
 /** How far the sea runs past that, to the horizon. */
 const FAR = 2600;
 
@@ -45,6 +47,7 @@ const colourAt = (depth: number): readonly [...Rgb, number] => {
   const mid = smoothstep(depth / MID_DEPTH);
   const deep = smoothstep((depth - MID_DEPTH) / (DEEP_DEPTH - MID_DEPTH));
   const colour = blend(blend(SEA_SHALLOW, SEA, mid), SEA_DEEP, deep);
+
   return [...colour, 0.5 + 0.28 * mid + 0.22 * deep];
 };
 
@@ -53,6 +56,7 @@ const seaGeometry = (ground: Ground): BufferGeometry => {
   const positions = new Float32Array(across * across * 3);
   const colours = new Float32Array(across * across * 4);
   const shores = new Float32Array(across * across);
+
   for (let row = 0; row < across; row += 1) {
     for (let column = 0; column < across; column += 1) {
       const x = spread((column / SQUARES) * 2 - 1);
@@ -64,7 +68,9 @@ const seaGeometry = (ground: Ground): BufferGeometry => {
       shores[index] = 1 - smoothstep(depth / FOAM_DEPTH);
     }
   }
+
   const corners: number[] = [];
+
   for (let row = 0; row < SQUARES; row += 1) {
     for (let column = 0; column < SQUARES; column += 1) {
       const a = row * across + column;
@@ -74,16 +80,19 @@ const seaGeometry = (ground: Ground): BufferGeometry => {
       corners.push(a, d, b, b, d, c);
     }
   }
+
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(positions, 3));
   geometry.setAttribute("color", new BufferAttribute(colours, 4));
   geometry.setAttribute("shore", new BufferAttribute(shores, 1));
   geometry.setIndex(corners);
   geometry.computeVertexNormals();
+
   return geometry;
 };
 
 const POOL_SIDES = 14;
+
 /** How much of its bed the pool hides, in its middle and at its edge. */
 const POOL_MIDDLE = 0.78;
 const POOL_EDGE = 0.3;
@@ -92,14 +101,17 @@ const poolGeometry = (): BufferGeometry => {
   const middle = toGround(POOL);
   const positions: number[] = [];
   const colours: number[] = [];
+
   const rim = (index: number): readonly [number, number, number] => {
     const angle = (index / POOL_SIDES) * TAU;
+
     return [
       middle.x + Math.cos(angle) * POOL.radiusX * METRES_PER_UNIT * 1.05,
       POOL_LEVEL,
       middle.z + Math.sin(angle) * POOL.radiusY * METRES_PER_UNIT * 1.05,
     ];
   };
+
   for (let index = 0; index < POOL_SIDES; index += 1) {
     positions.push(
       middle.x,
@@ -117,6 +129,7 @@ const poolGeometry = (): BufferGeometry => {
       POOL_EDGE
     );
   }
+
   const geometry = new BufferGeometry();
   geometry.setAttribute(
     "position",
@@ -127,6 +140,7 @@ const poolGeometry = (): BufferGeometry => {
     new BufferAttribute(new Float32Array(colours), 4)
   );
   geometry.computeVertexNormals();
+
   return geometry;
 };
 
@@ -161,6 +175,7 @@ const FOAMED = `
   varying float vShore;
   varying vec3 vSeaAt;
 `;
+
 const FOAM = `
   float lap = vShore + sin(uTime * 0.7 + vSeaAt.x * 0.35 + vSeaAt.z * 0.27) * 0.018;
   float rolling = fract(vShore * 2.3 - uTime * 0.1);
@@ -204,6 +219,7 @@ const MIRRORED = `
   uniform float uShine;
   varying vec4 vMirror;
 `;
+
 const MIRROR = `
   vec3 level = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
   float along = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
@@ -251,6 +267,7 @@ export const createWater = (ground: Ground, mirror: Mirror): Water => {
       transparent: true,
       vertexColors: true,
     });
+
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = time;
       shader.uniforms.uSunWay = sunWay;
@@ -274,9 +291,11 @@ export const createWater = (ground: Ground, mirror: Mirror): Water => {
           "#include <opaque_fragment>",
           `${GLITTER}\n#include <opaque_fragment>`
         );
+
       if (!mirrored) {
         return;
       }
+
       shader.uniforms.uMirror = { value: mirror.texture };
       shader.uniforms.uMirrorMatrix = { value: mirror.matrix };
       shader.uniforms.uShine = shine;
@@ -293,9 +312,11 @@ export const createWater = (ground: Ground, mirror: Mirror): Water => {
           `${MIRROR}\n#include <opaque_fragment>`
         );
     };
+
     // The two sheets are built from the same code, which is all that is
     // looked at to tell whether two materials can share a program.
     material.customProgramCacheKey = () => (mirrored ? "sea" : "pool");
+
     return material;
   };
 
@@ -316,6 +337,7 @@ export const createWater = (ground: Ground, mirror: Mirror): Water => {
       shine.value = shown;
       sunWay.value.set(...towardsSun);
       glint.value.setRGB(...colour);
+
       for (const material of [open, still]) {
         material.color.setRGB(
           1 - dark * (1 - AFTER_DARK[0]),

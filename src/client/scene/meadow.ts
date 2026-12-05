@@ -23,6 +23,7 @@ import { patchy } from "./noise.ts";
 /** How far a point is from the edge of an oval, in map units, or 0 inside. */
 const outsideOf = (oval: Oval, point: Point): number => {
   const reach = reachIn(oval, point);
+
   return reach <= 1 ? 0 : (reach - 1) * Math.min(oval.radiusX, oval.radiusY);
 };
 
@@ -33,9 +34,11 @@ const WET: readonly Oval[] = [POOL, PATCH, BED];
 /** How well watered a point is, from 0 to 1: most by the pool. */
 export const wetAt = (point: Point): number => {
   let wet = 0;
+
   for (const oval of WET) {
     wet = Math.max(wet, 1 - smoothstep(outsideOf(oval, point) / WET_REACH));
   }
+
   return wet;
 };
 
@@ -45,6 +48,7 @@ export const clearOf = (building: Building, point: Point): number => {
   const dy = point.y - building.at.y;
   const forward = Math.abs(dx * building.front.x + dy * building.front.y);
   const across = Math.abs(-dx * building.front.y + dy * building.front.x);
+
   return Math.hypot(
     Math.max(0, forward - building.depth / 2),
     Math.max(0, across - building.width / 2)
@@ -68,23 +72,28 @@ const grazed = (point: Point): number =>
 /** How bare the ground is kept for Pikku to stand on: 0 is bare. */
 const trodden = (point: Point): number => {
   let share = 1;
+
   for (const id of PLACE_IDS) {
     const place = PLACES[id];
     const distance = Math.hypot(point.x - place.x, point.y - place.y);
     share = Math.min(share, smoothstep((distance - PLACE_BARE) / PLACE_EASE));
   }
+
   for (const { at } of STANDS) {
     const distance = Math.hypot(point.x - at.x, point.y - at.y);
     share = Math.min(share, smoothstep((distance - SPOT_BARE) / SPOT_EASE));
   }
+
   return share;
 };
 
 /** How big the patches of grass and of bare stone are, in map units. */
 const PATCH_SIZE = 62;
+
 /** The grass keeps this far back from the shore, and eases in over this. */
 const SHORE_BARE = 7;
 const SHORE_EASE = 24;
+
 /** How far past a track's edge the ground is worn bare, and eases in. */
 const TRACK_WORN = 1.5;
 const TRACK_EASE = 9;
@@ -92,20 +101,26 @@ const TRACK_EASE = 9;
 /** How much grows at a point, worked out in full. */
 const grownAt = (point: Point): number => {
   const inland = inlandOf(point);
+
   if (inland < SHORE_BARE) {
     return 0;
   }
+
   const wet = wetAt(point);
+
   const cover = smoothstep(
     (patchy(point.x / PATCH_SIZE, point.y / PATCH_SIZE, 3) + wet * 0.4 - 0.34) /
       0.3
   );
+
   if (cover === 0) {
     return 0;
   }
+
   const track = nearestOnTracks(point).distance;
   const built = Math.min(clearOf(SHED, point), clearOf(SHOP, point));
   const rocky = mix(0.4, 1, clamp(reachIn(HILL, point), 0, 1));
+
   return (
     cover *
     rocky *
@@ -134,6 +149,7 @@ let field: Float32Array | null = null;
 const fieldOf = (): Float32Array => {
   if (!field) {
     field = new Float32Array(FIELD_COLUMNS * FIELD_ROWS);
+
     for (let row = 0; row < FIELD_ROWS; row += 1) {
       for (let column = 0; column < FIELD_COLUMNS; column += 1) {
         field[row * FIELD_COLUMNS + column] = grownAt({
@@ -143,6 +159,7 @@ const fieldOf = (): Float32Array => {
       }
     }
   }
+
   return field;
 };
 
@@ -156,8 +173,10 @@ export const lushAt = (point: Point): number => {
   const column = Math.floor(across);
   const row = Math.floor(down);
   const values = fieldOf();
+
   const at = (c: number, r: number): number =>
     values[r * FIELD_COLUMNS + c] ?? 0;
+
   return mix(
     mix(at(column, row), at(column + 1, row), across - column),
     mix(at(column, row + 1), at(column + 1, row + 1), across - column),

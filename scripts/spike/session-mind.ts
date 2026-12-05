@@ -186,22 +186,26 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
       turns: open.turns,
       usage: open.usage,
     };
+
     try {
       const found = await api.retrieve(open.id);
       record.reportedUsage = toUsage(found.usage);
       record.limitCents = found.spend_control.limit;
       record.consumedCents = found.spend_control.consumed;
+
       if (found.status !== "idle" && found.status !== "failed") {
         await api.events.create(open.id, {
           events: [{ type: "agent.session.input.cancel" }],
         });
       }
+
       if (!options.keepSessions) {
         await api.delete(open.id);
       }
     } catch (error) {
       log(`  could not tidy session ${open.id}: ${describeError(error)}`);
     }
+
     sessions.push(record);
   };
 
@@ -220,6 +224,7 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
 
     if (session === null) {
       sessionCount += 1;
+
       const events = await api.create(
         {
           agent,
@@ -232,6 +237,7 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
         },
         { headers: { "Idempotency-Key": crypto.randomUUID() }, signal }
       );
+
       return await followTurn({
         elapsed,
         events,
@@ -245,11 +251,13 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
     }
 
     const { id } = session;
+
     const events = await api.events.stream(
       id,
       { include_obfuscation: false },
       { signal }
     );
+
     await api.events.create(
       id,
       {
@@ -263,37 +271,48 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
       },
       { signal }
     );
+
     return await followTurn({ elapsed, events, onCall, reply, sessionId: id });
   };
 
   /** The message for this turn, with anything the session has not seen. */
   const messageFor = (observation: Observation): string => {
     const lines: string[] = [];
+
     if (session === null && thoughts.length > 0) {
       lines.push(`Earlier, you were thinking: ${thoughts.join(" ")}`);
     }
+
     if (lastMove !== null) {
       lines.push(lastMove);
     }
+
     lines.push(describeObservation(observation));
+
     return lines.join("\n");
   };
 
   /** A turn in the `tool` shape: the model acts through a tool call. */
   const takeToolTurn = async (text: string, act: Act): Promise<Taken> => {
     let acted: Acted | null = null;
+
     const outcome = await runTurn(text, async (call) => {
       const parsed = parseAction(call.name, call.args);
+
       if (!parsed.ok) {
         return { error: parsed.reason, ok: false };
       }
+
       const result = await act({ action: parsed.value, id: call.callId });
       acted ??= { action: parsed.value, result };
+
       return result.ok
         ? { ok: true, output: result.summary }
         : { error: result.reason, ok: false };
     });
+
     const thought = parseThought(outcome.text) ?? outcome.text.trim();
+
     return { acted, outcome, problem: null, thought };
   };
 
@@ -303,23 +322,31 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
       error: "There are no tools here.",
       ok: false,
     }));
+
     if (outcome.status !== "completed") {
       return { acted: null, outcome, problem: null, thought: "" };
     }
+
     const decision = parseAnswer(outcome.text);
+
     if (!decision.ok) {
       const problem = `${decision.reason} It was: ${outcome.text}`;
+
       return { acted: null, outcome, problem, thought: "" };
     }
+
     const { action, thought } = decision.value;
+
     const result = await act({
       action,
       id: outcome.turnId ?? crypto.randomUUID(),
     });
+
     // This shape hears how its move went at the start of its next turn.
     lastMove = result.ok
       ? `Your last move worked: ${result.summary}`
       : `Your last move did not work: ${result.reason}`;
+
     return {
       acted: { action, result },
       outcome,
@@ -330,15 +357,19 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
 
   const record = (sample: TurnSample): void => {
     samples.push(sample);
+
     const seconds =
       sample.endedMs === null ? "?" : (sample.endedMs / 1000).toFixed(1);
+
     const tokens =
       sample.usage === null
         ? "no usage"
         : `${sample.usage.input} in, ${sample.usage.cached} cached, ${sample.usage.output} out`;
+
     const what = sample.ok
       ? `${sample.action ?? "nothing"} | ${sample.thought ?? ""}`
       : `FAILED ${sample.error ?? ""}`;
+
     log(
       `  ${String(sample.turn).padStart(3)}  ${seconds.padStart(5)}s  ${tokens}  ${what}`
     );
@@ -372,6 +403,7 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
   ): TurnSample => {
     const { acted, outcome, problem, thought } = taken;
     const { marks } = outcome;
+
     return {
       ...blank(turn),
       accepted: acted?.result.ok ?? null,
@@ -409,10 +441,12 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
     if (budget.isSpent()) {
       throw new BudgetSpentError();
     }
+
     if (rotate && session !== null) {
       await retire(session);
       session = null;
     }
+
     rotate = false;
 
     const turn = samples.length + 1;
@@ -424,6 +458,7 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
         shape === "tool"
           ? await takeToolTurn(text, act)
           : await takeStructuredTurn(text, act);
+
       const { outcome } = taken;
       const { usage } = await withUsage(api.turns, outcome);
       const dollars = usage === null ? 0 : costOf(usage, options.price);
@@ -432,20 +467,25 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
       const sample = sampleOf(turn, taken, usage, dollars);
       record(sample);
       tally(usage, dollars);
+
       if (!sample.ok) {
         throw new Error(sample.error ?? `The turn was ${outcome.status}.`);
       }
+
       if (sample.thought !== null) {
         thoughts.push(sample.thought);
         thoughts.splice(0, thoughts.length - CARRIED_THOUGHTS);
       }
+
       const perCall = usage === null ? 0 : usage.input / (outcome.calls + 1);
       rotate = perCall > options.rotateAtTokens;
+
       return { thought: sample.thought };
     } catch (error) {
       if (samples.length < turn) {
         record({ ...blank(turn), error: describeError(error) });
       }
+
       // A session that has gone wrong is not worth untangling. Start again.
       rotate = true;
       throw error;

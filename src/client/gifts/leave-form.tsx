@@ -32,6 +32,7 @@ interface Chosen {
 const send = async (data: FormData): Promise<GiftAnswer | null> => {
   try {
     const response = await fetch("/api/gifts", { body: data, method: "POST" });
+
     return (await response.json()) as GiftAnswer;
   } catch {
     return null;
@@ -43,14 +44,18 @@ const said = (sent: Sent): string | null => {
     case "left": {
       const { kind, place } = sent.gift;
       const where = place === null ? "the island" : PLACES[place].name;
+
       return `Your ${kind} is waiting at ${where}. Pikku will find it when Pikku next goes by.`;
     }
+
     case "refused": {
       return REFUSALS[sent.why];
     }
+
     case "failed": {
       return "The island could not be reached. Try again in a moment.";
     }
+
     default: {
       return null;
     }
@@ -59,6 +64,7 @@ const said = (sent: Sent): string | null => {
 
 const LABEL = "text-base/7 font-medium text-ink sm:text-sm/6";
 const HINT = "text-base/7 text-pretty text-ink/70 sm:text-sm/6";
+
 const FIELD =
   "block w-full rounded-lg bg-white/65 px-3 py-1.5 text-base/7 text-ink outline -outline-offset-1 outline-ink/25 placeholder:text-ink/45 focus:outline-2 focus:-outline-offset-1 focus:outline-ink sm:text-sm/6";
 
@@ -123,6 +129,7 @@ export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
     if (picture !== null) {
       URL.revokeObjectURL(picture.preview);
     }
+
     setPicture(next);
   };
 
@@ -130,11 +137,14 @@ export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
     const [file] = event.target.files ?? [];
     swap(null);
     setUnreadable(false);
+
     if (!file) {
       return;
     }
+
     const blob = await shrinkPicture(file);
     setUnreadable(blob === null);
+
     if (blob !== null) {
       setPicture({ blob, preview: URL.createObjectURL(blob) });
     }
@@ -145,23 +155,30 @@ export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
     const data = new FormData(event.currentTarget);
     // The picture is sent as it was redrawn, never as it was chosen.
     data.delete("picture");
+
     if (kind === "picture" && picture !== null) {
       data.set("picture", picture.blob, "picture.jpg");
     }
+
     data.set(TOKEN_FIELD, token ?? "");
     setSent({ status: "sending" });
     const answer = await send(data);
     // Proof of a person can be used once, so the check is made afresh.
     setToken(null);
     setRound((was) => was + 1);
+
     if (answer === null) {
       setSent({ status: "failed" });
+
       return;
     }
+
     if (!answer.ok) {
       setSent({ status: "refused", why: answer.why });
+
       return;
     }
+
     setSent({ gift: answer.gift, status: "left" });
     setNote("");
     swap(null);

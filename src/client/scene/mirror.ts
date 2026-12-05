@@ -33,6 +33,7 @@ export interface Mirror {
 
 /** The picture is this share of the size of the one it goes with. */
 const SHARE = 0.5;
+
 /** How many times each pixel's edge is sampled, to keep it smooth. */
 const SAMPLES = 4;
 
@@ -50,13 +51,16 @@ const cutAt = (camera: PerspectiveCamera, plane: Plane): void => {
     plane.normal.z,
     plane.constant
   );
+
   const made = camera.projectionMatrix.elements;
+
   const corner = new Vector4(
     (Math.sign(cut.x) + (made[8] ?? 0)) / (made[0] ?? 1),
     (Math.sign(cut.y) + (made[9] ?? 0)) / (made[5] ?? 1),
     -1,
     (1 + (made[10] ?? 0)) / (made[14] ?? 1)
   );
+
   cut.multiplyScalar(2 / cut.dot(corner));
   made[2] = cut.x;
   made[6] = cut.y;

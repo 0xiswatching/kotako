@@ -144,12 +144,15 @@ const distance = (a: Point, b: Point): number =>
 /** The length of a line through the given points. */
 export const lineLength = (points: readonly Point[]): number => {
   let total = 0;
+
   for (const [index, point] of points.entries()) {
     const previous = points[index - 1];
+
     if (previous) {
       total += distance(previous, point);
     }
   }
+
   return total;
 };
 
@@ -157,6 +160,7 @@ export const lineLength = (points: readonly Point[]): number => {
 const spline = (a: number, b: number, c: number, d: number, t: number) => {
   const t2 = t * t;
   const t3 = t2 * t;
+
   return (
     0.5 *
     (2 * b +
@@ -169,18 +173,24 @@ const spline = (a: number, b: number, c: number, d: number, t: number) => {
 /** A smooth line that passes through every one of the given points. */
 const smooth = (points: readonly Point[]): Point[] => {
   const [first] = points;
+
   if (!first) {
     return [];
   }
+
   const line: Point[] = [first];
+
   for (let index = 0; index < points.length - 1; index += 1) {
     const b = points[index];
     const c = points[index + 1];
+
     if (!(b && c)) {
       continue;
     }
+
     const a = points[index - 1] ?? b;
     const d = points[index + 2] ?? c;
+
     for (let step = 1; step <= SAMPLES_PER_BEND; step += 1) {
       const t = step / SAMPLES_PER_BEND;
       line.push({
@@ -189,6 +199,7 @@ const smooth = (points: readonly Point[]): Point[] => {
       });
     }
   }
+
   return line;
 };
 
@@ -202,6 +213,7 @@ interface TrackLine {
 /** Every track as a smooth line, for drawing the map. */
 export const TRACK_LINES: readonly TrackLine[] = TRACKS.map((track) => {
   const points = smooth([PLACES[track.from], ...track.via, PLACES[track.to]]);
+
   return {
     from: track.from,
     length: lineLength(points),
@@ -222,6 +234,7 @@ const neighbours = (place: PlaceId): PlaceId[] =>
     if (line.from === place) {
       return [line.to];
     }
+
     return line.to === place ? [line.from] : [];
   });
 
@@ -236,8 +249,10 @@ export const findRoute = (from: PlaceId, to: PlaceId): PlaceId[] => {
 
   while (unvisited.size > 0) {
     let current: PlaceId | undefined;
+
     for (const place of unvisited) {
       const known = best.get(place);
+
       if (
         known !== undefined &&
         (current === undefined || known < (best.get(current) ?? Infinity))
@@ -245,13 +260,17 @@ export const findRoute = (from: PlaceId, to: PlaceId): PlaceId[] => {
         current = place;
       }
     }
+
     if (current === undefined || current === to) {
       break;
     }
+
     unvisited.delete(current);
+
     for (const next of neighbours(current)) {
       const length = trackBetween(current, next)?.length ?? Infinity;
       const candidate = (best.get(current) ?? Infinity) + length;
+
       if (candidate < (best.get(next) ?? Infinity)) {
         best.set(next, candidate);
         cameFrom.set(next, current);
@@ -261,39 +280,51 @@ export const findRoute = (from: PlaceId, to: PlaceId): PlaceId[] => {
 
   const route: PlaceId[] = [to];
   let step = cameFrom.get(to);
+
   while (step !== undefined) {
     route.unshift(step);
     step = cameFrom.get(step);
   }
+
   return route;
 };
 
 /** The line Pikku walks along for a route, as map points. */
 export const routeLine = (route: readonly PlaceId[]): Point[] => {
   const [first] = route;
+
   if (first === undefined) {
     return [];
   }
+
   const line: Point[] = [PLACES[first]];
+
   for (const [index, place] of route.entries()) {
     const previous = route[index - 1];
+
     if (previous === undefined) {
       continue;
     }
+
     const track = trackBetween(previous, place);
+
     if (!track) {
       continue;
     }
+
     const points =
       track.from === previous ? track.points : track.points.toReversed();
+
     line.push(...points.slice(1));
   }
+
   return line;
 };
 
 /** How long a route takes to walk, in milliseconds. */
 export const routeDuration = (route: readonly PlaceId[]): number => {
   const MS_PER_SECOND = 1000;
+
   return Math.round(
     (lineLength(routeLine(route)) / WALK_SPEED) * MS_PER_SECOND
   );
@@ -309,27 +340,37 @@ export const pointAlong = (
 ): Point => {
   const [first] = points;
   const last = points.at(-1);
+
   if (!(first && last)) {
     return { x: 0, y: 0 };
   }
+
   if (fraction <= 0) {
     return first;
   }
+
   let remaining = lineLength(points) * Math.min(fraction, 1);
+
   for (const [index, point] of points.entries()) {
     const previous = points[index - 1];
+
     if (!previous) {
       continue;
     }
+
     const length = distance(previous, point);
+
     if (remaining <= length && length > 0) {
       const t = remaining / length;
+
       return {
         x: previous.x + (point.x - previous.x) * t,
         y: previous.y + (point.y - previous.y) * t,
       };
     }
+
     remaining -= length;
   }
+
   return last;
 };

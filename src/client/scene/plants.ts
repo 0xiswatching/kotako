@@ -83,6 +83,7 @@ export const growPine = (into: Growing, at: Vec, look: TreeLook): void => {
 
 /** How many sides a cypress has, and its girth up its height. */
 const CYPRESS_SIDES = 6;
+
 const CYPRESS_GIRTH: readonly (readonly [number, number])[] = [
   [0.12, 0.42],
   [0.26, 1],
@@ -109,11 +110,14 @@ export const growCypress = (
         5
       );
       const wide = height * between(0.11, 0.14, roll(seed, 2));
+
       const rings = CYPRESS_GIRTH.map(([up, share], level): Vec[] =>
         Array.from({ length: CYPRESS_SIDES }, (_, side): Vec => {
           const round = ((side + level * 0.5) / CYPRESS_SIDES) * TAU;
+
           const out =
             wide * share * between(0.82, 1.12, roll(seed + level, 10 + side));
+
           return [
             x + Math.cos(round) * out,
             y + height * up,
@@ -121,14 +125,17 @@ export const growCypress = (
           ];
         })
       );
+
       const leaves = createShape();
       const colour = leavesOf(CYPRESS_DARK, CYPRESS);
       const foot: Vec = [x, y + height * 0.08, z];
+
       const tip: Vec = [
         x + (roll(seed, 3) - 0.5) * wide * 0.5,
         y + height,
         z + (roll(seed, 4) - 0.5) * wide * 0.5,
       ];
+
       for (let side = 0; side < CYPRESS_SIDES; side += 1) {
         const next = (side + 1) % CYPRESS_SIDES;
         const lowest = rings[0] ?? [];
@@ -147,6 +154,7 @@ export const growCypress = (
           highest[next] ?? tip,
           colour(0.6 + roll(seed, 30 + side) * 0.4)
         );
+
         for (let level = 0; level + 1 < rings.length; level += 1) {
           const lower = rings[level] ?? [];
           const upper = rings[level + 1] ?? [];
@@ -162,6 +170,7 @@ export const growCypress = (
           );
         }
       }
+
       part.positions.push(...facingOut(leaves).positions);
       part.colours.push(...leaves.colours);
     },
@@ -180,23 +189,29 @@ export const growOlive = (
     (part) => {
       const girth = height * 0.13;
       const bark = vary(OLIVE_BARK, roll(seed, 1), 0.08);
+
       const fork: Vec = [
         x + Math.cos(towards) * height * 0.08,
         y + height * 0.32,
         z + Math.sin(towards) * height * 0.08,
       ];
+
       beam(part, [x, y - 0.3, z], fork, [girth, girth * 0.72], bark, 5);
       const colour = leavesOf(SILVER_LEAF_DARK, SILVER_LEAF);
       const limbs = 3;
+
       for (let limb = 0; limb < limbs; limb += 1) {
         const round =
           towards + ((limb + roll(seed, 10 + limb) * 0.6) / limbs) * TAU;
+
         const out = height * between(0.22, 0.34, roll(seed, 20 + limb));
+
         const end: Vec = [
           fork[0] + Math.cos(round) * out,
           y + height * between(0.54, 0.66, roll(seed, 30 + limb)),
           fork[2] + Math.sin(round) * out,
         ];
+
         beam(
           part,
           fork,
@@ -214,6 +229,7 @@ export const growOlive = (
           seed: seed + 3 + limb,
         });
       }
+
       const top = height * 0.3;
       blob(part, [fork[0], y + height * 0.8, fork[2]], {
         colour,
@@ -239,21 +255,25 @@ export const growTeaTree = (
       const bark = vary(TEA_BARK, roll(seed, 1), 0.06);
       const colour = leavesOf(TEA_LEAF, TEA_LEAF_PALE);
       const stems = 3;
+
       for (let stem = 0; stem < stems; stem += 1) {
         const round = ((stem + roll(seed, 10 + stem) * 0.7) / stems) * TAU;
         const tall = height * between(0.66, 0.9, roll(seed, 20 + stem));
         const out = tall * between(0.24, 0.4, roll(seed, 30 + stem));
         const girth = height * 0.055;
+
         const knee: Vec = [
           x + Math.cos(round) * out * 0.3,
           y + tall * 0.5,
           z + Math.sin(round) * out * 0.3,
         ];
+
         const end: Vec = [
           x + Math.cos(round) * out,
           y + tall,
           z + Math.sin(round) * out,
         ];
+
         beam(part, [x, y - 0.3, z], knee, [girth, girth * 0.7], bark, 4);
         beam(part, knee, end, [girth * 0.7, girth * 0.4], shade(bark, 0.95), 4);
         const size = height * between(0.22, 0.3, roll(seed, 40 + stem));
@@ -306,18 +326,23 @@ export const growShrub = (
     (part) => {
       const lumps = 3 + Math.floor(roll(seed, 1) * 2.4);
       const colour = leavesOf(dark, pale);
+
       for (let lump = 0; lump < lumps; lump += 1) {
         const first = lump === 0;
         const round = ((lump + roll(seed, 10 + lump) * 0.8) / lumps) * TAU;
         const out = first ? 0 : size * between(0.4, 0.7, roll(seed, 20 + lump));
+
         const wide =
           size * (first ? 0.62 : between(0.34, 0.52, roll(seed, 30 + lump)));
+
         const tall = wide * between(0.8, 1.05, roll(seed, 40 + lump));
+
         const middle: Vec = [
           x + Math.cos(round) * out,
           y + tall * 0.7,
           z + Math.sin(round) * out,
         ];
+
         blob(part, middle, {
           colour,
           detail: first ? 1 : 0,
@@ -326,16 +351,19 @@ export const growShrub = (
           seed: seed + 50 + lump,
         });
         const spikes = bloom ? 3 + Math.floor(roll(seed, 60 + lump) * 3) : 0;
+
         for (let spike = 0; spike < spikes; spike += 1) {
           const about = roll(seed + lump, 70 + spike) * TAU;
           const lean = between(0.1, 0.8, roll(seed + lump, 80 + spike));
           const long = size * between(0.2, 0.32, roll(seed + lump, 90 + spike));
           const flat = Math.sin(lean);
+
           const from: Vec = [
             middle[0] + Math.cos(about) * flat * wide * 0.86,
             middle[1] + Math.cos(lean) * tall * 0.86,
             middle[2] + Math.sin(about) * flat * wide * 0.86,
           ];
+
           blade(
             part,
             [
@@ -401,6 +429,7 @@ export const growFern = (
     into,
     (part) => {
       const fronds = 7 + Math.floor(roll(seed, 1) * 4);
+
       for (let frond = 0; frond < fronds; frond += 1) {
         const round = ((frond + roll(seed, 10 + frond) * 0.7) / fronds) * TAU;
         const up = between(0.3, 0.95, roll(seed, 20 + frond));
@@ -435,27 +464,32 @@ export const growReeds = (
     into,
     (part) => {
       const stems = 6 + Math.floor(roll(seed, 1) * 5);
+
       for (let stem = 0; stem < stems; stem += 1) {
         const round = roll(seed, 10 + stem) * TAU;
         const out = Math.sqrt(roll(seed, 20 + stem)) * height * 0.28;
         const tall = height * between(0.6, 1, roll(seed, 30 + stem));
         const lean = between(0.02, 0.2, roll(seed, 40 + stem));
+
         const footAt: Vec = [
           x + Math.cos(round) * out,
           y - 0.05,
           z + Math.sin(round) * out,
         ];
+
         const tip: Vec = [
           footAt[0] + Math.cos(round) * tall * lean,
           y + tall,
           footAt[2] + Math.sin(round) * tall * lean,
         ];
+
         blade(
           part,
           [footAt, tip],
           [height * 0.035, 0.4],
           vary(REED, roll(seed, 50 + stem), 0.12)
         );
+
         if (roll(seed, 60 + stem) < 0.4) {
           box(
             part,

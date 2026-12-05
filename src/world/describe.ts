@@ -73,6 +73,7 @@ export const describeDone = (activity: Activity): string | null =>
  */
 export const describeSeen = (activity: Activity): string | null => {
   const animals = animalsAt(activity.placeId);
+
   return activity.kind === "watching" && animals !== null
     ? sightOf(animals, activity.startedAt)
     : null;

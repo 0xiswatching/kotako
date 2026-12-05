@@ -21,11 +21,13 @@ import type { Observation } from "./observation.ts";
 
 /** A need below this is worth doing something about. */
 const ACT_BELOW = 0.45;
+
 /**
  * Start for home when bedtime is this close. It is longer than anything
  * Pikku might be in the middle of, plus the longest walk home.
  */
 const HOME_MARGIN_SECONDS = 30 * 60;
+
 /** With bedtime this close, a belly less full than this wants supper. */
 const SUPPER_MARGIN_SECONDS = 60 * 60;
 const SUPPER_BELOW = 0.7;
@@ -54,29 +56,37 @@ const placeFor = (
     // The animals are company too, wherever they live.
     ...(need === "social" ? ANIMAL_PLACES : []),
   ]);
+
   const options = observation.elsewhere.filter((other) =>
     serving.has(other.place)
   );
+
   const weights = options.map(
     (other) => 1 / (other.walkSeconds + NEARNESS_SECONDS)
   );
+
   let roll = random() * weights.reduce((sum, weight) => sum + weight, 0);
+
   for (const [index, option] of options.entries()) {
     roll -= weights[index] ?? 0;
+
     if (roll <= 0) {
       return option.place;
     }
   }
+
   return options.at(-1)?.place;
 };
 
 const lowestNeed = (observation: Observation): NeedId => {
   let lowest: NeedId = "belly";
+
   for (const id of NEED_IDS) {
     if (observation.needs[id] < observation.needs[lowest]) {
       lowest = id;
     }
   }
+
   return lowest;
 };
 
@@ -91,13 +101,17 @@ const tendTo = (
   random: Random
 ): Action | null => {
   const helpsHere = USES[observation.use.kind].gains[need] !== undefined;
+
   if (helpsHere && observation.use.readyInSeconds === 0) {
     return { type: "use_place" };
   }
+
   if (need === "social" && observation.animals?.readyInSeconds === 0) {
     return { type: "watch" };
   }
+
   const place = placeFor(need, observation, random);
+
   return place === undefined ? null : { place, type: "go_to" };
 };
 
@@ -111,27 +125,32 @@ const WAIT_SPREAD_MINUTES = 8;
 const passTheTime = (observation: Observation, random: Random): Action => {
   const roll = random();
   const somewhere = pick(observation.elsewhere, random);
+
   if (roll < WANDER_CHANCE && somewhere) {
     return { place: somewhere.place, type: "go_to" };
   }
+
   if (
     roll < WANDER_CHANCE + ENJOY_CHANCE &&
     observation.use.readyInSeconds === 0
   ) {
     return { type: "use_place" };
   }
+
   if (
     roll < WANDER_CHANCE + ENJOY_CHANCE + WATCH_CHANCE &&
     observation.animals?.readyInSeconds === 0
   ) {
     return { type: "watch" };
   }
+
   if (
     roll < WANDER_CHANCE + ENJOY_CHANCE + WATCH_CHANCE + LOOK_CHANCE &&
     observation.lookReadyInSeconds === 0
   ) {
     return { type: "inspect" };
   }
+
   return {
     minutes: WAIT_MIN_MINUTES + Math.floor(random() * WAIT_SPREAD_MINUTES),
     type: "wait",
@@ -148,7 +167,9 @@ const pressingNeed = (observation: Observation): NeedId | null => {
   if (wantsSupper(observation)) {
     return "belly";
   }
+
   const lowest = lowestNeed(observation);
+
   return observation.needs[lowest] < ACT_BELOW ? lowest : null;
 };
 
@@ -156,8 +177,10 @@ const choose = (observation: Observation, random: Random): Action => {
   if (observation.secondsUntilBedtime < HOME_MARGIN_SECONDS) {
     return headHome(observation);
   }
+
   const need = pressingNeed(observation);
   const tended = need === null ? null : tendTo(need, observation, random);
+
   return tended ?? passTheTime(observation, random);
 };
 
@@ -169,6 +192,7 @@ export const createWanderer = (seed: number): Mind => ({
       action: choose(observation, random),
       id: `wanderer-${observation.heartbeat}`,
     });
+
     return { thought: null };
   },
 });

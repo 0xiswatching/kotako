@@ -56,10 +56,12 @@ const placeLine = (id: PlaceId): string => {
   const kind = offeredAt(id);
   const use = USES[kind];
   const animals = animalsAt(id);
+
   const living =
     animals === null
       ? ""
       : ` ${animals.charAt(0).toUpperCase()}${animals.slice(1)} live beside it.`;
+
   return `- ${id}: ${place.name}. ${place.blurb} Using it means "${kind}", which is good for ${use.serves} and takes ${describeSpan(use.seconds * SECOND)}.${living}`;
 };
 
@@ -127,9 +129,11 @@ const PERCENT = 100;
 /** One turn's message: the state of things, in a few short lines. */
 export const describeObservation = (observation: Observation): string => {
   const { use } = observation;
+
   const needs = NEED_IDS.map(
     (id) => `${id} ${Math.round(observation.needs[id] * PERCENT)}`
   ).join(", ");
+
   const walks = observation.elsewhere
     .map(({ place, walkSeconds }) => `${place} ${span(walkSeconds)}`)
     .join(", ");
@@ -141,39 +145,48 @@ export const describeObservation = (observation: Observation): string => {
     `Using this place (${use.kind}, for ${use.serves}): ${readiness(use.readyInSeconds)}. Looking around: ${readiness(observation.lookReadyInSeconds)}.`,
     `Walks from here: ${walks}.`,
   ];
+
   if (observation.animals !== null) {
     lines.push(
       `The ${observation.animals.kind} here (watch, for social): ${readiness(observation.animals.readyInSeconds)}.`
     );
   }
+
   if (observation.computer !== null) {
     const curious =
       observation.curious.length === 0
         ? ""
         : ` Lately you have been curious about: ${observation.curious.join(", ")}.`;
+
     lines.push(
       `The old computer (browse): ${readiness(observation.computer.readyInSeconds)}.${curious}`
     );
   }
+
   if (observation.workbench !== null) {
     const made =
       observation.made.length === 0
         ? " You have not made anything yet."
         : ` The last things you made: ${observation.made.join(", ")}.`;
+
     // A day's one thing is made: there is no waiting it out before morning.
     const bench =
       observation.workbench.readyInSeconds === 0
         ? "free, and you have made nothing today"
         : "put away until tomorrow, as you have made today's thing";
+
     lines.push(`The workbench (make): ${bench}.${made}`);
   }
+
   if (observation.news.length > 0) {
     const news = observation.news.map(tellPikku).join(" ");
     lines.push(`Since you last looked: ${news}`);
   }
+
   if (observation.recalled.length > 0) {
     lines.push(`This brings to mind: ${observation.recalled.join(" ")}`);
   }
+
   return lines.join("\n");
 };
 
@@ -250,11 +263,14 @@ export const readRecord = (value: unknown): Record<string, unknown> | null => {
   if (isRecord(value)) {
     return value;
   }
+
   if (typeof value !== "string") {
     return null;
   }
+
   try {
     const parsed: unknown = JSON.parse(value);
+
     return isRecord(parsed) ? parsed : null;
   } catch {
     return null;
@@ -278,15 +294,19 @@ export const parseAction = (name: string, details: unknown): Parsed<Action> => {
         ? { ok: true, value: { place: fields.place, type: "go_to" } }
         : fail(`There is no place called "${String(fields.place)}".`);
     }
+
     case "use_place": {
       return { ok: true, value: { type: "use_place" } };
     }
+
     case "inspect": {
       return { ok: true, value: { type: "inspect" } };
     }
+
     case "watch": {
       return { ok: true, value: { type: "watch" } };
     }
+
     case "browse": {
       // A topic that runs long is cut short here, not turned down later.
       return typeof fields.topic === "string" && fields.topic.trim() !== ""
@@ -299,6 +319,7 @@ export const parseAction = (name: string, details: unknown): Parsed<Action> => {
           }
         : fail("There was nothing to look up.");
     }
+
     case "make": {
       // Like a topic, it is cut short here and not turned down later.
       return typeof fields.what === "string" && fields.what.trim() !== ""
@@ -308,17 +329,20 @@ export const parseAction = (name: string, details: unknown): Parsed<Action> => {
           }
         : fail("There was nothing to make.");
     }
+
     case "say": {
       return typeof fields.text === "string" && fields.text.trim() !== ""
         ? { ok: true, value: { text: fields.text, type: "say" } }
         : fail("There was nothing to say.");
     }
+
     case "wait": {
       return typeof fields.minutes === "number" &&
         Number.isFinite(fields.minutes)
         ? { ok: true, value: { minutes: fields.minutes, type: "wait" } }
         : fail("Waiting needs a number of minutes.");
     }
+
     default: {
       return fail(`"${name}" is not something you can do.`);
     }
@@ -337,16 +361,21 @@ export interface Decision {
  */
 export const parseAnswer = (text: string): Parsed<Decision> => {
   const fields = readRecord(text);
+
   if (fields === null) {
     return fail("The answer was not a JSON object.");
   }
+
   const { thought } = fields;
   const chosen = readRecord(fields.do);
+
   if (typeof thought !== "string" || typeof chosen?.action !== "string") {
     return fail("The answer was missing a thought or an action.");
   }
+
   const action = parseAction(chosen.action, chosen);
   const said = thought.trim();
+
   return action.ok
     ? {
         ok: true,

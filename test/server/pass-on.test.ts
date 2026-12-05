@@ -7,10 +7,13 @@ const WORLD = "http://localhost:8787";
 /** A stand-in for `fetch` that keeps what it was sent. */
 const worldAnswering = (answer: Response) => {
   const sent: { request: Request; init?: RequestInit }[] = [];
+
   const send = vi.fn<typeof fetch>((input, init) => {
     sent.push({ init, request: input as Request });
+
     return Promise.resolve(answer);
   });
+
   return { send, sent };
 };
 
@@ -30,11 +33,13 @@ describe("passing a request on to the world", () => {
 
   it("keeps the method, the headers and what was sent with it", async () => {
     const { send, sent } = worldAnswering(new Response("ok"));
+
     const request = new Request("http://localhost:4321/api/admin/pause", {
       body: "paused=1",
       headers: { authorization: "Bearer a-secret-made-up-for-the-test" },
       method: "POST",
     });
+
     await passOn(request, WORLD, send);
 
     const onward = sent[0]?.request;
@@ -47,10 +52,12 @@ describe("passing a request on to the world", () => {
 
   it("asks for the live connection as a WebSocket still", async () => {
     const { send, sent } = worldAnswering(new Response("ok"));
+
     const request = new Request(
       "http://localhost:4321/agents/creature-agent/pikku",
       { headers: { upgrade: "websocket" } }
     );
+
     await passOn(request, WORLD, send);
 
     expect(sent[0]?.request.url).toBe(
@@ -79,6 +86,7 @@ describe("passing a request on to the world", () => {
     const send = vi.fn<typeof fetch>(() =>
       Promise.reject(new TypeError("fetch failed"))
     );
+
     const answer = await passOn(
       new Request("http://localhost:4321/api/diary"),
       WORLD,
@@ -91,6 +99,7 @@ describe("passing a request on to the world", () => {
 
   it("sends nothing anywhere when nothing says where the world is", async () => {
     const { send } = worldAnswering(new Response("ok"));
+
     const answer = await passOn(
       new Request("http://localhost:4321/api/diary"),
       undefined,

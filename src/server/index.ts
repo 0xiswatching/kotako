@@ -40,6 +40,7 @@ const answer = async (
   env: Env
 ): Promise<Response> => {
   const pikku = await findPikku(env);
+
   const door: GiftDoor = {
     keys: keysFor(
       env.TURNSTILE_SITE_KEY,
@@ -49,36 +50,46 @@ const answer = async (
     pictures: env.PICTURES,
     world: pikku,
   };
+
   switch (url.pathname) {
     case "/api/diary": {
       const day = Number(url.searchParams.get("day"));
+
       return page(
         await pikku.readDiary(Number.isInteger(day) && day > 0 ? day : null)
       );
     }
+
     case "/api/brain": {
       return page(await pikku.readBrain());
     }
+
     case "/api/memories": {
       return page(await pikku.readMemories());
     }
+
     case "/api/gifts": {
       return request.method === "POST"
         ? await leaveGift(request, door)
         : await showGifts(door);
     }
+
     case "/api/gifts/mine": {
       return await showOwnGifts(request, door);
     }
+
     case "/api/gallery": {
       return page(await pikku.readGallery());
     }
+
     default: {
       const picture = pictureIdOf(url.pathname);
       const made = madeIdOf(url.pathname);
+
       if (picture !== null) {
         return await showPicture(picture, door);
       }
+
       return made === null
         ? notFound()
         : await showMade(made, pikku, env.PICTURES);
@@ -94,9 +105,11 @@ const isAllowed = (request: Request, url: URL): boolean =>
 export default {
   fetch: async (request, env) => {
     const url = new URL(request.url);
+
     if (isAdminPath(url.pathname)) {
       // Declared as always there, but in development it may not have been set.
       const secret: string | undefined = env.ADMIN_SECRET;
+
       return await answerAdmin(
         request,
         url.pathname,
@@ -104,6 +117,7 @@ export default {
         async () => await findPikku(env)
       );
     }
+
     if (url.pathname.startsWith("/api/")) {
       return isAllowed(request, url)
         ? await answer(request, url, env)
@@ -121,6 +135,7 @@ export default {
       // Viewers connect over a WebSocket. Nothing else is served this way.
       onBeforeRequest: notFound,
     });
+
     return response ?? notFound();
   },
 } satisfies ExportedHandler<Env>;

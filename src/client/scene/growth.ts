@@ -46,9 +46,11 @@ export const rooted = (
   for (let index = 1; index < part.positions.length; index += 3) {
     const up =
       ((part.positions[index] ?? foot) - foot) / Math.max(height, 0.01);
+
     const free = clamp((up - stiff) / Math.max(1 - stiff, 0.01), 0, 1);
     into.sways.push(reach * free ** WHIP);
   }
+
   into.positions.push(...part.positions);
   into.colours.push(...part.colours);
 };
@@ -72,6 +74,7 @@ export const hung = (
       )
     );
   }
+
   into.positions.push(...part.positions);
   into.colours.push(...part.colours);
 };
@@ -83,5 +86,6 @@ export const growingGeometry = (growing: Growing): BufferGeometry => {
     "sway",
     new BufferAttribute(new Float32Array(growing.sways), 1)
   );
+
   return geometry;
 };

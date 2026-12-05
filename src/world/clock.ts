@@ -21,10 +21,12 @@ export const DAY_MS = HOURS_PER_DAY * HOUR;
 
 /** The hour on the island's clock when Pikku wakes and a day starts. */
 export const WAKE_HOUR = 6;
+
 /** The hour when Pikku should be asleep. */
 export const BED_HOUR = 22;
 
 export const AWAKE_MS = (BED_HOUR - WAKE_HOUR) * HOUR;
+
 /** A night's sleep, on any night but the two when the clocks change. */
 export const SLEEP_MS = DAY_MS - AWAKE_MS;
 
@@ -46,10 +48,13 @@ const SUMMER_OFFSET_MS = -7 * HOUR;
 const MARCH = 2;
 const NOVEMBER = 10;
 const DAYS_PER_WEEK = 7;
+
 /** The count of milliseconds starts on 1 January 1970, a Thursday. */
 const FIRST_WEEKDAY = 4;
+
 /** Two in the morning in winter, when the clocks go forward, by UTC. */
 const FORWARD_HOUR_UTC = 10;
+
 /** Two in the morning in summer, when they go back, by UTC. */
 const BACK_HOUR_UTC = 9;
 
@@ -57,6 +62,7 @@ const BACK_HOUR_UTC = 9;
 const firstSunday = (year: number, month: number): number => {
   const first = Date.UTC(year, month, 1);
   const weekday = (first / DAY_MS + FIRST_WEEKDAY) % DAYS_PER_WEEK;
+
   return first + ((DAYS_PER_WEEK - weekday) % DAYS_PER_WEEK) * DAY_MS;
 };
 
@@ -74,9 +80,11 @@ const SUMMERS = new Map<number, Summer>();
  */
 const summerOf = (year: number): Summer => {
   const known = SUMMERS.get(year);
+
   if (known !== undefined) {
     return known;
   }
+
   const summer = {
     from:
       firstSunday(year, MARCH) +
@@ -84,13 +92,16 @@ const summerOf = (year: number): Summer => {
       FORWARD_HOUR_UTC * HOUR,
     to: firstSunday(year, NOVEMBER) + BACK_HOUR_UTC * HOUR,
   };
+
   SUMMERS.set(year, summer);
+
   return summer;
 };
 
 /** How far the island's clock is from UTC at a moment, in milliseconds. */
 export const utcOffsetAt = (at: number): number => {
   const { from, to } = summerOf(new Date(at).getUTCFullYear());
+
   return at >= from && at < to ? SUMMER_OFFSET_MS : WINTER_OFFSET_MS;
 };
 
@@ -133,6 +144,7 @@ export const dayIndex = (at: number): number =>
  */
 export const dayStartOf = (day: number): number => {
   const onTheClock = day * DAY_MS + WAKE_MS;
+
   // The clocks change in the small hours and never near six, so what six
   // would be in winter is on the same side of any change as six really is.
   return onTheClock - utcOffsetAt(onTheClock - WINTER_OFFSET_MS);
@@ -155,11 +167,13 @@ export const hourOfDay = (at: number): number => sinceMidnight(at) / HOUR;
 export const dayPhase = (at: number): DayPhase => {
   const hour = hourOfDay(at);
   let phase: DayPhase = "night";
+
   for (const [start, name] of PHASE_STARTS) {
     if (hour >= start) {
       phase = name;
     }
   }
+
   return phase;
 };
 
@@ -172,13 +186,16 @@ export const formatClock = (at: number): string => {
   const noon = HOURS_PER_DAY / 2;
   const suffix = hour < noon ? "am" : "pm";
   const displayHour = hour % noon === 0 ? noon : hour % noon;
+
   return `${displayHour}:${String(minute).padStart(2, "0")} ${suffix}`;
 };
 
 /** Below this many seconds, a length of time is given in seconds. */
 const SECONDS_UP_TO = 90;
+
 /** Below this many minutes, it is given in minutes. Above, in hours. */
 const MINUTES_UP_TO = 100;
+
 /** Hours are given to the nearest half. */
 const HOUR_STEPS = 2;
 
@@ -192,14 +209,19 @@ const count = (amount: number, unit: string): string =>
  */
 export const describeSpan = (ms: number): string => {
   const seconds = Math.max(0, Math.ceil(ms / SECOND));
+
   if (seconds < SECONDS_UP_TO) {
     return count(seconds, "second");
   }
+
   const minutes = Math.round(seconds / SECONDS_PER_MINUTE);
+
   if (minutes < MINUTES_UP_TO) {
     return count(minutes, "minute");
   }
+
   const hours =
     Math.round((minutes / MINUTES_PER_HOUR) * HOUR_STEPS) / HOUR_STEPS;
+
   return count(hours, "hour");
 };

@@ -28,8 +28,10 @@ export interface Staged {
 }
 
 const MS_PER_SECOND = 1000;
+
 /** A walk over to a spot takes no more than this share of the activity. */
 const LONGEST_SHARE = 1 / 3;
+
 /** How far along a walk to look to tell which way Pikku is heading. */
 const LOOK_AHEAD = 2;
 
@@ -43,6 +45,7 @@ const placeOf = (creature: Creature): PlaceId =>
 
 const walkingAlong = (creature: Creature, at: number): Staged | null => {
   const { activity } = creature;
+
   if (
     activity.kind !== "walking" ||
     !activity.route ||
@@ -51,6 +54,7 @@ const walkingAlong = (creature: Creature, at: number): Staged | null => {
   ) {
     return null;
   }
+
   const line = routeLine(activity.route);
   const length = Math.max(1, lineLength(line));
   const duration = Math.max(1, activity.endsAt - activity.startedAt);
@@ -58,6 +62,7 @@ const walkingAlong = (creature: Creature, at: number): Staged | null => {
   const here = pointAlong(line, fraction);
   const behind = pointAlong(line, fraction - LOOK_AHEAD / length);
   const ahead = pointAlong(line, fraction + LOOK_AHEAD / length);
+
   return {
     at: here,
     heading: headingTo(behind, ahead),
@@ -72,6 +77,7 @@ const walkTime = (from: Point, to: Point): number =>
 
 export const stage = (creature: Creature, at: number): Staged => {
   const walking = walkingAlong(creature, at);
+
   if (walking) {
     return walking;
   }
@@ -81,6 +87,7 @@ export const stage = (creature: Creature, at: number): Staged => {
   const place = placeOf(creature);
   const home = PLACES[place];
   const spot = standFor(kind, place);
+
   if (!spot) {
     return {
       at: home,
@@ -92,17 +99,22 @@ export const stage = (creature: Creature, at: number): Staged => {
 
   const sinceStart = at - activity.startedAt;
   const untilEnd = activity.endsAt === null ? Infinity : activity.endsAt - at;
+
   const whole =
     activity.endsAt === null ? Infinity : activity.endsAt - activity.startedAt;
+
   const travel = Math.max(
     1,
     Math.min(walkTime(home, spot.at), whole * LONGEST_SHARE)
   );
+
   const leaving = untilEnd < sinceStart;
+
   const there = Math.min(
     1,
     Math.max(0, Math.min(sinceStart, untilEnd) / travel)
   );
+
   if (there >= 1) {
     return {
       at: spot.at,
@@ -111,6 +123,7 @@ export const stage = (creature: Creature, at: number): Staged => {
       stance: RESTFUL.has(kind) ? "curled" : "standing",
     };
   }
+
   return {
     at: {
       x: home.x + (spot.at.x - home.x) * there,

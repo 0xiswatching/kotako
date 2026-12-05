@@ -36,6 +36,7 @@ import { distanceToLine, isInside } from "./shapes.ts";
 /** How far inland a point is, in map units. It is negative out at sea. */
 export const inlandOf = (point: Point): number => {
   const distance = distanceToLine(SHORE, point, true);
+
   return isInside(SHORE, point) ? distance : -distance;
 };
 
@@ -76,12 +77,14 @@ const rolling = (point: Point): number => {
   const plain = inland < 0 ? seabed(-inland) : shelf(inland);
   const share = coveShare(point);
   const sloped = share > 0 ? mix(plain, coveSand(inland), share) : plain;
+
   return inland < 0 ? sloped : sloped + hillRise(point);
 };
 
 /** Above this the land is cut into ledges, each this high. */
 const LEDGES_FROM = 1.7;
 const LEDGE = 0.7;
+
 /** The share of each ledge that is the climb up to the next. */
 const LEDGE_RISER = 0.3;
 
@@ -89,9 +92,11 @@ const ledged = (height: number): number => {
   if (height <= LEDGES_FROM) {
     return height;
   }
+
   const steps = (height - LEDGES_FROM) / LEDGE;
   const whole = Math.floor(steps);
   const rise = smoothstep((steps - whole - (1 - LEDGE_RISER)) / LEDGE_RISER);
+
   return LEDGES_FROM + (whole + rise) * LEDGE;
 };
 
@@ -102,30 +107,37 @@ interface Nearest {
 
 const nearestOnSegment = (point: Point, a: Point, b: Point): Nearest => {
   const lengthSquared = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+
   const along =
     lengthSquared === 0
       ? 0
       : ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) /
         lengthSquared;
+
   const t = Math.min(1, Math.max(0, along));
   const at = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+
   return { at, distance: Math.hypot(point.x - at.x, point.y - at.y) };
 };
 
 /** The nearest point on any track, and how far off it is. */
 export const nearestOnTracks = (point: Point): Nearest => {
   let nearest: Nearest = { at: point, distance: Infinity };
+
   for (const track of TRACK_LINES) {
     for (const [index, b] of track.points.entries()) {
       const a = track.points[index - 1];
+
       if (a) {
         const candidate = nearestOnSegment(point, a, b);
+
         if (candidate.distance < nearest.distance) {
           nearest = candidate;
         }
       }
     }
   }
+
   return nearest;
 };
 
@@ -184,6 +196,7 @@ const WELL_OFFSHORE = -24;
 /** How high the ground is at a point on the map. */
 export const heightAt = (point: Point): number => {
   const bare = rolling(point);
+
   if (inlandOf(point) < WELL_OFFSHORE) {
     return bare;
   }
@@ -191,22 +204,28 @@ export const heightAt = (point: Point): number => {
   let height = ledged(bare);
   const track = nearestOnTracks(point);
   const onTrack = trackShare(track.distance);
+
   if (onTrack > 0) {
     height = mix(height, rolling(track.at), onTrack);
   }
+
   for (const [index, pad] of PADS.entries()) {
     const share = padShare(pad, point);
+
     if (share > 0) {
       height = mix(height, PAD_HEIGHTS[index] ?? height, share);
     }
   }
+
   return height - poolDip(point);
 };
 
 /** How wide each square of the ground is before it is jostled, in metres. */
 const CELL = 1.6;
+
 /** How far past the map's edges the seabed runs, in metres. */
 const MARGIN = 30;
+
 /** How far a corner is jostled from its place, as a share of a square. */
 const JOSTLE = 0.3;
 
@@ -236,24 +255,30 @@ export interface Ground {
 const cornerAt = (column: number, row: number): Corner => {
   const edge =
     column === 0 || row === 0 || column === COLUMNS || row === ROWS ? 0 : 1;
+
   const x =
     WEST + (column + (hashUnit(column, row) - 0.5) * 2 * JOSTLE * edge) * CELL;
+
   const z =
     NORTH +
     (row + (hashUnit(row + 7919, column) - 0.5) * 2 * JOSTLE * edge) * CELL;
+
   return { x, y: heightAt(toMap(x, z)), z };
 };
 
 /** Where a spot sits in a triangle, or null if it is outside it. */
 const heightIn = ([a, b, c]: Triangle, x: number, z: number): number | null => {
   const whole = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+
   if (whole === 0) {
     return null;
   }
+
   const u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / whole;
   const v = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / whole;
   const w = 1 - u - v;
   const SLACK = -1e-6;
+
   return u < SLACK || v < SLACK || w < SLACK
     ? null
     : u * a.y + v * b.y + w * c.y;
@@ -265,11 +290,13 @@ const heightIn = ([a, b, c]: Triangle, x: number, z: number): number | null => {
  */
 export const createGround = (): Ground => {
   const corners: Corner[] = [];
+
   for (let row = 0; row <= ROWS; row += 1) {
     for (let column = 0; column <= COLUMNS; column += 1) {
       corners.push(cornerAt(column, row));
     }
   }
+
   const corner = (column: number, row: number): Corner =>
     corners[row * (COLUMNS + 1) + column] ?? { x: 0, y: 0, z: 0 };
 
@@ -279,6 +306,7 @@ export const createGround = (): Ground => {
     const b = corner(column + 1, row);
     const c = corner(column + 1, row + 1);
     const d = corner(column, row + 1);
+
     return (column + row) % 2 === 0
       ? [
           [a, d, b],
@@ -291,6 +319,7 @@ export const createGround = (): Ground => {
   };
 
   const triangles: Triangle[] = [];
+
   for (let row = 0; row < ROWS; row += 1) {
     for (let column = 0; column < COLUMNS; column += 1) {
       triangles.push(...squareAt(column, row));
@@ -300,12 +329,15 @@ export const createGround = (): Ground => {
   const meshHeightAt = (x: number, z: number): number => {
     const column = Math.floor((x - WEST) / CELL);
     const row = Math.floor((z - NORTH) / CELL);
+
     for (let r = row - 1; r <= row + 1; r += 1) {
       for (let c = column - 1; c <= column + 1; c += 1) {
         if (r >= 0 && c >= 0 && r < ROWS && c < COLUMNS) {
           const base = (r * COLUMNS + c) * 2;
+
           for (const triangle of [triangles[base], triangles[base + 1]]) {
             const height = triangle ? heightIn(triangle, x, z) : null;
+
             if (height !== null) {
               return height;
             }
@@ -313,6 +345,7 @@ export const createGround = (): Ground => {
         }
       }
     }
+
     return -SEA_DEPTH;
   };
 
@@ -323,10 +356,13 @@ export const createGround = (): Ground => {
     heightAt: meshHeightAt,
     standingAt: (x, z) => {
       const height = meshHeightAt(x, z);
+
       if (isOnJetty(toMap(x, z))) {
         return Math.max(height, JETTY.deck);
       }
+
       const lift = bedLiftAt(Math.hypot(x - bed.x, z - bed.z));
+
       return lift > 0 ? Math.max(height, bedLies + lift) : height;
     },
     triangles,

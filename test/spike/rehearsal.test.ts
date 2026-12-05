@@ -17,9 +17,11 @@ const wanderer = (
   asked: Asked
 ): { name: string; args: Record<string, unknown> } => {
   const here = placeIn(asked.text);
+
   if (here === "patch" && asked.text.includes("(eat, for belly): ready now")) {
     return { args: {}, name: "use_place" };
   }
+
   return {
     args: { place: here === "patch" ? "hollow" : "patch" },
     name: "go_to",
@@ -33,6 +35,7 @@ const asTool = (asked: Asked): Answer => ({
 
 const asStructured = (asked: Asked): Answer => {
   const { args, name } = wanderer(asked);
+
   return {
     text: JSON.stringify({
       do: { action: name, ...args },
@@ -51,7 +54,9 @@ const run = (
     respond: shape === "tool" ? asTool : asStructured,
     ...fake,
   });
+
   const lines: string[] = [];
+
   const rehearsal = rehearse({
     budget: createBudget(dollars),
     client: api.client,
@@ -67,6 +72,7 @@ const run = (
     timeoutMs: 5000,
     turns,
   });
+
   return { api, lines, rehearsal };
 };
 
@@ -111,6 +117,7 @@ describe("a rehearsal in the tool shape", () => {
         text: JSON.stringify({ thought: `Thought ${asked.turn + 1}.` }),
       }),
     });
+
     const { samples } = await rehearsal;
 
     expect(api.results[0]).toMatchObject({
@@ -152,6 +159,7 @@ describe("a rehearsal in the tool shape", () => {
       baseTokens: 1000,
       tokensPerTurn: 500,
     });
+
     const { samples } = await rehearsal;
 
     // Two model calls a turn: 2 x 1,000 tokens, then 2 x 1,500 with 90% cached.
@@ -170,6 +178,7 @@ describe("a rehearsal in the tool shape", () => {
       tokensPerTurn: 500,
       usageAfterReads: 1,
     });
+
     const { samples, sessions } = await rehearsal;
 
     expect(samples.map((sample) => sample.usage?.input)).toStrictEqual([
@@ -186,6 +195,7 @@ describe("a rehearsal's sessions", () => {
       baseTokens: 16_000,
       tokensPerTurn: 3000,
     });
+
     const { samples, sessions } = await rehearsal;
 
     expect(samples.map((sample) => sample.session)).toStrictEqual([
@@ -200,6 +210,7 @@ describe("a rehearsal's sessions", () => {
       baseTokens: 16_000,
       tokensPerTurn: 3000,
     });
+
     await rehearsal;
 
     expect(api.messages[0]).not.toContain("Earlier, you were thinking");
@@ -275,6 +286,7 @@ describe("a rehearsal in the structured shape", () => {
     const { rehearsal } = run("structured", 1, {
       respond: () => ({ text: "Off to the patch!" }),
     });
+
     const { samples } = await rehearsal;
 
     expect(samples[0]).toMatchObject({ ok: false });
@@ -299,6 +311,7 @@ describe("a rehearsal that goes wrong", () => {
     const { rehearsal } = run("tool", 50, {
       respond: () => ({ fail: "server_overloaded", text: "" }),
     });
+
     const { samples, stopped } = await rehearsal;
 
     expect(stopped).toBe("3 turns in a row went wrong.");
@@ -314,6 +327,7 @@ describe("a rehearsal that goes wrong", () => {
       respond: (asked) =>
         asked.turn === 1 ? { fail: "server_error", text: "" } : asTool(asked),
     });
+
     const { samples, stopped } = await rehearsal;
 
     expect(stopped).toBeNull();

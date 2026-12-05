@@ -25,9 +25,11 @@ const pageTitle = title === undefined ? SITE : `${title} · ${SITE}`;
 const { description, site } = data.config;
 const { pathname } = Astro.url;
 const address = site ? new URL(pathname, site).href : undefined;
+
 // Every address of the viewer is shared with one picture of the island,
 // kept in public/. The docs draw a card of their own for each page.
 const card = site && !hidden ? new URL("/og.png", site).href : undefined;
+
 const cardAlt =
   "Pikku, a low-poly capybara, standing on the sand of a small island beside the words “Pikku’s World”.";
 ---

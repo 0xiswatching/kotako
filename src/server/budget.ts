@@ -15,6 +15,7 @@ export const spendingDayStart = (realNow: number): number =>
 /** Reads a limit in dollars from configuration. Anything else is no limit. */
 export const readBudget = (value: unknown): number | null => {
   const dollars = Number(value);
+
   return typeof value === "string" && Number.isFinite(dollars) && dollars > 0
     ? dollars
     : null;

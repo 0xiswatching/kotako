@@ -38,6 +38,7 @@ const FRONT = -HALF_DEPTH;
 /** How far along the front the hatch and the door are. */
 const HATCH_AT = -2;
 const DOOR_AT = 1.9;
+
 /** How high the counter is: low enough for Pikku to see the radio. */
 const COUNTER = 0.74;
 
@@ -55,17 +56,21 @@ const shell = (piece: Piece): void => {
     side: PLASTER,
     top: PLASTER_SHADE,
   });
+
   // The gable at each end, between the walls and the roof.
   for (const side of [-1, 1]) {
     const x = side * HALF_WIDTH;
+
     const corners: readonly [Vec, Vec, Vec] = [
       [x, EAVES, -HALF_DEPTH],
       [x, EAVES, HALF_DEPTH],
       [x, RIDGE - 0.1, 0],
     ];
+
     triangle(piece.solid, corners[0], corners[1], corners[2], PLASTER);
     triangle(piece.solid, corners[0], corners[2], corners[1], PLASTER);
   }
+
   tiledRoof(piece.solid, {
     depth: HALF_DEPTH * 2 + 1.2,
     eaves: EAVES - 0.12,
@@ -80,15 +85,18 @@ const AWNING_WIDTH = 3.2;
 
 const awning = (piece: Piece): void => {
   const stripe = AWNING_WIDTH / STRIPES;
+
   for (let index = 0; index < STRIPES; index += 1) {
     const left = HATCH_AT - AWNING_WIDTH / 2 + index * stripe;
     const colour = index % 2 === 0 ? TERRACOTTA : CANVAS;
+
     const corners: readonly [Vec, Vec, Vec, Vec] = [
       [left, 2.2, FRONT],
       [left + stripe, 2.2, FRONT],
       [left + stripe, 1.78, FRONT - 1.3],
       [left, 1.78, FRONT - 1.3],
     ];
+
     quad(piece.solid, corners, colour);
     quad(
       piece.solid,
@@ -117,6 +125,7 @@ const awning = (piece: Piece): void => {
       shade(colour, 0.8)
     );
   }
+
   for (const side of [-1, 1]) {
     const x = HATCH_AT + (side * AWNING_WIDTH) / 2;
     beam(
@@ -149,6 +158,7 @@ const radio = (piece: Piece): void => {
     [0.14, 0.1, 0.02],
     PAPER
   );
+
   for (const knob of [0.12, 0.22]) {
     box(
       piece.solid,
@@ -157,6 +167,7 @@ const radio = (piece: Piece): void => {
       INDOORS
     );
   }
+
   // A handle, and an aerial pulled all the way out.
   beam(
     piece.solid,
@@ -165,6 +176,7 @@ const radio = (piece: Piece): void => {
     0.03,
     INDOORS
   );
+
   for (const side of [-0.2, 0.2]) {
     beam(
       piece.solid,
@@ -174,6 +186,7 @@ const radio = (piece: Piece): void => {
       INDOORS
     );
   }
+
   beam(
     piece.solid,
     [HATCH_AT + 0.24, y + 0.34, z + 0.06],
@@ -191,6 +204,7 @@ const front = (piece: Piece): void => {
     [2.3, 1.05, 0.04],
     INDOORS
   );
+
   for (const side of [-1, 1]) {
     box(
       piece.solid,
@@ -199,6 +213,7 @@ const front = (piece: Piece): void => {
       TIMBER
     );
   }
+
   box(
     piece.solid,
     [HATCH_AT, COUNTER + 1.15, FRONT - 0.03],
@@ -209,6 +224,7 @@ const front = (piece: Piece): void => {
     side: TIMBER_DARK,
     top: TIMBER_PALE,
   });
+
   for (const side of [-1, 1]) {
     beam(
       piece.solid,
@@ -218,6 +234,7 @@ const front = (piece: Piece): void => {
       TIMBER_DARK
     );
   }
+
   awning(piece);
   radio(piece);
 
@@ -272,6 +289,7 @@ const front = (piece: Piece): void => {
     TIMBER_PALE,
     0.15
   );
+
   for (const [index, across] of [-0.18, 0, 0.18].entries()) {
     pot(
       piece.solid,
@@ -314,6 +332,7 @@ const leanTo = (piece: Piece): void => {
     0.12,
     TIMBER_DARK
   );
+
   for (const z of [-2.04, 0.84]) {
     beam(
       piece.solid,
@@ -323,6 +342,7 @@ const leanTo = (piece: Piece): void => {
       TIMBER_DARK
     );
   }
+
   beam(
     piece.solid,
     [HALF_WIDTH, 1.2, -2.04],

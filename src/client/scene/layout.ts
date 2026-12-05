@@ -22,6 +22,7 @@ export interface Building {
 
 const towards = (from: Point, to: Point): Point => {
   const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+
   return { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
 };
 
@@ -62,11 +63,13 @@ export const FLAG_AT: Point = { x: 612, y: 108 };
 
 /** Where the ferry ties up, alongside the far end of the jetty. */
 export const FERRY_BERTH: Point = onJetty(86, -17);
+
 /**
  * Where the ferry comes in from, far out and off to one side: the way
  * straight out from the jetty has an islet in it.
  */
 export const FERRY_OFFING: Point = onJetty(1900, 500);
+
 /**
  * What the ferry steers by, straight out from its berth. It comes round
  * towards this, so that it is in line with the jetty by the time it ties up.
@@ -85,8 +88,10 @@ export interface Stand {
 
 /** The radio on the Milk Bar's counter. */
 export const RADIO_AT: Point = fromBuilding(SHOP, SHOP.depth / 2 + 1, -10);
+
 /** The old computer under the lean-to at the side of the Milk Bar. */
 export const COMPUTER_AT: Point = fromBuilding(SHOP, 3, SHOP.width / 2 + 5);
+
 /** The workbench in the Shed, which Pikku stands at the end of. */
 export const BENCH_AT: Point = fromBuilding(SHED, 2, 6.5);
 
@@ -160,12 +165,14 @@ export const HAUNTS: Readonly<Partial<Record<PlaceId, Haunt>>> = {
  */
 export const outsideHaunts = (point: Point): number => {
   let least = Number.POSITIVE_INFINITY;
+
   for (const haunt of Object.values(HAUNTS)) {
     least = Math.min(
       least,
       Math.hypot(point.x - haunt.at.x, point.y - haunt.at.y) - haunt.reach
     );
   }
+
   return least;
 };
 
@@ -178,6 +185,7 @@ export const hauntWatchedFrom = (
 ): { place: PlaceId; haunt: Haunt } | null => {
   for (const place of PLACE_IDS) {
     const haunt = HAUNTS[place];
+
     if (
       haunt &&
       Math.hypot(point.x - haunt.from.x, point.y - haunt.from.y) < SAT_WITHIN
@@ -185,6 +193,7 @@ export const hauntWatchedFrom = (
       return { haunt, place };
     }
   }
+
   return null;
 };
 
@@ -196,7 +205,9 @@ export const standFor = (kind: ActivityKind, place: PlaceId): Stand | null => {
   if (kind !== "watching") {
     return SPOTS[kind] ?? null;
   }
+
   const haunt = HAUNTS[place];
+
   return haunt ? { at: haunt.from, facing: haunt.at } : null;
 };
 
@@ -209,9 +220,11 @@ export const STANDS: readonly Stand[] = [
 /** How far a point is from the nearest spot Pikku steps over to. */
 export const offStands = (point: Point): number => {
   let least = Number.POSITIVE_INFINITY;
+
   for (const { at } of STANDS) {
     least = Math.min(least, Math.hypot(point.x - at.x, point.y - at.y));
   }
+
   return least;
 };
 

@@ -50,6 +50,7 @@ export interface Picture {
 
 /** How many times each pixel's edge is sampled, to keep it smooth. */
 const SAMPLES = 4;
+
 /** The shafts are worked out at this share of the picture's size. */
 const SHAFT_SHARE = 0.5;
 
@@ -60,6 +61,7 @@ const CREASE_SHADE: Rgb = [0.42, 0.33, 0.3];
 /** How far a crease reaches, in metres, and how finely it is worked out. */
 const CREASE_REACH = 0.9;
 const CREASE_SAMPLES = 8;
+
 /** How many times each pixel of them is looked at again to smooth them. */
 const CREASE_SMOOTHING = 4;
 
@@ -220,15 +222,18 @@ const createFull = (
     samples: quality.smooth ? SAMPLES : 0,
     type: HalfFloatType,
   });
+
   const lit = new WebGLRenderTarget(1, 1, {
     depthBuffer: false,
     type: HalfFloatType,
   });
+
   const shaftTarget = new WebGLRenderTarget(1, 1, { depthBuffer: false });
 
   const creases = new GTAOPass(scene, camera, 1, 1, {
     depthTexture: world.depthTexture ?? undefined,
   });
+
   creases.updateGtaoMaterial({
     distanceExponent: 1.4,
     distanceFallOff: 1,
@@ -253,10 +258,12 @@ const createFull = (
   );
 
   const sun = new Vector2();
+
   const shafts = step(SHAFTS, {
     tDepth: { value: world.depthTexture },
     uSun: { value: sun },
   });
+
   const lighting = step(LIT, {
     tCreases: { value: creases.pdRenderTarget.texture },
     tShafts: { value: shaftTarget.texture },
@@ -267,6 +274,7 @@ const createFull = (
     uShaftLight: { value: new Color() },
     uSun: { value: sun },
   });
+
   const develop = step(DEVELOP, {
     tDepth: { value: world.depthTexture },
     tLit: { value: lit.texture },
@@ -279,6 +287,7 @@ const createFull = (
     uPunch: { value: 1.06 },
     uSeconds: { value: 0 },
   });
+
   const quad = new FullScreenQuad(shafts);
 
   const ahead = new Vector3();
@@ -317,13 +326,16 @@ const createFull = (
       const facing = ahead.dot(towards);
       seen.copy(camera.position).addScaledVector(towards, 1000).project(camera);
       sun.set((seen.x + 1) / 2, (seen.y + 1) / 2);
+
       const strength =
         moment.shafts * Math.min(1, Math.max(0, (facing - 0.05) / 0.45));
 
       creases.render(renderer, lit, world, 0, false);
+
       if (strength > 0) {
         run(shafts, shaftTarget);
       }
+
       lighting.uniforms.uShaftLight?.value.setRGB(
         moment.sun[0] * strength,
         moment.sun[1] * strength,
@@ -341,15 +353,18 @@ const createFull = (
         )
         .project(camera);
       const { uniforms } = develop;
+
       if (uniforms.uHorizon && uniforms.uHeat && uniforms.uSeconds) {
         uniforms.uHorizon.value = (seen.y + 1) / 2;
         uniforms.uHeat.value = moment.heat;
         uniforms.uSeconds.value = moment.seconds;
       }
+
       if (uniforms.uNear && uniforms.uFar) {
         uniforms.uNear.value = camera.near;
         uniforms.uFar.value = camera.far;
       }
+
       run(develop, null);
     },
     resize: (width, height, sharpness) => {
@@ -365,6 +380,7 @@ const createFull = (
         Math.max(1, Math.round(height * share))
       );
       glow.setSize(width, height);
+
       if (lighting.uniforms.uAspect) {
         lighting.uniforms.uAspect.value = width / Math.max(1, height);
       }

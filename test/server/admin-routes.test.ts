@@ -14,26 +14,32 @@ const pageWith = (paused: boolean): AdminPage =>
 /** A pretend world that keeps a note of what it was asked. */
 const pretend = () => {
   const asked: string[] = [];
+
   const world: AdminWorld = {
     pause: () => {
       asked.push("pause");
+
       return Promise.resolve(pageWith(true));
     },
     placeEvent: (text) => {
       asked.push(`event: ${text}`);
+
       return Promise.resolve(
         text === "" ? { ok: false, why: "empty" } : { ok: true, text }
       );
     },
     readAdmin: () => {
       asked.push("read");
+
       return Promise.resolve(pageWith(false));
     },
     resume: () => {
       asked.push("resume");
+
       return Promise.resolve(pageWith(false));
     },
   };
+
   return { asked, find: () => Promise.resolve(world) };
 };
 
@@ -76,10 +82,12 @@ describe("the admin page's requests", () => {
     const { asked, find } = pretend();
     const path = "/api/admin/pause";
     const none = ask(path, { method: "POST", secret: null });
+
     const wrong = ask(path, {
       method: "POST",
       secret: "not-the-secret-at-all",
     });
+
     const answers = await Promise.all([
       answerAdmin(none, path, SECRET, find),
       answerAdmin(wrong, path, SECRET, find),
@@ -93,6 +101,7 @@ describe("the admin page's requests", () => {
   it("are not there at all when no secret is set", async () => {
     const { asked, find } = pretend();
     const path = "/api/admin";
+
     const answers = await Promise.all([
       answerAdmin(ask(path), path, undefined, find),
       answerAdmin(ask(path, { secret: "short" }), path, "short", find),
@@ -107,12 +116,14 @@ describe("what the admin page can ask for", () => {
   it("is to pause and to resume", async () => {
     const { asked, find } = pretend();
     const post = { method: "POST" };
+
     const paused = await answerAdmin(
       ask("/api/admin/pause", post),
       "/api/admin/pause",
       SECRET,
       find
     );
+
     const resumed = await answerAdmin(
       ask("/api/admin/resume", post),
       "/api/admin/resume",
@@ -130,10 +141,12 @@ describe("what the admin page can ask for", () => {
   it("is for something to happen, in words", async () => {
     const { asked, find } = pretend();
     const path = "/api/admin/event";
+
     const said = ask(path, {
       body: JSON.stringify({ text: "A crate washed up." }),
       method: "POST",
     });
+
     const unsaid = ask(path, { body: "not json", method: "POST" });
     const done = await answerAdmin(said, path, SECRET, find);
     const refused = await answerAdmin(unsaid, path, SECRET, find);
@@ -148,6 +161,7 @@ describe("what the admin page can ask for", () => {
 
   it("is nothing else", async () => {
     const { asked, find } = pretend();
+
     const answers = await Promise.all([
       answerAdmin(ask("/api/admin/pause"), "/api/admin/pause", SECRET, find),
       answerAdmin(

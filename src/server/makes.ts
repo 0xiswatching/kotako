@@ -60,6 +60,7 @@ export const madeKey = (id: number): string => `made/${id}.png`;
  */
 export const newsOfMake = (finished: Finished, at: number): WorldEvent => {
   const shed = PLACES[MAKE_PLACE].name;
+
   if (finished.status !== "done" || finished.title === null) {
     return {
       at,
@@ -67,6 +68,7 @@ export const newsOfMake = (finished: Finished, at: number): WorldEvent => {
       text: `Pikku tried to make ${finished.what} at the workbench in ${shed}, but it would not come together.`,
     };
   }
+
   return {
     at,
     kind: "made",

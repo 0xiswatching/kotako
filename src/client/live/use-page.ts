@@ -11,12 +11,15 @@ export type Loaded<T> =
 /** Asks once. Gives null if the server has no such thing. */
 const ask = async <T>(url: string, signal: AbortSignal): Promise<T | null> => {
   const response = await fetch(url, { signal });
+
   if (response.status === 404) {
     return null;
   }
+
   if (!response.ok) {
     throw new Error(`The server answered ${response.status}.`);
   }
+
   return (await response.json()) as T;
 };
 
@@ -32,6 +35,7 @@ export const usePage = <T>(
 
   useEffect(() => {
     const controller = new AbortController();
+
     const load = async (): Promise<void> => {
       try {
         const data = await ask<T>(url, controller.signal);
@@ -48,6 +52,7 @@ export const usePage = <T>(
     };
 
     load();
+
     const timer =
       refreshMs === null
         ? null
@@ -57,6 +62,7 @@ export const usePage = <T>(
 
     return () => {
       controller.abort();
+
       if (timer !== null) {
         clearInterval(timer);
       }

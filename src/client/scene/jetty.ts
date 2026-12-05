@@ -22,8 +22,10 @@ const PLANK = 0.46;
 const PLANK_GAP = 0.025;
 const PLANK_THICK = 0.08;
 const POST_WIDTH = 0.3;
+
 /** How far the posts stand above the planks. */
 const POST_RISE = 0.62;
+
 /** How far along each pair of posts stands, in metres. */
 const POST_PAIRS = [1.5, 5.6, 9.8, 14, 18.6] as const;
 
@@ -35,6 +37,7 @@ export const buildJetty = (site: Site): void => {
   const piece = createPiece();
 
   const planks = Math.floor((LENGTH - START) / (PLANK + PLANK_GAP));
+
   for (let index = 0; index < planks; index += 1) {
     const colour = blend(TIMBER, TIMBER_PALE, hashUnit(index, 41) * 0.5);
     box(
@@ -68,6 +71,7 @@ export const buildJetty = (site: Site): void => {
         pair * 2 + side
       );
     }
+
     beam(
       piece.solid,
       [along, DECK - PLANK_THICK - 0.28, -HALF_WIDTH],

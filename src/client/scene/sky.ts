@@ -70,6 +70,7 @@ const STAR_SEED = 41;
 const starGeometry = (): BufferGeometry => {
   const random = createRandom(STAR_SEED);
   const positions = new Float32Array(STAR_COUNT * 3);
+
   for (let index = 0; index < STAR_COUNT; index += 1) {
     const round = random() * TAU;
     const height = 0.12 + random() * 0.88;
@@ -83,8 +84,10 @@ const starGeometry = (): BufferGeometry => {
       index * 3
     );
   }
+
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(positions, 3));
+
   return geometry;
 };
 
@@ -102,6 +105,7 @@ export const createSky = (): Sky => {
     uSunColour: { value: new Color() },
     uZenith: { value: new Color() },
   };
+
   const dome = new Mesh(
     new SphereGeometry(DOME_RADIUS, 24, 12),
     new ShaderMaterial({
@@ -113,6 +117,7 @@ export const createSky = (): Sky => {
       vertexShader: VERTEX,
     })
   );
+
   dome.renderOrder = -2;
 
   const starLight = new PointsMaterial({
@@ -123,6 +128,7 @@ export const createSky = (): Sky => {
     sizeAttenuation: false,
     transparent: true,
   });
+
   const stars = new Points(starGeometry(), starLight);
   stars.renderOrder = -1;
 

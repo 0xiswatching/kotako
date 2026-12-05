@@ -21,6 +21,7 @@ import type { Point } from "../../../src/world/map.ts";
 import { PLACES } from "../../../src/world/map.ts";
 
 const awake = (): number => 0;
+
 /** The night, for everything but the frogs. */
 const night = (kind: AnimalKind): number => (kind === "frogs" ? 0 : 1);
 
@@ -30,9 +31,11 @@ const between = (one: Point, other: Point): number =>
 /** Points round the edge of a haunt, and its middle. */
 const groundOf = (place: (typeof ANIMAL_PLACES)[number]): Point[] => {
   const haunt = HAUNTS[place];
+
   if (!haunt) {
     return [];
   }
+
   return [
     haunt.at,
     ...Array.from({ length: 12 }, (_, turn) => ({
@@ -47,13 +50,17 @@ const furthestInAFrame = (seconds: number): number => {
   const frame = 1 / 60;
   let most = 0;
   let before = roam(0, awake);
+
   for (let at = frame; at < seconds; at += frame) {
     const now = roam(at, awake);
+
     for (const [index, where] of now.entries()) {
       most = Math.max(most, between(where.at, before[index]?.at ?? where.at));
     }
+
     before = now;
   }
+
   return most;
 };
 
@@ -73,6 +80,7 @@ describe("where the animals live", () => {
   it("is dry ground, and level enough to sit on", () => {
     const spreads = ANIMAL_PLACES.map((place) => {
       const heights = groundOf(place).map((point) => heightAt(point));
+
       return {
         lowest: Math.min(...heights),
         spread: Math.max(...heights) - Math.min(...heights),
@@ -89,6 +97,7 @@ describe("where the animals live", () => {
     const crowded = ANIMAL_PLACES.filter((place) => {
       const reach = HAUNTS[place]?.reach ?? 0;
       const middle = HAUNTS[place]?.at ?? PLACES[place];
+
       return (
         nearestOnTracks(middle).distance <= reach + TRACK_HALF_WIDTH ||
         Math.min(clearOf(SHED, middle), clearOf(SHOP, middle)) <= reach
@@ -107,6 +116,7 @@ describe("where the animals live", () => {
   it("is a short walk from the place, with Pikku sat just outside it", () => {
     const awkward = ANIMAL_PLACES.filter((place) => {
       const haunt = HAUNTS[place];
+
       return (
         !haunt ||
         between(haunt.from, PLACES[place]) >= 45 ||
@@ -121,6 +131,7 @@ describe("where the animals live", () => {
 describe("how the animals get about", () => {
   it("keeps every one of them inside its haunt", () => {
     let furthest = Number.NEGATIVE_INFINITY;
+
     for (let seconds = 0; seconds < 900; seconds += 0.37) {
       for (const where of roam(seconds, awake)) {
         furthest = Math.max(furthest, outsideHaunts(where.at));
@@ -139,6 +150,7 @@ describe("how the animals get about", () => {
   it("has them all move, and all sit still in between", () => {
     const sitting = new Set<number>();
     const moving = new Set<number>();
+
     for (let seconds = 0; seconds < 60; seconds += 0.1) {
       for (const [index, where] of roam(seconds, awake).entries()) {
         (where.sat > 0 ? sitting : moving).add(index);
@@ -151,11 +163,14 @@ describe("how the animals get about", () => {
 
   it("keeps two that have sat down from sitting on top of each other", () => {
     let nearest = Number.POSITIVE_INFINITY;
+
     for (let seconds = 0; seconds < 600; seconds += 0.53) {
       const found = roam(seconds, awake);
+
       for (const [index, where] of found.entries()) {
         for (let next = index + 1; next < found.length; next += 1) {
           const other = found[next];
+
           if (
             other &&
             ANIMALS[next]?.place === ANIMALS[index]?.place &&
@@ -174,6 +189,7 @@ describe("how the animals get about", () => {
   it("puts the rabbits and the birds to bed, and leaves the frogs up", () => {
     const early = roam(10, night);
     const late = roam(400, night);
+
     const stirred = ANIMALS.filter(
       (_, index) =>
         between(

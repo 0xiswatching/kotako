@@ -55,6 +55,7 @@ interface Asking {
 /** Asks the server, carrying the secret. Null if it could not be reached. */
 const ask = async (asking: Asking): Promise<Response | null> => {
   const sends = asking.post === true || asking.body !== undefined;
+
   try {
     return await fetch(`/api/admin${asking.path}`, {
       body: asking.body === undefined ? undefined : JSON.stringify(asking.body),
@@ -71,12 +72,15 @@ const REFUSALS: Readonly<Record<number, Locked>> = { 401: "wrong", 404: "off" };
 /** Reads the page, or says why it cannot be read. */
 const read = async (secret: string): Promise<AdminPage | Locked> => {
   const response = await ask({ path: "", secret });
+
   if (response === null) {
     return "failed";
   }
+
   if (!response.ok) {
     return REFUSALS[response.status] ?? "failed";
   }
+
   return (await response.json()) as AdminPage;
 };
 
@@ -99,6 +103,7 @@ export interface AdminTools {
  */
 export const useAdmin = (): AdminTools => {
   const [secret, setSecret] = useState<string | null>(remembered);
+
   const [door, setDoor] = useState<Door>(() =>
     remembered() === null
       ? { status: "locked", why: "none" }
@@ -109,12 +114,16 @@ export const useAdmin = (): AdminTools => {
     if (secret === null) {
       return;
     }
+
     let stopped = false;
+
     const load = async (): Promise<void> => {
       const answer = await read(secret);
+
       if (stopped) {
         return;
       }
+
       if (typeof answer !== "string") {
         setDoor({ page: answer, status: "open" });
       } else if (answer === "failed") {
@@ -130,7 +139,9 @@ export const useAdmin = (): AdminTools => {
         setDoor({ status: "locked", why: answer });
       }
     };
+
     load();
+
     const timer = setInterval(() => {
       load();
     }, REFRESH_MS);
@@ -157,6 +168,7 @@ export const useAdmin = (): AdminTools => {
     async (path: string): Promise<void> => {
       const response =
         secret === null ? null : await ask({ path, post: true, secret });
+
       if (response?.ok) {
         setDoor({ page: (await response.json()) as AdminPage, status: "open" });
       }
@@ -173,7 +185,9 @@ export const useAdmin = (): AdminTools => {
         secret === null
           ? null
           : await ask({ body: { text }, path: "/event", secret });
+
       const answered = response?.status === 200 || response?.status === 422;
+
       return response && answered
         ? ((await response.json()) as HappeningAnswer)
         : null;

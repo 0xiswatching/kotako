@@ -8,10 +8,12 @@ export const describeMarks = (
 ): string => {
   const waiting = gifts.filter((gift) => gift.state === "waiting").length;
   const kept = gifts.length - waiting;
+
   const parts = [
     ...(waiting > 0 ? [`${waiting} waiting to be found`] : []),
     ...(kept > 0 ? [`${kept} that Pikku kept`] : []),
   ];
+
   return `${place}: ${parts.join(", ")}`;
 };
 

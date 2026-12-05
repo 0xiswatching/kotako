@@ -60,35 +60,43 @@ export const tuftsOn = (): Tuft[] => {
   const north = Math.min(...SHORE.map((point) => point.y));
   const south = Math.max(...SHORE.map((point) => point.y));
   const tufts: Tuft[] = [];
+
   for (let row = 0; north + row * STEP < south; row += 1) {
     for (let column = 0; west + column * STEP < east; column += 1) {
       const point = {
         x: west + (column + hashUnit(column, row)) * STEP,
         y: north + (row + hashUnit(row + 5003, column)) * STEP,
       };
+
       const lush = lushAt(point);
       const roll = hashUnit(column + 9001, row);
+
       if (lush > 0.03 && roll < lush ** 0.6) {
         tufts.push({ ...point, lush, roll, wet: wetAt(point) });
       }
     }
   }
+
   const random = createRandom(SHUFFLE_SEED);
+
   for (let index = tufts.length - 1; index > 0; index -= 1) {
     const other = Math.floor(random() * (index + 1));
     const held = tufts[index];
     const swapped = tufts[other];
+
     if (held && swapped) {
       tufts[index] = swapped;
       tufts[other] = held;
     }
   }
+
   return tufts;
 };
 
 /** How many blades a tuft has, and how far its tips travel in a breeze. */
 const BLADES = 7;
 const TIP_SWAY = 0.1;
+
 /** How dark a blade is at its foot, as a share of its colour at the tip. */
 const FOOT_SHADE = 0.64;
 
@@ -124,12 +132,14 @@ const toDrawn = ({ positions, shades, sways }: Cut): BufferGeometry => {
     "sway",
     new BufferAttribute(new Float32Array(sways), 1)
   );
+
   return geometry;
 };
 
 /** One tuft, a metre tall, to be sized as it is set down. */
 const tuftShape = (): BufferGeometry => {
   const cut: Cut = { positions: [], shades: [], sways: [] };
+
   for (let blade = 0; blade < BLADES; blade += 1) {
     const round = ((blade + hashUnit(blade, 3) * 0.7) / BLADES) * TAU;
     const out = 0.1 + hashUnit(blade, 5) * 0.22;
@@ -154,6 +164,7 @@ const tuftShape = (): BufferGeometry => {
     cut.shades.push(FOOT_SHADE, FOOT_SHADE, 1);
     cut.sways.push(0, 0, TIP_SWAY * height);
   }
+
   return toDrawn(cut);
 };
 
@@ -164,6 +175,7 @@ const NOD = 0.07;
 /** One flower head, a metre across, seen from above and from the side. */
 const flowerShape = (): BufferGeometry => {
   const cut: Cut = { positions: [], shades: [], sways: [] };
+
   for (let petal = 0; petal < PETALS; petal += 1) {
     const from = (petal / PETALS) * TAU;
     const to = ((petal + 1) / PETALS) * TAU;
@@ -182,6 +194,7 @@ const flowerShape = (): BufferGeometry => {
     cut.shades.push(0.74, shade, shade);
     cut.sways.push(NOD, NOD, NOD);
   }
+
   return toDrawn(cut);
 };
 
@@ -189,6 +202,7 @@ const flowerShape = (): BufferGeometry => {
 const tuftColour = ({ lush, roll, wet, x, y }: Tuft): Rgb => {
   const dry = noise(x / 31, y / 31, 12) * 0.75 + (1 - lush) * 0.25;
   const base = blend(GRASS, GRASS_DRY, Math.max(0, dry - wet * 0.6));
+
   return vary(blend(base, GRASS_FRESH, wet * 0.75), roll, 0.14);
 };
 
@@ -197,11 +211,13 @@ const FLOWERS: readonly Rgb[] = [POPPY, DAISY, BROOM, LAVENDER, DAISY];
 /** Which flower grows at a point: they keep to drifts of their own kind. */
 const flowerAt = ({ x, y }: Point, roll: number): Rgb => {
   const drift = noise(x / 44, y / 44, 21) * 0.8 + roll * 0.2;
+
   return FLOWERS[Math.floor(drift * FLOWERS.length)] ?? DAISY;
 };
 
 /** One tuft in so many has a flower in it, where flowers grow at all. */
 const FLOWER_EVERY = 5;
+
 /** How tall a tuft stands, shortest and tallest, in metres. */
 const SHORTEST = 0.2;
 const TALLEST = 0.44;
@@ -215,13 +231,16 @@ export const grassMaterial = (): MeshLambertMaterial => {
     side: DoubleSide,
     vertexColors: true,
   });
+
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <normal_fragment_begin>",
       "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;"
     );
   };
+
   material.customProgramCacheKey = () => "grass";
+
   return material;
 };
 
@@ -245,6 +264,7 @@ export const growGrass = (
 ): Grass => {
   const all = tuftsOn();
   const grown = all.slice(0, Math.floor(all.length * share));
+
   const blooming = grown.filter(
     (tuft, index) =>
       index % FLOWER_EVERY === 0 &&
@@ -271,6 +291,7 @@ export const growGrass = (
     tufts.setMatrixAt(index, matrix.compose(at, turn, size));
     tufts.setColorAt(index, colour.setRGB(...tuftColour(tuft)));
   }
+
   for (const [index, tuft] of blooming.entries()) {
     const spot = toGround(tuft);
     const wide = 0.09 + hashUnit(index, 61) * 0.07;
@@ -287,13 +308,17 @@ export const growGrass = (
       colour.setRGB(...flowerAt(tuft, hashUnit(index, 69)))
     );
   }
+
   for (const mesh of [tufts, flowers]) {
     mesh.instanceMatrix.needsUpdate = true;
+
     if (mesh.instanceColor) {
       mesh.instanceColor.needsUpdate = true;
     }
+
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
   }
+
   return { flowers, tufts };
 };

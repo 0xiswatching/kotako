@@ -117,15 +117,19 @@ export interface Stage {
 
 /** How quickly the picture moves over to make room, each second. */
 const MOVE_RATE = 7;
+
 /** Where a thought is hung: this far ahead of Pikku's middle, and this high. */
 const HEAD_AHEAD = 0.34;
 const HEAD_CLEAR = 1.18;
+
 /** How far away the haze starts to hide things, and where it hides them. */
 const HAZE_FROM = 260;
 const HAZE_FULL = 2400;
+
 /** The same, when the air is as thick with mist as it gets. */
 const MIST_FROM = 6;
 const MIST_FULL = 330;
+
 /** How bright the sun's glitter on the water is, beside the sun itself. */
 const GLITTER = 2.4;
 
@@ -138,6 +142,7 @@ const LAMP_REACH = 14;
 
 /** How much the sea shows of what stands over it, seen from close by. */
 const SHINE = 0.5;
+
 /** How far back the camera is as that fades, and where it is gone. */
 const SHINE_FROM = 50;
 const SHINE_GONE = 120;
@@ -153,8 +158,10 @@ const MS_PER_SECOND = 1000;
 
 /** How far the sun stands off from what it lights, in metres. */
 const SUN_DISTANCE = 300;
+
 /** How quickly Pikku turns to face a new way. */
 const TURN_RATE = 5;
+
 /** How far ahead and behind the ground is felt for its slope, in metres. */
 const SLOPE_REACH = 0.4;
 
@@ -164,6 +171,7 @@ const watchedAhead = (staged: Staged): number => {
     staged.kind === "watching" && staged.stance !== "walking"
       ? hauntWatchedFrom(staged.at)
       : null;
+
   return watched
     ? Math.hypot(
         watched.haunt.at.x - staged.at.x,
@@ -208,41 +216,52 @@ export const createStage = (
   const things = new Mesh(scenery.solid, matte);
   things.receiveShadow = true;
   things.castShadow = true;
+
   const lit = new MeshLambertMaterial({
     emissive: new Color(...LAMP_GLASS),
     emissiveIntensity: 0,
     vertexColors: true,
   });
+
   const glass = new Mesh(scenery.glass, lit);
+
   const lamps = scenery.lamps.map(([x, y, z]) => {
     const lamp = new PointLight(new Color(...LAMP_GLASS), 0, LAMP_REACH, 2);
     lamp.position.set(x, y, z);
+
     return lamp;
   });
+
   scene.add(things, glass, ...lamps);
 
   // What grows is drawn apart from the rest, as it moves in the wind, and
   // so does the shadow it throws.
   const wind = createWind();
+
   const growth = new Mesh(
     scenery.growing,
     wind.sway(clouds.shade(new MeshLambertMaterial({ vertexColors: true })))
   );
+
   growth.receiveShadow = true;
   growth.castShadow = true;
   growth.customDepthMaterial = wind.sway(new MeshDepthMaterial());
+
   // A machine that cannot draw every shrub draws a share of them.
   const shrubs =
     scenery.growing.getAttribute("position").count - scenery.rooted;
+
   scenery.growing.setDrawRange(
     0,
     scenery.rooted + Math.floor((shrubs * quality.growth) / 3) * 3
   );
+
   const grass = growGrass(
     ground,
     wind.sway(clouds.shade(grassMaterial())),
     quality.growth
   );
+
   scene.add(growth, grass.tufts, grass.flowers);
 
   const life = createLife(ground, matte);
@@ -250,9 +269,11 @@ export const createStage = (
 
   const mirror = createMirror();
   const water = createWater(ground, mirror);
+
   for (const sheet of [water.sea, water.pool]) {
     clouds.shade(sheet.material as MeshLambertMaterial);
   }
+
   scene.add(water.sea, water.pool);
 
   const critters = createCritters(ground);
@@ -289,6 +310,7 @@ export const createStage = (
   /** Where the point held in `seen` shows in the picture. */
   const inPicture = (): Seen => {
     seen.project(camera);
+
     return {
       ahead: seen.z < 1,
       distance: looking.distance,
@@ -297,19 +319,23 @@ export const createStage = (
       y: (1 - seen.y) / 2,
     };
   };
+
   const seen = new Vector3();
 
   const resize = (): void => {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
+
     if (width === 0 || height === 0) {
       return;
     }
+
     const sharpness = Math.min(
       window.devicePixelRatio || 1,
       quality.sharpness,
       sharpest
     );
+
     renderer.setPixelRatio(sharpness);
     renderer.setSize(width, height, false);
     mirror.resize(canvas.width, canvas.height);
@@ -329,10 +355,12 @@ export const createStage = (
     haze.near = mix(HAZE_FROM, MIST_FROM, now.mist);
     haze.far = mix(HAZE_FULL, MIST_FULL, now.mist);
     lit.emissiveIntensity = now.lamps * 1.1;
+
     for (const lamp of lamps) {
       lamp.intensity = now.lamps * LAMP_POWER;
       lamp.visible = now.lamps > 0;
     }
+
     backdrop.setRGB(...now.horizon);
     const [x, y, z] = now.towardsSun;
     sun.position.set(
@@ -340,6 +368,7 @@ export const createStage = (
       sun.target.position.y + y * SUN_DISTANCE,
       sun.target.position.z + z * SUN_DISTANCE
     );
+
     return now;
   };
 
@@ -352,14 +381,17 @@ export const createStage = (
       heading === null || elapsed <= 0
         ? wanted
         : heading + turnBetween(heading, wanted) * approach(TURN_RATE, elapsed);
+
     const ahead = ground.standingAt(
       spot.x + Math.cos(heading) * SLOPE_REACH,
       spot.z - Math.sin(heading) * SLOPE_REACH
     );
+
     const behind = ground.standingAt(
       spot.x - Math.cos(heading) * SLOPE_REACH,
       spot.z + Math.sin(heading) * SLOPE_REACH
     );
+
     pikku.group.position.set(spot.x, y, spot.z);
     pikku.group.rotation.y = heading;
     pikku.update(
@@ -375,6 +407,7 @@ export const createStage = (
 
   const frame = (view: View, elapsed: number): void => {
     const at = pikku.group.position;
+
     const framing = rig.frame(
       {
         ahead: watchedAhead(view.pikku),
@@ -391,6 +424,7 @@ export const createStage = (
       elapsed,
       ground.heightAt
     );
+
     camera.position.set(...framing.position);
     camera.lookAt(...framing.target);
     camera.updateMatrixWorld();
@@ -422,12 +456,15 @@ export const createStage = (
     const gap = room - made;
     made =
       Math.abs(gap) < 0.5 ? room : made + gap * approach(MOVE_RATE, elapsed);
+
     if (made === 0) {
       if (camera.view?.enabled) {
         camera.clearViewOffset();
       }
+
       return;
     }
+
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     camera.setViewOffset(width, height, made / 2, 0, width, height);
@@ -455,9 +492,11 @@ export const createStage = (
   /** Puts the world, as it has been set out, on the screen. */
   const draw = (shine: number, moment: Moment): void => {
     renderer.shadowMap.needsUpdate = true;
+
     if (shine > 0) {
       reflect();
     }
+
     picture.draw(moment);
   };
 
@@ -489,12 +528,14 @@ export const createStage = (
       placePikku(view, seconds, elapsed);
       frame(view, elapsed);
       const now = light(view);
+
       const shine =
         (quality.mirrored ? SHINE : 0) *
         (1 -
           smoothstep(
             (looking.distance - SHINE_FROM) / (SHINE_GONE - SHINE_FROM)
           ));
+
       water.update({
         dark: now.lamps,
         glint: [
@@ -553,6 +594,7 @@ export const createStage = (
     },
     overhead: () => {
       pikku.group.localToWorld(seen.set(HEAD_AHEAD, HEAD_CLEAR, 0));
+
       return inPicture();
     },
     resize,
@@ -570,21 +612,27 @@ export const createStage = (
     see: (point, lift = 0) => {
       const spot = toGround(point);
       seen.set(spot.x, ground.heightAt(spot.x, spot.z) + lift, spot.z);
+
       return inPicture();
     },
     time: () => {
       if (!last) {
         return 0;
       }
+
       for (let turn = 0; turn < WAKING; turn += 1) {
         draw(last.shine, last.moment);
       }
+
       settle();
       const began = performance.now();
+
       for (let turn = 0; turn < TIMED; turn += 1) {
         draw(last.shine, last.moment);
       }
+
       settle();
+
       return (performance.now() - began) / TIMED / MS_PER_SECOND;
     },
   };

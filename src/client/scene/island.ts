@@ -65,12 +65,16 @@ export interface Oval extends Point {
 
 /** The hill the Lookout stands on. */
 export const HILL: Oval = { radiusX: 150, radiusY: 96, x: 590, y: 132 };
+
 /** The freshwater pool at the Soak. */
 export const POOL: Oval = { radiusX: 33, radiusY: 18, x: 512, y: 424 };
+
 /** The bed of leaves at the Leafy Patch. */
 export const PATCH: Oval = { radiusX: 36, radiusY: 18, x: 372, y: 188 };
+
 /** The clear ground in the Hollow that Pikku's bed lies on. */
 export const BED: Oval = { radiusX: 21, radiusY: 10, x: 198, y: 297 };
+
 /** The sand of the Cove, which runs down into the water with no step. */
 export const COVE: Oval = { radiusX: 84, radiusY: 44, x: 300, y: 540 };
 
@@ -105,6 +109,7 @@ export const onJetty = (along: number, across: number): Point => ({
 export const alongJetty = (point: Point): { along: number; across: number } => {
   const dx = point.x - JETTY_FROM.x;
   const dy = point.y - JETTY_FROM.y;
+
   return {
     across: -dx * Math.sin(JETTY_ANGLE) + dy * Math.cos(JETTY_ANGLE),
     along: dx * Math.cos(JETTY_ANGLE) + dy * Math.sin(JETTY_ANGLE),
@@ -114,6 +119,7 @@ export const alongJetty = (point: Point): { along: number; across: number } => {
 /** Whether a point on the map is over the jetty's planks. */
 export const isOnJetty = (point: Point): boolean => {
   const { along, across } = alongJetty(point);
+
   return (
     along >= JETTY.start &&
     along <= JETTY.length &&

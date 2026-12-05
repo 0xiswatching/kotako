@@ -18,10 +18,13 @@ import { tinyJpeg } from "../server/fixtures/tiny-jpeg.ts";
 import { tinyPng } from "../server/fixtures/tiny-png.ts";
 
 const ORIGIN = "http://pikku.test";
+
 /** Longer than the walk from the Hollow to the Shed. */
 const WALK_MS = 5 * MINUTE;
+
 /** Longer than a thing takes to make, in Pikku's time. */
 const MAKING_MS = 31 * MINUTE;
+
 /** A real moment, and how long after one look the next may be. */
 const REAL = 1_800_000_000_000;
 const LATER = 6000;
@@ -56,14 +59,17 @@ interface Asked {
 const pretendMaker = (checks: Checked[], asked: Asked): Maker => ({
   begin: (what) => {
     asked.begun.push(what);
+
     return Promise.resolve(`sess_${asked.begun.length}`);
   },
   check: (session) => {
     asked.checked.push(session);
+
     return Promise.resolve(checks.shift() ?? GOING);
   },
   stop: (session) => {
     asked.stopped.push(session);
+
     return Promise.resolve(SPEND);
   },
 });
@@ -73,6 +79,7 @@ const towardsKite = (observation: Observation): Action => {
   if (observation.place !== "shed") {
     return { place: "shed", type: "go_to" };
   }
+
   return observation.workbench?.readyInSeconds === 0
     ? { type: "make", what: "a kite out of leaves" }
     : { minutes: 1, type: "wait" };
@@ -87,6 +94,7 @@ const kiteMaker = (seen: Observation[]): Mind => ({
       action: towardsKite(observation),
       id: `kite-${observation.heartbeat}`,
     });
+
     return { thought: "A kite, I think." };
   },
 });
@@ -103,12 +111,15 @@ const setToWork = async (
   await agent.onStart();
   agent.useMind(kiteMaker(seen));
   agent.useGiftChecks(TRUSTING);
+
   if (maker !== null) {
     agent.useMaker(maker);
   }
+
   const morning = nextWakeAt(Date.now());
   await agent.beatAt(morning);
   await agent.beatAt(morning + WALK_MS);
+
   return morning + WALK_MS;
 };
 
@@ -125,6 +136,7 @@ const clearPictures = async (): Promise<void> => {
 const tend = async (agent: CreatureAgent, realAt: number): Promise<boolean> => {
   const tended = agent.tendMake(realAt);
   await agent.whenMade();
+
   return tended;
 };
 
@@ -134,6 +146,7 @@ describe("something Pikku makes", () => {
   it("is started, looked in on until it is over, and told as news", async () => {
     const seen: Observation[] = [];
     const asked = newAsked();
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName(CREATURE_NAME),
       async (agent: CreatureAgent, state) => {
@@ -142,6 +155,7 @@ describe("something Pikku makes", () => {
           seen,
           pretendMaker([GOING, over()], asked)
         );
+
         const tended = [
           await tend(agent, REAL),
           // Too soon after the last look to look again.
@@ -149,12 +163,14 @@ describe("something Pikku makes", () => {
           await tend(agent, REAL + LATER),
           await tend(agent, REAL + 2 * LATER),
         ];
+
         const hidden = agent.madePicture(1);
         // Pikku is still at the workbench, so nothing is said of it yet.
         const early = agent.tellMakes(at + 10 * MINUTE);
         const stored = await env.PICTURES.head("made/1.png");
         const told = agent.tellMakes(at + MAKING_MS);
         await agent.beatAt(at + MAKING_MS + MINUTE);
+
         return {
           again: agent.tellMakes(at + MAKING_MS + 2 * MINUTE),
           doing: seen.at(-2)?.activity,
@@ -207,15 +223,18 @@ describe("something Pikku makes", () => {
 
   it("is in the gallery, with its picture, and Pikku is reminded of it", async () => {
     const seen: Observation[] = [];
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName(CREATURE_NAME),
       async (agent: CreatureAgent) => {
         agent.useMind(kiteMaker(seen));
         const loop = agent.state?.creature.at ?? 0;
         await agent.beatAt(loop + 10 * MINUTE);
+
         return { made: seen.at(-1)?.made, page: agent.readGallery() };
       }
     );
+
     const page = await exports.default.fetch(`${ORIGIN}/api/gallery`);
     const picture = await exports.default.fetch(`${ORIGIN}/api/gallery/1.png`);
     const missing = await exports.default.fetch(`${ORIGIN}/api/gallery/2.png`);
@@ -243,6 +262,7 @@ describe("something Pikku makes", () => {
   it("is still collected if the server stops and starts in the middle", async () => {
     const seen: Observation[] = [];
     const asked = newAsked();
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("steady"),
       async (agent: CreatureAgent, state) => {
@@ -252,6 +272,7 @@ describe("something Pikku makes", () => {
         await tend(agent, REAL + LATER);
         await agent.onStart();
         await tend(agent, REAL + 2 * LATER);
+
         return state.storage.sql
           .exec("SELECT status, session, title FROM makes")
           .toArray();
@@ -270,20 +291,24 @@ describe("something that does not come together", () => {
   it("is told to Pikku as that, and still counted in what was spent", async () => {
     const seen: Observation[] = [];
     const asked = newAsked();
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("fumbling"),
       async (agent: CreatureAgent, state) => {
         await clearPictures();
+
         const nothing = over({
           made: null,
           picture: null,
           why: "Nothing was made.",
         });
+
         const at = await setToWork(agent, seen, pretendMaker([nothing], asked));
         await tend(agent, REAL);
         await tend(agent, REAL + LATER);
         agent.tellMakes(at + MAKING_MS);
         await agent.beatAt(at + MAKING_MS + MINUTE);
+
         return {
           gallery: agent.readGallery(),
           makes: state.storage.sql
@@ -314,6 +339,7 @@ describe("something that does not come together", () => {
   it("is given up on when it has taken too long", async () => {
     const seen: Observation[] = [];
     const asked = newAsked();
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("slow"),
       async (agent: CreatureAgent, state) => {
@@ -321,6 +347,7 @@ describe("something that does not come together", () => {
         await tend(agent, REAL);
         await tend(agent, REAL + LATER);
         await tend(agent, REAL + 6 * 60_000);
+
         return state.storage.sql
           .exec("SELECT status, error, dollars FROM makes")
           .toArray();
@@ -355,6 +382,7 @@ describe("something that does not come together", () => {
         );
         await tend(agent, REAL + 2 * LATER);
         await tend(agent, REAL + 3 * LATER);
+
         return {
           makes: state.storage.sql
             .exec("SELECT status, error FROM makes ORDER BY id")
@@ -376,11 +404,13 @@ describe("something that does not come together", () => {
 
   it("comes to nothing at once when there is nothing to make it with", async () => {
     const seen: Observation[] = [];
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("empty-handed"),
       async (agent: CreatureAgent, state) => {
         await setToWork(agent, seen, null);
         const tended = await tend(agent, REAL);
+
         return {
           makes: state.storage.sql
             .exec("SELECT status, error, dollars FROM makes")

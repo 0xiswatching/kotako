@@ -45,6 +45,7 @@ export const PIKKU_SIZE = 0.86;
 export type Stance = "walking" | "standing" | "curled";
 
 const SIDES = 7;
+
 /** How far each corner of the coat is pushed about, in metres. */
 const RUMPLE = 0.012;
 
@@ -59,6 +60,7 @@ const TORSO: readonly RingSpec[] = [
   [0.36, 0.02, 0.31, 0.29],
   [0.5, 0.06, 0.25, 0.24],
 ];
+
 /** How high the middle of the body is off the ground. */
 const TORSO_HEIGHT = 0.6;
 
@@ -71,8 +73,10 @@ const HEAD: readonly RingSpec[] = [
   [0.58, 0.045, 0.225, 0.195],
   [0.645, 0.04, 0.17, 0.15],
 ];
+
 /** Where the head joins the body, and turns about. */
 const NECK: Vec = [0.4, 0.7, 0];
+
 /** Rings of the head from this one on are muzzle. */
 const MUZZLE_FROM = 3;
 
@@ -101,12 +105,14 @@ const barrel = (
       seed + index
     )
   );
+
   const shape = createShape();
   loft(shape, rings, {
     end: colour(specs.length - 1, 0.5),
     side: (ring, side) => colour(ring, hashUnit(seed + ring, side + 97)),
     start: colour(0, 0.5),
   });
+
   return facingOut(shape);
 };
 
@@ -170,6 +176,7 @@ const legShape = (seed: number, side: number, hind: boolean): Shape => {
         seed + index * 31
       )
   );
+
   const shape = createShape();
   loft(shape, rings, {
     end: COAT_FOOT,
@@ -181,6 +188,7 @@ const legShape = (seed: number, side: number, hind: boolean): Shape => {
       ),
     start: COAT,
   });
+
   return facingOut(shape);
 };
 
@@ -199,6 +207,7 @@ const earShape = (seed: number): Shape => {
         vary(COAT_EAR, hashUnit(seed, side + index * 7), 0.05),
     }
   );
+
   return facingOut(shape);
 };
 
@@ -256,6 +265,7 @@ const CURLED: Pose = {
 
 /** How many steps a leg takes each second at Pikku's amble. */
 const STEPS_PER_SECOND = 1.5;
+
 /** How far a leg swings each way, in radians. */
 const STRIDE = 0.42;
 
@@ -279,9 +289,11 @@ const standingFor = (kind: ActivityKind, seconds: number): Partial<Pose> => {
         pitch: -0.06,
       };
     }
+
     case "drink": {
       return { headPitch: -0.92 + 0.06 * wave(seconds, 0.9), pitch: -0.08 };
     }
+
     case "tinker":
     case "making": {
       return {
@@ -289,6 +301,7 @@ const standingFor = (kind: ActivityKind, seconds: number): Partial<Pose> => {
         headYaw: 0.16 * wave(seconds, 0.21),
       };
     }
+
     case "listen": {
       return {
         headTilt: 0.13 * wave(seconds, 0.45),
@@ -296,12 +309,14 @@ const standingFor = (kind: ActivityKind, seconds: number): Partial<Pose> => {
         lift: 0.012 * Math.abs(wave(seconds, 0.9)),
       };
     }
+
     case "browsing": {
       return {
         headPitch: 0.04,
         headTilt: 0.2 * smoothstep(wave(seconds, 0.07) * 3 - 1.6),
       };
     }
+
     case "inspecting": {
       return {
         headPitch: -0.24,
@@ -309,6 +324,7 @@ const standingFor = (kind: ActivityKind, seconds: number): Partial<Pose> => {
         headYaw: 0.5 * lookAbout(seconds, 0.16),
       };
     }
+
     case "watching": {
       // Down on the ground with the legs tucked in, and the head up.
       return {
@@ -319,9 +335,11 @@ const standingFor = (kind: ActivityKind, seconds: number): Partial<Pose> => {
         tuck: 1,
       };
     }
+
     case "gaze": {
       return { headPitch: 0.1, headYaw: 0.3 * lookAbout(seconds, 0.05) };
     }
+
     case "greet": {
       return {
         headPitch: 0.16,
@@ -329,6 +347,7 @@ const standingFor = (kind: ActivityKind, seconds: number): Partial<Pose> => {
         lift: 0.03 * Math.abs(wave(seconds, 0.75)),
       };
     }
+
     case "paddle": {
       return {
         headPitch: 0.06,
@@ -336,6 +355,7 @@ const standingFor = (kind: ActivityKind, seconds: number): Partial<Pose> => {
         roll: 0.02 * wave(seconds, 0.22),
       };
     }
+
     default: {
       return {
         headTilt: 0.16 * smoothstep(wave(seconds, 0.045, 0.3) * 4 - 2.6),
@@ -352,12 +372,15 @@ const poseFor = (stance: Stance, kind: ActivityKind, seconds: number): Pose => {
   if (stance === "curled") {
     return CURLED;
   }
+
   const awake: Pose = {
     ...STANDING,
     eyes: 1 - nowAndThen(seconds, BLINK_EVERY, BLINK_LASTS),
   };
+
   if (stance === "walking") {
     const step = seconds * STEPS_PER_SECOND;
+
     return {
       ...awake,
       headPitch: -0.04 + 0.03 * wave(step, 2, 0.1),
@@ -365,6 +388,7 @@ const poseFor = (stance: Stance, kind: ActivityKind, seconds: number): Pose => {
       roll: 0.028 * wave(step, 1),
     };
   }
+
   return { ...awake, ...standingFor(kind, seconds) };
 };
 
@@ -382,6 +406,7 @@ const POSE_KEYS = [
 
 /** How quickly Pikku settles into a new way of holding the body. */
 const SETTLE_RATE = 7;
+
 /** Eyes shut and open faster than that. */
 const BLINK_RATE = 30;
 
@@ -406,12 +431,14 @@ const coatMesh = (shape: Shape, material: MeshLambertMaterial): Mesh => {
   const mesh = new Mesh(toGeometry(shape), material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
+
   return mesh;
 };
 
 /** How far the legs fold forward when Pikku lies down, front and hind. */
 const TUCK_FRONT = 1.36;
 const TUCK_HIND = 1.2;
+
 /** The steepest ground Pikku leans into, as rise over run. */
 const STEEPEST = 0.32;
 
@@ -438,6 +465,7 @@ export const createPikku = (
       coatMesh(legShape(307 + index, Math.sign(hip[2]), index >= 2), coat)
     );
     frame.add(leg);
+
     return leg;
   });
 
@@ -451,6 +479,7 @@ export const createPikku = (
   eyeGlass.color.setRGB(...EYE);
   const glint = new MeshBasicMaterial({ color: 0xff_ff_ff });
   glint.color.setRGB(...CATCHLIGHT);
+
   const eyes = [-1, 1].map((side) => {
     const eye = new Group();
     eye.position.set(EYE_AT[0], EYE_AT[1], EYE_AT[2] * side);
@@ -460,6 +489,7 @@ export const createPikku = (
     light.position.set(0.018, 0.03, 0.038 * side);
     eye.add(bead, light);
     head.add(eye);
+
     return eye;
   });
 
@@ -469,6 +499,7 @@ export const createPikku = (
     ear.rotation.set(0.3 * side, 0, 0.18);
     ear.add(coatMesh(earShape(401 + side), coat));
     head.add(ear);
+
     return ear;
   });
 
@@ -478,11 +509,14 @@ export const createPikku = (
   const update = (look: PikkuLook, seconds: number, elapsed: number): void => {
     const target = poseFor(look.stance, look.kind, seconds);
     const settle = elapsed <= 0 ? 1 : approach(SETTLE_RATE, elapsed);
+
     for (const key of POSE_KEYS) {
       const rate =
         key === "eyes" && elapsed > 0 ? approach(BLINK_RATE, elapsed) : settle;
+
       pose[key] = mix(pose[key], target[key], rate);
     }
+
     gait = mix(gait, look.stance === "walking" ? 1 : 0, settle);
 
     const lean = Math.atan(Math.min(STEEPEST, Math.max(-STEEPEST, look.slope)));
@@ -493,6 +527,7 @@ export const createPikku = (
     torso.scale.set(1, 1 + breath, 1 + breath * 0.6);
 
     const swing = Math.sin(seconds * STEPS_PER_SECOND * TAU) * STRIDE * gait;
+
     for (const [index, leg] of legs.entries()) {
       const diagonal = index === 0 || index === 3 ? 1 : -1;
       const fold = (index < 2 ? TUCK_FRONT : TUCK_HIND) * pose.tuck;
@@ -500,10 +535,13 @@ export const createPikku = (
     }
 
     head.rotation.set(pose.headTilt, pose.headYaw, pose.headPitch);
+
     for (const eye of eyes) {
       eye.scale.set(1, Math.max(0.08, pose.eyes), 1);
     }
+
     const flick = nowAndThen(seconds, 6.7, 0.12) * 0.35 * pose.eyes;
+
     for (const [index, ear] of ears.entries()) {
       const side = index === 0 ? -1 : 1;
       ear.rotation.x = (0.3 + flick) * side;
@@ -511,5 +549,6 @@ export const createPikku = (
   };
 
   update({ kind: "idle", slope: 0, stance: "standing" }, 0, 0);
+
   return { group, update };
 };

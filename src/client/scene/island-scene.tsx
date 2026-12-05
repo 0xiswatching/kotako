@@ -70,6 +70,7 @@ const tunerFor = (element: HTMLCanvasElement, tier: Tier): Tuner => {
     window.devicePixelRatio || 1,
     QUALITIES[tier].sharpness
   );
+
   return createTuner(
     range,
     startingSharpness(element.clientWidth, element.clientHeight, range)
@@ -79,6 +80,7 @@ const tunerFor = (element: HTMLCanvasElement, tier: Tier): Tuner => {
 /** How far back the camera is as the names of the places come into view. */
 const NAMES_FROM = 28;
 const NAMES_BY = 52;
+
 /** How far above a place its name is hung, in metres. */
 const NAME_LIFT = 3;
 const PERCENT = 100;
@@ -87,12 +89,16 @@ const PERCENT = 100;
 const hangNames = (list: HTMLUListElement, built: Stage): void => {
   for (const [index, id] of PLACE_IDS.entries()) {
     const item = list.children[index];
+
     if (item instanceof HTMLElement) {
       const seen = built.see(PLACES[id], NAME_LIFT);
+
       const clear = seen.inView
         ? smoothstep((seen.distance - NAMES_FROM) / (NAMES_BY - NAMES_FROM))
         : 0;
+
       const shown = String(clear);
+
       // A name that stays hidden is left where it is: moving it would have
       // the page laid out again every frame for nothing.
       if (clear > 0 || item.style.opacity !== shown) {
@@ -110,10 +116,13 @@ const TAKEN = 64;
 /** Keeps what hangs over Pikku's head over Pikku's head. */
 const hangOverhead = (holder: HTMLElement, built: Stage): void => {
   const frame = holder.parentElement;
+
   if (!frame) {
     return;
   }
+
   const seen = built.overhead();
+
   const hung = hang({
     across: frame.clientWidth,
     height: holder.offsetHeight,
@@ -122,6 +131,7 @@ const hangOverhead = (holder: HTMLElement, built: Stage): void => {
     x: seen.x * frame.clientWidth,
     y: seen.y * frame.clientHeight,
   });
+
   holder.style.visibility = seen.ahead ? "visible" : "hidden";
   holder.style.transform = `translate(${hung.left}px, ${hung.top}px) translate(-50%, -100%)`;
   holder.style.setProperty("--tail", `${hung.tail}px`);
@@ -133,11 +143,14 @@ const DEGREES = Math.PI / 180;
 const LISTENS_EVERY = 0.2;
 
 const MS_PER_SECOND = 1000;
+
 /** A frame is never taken to be longer than this, however late it comes. */
 const LONGEST_FRAME = 0.1;
+
 /** How far the camera swings for each pixel it is dragged, in radians. */
 const SWING_PER_PIXEL = 0.006;
 const TIP_PER_PIXEL = 0.004;
+
 /** How much a pinch on a trackpad, and a turn of a wheel, move it. */
 const ZOOM_PER_PINCH = 0.01;
 const ZOOM_PER_WHEEL = 0.0016;
@@ -149,6 +162,7 @@ interface Held {
 
 const apart = (fingers: ReadonlyMap<number, Held>): number => {
   const [first, second] = [...fingers.values()];
+
   return first && second
     ? Math.hypot(first.x - second.x, first.y - second.y)
     : 0;
@@ -169,32 +183,42 @@ const followDrags = (
     fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     element.setPointerCapture(event.pointerId);
   };
+
   const move = (event: PointerEvent): void => {
     const last = fingers.get(event.pointerId);
+
     if (!last) {
       return;
     }
+
     const before = apart(fingers);
     fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
     if (fingers.size === 1) {
       held.rig.swing(
         (event.clientX - last.x) * SWING_PER_PIXEL,
         (event.clientY - last.y) * TIP_PER_PIXEL
       );
+
       return;
     }
+
     const after = apart(fingers);
+
     if (before > 0 && after > 0) {
       held.rig.zoom(before / after);
     }
   };
+
   const up = (event: PointerEvent): void => {
     fingers.delete(event.pointerId);
   };
+
   // A pinch on a trackpad arrives as a wheel with the control key held. A
   // plain wheel is left to scroll the page, unless there is no page to scroll.
   const wheel = (event: WheelEvent): void => {
     const pinch = event.ctrlKey || event.metaKey;
+
     if (pinch || whole) {
       event.preventDefault();
       held.rig.zoom(
@@ -208,6 +232,7 @@ const followDrags = (
   element.addEventListener("pointerup", up);
   element.addEventListener("pointercancel", up);
   element.addEventListener("wheel", wheel, { passive: false });
+
   return () => {
     element.removeEventListener("pointerdown", down);
     element.removeEventListener("pointermove", move);
@@ -260,30 +285,37 @@ export const IslandScene = ({
 
   useEffect(() => {
     const element = canvas.current;
+
     if (!element) {
       return;
     }
+
     const built = createStage(element, tier);
     const pace = createPace();
     const tuner = tunerFor(element, tier);
     built.sharpen(tuner.sharpness());
     stage.current = built;
     built.makeRoom(room.current);
+
     if (shot) {
       built.rig.swing(shot.swing * DEGREES, shot.tip * DEGREES);
       built.rig.zoom(shot.zoom);
       built.rig.hold();
     }
+
     const stillness = window.matchMedia("(prefers-reduced-motion: reduce)");
+
     // A picture of a new size costs something new, and so may one on a
     // tab that has been away, so both have it timed again.
     const timeAgain = (): void => {
       tuner.again(performance.now() / MS_PER_SECOND);
     };
+
     const resizes = new ResizeObserver(() => {
       built.resize();
       timeAgain();
     });
+
     document.addEventListener("visibilitychange", timeAgain);
     resizes.observe(element);
     built.resize();
@@ -292,6 +324,7 @@ export const IslandScene = ({
     let frame = 0;
     let before: number | null = null;
     let listened = Number.NEGATIVE_INFINITY;
+
     const draw = (time: number): void => {
       frame = requestAnimationFrame(draw);
       const took = before === null ? 0 : (time - before) / MS_PER_SECOND;
@@ -300,9 +333,11 @@ export const IslandScene = ({
       // A device that cannot keep up is given less to do. The canvas is
       // made afresh for it, as how a canvas draws is settled only once.
       const lower = asked ? null : below(tier);
+
       if (lower && pace.tooSlow(took)) {
         setTier(lower);
       }
+
       tuner.frame(took, time / MS_PER_SECOND);
       const now = getNow();
       const { creature, gifts, seed } = latest.current;
@@ -322,26 +357,33 @@ export const IslandScene = ({
         stillness.matches ? 0 : time / MS_PER_SECOND,
         elapsed
       );
+
       if (tuner.due(time / MS_PER_SECOND)) {
         const change = tuner.timed(built.time(), time / MS_PER_SECOND);
+
         if (change && "sharpness" in change) {
           built.sharpen(change.sharpness);
         }
+
         if (change && "lower" in change && lower) {
           setTier(lower);
         }
       }
+
       if (time / MS_PER_SECOND - listened > LISTENS_EVERY) {
         listened = time / MS_PER_SECOND;
         hear(mixFor({ ...built.ear(), hour, weather }));
       }
+
       if (names.current) {
         hangNames(names.current, built);
       }
+
       if (over.current) {
         hangOverhead(over.current, built);
       }
     };
+
     frame = requestAnimationFrame(draw);
 
     return () => {

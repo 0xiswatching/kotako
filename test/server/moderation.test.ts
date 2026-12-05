@@ -11,16 +11,19 @@ import {
 /** A pretend moderation endpoint that gives the verdicts it is told to. */
 const pretend = (flags: boolean[]) => {
   const asked: { input: unknown; model: string }[] = [];
+
   const client: ModerationClient = {
     moderations: {
       create: (body) => {
         asked.push(body);
+
         return Promise.resolve({
           results: flags.map((flagged) => ({ flagged })),
         });
       },
     },
   };
+
   return { asked, client };
 };
 

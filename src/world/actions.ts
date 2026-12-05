@@ -55,10 +55,13 @@ export const HOME: PlaceId = "hollow";
 
 export const SAY_MAX_LENGTH = 140;
 export const TOPIC_MAX_LENGTH = 80;
+
 /** The key that using the old computer goes by in the cooldowns. */
 export const BROWSE_KEY = "browse";
+
 /** The most Pikku may say about the thing to be made. */
 export const WHAT_MAX_LENGTH = 80;
+
 /** The key that using the workbench goes by in the cooldowns. */
 export const MAKE_KEY = "make";
 const WAIT_MIN_MINUTES = 1;
@@ -66,6 +69,7 @@ export const WAIT_MAX_MINUTES = 15;
 
 /** How many recent actions are remembered when looking for repetition. */
 const RECENT_ACTIONS = 6;
+
 /** How many times the same action may appear among them. */
 const REPEAT_LIMIT = 3;
 
@@ -78,18 +82,23 @@ export const labelAction = (action: Action): string => {
     case "go_to": {
       return `go_to ${action.place}`;
     }
+
     case "say": {
       return `say "${action.text}"`;
     }
+
     case "browse": {
       return `browse "${action.topic}"`;
     }
+
     case "make": {
       return `make "${action.what}"`;
     }
+
     case "wait": {
       return `wait ${action.minutes}m`;
     }
+
     default: {
       return action.type;
     }
@@ -142,10 +151,12 @@ const start = (
     key === null
       ? world.recentActions
       : [...world.recentActions, key].slice(-RECENT_ACTIONS);
+
   const cooldowns =
     cooldown === null
       ? world.cooldowns
       : { ...world.cooldowns, [cooldown.key]: cooldown.until };
+
   return {
     events: [],
     result: { ok: true, summary: `${describeDoing(activity)}.` },
@@ -163,6 +174,7 @@ const isRepetitive = (world: World, key: string): boolean =>
 
 const startWalk = (world: World, place: string, at: number): Acted => {
   const here = world.creature.activity.placeId;
+
   if (!isPlaceId(place)) {
     return refuse(
       world,
@@ -171,6 +183,7 @@ const startWalk = (world: World, place: string, at: number): Acted => {
       "Pikku set off for somewhere that doesn't exist, then thought better of it."
     );
   }
+
   if (place === here) {
     return refuse(
       world,
@@ -179,7 +192,9 @@ const startWalk = (world: World, place: string, at: number): Acted => {
       `Pikku meant to head to ${PLACES[place].name}, but was already there.`
     );
   }
+
   const key = `go_to:${place}`;
+
   if (isRepetitive(world, key)) {
     return refuse(
       world,
@@ -188,7 +203,9 @@ const startWalk = (world: World, place: string, at: number): Acted => {
       `Pikku nearly went back to ${PLACES[place].name} again, then stopped.`
     );
   }
+
   const route = findRoute(here, place);
+
   return start(
     world,
     {
@@ -209,6 +226,7 @@ const startUse = (world: World, at: number): Acted => {
   const use = USES[kind];
   const key = cooldownKeyFor(kind);
   const readyAt = world.cooldowns[key] ?? 0;
+
   if (readyAt > at) {
     return refuse(
       world,
@@ -217,6 +235,7 @@ const startUse = (world: World, at: number): Acted => {
       `Pikku went to do the same thing again at ${PLACES[here].name}, too soon.`
     );
   }
+
   if (isRepetitive(world, key)) {
     return refuse(
       world,
@@ -225,7 +244,9 @@ const startUse = (world: World, at: number): Acted => {
       `Pikku has been at ${PLACES[here].name} a lot lately and lost interest.`
     );
   }
+
   const endsAt = at + use.seconds * SECOND;
+
   return start(
     world,
     {
@@ -243,6 +264,7 @@ const startUse = (world: World, at: number): Acted => {
 const startInspect = (world: World, at: number): Acted => {
   const here = world.creature.activity.placeId;
   const key = inspectKeyFor(here);
+
   if ((world.cooldowns[key] ?? 0) > at) {
     return refuse(
       world,
@@ -251,7 +273,9 @@ const startInspect = (world: World, at: number): Acted => {
       `Pikku looked around ${PLACES[here].name} again and found nothing new.`
     );
   }
+
   const endsAt = at + INSPECT_SECONDS * SECOND;
+
   return start(
     world,
     { endsAt, kind: "inspecting", placeId: here, startedAt: at },
@@ -267,6 +291,7 @@ const startInspect = (world: World, at: number): Acted => {
 const startWatch = (world: World, at: number): Acted => {
   const here = world.creature.activity.placeId;
   const animals = animalsAt(here);
+
   if (animals === null) {
     return refuse(
       world,
@@ -275,8 +300,10 @@ const startWatch = (world: World, at: number): Acted => {
       `Pikku looked about for someone to sit with at ${PLACES[here].name}, but nobody lives there.`
     );
   }
+
   const key = watchKeyFor(here);
   const readyAt = world.cooldowns[key] ?? 0;
+
   if (readyAt > at) {
     return refuse(
       world,
@@ -285,6 +312,7 @@ const startWatch = (world: World, at: number): Acted => {
       `Pikku went to sit with the ${animals} again, but they had gone shy.`
     );
   }
+
   if (isRepetitive(world, key)) {
     return refuse(
       world,
@@ -293,7 +321,9 @@ const startWatch = (world: World, at: number): Acted => {
       `Pikku has sat with the ${animals} a lot lately and left them to it.`
     );
   }
+
   const endsAt = at + WATCH_SECONDS * SECOND;
+
   return start(
     world,
     {
@@ -315,6 +345,7 @@ const startWatch = (world: World, at: number): Acted => {
 const startBrowse = (world: World, topic: string, at: number): Acted => {
   const here = world.creature.activity.placeId;
   const computer = PLACES[BROWSE_PLACE].name;
+
   if (here !== BROWSE_PLACE) {
     return refuse(
       world,
@@ -323,7 +354,9 @@ const startBrowse = (world: World, topic: string, at: number): Acted => {
       `Pikku wanted to look something up, but the old computer is at ${computer}.`
     );
   }
+
   const wanted = topic.trim();
+
   if (wanted.length === 0 || wanted.length > TOPIC_MAX_LENGTH) {
     return refuse(
       world,
@@ -334,7 +367,9 @@ const startBrowse = (world: World, topic: string, at: number): Acted => {
       "Pikku sat down at the old computer and forgot what for."
     );
   }
+
   const readyAt = world.cooldowns[BROWSE_KEY] ?? 0;
+
   if (readyAt > at) {
     return refuse(
       world,
@@ -343,7 +378,9 @@ const startBrowse = (world: World, topic: string, at: number): Acted => {
       "Pikku tried the old computer again, but it needs a rest."
     );
   }
+
   const endsAt = at + BROWSE_SECONDS * SECOND;
+
   return start(
     world,
     { endsAt, kind: "browsing", placeId: here, startedAt: at },
@@ -360,6 +397,7 @@ const startBrowse = (world: World, topic: string, at: number): Acted => {
 const startMake = (world: World, what: string, at: number): Acted => {
   const here = world.creature.activity.placeId;
   const shed = PLACES[MAKE_PLACE].name;
+
   if (here !== MAKE_PLACE) {
     return refuse(
       world,
@@ -368,7 +406,9 @@ const startMake = (world: World, what: string, at: number): Acted => {
       `Pikku wanted to make something, but the workbench is in ${shed}.`
     );
   }
+
   const wanted = what.trim();
+
   if (wanted.length === 0 || wanted.length > WHAT_MAX_LENGTH) {
     return refuse(
       world,
@@ -379,7 +419,9 @@ const startMake = (world: World, what: string, at: number): Acted => {
       "Pikku stood at the workbench and forgot what for."
     );
   }
+
   const readyAt = world.cooldowns[MAKE_KEY] ?? 0;
+
   if (readyAt > at) {
     return refuse(
       world,
@@ -388,7 +430,9 @@ const startMake = (world: World, what: string, at: number): Acted => {
       "Pikku went to make something else, but one thing a day is the rule."
     );
   }
+
   const endsAt = at + MAKE_SECONDS * SECOND;
+
   return start(
     world,
     // Making a thing is its own reward, however it comes out.
@@ -401,6 +445,7 @@ const startMake = (world: World, what: string, at: number): Acted => {
 
 const say = (world: World, text: string, at: number): Acted => {
   const trimmed = text.trim();
+
   if (trimmed.length === 0) {
     return refuse(
       world,
@@ -409,6 +454,7 @@ const say = (world: World, text: string, at: number): Acted => {
       "Pikku went to say something and forgot what."
     );
   }
+
   if (trimmed.length > SAY_MAX_LENGTH) {
     return refuse(
       world,
@@ -417,6 +463,7 @@ const say = (world: World, text: string, at: number): Acted => {
       "Pikku had too much to say and got in a muddle."
     );
   }
+
   return {
     events: [{ at, kind: "said", text: `Pikku said: “${trimmed}”` }],
     result: { ok: true, summary: "You said it out loud." },
@@ -429,6 +476,7 @@ const startWait = (world: World, minutes: number, at: number): Acted => {
     WAIT_MAX_MINUTES,
     Math.max(WAIT_MIN_MINUTES, Number.isFinite(minutes) ? minutes : 0)
   );
+
   return start(
     world,
     {
@@ -452,6 +500,7 @@ export const act = (world: World, action: Action, at: number): Acted => {
   const { activity } = current.creature;
 
   let acted: Acted;
+
   if (action.type === "say") {
     acted = say(current, action.text, at);
   } else if (isBusy(activity, at)) {
@@ -503,6 +552,7 @@ export const putToBed = (
 
   if (activity.placeId !== HOME) {
     const route = findRoute(activity.placeId, HOME);
+
     const walk: Activity = {
       endsAt: at + routeDuration(route),
       kind: "walking",
@@ -510,6 +560,7 @@ export const putToBed = (
       route,
       startedAt: at,
     };
+
     return {
       events: advanced.events,
       world: { ...current, creature: { ...current.creature, activity: walk } },
@@ -522,9 +573,11 @@ export const putToBed = (
     placeId: HOME,
     startedAt: at,
   };
+
   const text = isSleepTime(at)
     ? `Pikku curled up in ${PLACES[HOME].name}.`
     : "Pikku was worn out and turned in early.";
+
   return {
     events: [...advanced.events, { at, kind: "slept", text }],
     world: { ...current, creature: { ...current.creature, activity: sleep } },
@@ -545,6 +598,7 @@ export const rouse = (
   const current = advanced.world;
   const { activity } = current.creature;
   const wakeAt = isSleepTime(at) ? nextWakeAt(at) : at;
+
   if (
     activity.kind !== "sleeping" ||
     activity.endsAt === null ||
@@ -552,10 +606,13 @@ export const rouse = (
   ) {
     return advanced;
   }
+
   const sooner: Activity = { ...activity, endsAt: wakeAt };
+
   const woken = advanceWorld(
     { ...current, creature: { ...current.creature, activity: sooner } },
     at
   );
+
   return { events: [...advanced.events, ...woken.events], world: woken.world };
 };

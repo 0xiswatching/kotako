@@ -34,6 +34,7 @@ const SIDE: Readonly<Record<PlaceId, number>> = {
 const likedSideAt = (point: Point): number => {
   let x = 0;
   let y = 0;
+
   for (const id of PLACE_IDS) {
     const place = PLACES[id];
     const distance = Math.hypot(point.x - place.x, point.y - place.y);
@@ -41,6 +42,7 @@ const likedSideAt = (point: Point): number => {
     x += Math.cos(SIDE[id]) * pull;
     y += Math.sin(SIDE[id]) * pull;
   }
+
   return Math.atan2(y, x);
 };
 
@@ -63,6 +65,7 @@ export const sideAt = (
   const beside = walking ? BESIDE_WALKING : BESIDE_STANDING;
   const left = heading - beside;
   const right = heading + beside;
+
   return Math.abs(turnBetween(liked, left)) <
     Math.abs(turnBetween(liked, right))
     ? left
@@ -72,18 +75,21 @@ export const sideAt = (
 /** How near and how far the camera can be from Pikku, in metres. */
 export const NEAREST = 3.2;
 export const FURTHEST = 215;
+
 /** How far from Pikku it stands when nobody has moved it. */
 export const USUAL = 6.5;
 
 /** How high the camera looks down from, close in and far out. */
 const TILT_NEAR = 6 * DEGREES;
 const TILT_FAR = 50 * DEGREES;
+
 /** How far a visitor can tip it either way from there. */
 const TILT_DOWN = -4 * DEGREES;
 const TILT_UP = 40 * DEGREES;
 
 /** How far above the ground Pikku is looked at, in metres. */
 const EYE_LEVEL = 0.52;
+
 /**
  * How far ahead of Pikku the camera looks, as a share of how far back it
  * is, so that Pikku has room in the picture to look into. And the most that
@@ -107,10 +113,13 @@ export const USUAL_REACH = USUAL * Math.cos(TILT_NEAR);
 
 /** How wide the camera sees up and down, in degrees, in a wide picture. */
 const FIELD_WIDE = 32;
+
 /** A picture narrower than this for its height counts as a tall one. */
 const WIDE_FROM = 1.2;
+
 /** How wide the camera sees across in a tall picture, where there is room. */
 const FIELD_ACROSS = 38;
+
 /** The least and the most it sees up and down in a tall picture. */
 const FIELD_TALL = 44;
 const FIELD_TALLEST = 62;
@@ -124,16 +133,21 @@ export const fieldFor = (aspect: number): number => {
   if (aspect >= WIDE_FROM) {
     return FIELD_WIDE;
   }
+
   const across = Math.tan((FIELD_ACROSS / 2) * DEGREES) / aspect;
+
   return clamp((2 * Math.atan(across)) / DEGREES, FIELD_TALL, FIELD_TALLEST);
 };
+
 /** How far back the camera is before it looks at the island, not at Pikku. */
 const WHOLE_ISLAND_FROM = 45;
+
 /** How far above the ground or the sea the camera keeps. */
 const CLEARANCE = 0.4;
 
 /** How far south of the map's middle the far camera looks, in metres. */
 const ISLAND_MIDDLE = 14;
+
 /** The side the camera stands on to see the island with north at the top. */
 const FROM_SOUTH = 90 * DEGREES;
 
@@ -196,6 +210,7 @@ export const createRig = (): Rig => {
   return {
     frame: (subject, elapsed, heightAt) => {
       idle += elapsed;
+
       if (idle > HOLD_SECONDS && !held) {
         const drift = approach(0.7, elapsed);
         swung = mix(swung, 0, drift);
@@ -205,16 +220,20 @@ export const createRig = (): Rig => {
       const far = smoothstep(
         (distance - WHOLE_ISLAND_FROM) / (FURTHEST - WHOLE_ISLAND_FROM)
       );
+
       const lead =
         subject.heading === undefined
           ? 0
           : Math.max(leadFrom(distance), (subject.ahead ?? 0) * SHARED);
+
       const facing = subject.heading ?? 0;
+
       const aim: [number, number, number] = [
         mix(subject.x + Math.cos(facing) * lead, 0, far),
         mix(subject.y + EYE_LEVEL, 2, far),
         mix(subject.z + Math.sin(facing) * lead, ISLAND_MIDDLE, far),
       ];
+
       const settle = focus === null ? 1 : approach(5, elapsed);
       focus ??= aim;
       focus = [
@@ -233,17 +252,21 @@ export const createRig = (): Rig => {
       // island is seen the way a map of it would be drawn.
       const round =
         side + turnBetween(side, FROM_SOUTH) * smoothstep(far * 1.4) + swung;
+
       const tilt = clamp(
         mix(TILT_NEAR, TILT_FAR, smoothstep((distance - 5) / 170)) + tipped,
         TILT_DOWN,
         TILT_UP + TILT_FAR
       );
+
       const x = focus[0] + Math.cos(tilt) * Math.cos(round) * distance;
       const z = focus[2] + Math.cos(tilt) * Math.sin(round) * distance;
+
       const y = Math.max(
         focus[1] + Math.sin(tilt) * distance,
         Math.max(heightAt(x, z), 0) + CLEARANCE
       );
+
       return { distance, position: [x, y, z], target: focus };
     },
     hold: () => {

@@ -75,21 +75,26 @@ export const pictureUrl = (
 const told = (opened: Opened): string => {
   const { kind, name, outcome } = opened;
   const place = PLACES[opened.place].name;
+
   switch (outcome) {
     case "kept": {
       return kind === "note"
         ? `Pikku found a note from ${name} at ${place} and kept it. It says: “${opened.note ?? ""}”`
         : `Pikku found a picture from ${name} at ${place} and kept it. It shows: ${opened.caption ?? ""}`;
     }
+
     case "gone": {
       return `Pikku found a ${kind} from ${name} at ${place}, had a look and let the wind take it.`;
     }
+
     case "food": {
       return `Pikku found food from ${name} at ${place}. The island's rule is notes and pictures only, never food, so it went back on the ferry.`;
     }
+
     case "unfit": {
       return `Something was left for Pikku at ${place} that was not fit to keep. The tide took it.`;
     }
+
     default: {
       return `Something was left for Pikku at ${place}, but the wind took it before Pikku could look.`;
     }

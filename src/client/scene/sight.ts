@@ -26,6 +26,7 @@ const headingAt = (stop: Stand): number =>
 export const focusFor = (stop: Stand): Point => {
   const heading = headingAt(stop);
   const lead = leadFrom(USUAL) / METRES_PER_UNIT;
+
   return {
     x: stop.at.x + Math.cos(heading) * lead,
     y: stop.at.y + Math.sin(heading) * lead,
@@ -37,6 +38,7 @@ export const cameraFor = (stop: Stand): Point => {
   const side = sideAt(stop.at, headingAt(stop), false);
   const focus = focusFor(stop);
   const back = USUAL_REACH / METRES_PER_UNIT;
+
   return {
     x: focus.x + Math.cos(side) * back,
     y: focus.y + Math.sin(side) * back,
@@ -46,6 +48,7 @@ export const cameraFor = (stop: Stand): Point => {
 /** How far a point is from the straight line between two others. */
 export const offLine = (point: Point, from: Point, to: Point): number => {
   const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+
   const along = Math.max(
     0,
     Math.min(
@@ -55,6 +58,7 @@ export const offLine = (point: Point, from: Point, to: Point): number => {
         (length * length)
     )
   );
+
   return Math.hypot(
     point.x - (from.x + (to.x - from.x) * along),
     point.y - (from.y + (to.y - from.y) * along)
@@ -71,8 +75,10 @@ interface Sight {
 
 /** How far past what it looks at the camera needs a clear view. */
 const BEYOND = 8;
+
 /** How far behind the camera counts as standing on it. */
 const BEHIND = 4;
+
 /**
  * How fast the middle of the picture widens with distance from the camera:
  * this much to either side for each unit away. It is the middle two thirds
@@ -84,6 +90,7 @@ const SIGHTS: readonly Sight[] = STOPS.map((stop) => {
   const camera = cameraFor(stop);
   const focus = focusFor(stop);
   const depth = Math.hypot(focus.x - camera.x, focus.y - camera.y) || 1;
+
   return {
     camera,
     depth: depth + BEYOND,
@@ -99,14 +106,17 @@ const SIGHTS: readonly Sight[] = STOPS.map((stop) => {
  */
 export const offSight = (point: Point): number => {
   let least = Number.POSITIVE_INFINITY;
+
   for (const { camera, way, depth } of SIGHTS) {
     const dx = point.x - camera.x;
     const dy = point.y - camera.y;
     const ahead = dx * way.x + dy * way.y;
+
     if (ahead > -BEHIND && ahead < depth) {
       const aside = Math.abs(dx * way.y - dy * way.x);
       least = Math.min(least, aside - SPREAD * Math.max(ahead, 0));
     }
   }
+
   return least;
 };

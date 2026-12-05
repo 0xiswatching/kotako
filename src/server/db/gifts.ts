@@ -155,6 +155,7 @@ export const endJudging = (
   const [row] = sql
     .exec<{ attempts: number }>("SELECT attempts FROM gifts WHERE id = ?", id)
     .toArray();
+
   const spent = (row?.attempts ?? 0) >= end.attempts;
   const fate: GiftFate | null = end.judged?.outcome ?? (spent ? "lost" : null);
   const [, input, cached, output, reasoning, dollars] = spendColumns(end.spend);
@@ -180,6 +181,7 @@ export const endJudging = (
     dollars,
     id
   );
+
   return fate;
 };
 

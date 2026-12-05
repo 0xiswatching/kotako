@@ -12,6 +12,7 @@ export const pausedSince = (sql: SqlStorage): number | null => {
   const [row] = sql
     .exec<{ real_at: number }>("SELECT real_at FROM pause WHERE id = 1")
     .toArray();
+
   return row?.real_at ?? null;
 };
 
@@ -57,6 +58,7 @@ export const pruneTurns = (sql: SqlStorage, before: number): number => {
   sql.exec(
     "DELETE FROM actions WHERE heartbeat < (SELECT MIN(heartbeat) FROM turns)"
   );
+
   return gone.rowsWritten;
 };
 

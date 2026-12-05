@@ -26,7 +26,9 @@ const send = (name: Rendered["name"], sound: Sound, last = false): void => {
 };
 
 send("open", renderPop(true));
+
 send("shut", renderPop(false));
+
 for (const [index, bed] of BEDS.entries()) {
   send(bed, renderBed(bed), index === BEDS.length - 1);
 }

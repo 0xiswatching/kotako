@@ -29,8 +29,10 @@ export interface Rehearsal {
 }
 
 const SEED = 20_261_203;
+
 /** The start of a day, which is when Pikku wakes. */
 const START = 200 * DAY_MS;
+
 /** Stop when this many turns in a row go wrong. */
 const FAILURES_ALLOWED = 3;
 
@@ -50,17 +52,21 @@ export const rehearse = async (
         stopped = "The budget ran out.";
         break;
       }
+
       // oxlint-disable-next-line no-await-in-loop -- heartbeats run in order.
       const next = await beat(world, loop, mind, at);
       ({ loop, world } = next);
+
       // Each day gets a session of its own, as it will for real.
       if (next.events.some((event) => event.kind === "slept")) {
         mind.startAfresh();
       }
+
       if (loop.failures >= FAILURES_ALLOWED) {
         stopped = `${FAILURES_ALLOWED} turns in a row went wrong.`;
         break;
       }
+
       at = Math.max(at + 1, loop.nextBeatAt);
     }
   } finally {

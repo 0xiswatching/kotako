@@ -41,6 +41,7 @@ export const createModerator =
       { input: text, model: MODEL },
       { signal: AbortSignal.timeout(timeoutMs) }
     );
+
     // An answer with no verdict in it is not a pass.
     return results.length > 0 && results.every((result) => !result.flagged);
   };
@@ -59,6 +60,7 @@ export const createPictureModerator =
       { input: [{ image_url: { url }, type: "image_url" }], model: MODEL },
       { signal: AbortSignal.timeout(timeoutMs) }
     );
+
     return results.length > 0 && results.every((result) => !result.flagged);
   };
 

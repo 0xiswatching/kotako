@@ -44,6 +44,7 @@ export const nextMake = (sql: SqlStorage): Making | null => {
        WHERE status IN ('pending', 'making') ORDER BY id LIMIT 1`
     )
     .toArray();
+
   return row ?? null;
 };
 

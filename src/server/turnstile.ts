@@ -7,6 +7,7 @@ import { readRecord } from "./mind/brief.ts";
  */
 
 const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
 /** Cloudflare's own limit on how long a token can be. */
 const TOKEN_MAX_LENGTH = 2048;
 const VERIFY_LIMIT_MS = 5000;
@@ -50,6 +51,7 @@ export const keysFor = (
   if (site && secret) {
     return { secret, site };
   }
+
   return isLocalHost(host) ? TEST_KEYS : null;
 };
 
@@ -80,9 +82,11 @@ export const checkTurnstile = async (
   if (check.token === "" || check.token.length > TOKEN_MAX_LENGTH) {
     return no("There was no proof of a person.");
   }
+
   if (TEST_SECRET.test(check.secret) && !isLocalHost(check.host)) {
     return no("The check is set up for testing only.");
   }
+
   try {
     const response = await (check.send ?? fetch)(VERIFY_URL, {
       body: JSON.stringify({
@@ -94,13 +98,17 @@ export const checkTurnstile = async (
       method: "POST",
       signal: AbortSignal.timeout(VERIFY_LIMIT_MS),
     });
+
     const answer = readRecord(await response.text()) ?? {};
+
     if (answer.success === true) {
       return { ok: true };
     }
+
     const codes = Array.isArray(answer["error-codes"])
       ? answer["error-codes"].join(", ")
       : "";
+
     return no(`The check did not pass${codes === "" ? "" : ` (${codes})`}.`);
   } catch {
     return no("The check could not be made.");

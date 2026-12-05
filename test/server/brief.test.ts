@@ -55,6 +55,7 @@ describe("what the model is told", () => {
 
   it("tells Pikku what only Pikku was there to see", () => {
     const world = createWorld(1, START);
+
     const news = [
       {
         aside: "Two shared a stone and neither would budge.",
@@ -63,6 +64,7 @@ describe("what the model is told", () => {
         text: "Pikku sat with the frogs at the Hollow.",
       },
     ];
+
     const text = describeObservation(observe(world, START, 1, news));
 
     expect(text).toContain(
@@ -75,7 +77,9 @@ describe("what the model is told", () => {
       ...createWorld(1, START),
       cooldowns: { [cooldownKeyFor("nap")]: START + 40 * MINUTE },
     };
+
     const before = describeObservation(observe(rested, START, 1, []));
+
     const after = describeObservation(
       observe(rested, START + 40 * MINUTE, 1, [])
     );
@@ -160,6 +164,7 @@ describe("a memory that comes to mind", () => {
 
 describe("the animals", () => {
   const world = createWorld(1, START);
+
   const at = (placeId: "jetty" | "soak") => ({
     ...world,
     creature: {
@@ -205,6 +210,7 @@ describe("the animals", () => {
 
 describe("the old computer", () => {
   const world = createWorld(1, START);
+
   const atMilkBar = {
     ...world,
     creature: {
@@ -229,6 +235,7 @@ describe("the old computer", () => {
       ...atMilkBar,
       cooldowns: { browse: START + 25 * MINUTE },
     };
+
     const seen = {
       ...observe(resting, START, 1, []),
       curious: ["tides", "crabs"],
@@ -267,6 +274,7 @@ describe("the old computer", () => {
 
 describe("the workbench", () => {
   const world = createWorld(1, START);
+
   const atShed = {
     ...world,
     creature: {
@@ -288,6 +296,7 @@ describe("the workbench", () => {
 
   it("says when it will be clear, and what Pikku made last", () => {
     const covered = { ...atShed, cooldowns: { make: START + 2 * 60 * MINUTE } };
+
     const seen = {
       ...observe(covered, START, 1, []),
       made: ["Tins and Shells", "Leaf Kite"],

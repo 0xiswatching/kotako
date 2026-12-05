@@ -28,6 +28,7 @@ const startWorld = (): void => {
   if (running.pikkuWorld) {
     return;
   }
+
   running.pikkuWorld = true;
   // Wrangler will not start without the folder the built site goes in, and
   // on a fresh clone nothing has been built yet.
@@ -49,6 +50,7 @@ const startWorld = (): void => {
     ],
     { stdio: ["ignore", "inherit", "inherit"] }
   );
+
   world.once("error", (error) => {
     process.stderr.write(`The Worker could not be started: ${error.message}\n`);
   });
@@ -143,6 +145,7 @@ export default defineConfig({
           if (command !== "dev") {
             return;
           }
+
           updateConfig({
             vite: {
               define: {

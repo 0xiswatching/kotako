@@ -44,14 +44,17 @@ interface Frame {
 const connect = async () => {
   const response = await upgrade(AGENT_PATH);
   const socket = response.webSocket;
+
   if (!socket) {
     throw new Error(`Expected a WebSocket, got status ${response.status}.`);
   }
+
   const frames: Frame[] = [];
   socket.addEventListener("message", (event) => {
     frames.push(JSON.parse(String(event.data)) as Frame);
   });
   socket.accept();
+
   return { frames, socket };
 };
 
@@ -73,6 +76,7 @@ describe("the Worker", () => {
     const response = await exports.default.fetch(
       new Request(`${ORIGIN}${AGENT_PATH}`)
     );
+
     expect(response.status).toBe(404);
   });
 });
@@ -81,6 +85,7 @@ const read = async (path: string, method = "GET") => {
   const response = await exports.default.fetch(
     new Request(`${ORIGIN}${path}`, { method })
   );
+
   return {
     body: response.ok
       ? ((await response.json()) as Record<string, unknown>)
@@ -154,6 +159,7 @@ describe("a viewer", () => {
       pikku(),
       (agent: CreatureAgent) => agent.state?.thought
     );
+
     expect(thought).toBeNull();
   });
 });
@@ -177,6 +183,7 @@ describe("a world stored before a need was renamed", () => {
         );
         sql.exec("DELETE FROM migrations WHERE version >= ?", RENAMED);
         migrate(sql);
+
         return loadWorld(sql)?.creature.needs;
       }
     );
@@ -193,13 +200,16 @@ describe("the loop", () => {
 
     // The start of the next day, when Pikku is sure to be awake.
     const morning = nextWakeAt(Date.now());
+
     const state = await runInDurableObject(
       pikku(),
       async (agent: CreatureAgent) => {
         await agent.beatAt(morning);
+
         return agent.state;
       }
     );
+
     socket.close();
 
     // The stand-in mind acts and says nothing.
@@ -212,15 +222,18 @@ describe("the loop", () => {
     await frameOfType(frames, "cf_agent_state");
 
     const morning = nextWakeAt(Date.now());
+
     const [first, second] = await runInDurableObject(
       pikku(),
       async (agent: CreatureAgent) => {
         await agent.beatAt(morning);
         const afterFirst = agent.state;
         await agent.beatAt(morning + 1);
+
         return [afterFirst, agent.state];
       }
     );
+
     socket.close();
 
     expect(second).toStrictEqual(first);
@@ -230,10 +243,12 @@ describe("the loop", () => {
 describe("the turn log", () => {
   it("writes down each turn the mind is given", async () => {
     const morning = nextWakeAt(Date.now());
+
     const logged = await runInDurableObject(
       pikku(),
       async (agent: CreatureAgent, state) => {
         await agent.beatAt(morning);
+
         return state.storage.sql
           .exec(
             "SELECT ok, action, dollars FROM turns ORDER BY id DESC LIMIT 1"
@@ -255,6 +270,7 @@ const thoughtful: Mind = {
       action: { place: "patch", type: "go_to" },
       id: `thoughtful-${observation.heartbeat}`,
     });
+
     return { thought: "Off for a snack." };
   },
 };
@@ -268,6 +284,7 @@ describe("the diary", () => {
         await agent.onStart();
         agent.useMind(thoughtful);
         await agent.beatAt(nextWakeAt(Date.now()));
+
         return state.storage.sql
           .exec(
             "SELECT heartbeat, day, place, text, action, accepted, mood FROM thoughts"
@@ -292,19 +309,23 @@ describe("the diary", () => {
 describe("memory", () => {
   it("brings to mind what Pikku remembers about where Pikku is", async () => {
     const seen: string[][] = [];
+
     const watching: Mind = {
       moderate: trustWords,
       takeTurn: (observation) => {
         seen.push(observation.recalled);
+
         return Promise.resolve({ thought: null });
       },
     };
+
     const kept = await runInDurableObject(
       env.CreatureAgent.getByName("rememberer"),
       async (agent: CreatureAgent, state) => {
         await agent.onStart();
         agent.useMind(watching);
         const { sql } = state.storage;
+
         const memory = {
           id: "m1",
           madeOn: 1,
@@ -314,11 +335,13 @@ describe("memory", () => {
           tier: "short",
           touchedOn: 1,
         };
+
         sql.exec(
           "INSERT INTO memory (id, state) VALUES (1, ?)",
           JSON.stringify({ made: 1, memories: [memory] })
         );
         await agent.beatAt(nextWakeAt(Date.now()));
+
         return JSON.parse(
           String(sql.exec("SELECT state FROM memory").one().state)
         ) as { memories: { recalls: number }[] };
@@ -352,6 +375,7 @@ const dreamt: Slept = {
 describe("a night's sleep", () => {
   it("goes over the day once Pikku is in bed, and only once", async () => {
     const nights: Night[] = [];
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("sleeper"),
       async (agent: CreatureAgent, state) => {
@@ -360,6 +384,7 @@ describe("a night's sleep", () => {
         agent.useSleeper(async (night) => {
           nights.push(night);
           await sleep(40);
+
           return dreamt;
         });
         const morning = nextWakeAt(Date.now());
@@ -376,9 +401,11 @@ describe("a night's sleep", () => {
         const held = agent.startBeat(morning + DAY_MS);
         await agent.whenRested();
         const after = agent.startSleep(bedtime + WALK_HOME_MS + 3000);
+
         const row = state.storage.sql
           .exec("SELECT day, status, model, dollars, error FROM sleeps")
           .toArray();
+
         return { after, again, early, held, row, started, walking };
       }
     );
@@ -409,6 +436,7 @@ describe("a night's sleep", () => {
       env.CreatureAgent.getByName("sleeper"),
       (_agent: CreatureAgent, state) => {
         const { sql } = state.storage;
+
         return {
           before: sql.exec("SELECT state FROM memory_snapshots").toArray(),
           memory: JSON.parse(
@@ -446,6 +474,7 @@ describe("a night's sleep", () => {
         agent.startSleep(bedtime + WALK_HOME_MS + 1000);
         await agent.whenRested();
         const { sql } = state.storage;
+
         return {
           memory: sql.exec("SELECT state FROM memory").toArray(),
           row: sql.exec("SELECT status, dollars, error FROM sleeps").toArray(),
@@ -467,6 +496,7 @@ describe("a night's sleep", () => {
         let asked = 0;
         agent.useSleeper(() => {
           asked += 1;
+
           return Promise.reject(new TurnError("It broke again.", SLEEP_SPEND));
         });
         // The night before failed once already, in the test above.
@@ -476,6 +506,7 @@ describe("a night's sleep", () => {
         await agent.whenRested();
         const third = agent.startSleep(bedtime + 240_000);
         const { sql } = state.storage;
+
         return {
           asked,
           later,
@@ -515,6 +546,7 @@ const neighbourly = (seen: Observation[]): Mind => ({
       action: { type: "watch" },
       id: `neighbourly-${observation.heartbeat}`,
     });
+
     return { thought: null };
   },
 });
@@ -525,6 +557,7 @@ const WATCH_MS = WATCH_SECONDS * 1000 + 5000;
 describe("sitting with the animals", () => {
   it("tells Pikku what they were up to, and writes down only the visit", async () => {
     const seen: Observation[] = [];
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("neighbour"),
       async (agent: CreatureAgent, state) => {
@@ -534,6 +567,7 @@ describe("sitting with the animals", () => {
         const morning = nextWakeAt(Date.now());
         await agent.beatAt(morning);
         await agent.beatAt(morning + WATCH_MS);
+
         return {
           kept: state.storage.sql
             .exec("SELECT text FROM events WHERE kind = 'finished'")
@@ -542,6 +576,7 @@ describe("sitting with the animals", () => {
         };
       }
     );
+
     const told = seen.at(-1)?.news.find((event) => event.kind === "finished");
 
     expect(told?.text).toBe("Pikku sat with the frogs at the Hollow.");
@@ -566,6 +601,7 @@ const bookish = (seen: Observation[]): Mind => ({
           : { place: "milk-bar", type: "go_to" },
       id: `bookish-${observation.heartbeat}`,
     });
+
     return { thought: "I wonder." };
   },
 });
@@ -588,8 +624,10 @@ const found: Read = {
 
 /** Longer than the walk from anywhere to the Milk Bar. */
 const WALK_MS = 5 * 60_000;
+
 /** A little longer than Pikku sits at the old computer for. */
 const BROWSE_MS = BROWSE_SECONDS * 1000 + 5000;
+
 const READ_TEXT =
   "Pikku read \u201CWhat lives in a tide pool\u201D on example.org: Tide pools fill when the sea goes out.";
 
@@ -597,6 +635,7 @@ describe("looking something up", () => {
   it("is done once for each time Pikku sits down, and told as news", async () => {
     const seen: Observation[] = [];
     const topics: string[] = [];
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("bookworm"),
       async (agent: CreatureAgent, state) => {
@@ -604,6 +643,7 @@ describe("looking something up", () => {
         agent.useMind(bookish(seen));
         agent.useReader((topic) => {
           topics.push(topic);
+
           return Promise.resolve(found);
         });
         const there = nextWakeAt(Date.now()) + WALK_MS;
@@ -617,6 +657,7 @@ describe("looking something up", () => {
         const again = agent.tellReads(there + 11_000);
         await agent.beatAt(there + BROWSE_MS);
         const { sql } = state.storage;
+
         return {
           again,
           early,
@@ -664,12 +705,14 @@ describe("looking something up", () => {
 
   it("reaches the mind at its next turn, with what Pikku is now curious about", async () => {
     const seen: Observation[] = [];
+
     const last = await runInDurableObject(
       env.CreatureAgent.getByName("bookworm"),
       async (agent: CreatureAgent) => {
         agent.useMind(bookish(seen));
         // Long enough after the tests above for a turn to be due.
         await agent.beatAt(nextWakeAt(Date.now()) + 2 * WALK_MS + BROWSE_MS);
+
         return seen.at(-1);
       }
     );
@@ -680,6 +723,7 @@ describe("looking something up", () => {
 
   it("tells Pikku when the old computer came up with nothing", async () => {
     const seen: Observation[] = [];
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("unlucky"),
       async (agent: CreatureAgent, state) => {
@@ -693,6 +737,7 @@ describe("looking something up", () => {
         const told = agent.tellReads(there + 10_000);
         await agent.beatAt(there + BROWSE_MS);
         const { sql } = state.storage;
+
         return {
           events: sql
             .exec("SELECT text, link FROM events WHERE kind = 'read'")
@@ -725,6 +770,7 @@ describe("looking something up", () => {
 /** A mind that only finds out what a turn cost during the turn after it. */
 const payingLate = (): Mind => {
   let last: number | null = null;
+
   return {
     moderate: trustWords,
     takeTurn: (observation) => {
@@ -741,7 +787,9 @@ const payingLate = (): Mind => {
                 },
               },
             ];
+
       last = observation.heartbeat;
+
       return Promise.resolve({ settled, thought: null });
     },
   };
@@ -750,6 +798,7 @@ const payingLate = (): Mind => {
 describe("a cost that is known late", () => {
   it("is added to the turn it belongs to", async () => {
     const MINUTE = 60_000;
+
     // A world of its own, so its spending is not counted against the others.
     const rows = await runInDurableObject(
       env.CreatureAgent.getByName("late-payer"),
@@ -759,6 +808,7 @@ describe("a cost that is known late", () => {
         const morning = nextWakeAt(Date.now());
         await agent.beatAt(morning);
         await agent.beatAt(morning + 5 * MINUTE);
+
         return state.storage.sql
           .exec(
             "SELECT heartbeat, model, input_tokens, cached_tokens, dollars FROM turns ORDER BY heartbeat"
@@ -789,11 +839,13 @@ describe("a cost that is known late", () => {
 describe("the record of actions", () => {
   it("keeps each action by the ID of the call that asked for it", async () => {
     const morning = nextWakeAt(Date.now());
+
     const [action, turn] = await runInDurableObject(
       pikku(),
       async (agent: CreatureAgent, state) => {
         await agent.beatAt(morning);
         const { sql } = state.storage;
+
         return [
           sql
             .exec(
@@ -819,6 +871,7 @@ const slow = (ms: number): Mind => ({
   takeTurn: async (_observation, act) => {
     await sleep(ms);
     await act({ action: { minutes: 5, type: "wait" }, id: "slow-1" });
+
     return { thought: "Took my time." };
   },
 });
@@ -827,6 +880,7 @@ const pendingIn = (sql: SqlStorage): PendingTurn | null => {
   const { state } = sql
     .exec<{ state: string }>("SELECT state FROM loop WHERE id = 1")
     .one();
+
   return (JSON.parse(state) as { pending: PendingTurn | null }).pending;
 };
 
@@ -846,6 +900,7 @@ describe("a mind that takes its time", () => {
         const during = pendingIn(state.storage.sql);
         await agent.whenIdle();
         const after = pendingIn(state.storage.sql);
+
         return { after, again, during, started, thought: agent.state?.thought };
       }
     );
@@ -867,6 +922,7 @@ describe("the daily budget", () => {
     // the day's money still counts, whatever the time is where this is run.
     const afternoon = spendingDayStart(Date.now()) + REAL_DAY_MS - 120 * MINUTE;
     const out = createWorld(1, afternoon);
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("spendthrift"),
       async (agent: CreatureAgent, state) => {
@@ -895,6 +951,7 @@ describe("the daily budget", () => {
         await agent.beatAt(afternoon + 40 * MINUTE);
         await agent.beatAt(afternoon + 50 * MINUTE);
         const after = sql.exec("SELECT COUNT(*) AS turns FROM turns").one();
+
         return { after, before, state: agent.state };
       }
     );

@@ -20,6 +20,7 @@ describe("whose a request is", () => {
       "/api/admin",
       "/api/admin/pause",
     ];
+
     expect(worlds(paths)).toStrictEqual(paths);
   });
 

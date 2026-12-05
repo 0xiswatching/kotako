@@ -89,6 +89,7 @@ const lump = (
       start: colour(0, 0),
     }
   );
+
   return facingOut(shape);
 };
 
@@ -130,28 +131,34 @@ const RABBIT_BODY: readonly Ring[] = [
   [0.08, 0.125, 0.1, 0.095],
   [0.15, 0.13, 0.06, 0.06],
 ];
+
 const RABBIT_HEAD: readonly Ring[] = [
   [-0.05, 0, 0.06, 0.06],
   [0.02, 0.012, 0.075, 0.07],
   [0.085, 0, 0.058, 0.052],
   [0.125, -0.012, 0.03, 0.032],
 ];
+
 const RABBIT_NECK: Vec = [0.15, 0.2, 0];
 
 const rabbitBody = (coat: Rgb, seed: number): Shape => {
   const pale = blend(coat, SCUT, 0.4);
+
   const shape = lump(RABBIT_BODY, 6, (ring, side) =>
     vary(isUnder(side, 6) ? pale : coat, hashUnit(seed + ring, side), 0.04)
   );
+
   blob(shape, [-0.2, 0.14, 0], {
     colour: () => SCUT,
     radius: [0.042, 0.042, 0.042],
     seed,
   });
+
   for (const side of [-1, 1]) {
     box(shape, [-0.07, 0, side * 0.085], [0.13, 0.035, 0.05], pale);
     box(shape, [0.1, 0, side * 0.045], [0.05, 0.03, 0.035], pale);
   }
+
   return shape;
 };
 
@@ -159,7 +166,9 @@ const rabbitHead = (coat: Rgb, seed: number): Shape => {
   const shape = lump(RABBIT_HEAD, 6, (ring, side) =>
     vary(coat, hashUnit(seed + ring + 40, side), 0.04)
   );
+
   const inner = shade(coat, 0.82);
+
   for (const side of [-1, 1]) {
     const ear = createShape();
     loft(
@@ -173,6 +182,7 @@ const rabbitHead = (coat: Rgb, seed: number): Shape => {
     );
     add(shape, facingOut(ear));
   }
+
   eyes(shape, [0.045, 0.03, 0.06], 0.015);
   blob(shape, [0.128, -0.008, 0], {
     colour: () => shade(coat, 0.6),
@@ -180,6 +190,7 @@ const rabbitHead = (coat: Rgb, seed: number): Shape => {
     roughness: 0,
     seed,
   });
+
   return shape;
 };
 
@@ -190,6 +201,7 @@ const FROG_BODY: readonly Ring[] = [
   [0.085, 0.072, 0.06, 0.078],
   [0.13, 0.062, 0.035, 0.05],
 ];
+
 const FROG_THROAT_AT: Vec = [0.1, 0.034, 0];
 
 const frogBody = (back: Rgb, seed: number): Shape => {
@@ -200,7 +212,9 @@ const frogBody = (back: Rgb, seed: number): Shape => {
       0.06
     )
   );
+
   const leg = shade(back, 0.9);
+
   for (const side of [-1, 1]) {
     // An eye stands up out of the head, with the bead on the outside of it.
     blob(shape, [0.075, 0.132, side * 0.045], {
@@ -233,6 +247,7 @@ const frogBody = (back: Rgb, seed: number): Shape => {
     box(shape, [0.005, 0, side * 0.125], [0.075, 0.016, 0.045], leg);
     beam(shape, [0.07, 0.05, side * 0.06], [0.09, 0, side * 0.085], 0.03, leg);
   }
+
   return shape;
 };
 
@@ -244,6 +259,7 @@ const frogThroat = (seed: number): Shape => {
     roughness: 0.04,
     seed,
   });
+
   return shape;
 };
 
@@ -253,9 +269,12 @@ const BIRD_BODY: readonly Ring[] = [
   [0.025, 0.115, 0.066, 0.06],
   [0.065, 0.125, 0.048, 0.045],
 ];
+
 const BIRD_NECK: Vec = [0.07, 0.175, 0];
+
 /** Where a wing is hinged, on the bird's right. */
 const SHOULDER: Vec = [0.03, 0.142, 0.05];
+
 /** How much longer in the leg a bird of the shore is, in metres. */
 const WADING = 0.035;
 
@@ -273,9 +292,11 @@ const birdBody = ({ back, breast, stilt }: Plumage, seed: number): Shape => {
     up,
     out,
   ]);
+
   const shape = lump(raised, 6, (ring, side) =>
     vary(isUnder(side, 6) ? breast : back, hashUnit(seed + ring, side), 0.05)
   );
+
   leaf(
     shape,
     [-0.065, 0.122 + stilt, 0.024],
@@ -283,6 +304,7 @@ const birdBody = ({ back, breast, stilt }: Plumage, seed: number): Shape => {
     [-0.175, 0.14 + stilt, 0],
     shade(back, 0.85)
   );
+
   for (const side of [-1, 1]) {
     beam(
       shape,
@@ -293,6 +315,7 @@ const birdBody = ({ back, breast, stilt }: Plumage, seed: number): Shape => {
     );
     box(shape, [0.014, 0, side * 0.022], [0.04, 0.008, 0.024], BIRD_LEG);
   }
+
   return shape;
 };
 
@@ -305,18 +328,23 @@ const birdHead = ({ back }: Plumage, seed: number): Shape => {
     seed,
   });
   const tip: Vec = [0.084, -0.006, 0];
+
   const corners: readonly Vec[] = [
     [0.036, 0.01, 0],
     [0.036, -0.014, 0.013],
     [0.036, -0.014, -0.013],
   ];
+
   for (const [index, corner] of corners.entries()) {
     const next = corners[(index + 1) % corners.length];
+
     if (next) {
       leaf(shape, corner, next, tip, BEAK);
     }
   }
+
   eyes(shape, [0.02, 0.01, 0.037], 0.011);
+
   return shape;
 };
 
@@ -330,6 +358,7 @@ const birdWing = ({ back }: Plumage, side: number): Shape => {
   const elbow: Vec = [0.02, 0, side * 0.1];
   leaf(shape, front, rear, tip, feather);
   leaf(shape, front, tip, elbow, shade(feather, 0.92));
+
   return shape;
 };
 
@@ -337,6 +366,7 @@ const part = (shape: Shape, material: Material): Mesh => {
   const mesh = new Mesh(toGeometry(shape), material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
+
   return mesh;
 };
 
@@ -362,6 +392,7 @@ const build = (animal: Animal, material: Material): Body => {
     head.rotation.order = "YZX";
     head.add(part(rabbitHead(coat, animal.seed), material));
     frame.add(part(rabbitBody(coat, animal.seed), material), head);
+
     return { frame, head, root, throat: null, wings: [] };
   }
 
@@ -372,6 +403,7 @@ const build = (animal: Animal, material: Material): Body => {
       part(frogBody(pickFrom(FROG_BACKS, roll, SCUT), animal.seed), material),
       throat
     );
+
     return { frame, head: null, root, throat, wings: [] };
   }
 
@@ -380,6 +412,7 @@ const build = (animal: Animal, material: Material): Body => {
   head.position.set(BIRD_NECK[0], BIRD_NECK[1] + plumage.stilt, BIRD_NECK[2]);
   head.rotation.order = "YZX";
   head.add(part(birdHead(plumage, animal.seed), material));
+
   const wings = [-1, 1].map((side) => {
     const wing = new Group();
     wing.position.set(
@@ -388,9 +421,12 @@ const build = (animal: Animal, material: Material): Body => {
       SHOULDER[2] * side
     );
     wing.add(part(birdWing(plumage, side), material));
+
     return wing;
   });
+
   frame.add(part(birdBody(plumage, animal.seed), material), head, ...wings);
+
   return { frame, head, root, throat: null, wings };
 };
 
@@ -449,8 +485,10 @@ const poseFrog = (body: Body, animal: Animal, moment: Moment): void => {
   const { choice, dark, doing, seconds, where } = moment;
   body.frame.rotation.z = leanOf(where, 0.5);
   const croaking = choice < CROAKS_BELOW + dark * CROAKS_MORE ? doing : 0;
+
   const swell =
     croaking * Math.max(0, Math.sin(seconds * TAU * 1.3 + animal.seed)) ** 2;
+
   const breath = 0.06 * Math.sin(seconds * 3.1 + animal.seed);
   body.throat?.scale.setScalar(1 + breath + swell * 0.85);
 };
@@ -458,6 +496,7 @@ const poseFrog = (body: Body, animal: Animal, moment: Moment): void => {
 /** A bird pecks at the ground, or looks sharply about, or shakes out. */
 const PECKS_BELOW = 0.5;
 const LOOKS_BELOW = 0.82;
+
 /** How far back a folded wing is turned, and how far its edge hangs down. */
 const FOLDED = 1.4;
 const HUNG = 0.85;
@@ -469,8 +508,10 @@ const poseBird = (body: Body, animal: Animal, moment: Moment): void => {
   const pecking = choice < PECKS_BELOW ? awake : 0;
   const looking = choice >= PECKS_BELOW && choice < LOOKS_BELOW ? awake : 0;
   const shaking = choice >= LOOKS_BELOW ? awake : 0;
+
   const dip =
     pecking * Math.max(0, Math.sin(seconds * TAU * 2.1 + animal.seed)) ** 3;
+
   body.frame.rotation.z = (where.flying ? 0.22 : 0) - dip * 0.85;
   body.frame.position.y = -settled * 0.03;
   // It looks one way, then the other, all at once, as birds do.
@@ -480,6 +521,7 @@ const poseBird = (body: Body, animal: Animal, moment: Moment): void => {
   const beat = Math.sin(seconds * TAU * BEATS_PER_SECOND + animal.seed);
   const shake = shaking * Math.max(0, Math.sin(seconds * 2.3 + animal.seed));
   const open = where.flying ? 1 : shake * 0.55;
+
   for (const [index, wing] of body.wings.entries()) {
     const side = index === 0 ? -1 : 1;
     wing.rotation.y = mix(-FOLDED * side, 0, open);
@@ -498,6 +540,7 @@ const POSES: Readonly<
 /** The hour by which the animals that sleep are settled, and are up again. */
 const DUSK = 20;
 const DAWN = 5.25;
+
 /** How long they take over it, in hours. */
 const SETTLING = 0.75;
 const NOON = 12;
@@ -541,9 +584,11 @@ export interface Animals {
 
 export const createAnimals = (ground: Ground, material: Material): Animals => {
   const group = new Group();
+
   const bodies = ANIMALS.map((animal) => {
     const body = build(animal, material);
     group.add(body.root);
+
     return body;
   });
 
@@ -551,6 +596,7 @@ export const createAnimals = (ground: Ground, material: Material): Animals => {
   const levelAt = (at: Point): number => {
     const spot = toGround(at);
     const floor = ground.heightAt(spot.x, spot.z);
+
     return reachIn(POOL, at) < 1 ? Math.max(floor, POOL_LEVEL - 0.03) : floor;
   };
 
@@ -559,25 +605,30 @@ export const createAnimals = (ground: Ground, material: Material): Animals => {
     const watched = watchedBy(pikku);
     const settledFor = (kind: AnimalKind): number => (SLEEPS[kind] ? night : 0);
     const everywhere = roam(seconds, settledFor);
+
     for (const [index, animal] of ANIMALS.entries()) {
       const body = bodies[index];
       const where = everywhere[index];
+
       if (body && where) {
         const settled = settledFor(animal.kind);
         const choice = hashUnit(animal.seed * 17 + 3, where.sit);
         const doing = doingOf(where);
         const spot = toGround(where.at);
         body.root.position.set(spot.x, levelAt(where.at) + where.lift, spot.z);
+
         // An animal that is being watched looks back, some of the time.
         const minds =
           watched === animal.place &&
           hashUnit(animal.seed * 17 + 4, where.sit) < LOOKS_BACK
             ? doing * (1 - settled)
             : 0;
+
         const towards = Math.atan2(
           pikku.at.y - where.at.y,
           pikku.at.x - where.at.x
         );
+
         // The scene turns the other way round the upright from the map.
         body.root.rotation.y = -(
           where.heading +
@@ -601,5 +652,6 @@ export const createAnimals = (ground: Ground, material: Material): Animals => {
     pikku: { at: { x: 0, y: 0 }, heading: 0, kind: "idle", stance: "standing" },
     seconds: 0,
   });
+
   return { group, update };
 };

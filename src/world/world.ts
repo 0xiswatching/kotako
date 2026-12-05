@@ -85,6 +85,7 @@ const eventKindFor = (activity: Activity): WorldEventKind => {
   if (activity.kind === "walking") {
     return "arrived";
   }
+
   return activity.kind === "sleeping" ? "woke" : "finished";
 };
 
@@ -100,18 +101,23 @@ export const advanceWorld = (world: World, to: number): AdvancedWorld => {
     to,
     world.seed
   );
+
   const events: WorldEvent[] = [];
+
   for (const activity of finished) {
     const text = describeDone(activity);
+
     if (text !== null && activity.endsAt !== null) {
       const event = {
         at: activity.endsAt,
         kind: eventKindFor(activity),
         text,
       };
+
       const aside = describeSeen(activity);
       events.push(aside === null ? event : { ...event, aside });
     }
   }
+
   return { events, world: { ...world, creature } };
 };

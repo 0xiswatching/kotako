@@ -59,12 +59,15 @@ const middleOf = (points: readonly Vec[]): Vec => {
   let x = 0;
   let y = 0;
   let z = 0;
+
   for (const point of points) {
     x += point[0];
     y += point[1];
     z += point[2];
   }
+
   const count = Math.max(1, points.length);
+
   return [x / count, y / count, z / count];
 };
 
@@ -79,8 +82,10 @@ export interface LoftLook {
 
 const closeOff = (into: Shape, ring: readonly Vec[], colour: Rgb): void => {
   const middle = middleOf(ring);
+
   for (const [index, point] of ring.entries()) {
     const next = ring[(index + 1) % ring.length];
+
     if (next) {
       triangle(into, middle, point, next, colour);
     }
@@ -99,22 +104,27 @@ export const loft = (
 ): void => {
   for (const [index, ring] of rings.entries()) {
     const next = rings[index + 1];
+
     if (next) {
       for (const [side, a] of ring.entries()) {
         const b = ring[(side + 1) % ring.length];
         const c = next[(side + 1) % next.length];
         const d = next[side];
+
         if (b && c && d) {
           quad(into, [a, b, c, d], look.side(index, side));
         }
       }
     }
   }
+
   const [first] = rings;
   const last = rings.at(-1);
+
   if (first && look.start) {
     closeOff(into, first, look.start);
   }
+
   if (last && look.end) {
     closeOff(into, last, look.end);
   }
@@ -136,27 +146,34 @@ const FACET = CORNER * 3;
  */
 export const facingOut = (shape: Shape): Shape => {
   const corners: Vec[] = [];
+
   for (let index = 0; index < shape.positions.length; index += CORNER) {
     corners.push(cornerOf(shape, index));
   }
+
   const middle = middleOf(corners);
   const positions = [...shape.positions];
+
   for (let index = 0; index < positions.length; index += FACET) {
     const a = cornerOf(shape, index);
     const b = cornerOf(shape, index + CORNER);
     const c = cornerOf(shape, index + CORNER * 2);
+
     const normal = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(
       new Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2])
     );
+
     const outwards = new Vector3(
       (a[0] + b[0] + c[0]) / CORNER - middle[0],
       (a[1] + b[1] + c[1]) / CORNER - middle[1],
       (a[2] + b[2] + c[2]) / CORNER - middle[2]
     );
+
     if (normal.dot(outwards) < 0) {
       positions.splice(index + CORNER, CORNER * 2, ...c, ...b);
     }
   }
+
   return { colours: shape.colours, positions };
 };
 
@@ -166,11 +183,13 @@ export const facingOut = (shape: Shape): Shape => {
  */
 export const facingIn = (shape: Shape): Shape => {
   const { colours, positions } = facingOut(shape);
+
   for (let index = 0; index < positions.length; index += FACET) {
     const b = positions.slice(index + CORNER, index + CORNER * 2);
     const c = positions.slice(index + CORNER * 2, index + FACET);
     positions.splice(index + CORNER, CORNER * 2, ...c, ...b);
   }
+
   return { colours, positions };
 };
 
@@ -180,15 +199,18 @@ export const facingIn = (shape: Shape): Shape => {
  */
 export const facingUp = (shape: Shape): Shape => {
   const positions = [...shape.positions];
+
   for (let index = 0; index < positions.length; index += FACET) {
     const a = cornerOf(shape, index);
     const b = cornerOf(shape, index + CORNER);
     const c = cornerOf(shape, index + CORNER * 2);
     const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+
     if (up < 0) {
       positions.splice(index + CORNER, CORNER * 2, ...c, ...b);
     }
   }
+
   return { colours: shape.colours, positions };
 };
 
@@ -197,13 +219,17 @@ export const add = (into: Shape, part: Shape, matrix?: Matrix4): void => {
   if (!matrix) {
     into.positions.push(...part.positions);
     into.colours.push(...part.colours);
+
     return;
   }
+
   const point = new Vector3();
+
   for (let index = 0; index < part.positions.length; index += CORNER) {
     point.fromArray(part.positions, index).applyMatrix4(matrix);
     into.positions.push(point.x, point.y, point.z);
   }
+
   into.colours.push(...part.colours);
 };
 
@@ -245,6 +271,7 @@ export const levelRing = (
 ): Vec[] =>
   Array.from({ length: sides }, (_, index): Vec => {
     const angle = ((index + turn) / sides) * TAU;
+
     return [
       x + radiusX * squared(Math.cos(angle), squareness),
       y,
@@ -264,6 +291,7 @@ export const uprightRing = (
 ): Vec[] =>
   Array.from({ length: sides }, (_, index): Vec => {
     const angle = ((index + turn) / sides) * TAU;
+
     return [
       x,
       y + radiusY * squared(Math.sin(angle), squareness),
@@ -290,9 +318,11 @@ export const slab = (
 ): void => {
   const at = (height: number, inset: number): Vec[] => {
     const middle = middleOf(outline.map(([x, z]): Vec => [x, 0, z]));
+
     return outline.map(([x, z]): Vec => {
       const reach = Math.hypot(x - middle[0], z - middle[2]) || 1;
       const keep = Math.max(0, 1 - inset / reach);
+
       return [
         middle[0] + (x - middle[0]) * keep,
         height,
@@ -300,11 +330,14 @@ export const slab = (
       ];
     });
   };
+
   const part = createShape();
+
   const rings =
     bevel > 0
       ? [at(bottom, 0), at(top - bevel, 0), at(top, bevel)]
       : [at(bottom, 0), at(top, 0)];
+
   loft(part, rings, { end: topColour, side: () => side });
   add(into, facingOut(part));
 };
@@ -319,8 +352,10 @@ export const box = (
 ): void => {
   const look: SlabLook =
     "top" in colour ? colour : { side: colour, top: colour };
+
   const cos = Math.cos(turn);
   const sin = Math.sin(turn);
+
   const outline = (
     [
       [-1, -1],
@@ -331,8 +366,10 @@ export const box = (
   ).map(([sx, sz]): [number, number] => {
     const dx = (sx * width) / 2;
     const dz = (sz * depth) / 2;
+
     return [x + dx * cos + dz * sin, z - dx * sin + dz * cos];
   });
+
   slab(into, outline, [y, y + height], look);
 };
 
@@ -350,24 +387,31 @@ export const beam = (
 ): void => {
   const [thickFrom, thickTo] =
     typeof thickness === "number" ? [thickness, thickness] : thickness;
+
   const start = new Vector3(...from);
   const end = new Vector3(...to);
   const along = end.clone().sub(start).normalize();
   const aside = new Vector3(0, 1, 0).cross(along);
+
   if (aside.lengthSq() < 1e-6) {
     aside.set(1, 0, 0);
   }
+
   aside.normalize();
   const across = along.clone().cross(aside).normalize();
+
   const ringAt = (centre: Vector3, radius: number): Vec[] =>
     Array.from({ length: sides }, (_, index): Vec => {
       const angle = ((index + 0.5) / sides) * TAU;
+
       const point = centre
         .clone()
         .addScaledVector(aside, Math.cos(angle) * radius)
         .addScaledVector(across, Math.sin(angle) * radius);
+
       return [point.x, point.y, point.z];
     });
+
   // A square's corners are further out than its sides are.
   const reach = 1 / Math.cos(Math.PI / sides) / 2;
   const part = createShape();
@@ -400,21 +444,26 @@ export const blob = (
   { radius, detail = 0, roughness = 0.12, seed, colour }: BlobLook
 ): void => {
   const ball = new IcosahedronGeometry(1, detail).getAttribute("position");
+
   const cornerAt = (index: number): Vec => {
     const px = ball.getX(index);
     const py = ball.getY(index);
     const pz = ball.getZ(index);
+
     const key =
       Math.round(px * SNAP) * 31 +
       Math.round(py * SNAP) * 17 +
       Math.round(pz * SNAP);
+
     const push = 1 + (hashUnit(seed, key) - 0.5) * 2 * roughness;
+
     return [
       x + px * radius[0] * push,
       y + py * radius[1] * push,
       z + pz * radius[2] * push,
     ];
   };
+
   for (let index = 0; index < ball.count; index += CORNER) {
     triangle(
       into,
@@ -439,5 +488,6 @@ export const toGeometry = (shape: Shape): BufferGeometry => {
   );
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
+
   return geometry;
 };

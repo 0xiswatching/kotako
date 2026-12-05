@@ -159,6 +159,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
   const base = options.baseTokens ?? 3000;
   const growth = options.tokensPerTurn ?? 400;
   const sessions = new Map<string, FakeSession>();
+
   const api: Omit<FakeApi, "client"> = {
     cancelled: [],
     created: new Map(),
@@ -167,6 +168,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
     open: () => [...sessions.keys()],
     results: [],
   };
+
   /** The session each turn belongs to. */
   const turnsOf = new Map<string, string>();
   let turnsRun = 0;
@@ -178,9 +180,11 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
 
   const find = (id: string): FakeSession => {
     const session = sessions.get(id);
+
     if (!session) {
       throw notFound(`session ${id}`);
     }
+
     return session;
   };
 
@@ -222,6 +226,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
     const perCall = base + growth * (session.turns - 1);
     const input = perCall * (calls + 1);
     const cached = session.turns === 1 ? 0 : Math.round(input * CACHED_SHARE);
+
     const usage = {
       input_tokens: input,
       input_tokens_details: { cached_tokens: cached },
@@ -229,17 +234,20 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
       output_tokens_details: { reasoning_tokens: 0 },
       total_tokens: input + OUTPUT_TOKENS,
     };
+
     session.input += input;
     session.cached += cached;
     session.output += OUTPUT_TOKENS;
     session.status = "idle";
     session.waiting = null;
     const shown = options.usageAfterReads === undefined ? usage : null;
+
     if (shown === null) {
       late.set(turnId, { reads: options.usageAfterReads ?? 0, usage });
     }
 
     const failed = answer.fail !== undefined;
+
     if (!failed) {
       yield event({
         item: {
@@ -254,6 +262,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
         type: "agent.session.turn.item.done",
       });
     }
+
     yield event({
       turn: {
         error: failed ? { code: answer.fail, message: "It went wrong." } : null,
@@ -279,6 +288,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
     session.status = "in_progress";
     const turnId = `turn_${session.id}_${session.turns}`;
     turnsOf.set(turnId, session.id);
+
     const answer = options.respond({
       hasImage: message.some((part) =>
         part.content.some((content) => content.type === "input_image")
@@ -288,6 +298,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
       tools: session.tools,
       turn: turnsRun,
     });
+
     turnsRun += 1;
 
     yield event({
@@ -295,6 +306,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
       turn_id: turnId,
       type: "agent.session.turn.created",
     });
+
     if (answer.search) {
       yield event({
         item: {
@@ -307,8 +319,10 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
         type: "agent.session.turn.item.done",
       });
     }
+
     if (answer.call === undefined) {
       yield* finishTurn(session, turnId, answer, 0);
+
       return;
     }
 
@@ -332,9 +346,11 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
       session: view(session),
       type: "agent.session.requires_action",
     });
+
     if (!session.results.has(callId)) {
       throw new Error("The stream was read on before the tool was answered.");
     }
+
     yield* finishTurn(session, turnId, answer, 1);
   };
 
@@ -345,13 +361,17 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
     // A stream may open with the state of things, which is not the turn's end.
     yield event({ session: view(session), type: "agent.session.idle" });
     const { pending, waiting } = session;
+
     if (waiting !== null && session.results.has(waiting.callId)) {
       yield* finishTurn(session, waiting.turnId, waiting.answer, 1);
+
       return;
     }
+
     if (pending === null) {
       return;
     }
+
     session.pending = null;
     yield* playTurn(session, pending);
   };
@@ -361,6 +381,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
   ): Generator<AgentSessionEvent> {
     opened += 1;
     const id = `sess_${opened}`;
+
     const session: FakeSession = {
       cached: 0,
       createdAt: options.createdAt?.() ?? Date.now() / 1000,
@@ -379,6 +400,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
       turns: 0,
       waiting: null,
     };
+
     sessions.set(id, session);
     api.created.set(id, params);
     const input = toInput(params.input);
@@ -395,17 +417,20 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
         api.messages.push(wordsOf(input.input));
         break;
       }
+
       case "agent.session.input.tool_result": {
         session.results.set(input.call_id, input);
         api.results.push(input);
         break;
       }
+
       case "agent.session.input.cancel": {
         session.status = "idle";
         session.waiting = null;
         api.cancelled.push(session.id);
         break;
       }
+
       default: {
         break;
       }
@@ -424,10 +449,13 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
             checkGoing(request);
             const key = request?.headers?.["Idempotency-Key"] ?? "";
             const before = options.honoursKeys ? keyed.get(key) : undefined;
+
             if (before !== undefined) {
               return view(find(before));
             }
+
             const model = params.agent?.model ?? "";
+
             if (options.rejects?.includes(model)) {
               throw APIError.generate(
                 404,
@@ -441,14 +469,17 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
                 new Headers()
               );
             }
+
             if (params.stream) {
               return toAsync(open(params));
             }
+
             // Without a stream, the turn runs on its own and the session is
             // handed back at once.
             const events = [...open(params)];
             const id = `sess_${opened}`;
             keyed.set(key, id);
+
             return events.length > 0 ? view(find(id)) : null;
           },
           delete: async (id: string) => {
@@ -466,6 +497,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
               await Promise.resolve();
               checkGoing(request);
               const session = find(id);
+
               for (const input of params.events) {
                 take(session, input);
               }
@@ -477,6 +509,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
             ) => {
               await Promise.resolve();
               checkGoing(request);
+
               return toAsync(listen(find(id)));
             },
           },
@@ -486,6 +519,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
           }) {
             await Promise.resolve();
             const wanted = Object.entries(params?.metadata ?? {});
+
             for (const session of sessions.values()) {
               if (
                 wanted.every(([key, value]) => session.metadata[key] === value)
@@ -496,20 +530,26 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
           },
           retrieve: async (id: string) => {
             await Promise.resolve();
+
             return view(find(id));
           },
           turns: {
             retrieve: async (turnId: string) => {
               await Promise.resolve();
+
               // A turn goes when its session does.
               if (!sessions.has(turnsOf.get(turnId) ?? "")) {
                 throw notFound(`turn ${turnId}`);
               }
+
               const waiting = late.get(turnId);
+
               if (!waiting) {
                 return { usage: null };
               }
+
               waiting.reads -= 1;
+
               return { usage: waiting.reads <= 0 ? waiting.usage : null };
             },
           },

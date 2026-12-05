@@ -5,6 +5,7 @@
 
 /** How close to the sides of the picture it may come, in pixels. */
 const EDGE = 12;
+
 /** How far in from its own corners its tail has to stay. */
 const CORNER = 28;
 

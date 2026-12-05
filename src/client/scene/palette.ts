@@ -11,6 +11,7 @@ export type Rgb = readonly [number, number, number];
 /** Reads a colour written as "#A07C56". */
 export const hex = (value: string): Rgb => {
   const colour = new Color(value);
+
   return [colour.r, colour.g, colour.b];
 };
 
@@ -54,6 +55,7 @@ export const TERRACOTTA_DARK = hex("#B85C33");
 export const PLASTER = hex("#F1E3C6");
 export const PLASTER_SHADE = hex("#DCC8A2");
 export const CANVAS = hex("#F4EBD6");
+
 /** The dark inside a window by day, paper, and the glass of a screen. */
 export const INDOORS = hex("#6E5744");
 export const PAPER = hex("#FBF6EA");
@@ -112,6 +114,7 @@ export const COAT_MUZZLE = hex("#CB7B45");
 export const COAT_LEG = hex("#AC5E34");
 export const COAT_FOOT = hex("#8E4A29");
 export const COAT_EAR = hex("#A65932");
+
 /** The coats rabbits come in, and the white of a tail and a belly. */
 export const RABBIT_COATS: readonly Rgb[] = [
   hex("#B79C7C"),
@@ -119,17 +122,22 @@ export const RABBIT_COATS: readonly Rgb[] = [
   hex("#C9B08D"),
   hex("#8C7460"),
 ];
+
 export const SCUT = hex("#FBF6EA");
+
 /** The greens frogs come in, and the pale of a throat. */
 export const FROG_BACKS: readonly Rgb[] = [
   hex("#6FAE4F"),
   hex("#82BA58"),
   hex("#5E9E48"),
 ];
+
 export const FROG_THROAT = hex("#E3E9AE");
+
 /** A small bird of the hill: brown above, with a breast the colour of rust. */
 export const BIRD_BACK = hex("#8B6F52");
 export const BIRD_BREAST = hex("#E0733A");
+
 /** A small bird of the shore: the colour of dry sand, and white beneath. */
 export const SHOREBIRD_BACK = hex("#B5A286");
 export const SHOREBIRD_BREAST = hex("#F6F1E4");

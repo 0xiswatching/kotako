@@ -47,14 +47,18 @@ const start = async (): Promise<void> => {
   if (!on || engine || starting) {
     return;
   }
+
   starting = true;
   const context = new AudioContext();
   const { startEngine } = await import("./engine.ts");
   starting = false;
+
   if (!on) {
     await context.close();
+
     return;
   }
+
   engine = startEngine(context);
   engine.mix(levels);
 };
@@ -70,6 +74,7 @@ const onGesture = (): void => {
   if (!on) {
     return;
   }
+
   if (engine) {
     engine.wake();
   } else {
@@ -88,6 +93,7 @@ export const isOn = (): boolean => on;
 /** Tells a listener whenever sound is turned on or off. */
 export const subscribe = (listener: () => void): (() => void) => {
   listeners.add(listener);
+
   return () => {
     listeners.delete(listener);
   };
@@ -97,12 +103,14 @@ export const subscribe = (listener: () => void): (() => void) => {
 export const setSound = (wanted: boolean): void => {
   on = wanted;
   remember(wanted);
+
   if (wanted) {
     void start();
   } else {
     engine?.stop();
     engine = null;
   }
+
   for (const listener of listeners) {
     listener();
   }

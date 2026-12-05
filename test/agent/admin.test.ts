@@ -18,6 +18,7 @@ import {
 import { CREATURE_NAME } from "../../src/world/viewer.ts";
 
 const ORIGIN = "http://pikku.test";
+
 /** The secret the tests' configuration sets. */
 const SECRET = "a-secret-only-the-tests-know";
 const REAL_DAY = 86_400_000;
@@ -31,6 +32,7 @@ const idler = (seen: Observation[]): Mind => ({
       action: { minutes: 1, type: "wait" },
       id: `idle-${observation.heartbeat}`,
     });
+
     return { thought: "Nothing doing." };
   },
 });
@@ -39,6 +41,7 @@ const idler = (seen: Observation[]): Mind => ({
 const noting = (begun: string[]): Maker => ({
   begin: (what) => {
     begun.push(what);
+
     return Promise.resolve("sess_1");
   },
   check: () => Promise.resolve({ state: "going" }),
@@ -62,6 +65,7 @@ describe("a paused Pikku", () => {
   it("goes to bed, takes no turns and starts nothing that costs", async () => {
     const seen: Observation[] = [];
     const begun: string[] = [];
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("paused"),
       async (agent: CreatureAgent, state) => {
@@ -80,6 +84,7 @@ describe("a paused Pikku", () => {
         );
         agent.tendMake();
         await agent.whenMade();
+
         return {
           activity: agent.state?.creature.activity,
           before,
@@ -113,6 +118,7 @@ describe("a paused Pikku", () => {
 
   it("is woken at once when resumed by day, and takes turns again", async () => {
     const seen: Observation[] = [];
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("paused"),
       async (agent: CreatureAgent) => {
@@ -121,6 +127,7 @@ describe("a paused Pikku", () => {
         const page = await agent.resume(midmorning);
         const woken = agent.state?.creature.activity;
         await agent.beatAt(midmorning);
+
         return { midmorning, page, woken };
       }
     );
@@ -144,6 +151,7 @@ describe("a paused Pikku", () => {
         await agent.beatAt(morning);
         const kept = agent.state?.creature.activity.endsAt;
         await agent.resume(morning + AWAKE_MS + HOUR);
+
         return { activity: agent.state?.creature.activity, kept, morning };
       }
     );
@@ -159,16 +167,20 @@ describe("a paused Pikku", () => {
 describe("something an admin makes happen", () => {
   it("is shown to viewers and told to Pikku at the next turn", async () => {
     const seen: Observation[] = [];
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("eventful"),
       async (agent: CreatureAgent) => {
         await agent.onStart();
         agent.useMind(idler(seen));
+
         const answer = await agent.placeEvent(
           "  A crate\nwashed up at the Cove. "
         );
+
         const shown = agent.state?.events.at(-1);
         await agent.beatAt(nextWakeAt(Date.now()));
+
         return { answer, shown };
       }
     );
@@ -197,6 +209,7 @@ describe("something an admin makes happen", () => {
           words: () => Promise.resolve(false),
         });
         const unfit = await agent.placeEvent("Something foul.");
+
         return { after: agent.state?.events.length, before, empty, unfit };
       }
     );
@@ -211,11 +224,13 @@ describe("the turn log", () => {
   it("loses turns that are a week old, and keeps what they cost", async () => {
     // A day that no tick of the real clock will reach during the tests.
     const today = (Math.floor(Date.now() / REAL_DAY) + 400) * REAL_DAY;
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("tidy"),
       async (agent: CreatureAgent, state) => {
         await agent.onStart();
         const { sql } = state.storage;
+
         const turn = (heartbeat: number, realAt: number, ok: number) => {
           sql.exec(
             `INSERT INTO turns (
@@ -233,12 +248,14 @@ describe("the turn log", () => {
             heartbeat
           );
         };
+
         turn(1, today - 10 * REAL_DAY + 5, 1);
         turn(2, today - 10 * REAL_DAY + 6, 0);
         turn(3, today - 8 * REAL_DAY + 7, 1);
         turn(4, today - 7 * REAL_DAY + 8, 1);
         turn(5, today + 9, 1);
         const gone = agent.prune(today + 10);
+
         return {
           actions: sql
             .exec("SELECT heartbeat FROM actions ORDER BY heartbeat")
@@ -311,6 +328,7 @@ describe("the admin page", () => {
   it("can pause Pikku, resume Pikku and make something happen", async () => {
     const paused = await asAdmin("/api/admin/pause", { method: "POST" });
     const resumed = await asAdmin("/api/admin/resume", { method: "POST" });
+
     const happened = await asAdmin("/api/admin/event", {
       body: JSON.stringify({ text: "The ferry sounded its horn twice." }),
       method: "POST",
@@ -329,12 +347,14 @@ describe("the admin page", () => {
 
   it("is closed to anyone without the secret", async () => {
     const none = await exports.default.fetch(`${ORIGIN}/api/admin`);
+
     const wrong = await exports.default.fetch(
       new Request(`${ORIGIN}/api/admin/pause`, {
         headers: { Authorization: "Bearer a-secret-only-the-tests-knew" },
         method: "POST",
       })
     );
+
     const still = await asAdmin("/api/admin");
     const page = await still.json<AdminPage>();
 

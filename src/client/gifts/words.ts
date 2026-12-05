@@ -30,6 +30,7 @@ export const describeOwn = (gift: OwnGift): string => {
   if (gift.fate !== null || gift.place === null) {
     return FATES[gift.fate ?? "unfit"];
   }
+
   return `Waiting at ${PLACES[gift.place].name} for Pikku to come by.`;
 };
 
@@ -42,6 +43,7 @@ export const describeWaiting = (waiting: number): string => {
   if (waiting === 0) {
     return "Nothing is waiting on the island just now.";
   }
+
   return waiting === 1
     ? "One gift is waiting on the island for Pikku to find."
     : `${waiting} gifts are waiting on the island for Pikku to find.`;

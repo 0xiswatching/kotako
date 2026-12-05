@@ -14,6 +14,7 @@ import type { Answer } from "../fake-agents-api.ts";
 import { createFakeApi } from "../fake-agents-api.ts";
 
 const PRICE = { cached: 0.01, input: 0.1, output: 0.5 };
+
 /** An address that would run a script, which must never be kept. */
 const SCRIPT = ["javascript", "alert(1)"].join(":");
 
@@ -101,6 +102,7 @@ describe("what the reader answers", () => {
         title: "T".repeat(300),
       })
     );
+
     const reading = parsed.ok ? parsed.value : null;
 
     expect(reading?.title.length).toBeLessThanOrEqual(READING_MAX.title);
@@ -156,6 +158,7 @@ describe("checking a reading", () => {
 
 const setUp = (respond: () => Answer) => {
   const api = createFakeApi({ respond, usageAfterReads: 1 });
+
   const reader = createReader({
     client: api.client,
     effort: "low",
@@ -166,6 +169,7 @@ const setUp = (respond: () => Answer) => {
     price: PRICE,
     world: "world-1",
   });
+
   return { api, reader };
 };
 
@@ -199,6 +203,7 @@ describe("looking something up with a model", () => {
   it("gives the reading and what it cost, searches included", async () => {
     const { api, reader } = setUp(searching);
     const read = await reader("tide pools");
+
     const tokens = read.spend
       ? (read.spend.usage.input * PRICE.input +
           read.spend.usage.output * PRICE.output) /
@@ -215,6 +220,7 @@ describe("looking something up with a model", () => {
       search: true,
       text: JSON.stringify({ ...found, title: "" }),
     }));
+
     const read = await reader("tide pools");
 
     expect(read.reading).toBeNull();

@@ -73,6 +73,7 @@ export const Menu = ({ open, onOpen }: MenuProps) => (
             ) {
               return;
             }
+
             event.preventDefault();
             onOpen(panel.id === open ? null : panel.id);
           }}

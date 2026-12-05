@@ -12,6 +12,7 @@ import { Note, Shell } from "./shell.tsx";
 const Studio = import.meta.env.DEV
   ? lazy(async () => {
       const page = await import("./pages/studio.tsx");
+
       return { default: page.Studio };
     })
   : null;
@@ -23,6 +24,7 @@ const Studio = import.meta.env.DEV
  */
 export const App = () => {
   const current = pageFor(window.location.pathname, import.meta.env.DEV);
+
   if (Studio && current === "studio") {
     return (
       <Shell title="Studio">
@@ -32,6 +34,7 @@ export const App = () => {
       </Shell>
     );
   }
+
   if (current === null || current === "studio") {
     return (
       <Shell title="Not found">
@@ -39,6 +42,7 @@ export const App = () => {
       </Shell>
     );
   }
+
   if (current === "admin") {
     return (
       <Shell title="Admin">

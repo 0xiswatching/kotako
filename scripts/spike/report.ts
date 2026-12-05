@@ -13,6 +13,7 @@ import { mean, median, percentile, sum } from "./stats.ts";
 
 /** The plan's gate: a turn should nearly always take less than this. */
 export const GATE_P95_MS = 8000;
+
 /** The plan cancels a turn that runs longer than this. */
 export const SLOW_TURN_MS = 25_000;
 
@@ -62,9 +63,11 @@ export const summarise = (
   const createdTimes = present(worked.map((sample) => sample.createdMs));
 
   let total = NO_USAGE;
+
   for (const sample of samples) {
     total = addUsage(total, sample.usage ?? NO_USAGE);
   }
+
   const perTurn = (pick: (usage: Usage) => number): number =>
     Math.round(
       mean(present(worked.map((sample) => sample.usage)).map(pick)) || 0
@@ -137,6 +140,7 @@ const money = (dollars: number): string => {
   if (dollars >= 10) {
     return `$${dollars.toFixed(0)}`;
   }
+
   return dollars >= 0.1 || dollars === 0
     ? `$${dollars.toFixed(2)}`
     : `$${dollars.toFixed(4)}`;
@@ -156,11 +160,13 @@ export const table = (headers: string[], rows: string[][]): string => {
   const widths = headers.map((header, column) =>
     Math.max(header.length, ...rows.map((row) => (row[column] ?? "").length))
   );
+
   const line = (cells: string[]): string =>
     cells
       .map((cell, column) => cell.padEnd(widths[column] ?? 0))
       .join("  ")
       .trimEnd();
+
   return [
     line(headers),
     line(widths.map((width) => "-".repeat(width))),
@@ -170,6 +176,7 @@ export const table = (headers: string[], rows: string[][]): string => {
 
 const modelsTable = (results: Results): string => {
   const probes = [...results.models];
+
   const rows = probes.map((probe) => [
     probe.model,
     yesNo(probe.accepted),
@@ -177,6 +184,7 @@ const modelsTable = (results: Results): string => {
     count(probe.usage?.input),
     probe.accepted ? "" : (probe.error ?? ""),
   ]);
+
   if (results.defaults !== null) {
     const probe = results.defaults;
     rows.push([
@@ -187,6 +195,7 @@ const modelsTable = (results: Results): string => {
       probe.accepted ? "" : (probe.error ?? ""),
     ]);
   }
+
   return table(
     ["Model", "Accepted", "First turn", "Harness input tokens", "Note"],
     rows
@@ -260,9 +269,11 @@ const answerLine = (label: string, probe: AnswerProbe | null): string => {
   if (probe === null) {
     return `${label}: not tested.`;
   }
+
   const detail = probe.worked
     ? `"${probe.text.trim()}"`
     : (probe.error ?? `answered "${probe.text.trim()}"`);
+
   return `${label}: ${yesNo(probe.worked)}, in ${seconds(probe.ms)}. ${detail}`;
 };
 
@@ -270,10 +281,13 @@ const toolWaitLine = (probe: Results["toolWait"]): string => {
   if (probe === null) {
     return "A late tool result: not tested.";
   }
+
   if (!("accepted" in probe)) {
     return `A late tool result: could not be tested. ${probe.error}`;
   }
+
   const after = `after ${probe.waitedSeconds}s the session was "${probe.statusAfterWait ?? "unknown"}"`;
+
   return probe.accepted
     ? `A late tool result: accepted. ${after}, and it took the result and finished.`
     : `A late tool result: not accepted. ${after}. ${probe.error ?? ""}`;
@@ -281,12 +295,15 @@ const toolWaitLine = (probe: Results["toolWait"]): string => {
 
 const repeatLine = (probe: RepeatProbe | null): string => {
   const label = "Creating a session twice with one idempotency key";
+
   if (probe === null) {
     return `${label}: not tested.`;
   }
+
   if (probe.sameSession === null) {
     return `${label}: could not tell. ${probe.error ?? ""}`;
   }
+
   return probe.sameSession
     ? `${label}: gave one session, so the key is honoured.`
     : `${label}: gave two sessions, so the key is ignored and a retried request can leave a stray one running.`;
@@ -294,10 +311,13 @@ const repeatLine = (probe: RepeatProbe | null): string => {
 
 const spendLine = (results: Results): string => {
   const probe = results.models.find((model) => model.spend !== null);
+
   if (!probe?.spend) {
     return "spend_control: no session reported it.";
   }
+
   const { consumed, limit } = probe.spend;
+
   return `spend_control: accepted at creation as { limit } in cents. A session read back limit ${String(limit)} and consumed ${String(consumed)}.`;
 };
 
@@ -307,11 +327,14 @@ const voiceOf = (rehearsal: Rehearsal): string => {
   const thoughts = rehearsal.samples
     .map((sample) => sample.thought)
     .filter((thought) => thought !== null);
+
   const said = rehearsal.samples
     .map((sample) => sample.action)
     .filter((action) => action?.startsWith("say ") === true);
+
   const step = Math.max(1, Math.floor(thoughts.length / VOICE_LINES));
   const picked = thoughts.filter((_, index) => index % step === 0);
+
   return [
     `${rehearsal.model}, ${rehearsal.shape}:`,
     ...picked.slice(0, VOICE_LINES).map((thought) => `  thought: ${thought}`),
@@ -330,6 +353,7 @@ const stoppedLines = (summaries: RehearsalSummary[]): string[] =>
 const reportedLine = (summaries: RehearsalSummary[]): string => {
   const reported = present(summaries.map((summary) => summary.reportedCents));
   const ours = sum(summaries.map((summary) => summary.dollars));
+
   return reported.length === 0
     ? "The API did not report what the sessions spent."
     : `The rehearsals cost ${money(ours)} by our sums, and ${money(sum(reported) / 100)} by the API's own count (which rounds each session down to a cent).`;
@@ -339,6 +363,7 @@ export const renderReport = (results: Results): string => {
   const summaries = results.rehearsals.map((rehearsal) =>
     summarise(rehearsal, results.turnsPerDay)
   );
+
   const sections = [
     `Agents API test, ${results.startedAt}, on ${results.runtime}`,
     `Spent about ${money(results.spent)} of a ${money(results.budget)} budget.`,
@@ -346,6 +371,7 @@ export const renderReport = (results: Results): string => {
     "Which models the API accepts",
     modelsTable(results),
   ];
+
   if (summaries.length > 0) {
     sections.push(
       "",
@@ -359,6 +385,7 @@ export const renderReport = (results: Results): string => {
       ...stoppedLines(summaries)
     );
   }
+
   sections.push(
     "",
     "Other questions",
@@ -368,8 +395,10 @@ export const renderReport = (results: Results): string => {
     repeatLine(results.repeatCreate),
     spendLine(results)
   );
+
   if (results.rehearsals.length > 0) {
     sections.push("", "How Pikku sounded", ...results.rehearsals.map(voiceOf));
   }
+
   return sections.join("\n");
 };

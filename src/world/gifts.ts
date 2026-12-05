@@ -13,6 +13,7 @@ export type GiftKind = "note" | "picture";
 
 export const NOTE_MAX_LENGTH = 140;
 export const NAME_MAX_LENGTH = 24;
+
 /** What a visitor who gives no name is called. */
 export const NO_NAME = "a visitor";
 
@@ -21,15 +22,19 @@ export const TOKEN_FIELD = "cf-turnstile-response";
 
 /** The one kind of picture that is taken. */
 export const PICTURE_TYPE = "image/jpeg";
+
 /** The most a picture may weigh, in bytes, as it arrives. */
 export const PICTURE_MAX_BYTES = 1_000_000;
+
 /** The most a picture may measure along either side, in pixels. */
 export const PICTURE_MAX_SIDE = 2048;
 
 /** How many gifts one visitor may leave in a day. */
 export const GIFTS_PER_VISITOR = 3;
+
 /** How many gifts may be waiting on the island at once. */
 export const GIFTS_WAITING = 12;
+
 /** How many gifts Pikku kept are still shown where they were found. */
 export const GIFTS_SHOWN = 6;
 
@@ -59,12 +64,14 @@ const oneLine = (raw: string): string =>
 /** The name a visitor goes by, cut to length. With none given, a plain one. */
 export const tidyName = (raw: string): string => {
   const name = [...oneLine(raw)].slice(0, NAME_MAX_LENGTH).join("").trim();
+
   return name === "" ? NO_NAME : name;
 };
 
 /** A note on one line, or null if there is nothing in it or too much. */
 export const tidyNote = (raw: string): string | null => {
   const note = oneLine(raw);
+
   return note === "" || [...note].length > NOTE_MAX_LENGTH ? null : note;
 };
 
@@ -83,6 +90,7 @@ export const landingPlace = (
   const empty = away.filter((place) => !taken.includes(place));
   const options = empty.length > 0 ? empty : away;
   const roll = hashUnit(seed, count);
+
   return options[Math.floor(roll * options.length)] ?? away[0] ?? pikkuAt;
 };
 

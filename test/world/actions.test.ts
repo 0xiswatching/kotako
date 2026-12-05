@@ -29,11 +29,13 @@ import type { World } from "../../src/world/world.ts";
 import { advanceWorld, createWorld } from "../../src/world/world.ts";
 
 const SEED = 11;
+
 /** A morning, as Pikku wakes. */
 const START = dayStartAt(100 * DAY_MS);
 
 const worldAt = (placeId: PlaceId, at = START): World => {
   const world = createWorld(SEED, at);
+
   return {
     ...world,
     creature: {
@@ -46,6 +48,7 @@ const worldAt = (placeId: PlaceId, at = START): World => {
 /** Does the action and returns the world once the activity has finished. */
 const complete = (world: World, at: number) => {
   const endsAt = world.creature.activity.endsAt ?? at;
+
   return { at: endsAt, world: advanceWorld(world, endsAt).world };
 };
 
@@ -56,6 +59,7 @@ describe("going somewhere", () => {
       { place: "patch", type: "go_to" },
       START
     );
+
     expect(result.ok).toBeTruthy();
     expect(world.creature.activity).toMatchObject({
       kind: "walking",
@@ -71,6 +75,7 @@ describe("going somewhere", () => {
       { place: "patch", type: "go_to" },
       START
     );
+
     const { events } = advanceWorld(world, START + 5 * MINUTE);
     expect(events).toMatchObject([
       { kind: "arrived", text: "Pikku reached the Leafy Patch." },
@@ -79,11 +84,13 @@ describe("going somewhere", () => {
 
   it("refuses a place Pikku is already at, and that stings", () => {
     const before = worldAt("soak");
+
     const { result, world, events } = act(
       before,
       { place: "soak", type: "go_to" },
       START
     );
+
     expect(result).toStrictEqual({
       ok: false,
       reason: "You are already at the Soak.",
@@ -98,6 +105,7 @@ describe("going somewhere", () => {
       place: "the moon",
       type: "go_to",
     } as unknown as Parameters<typeof act>[1];
+
     const { result } = act(worldAt("soak"), action, START);
     expect(result.ok).toBeFalsy();
   });
@@ -108,6 +116,7 @@ describe("going somewhere", () => {
       { place: "patch", type: "go_to" },
       START
     );
+
     const soon = START + SECOND;
     expect(
       act(world, { place: "cove", type: "go_to" }, soon).result.ok
@@ -151,20 +160,24 @@ describe("using a place", () => {
       act(worldAt("patch"), { type: "use_place" }, START).world,
       START
     );
+
     const tooSoon = act(
       first.world,
       { type: "use_place" },
       first.at + 10 * MINUTE
     );
+
     expect(tooSoon.result).toStrictEqual({
       ok: false,
       reason: "You did that not long ago. Give it another 35 minutes.",
     });
+
     const later = act(
       first.world,
       { type: "use_place" },
       first.at + USES.eat.cooldownSeconds * SECOND
     );
+
     expect(later.result.ok).toBeTruthy();
   });
 
@@ -172,6 +185,7 @@ describe("using a place", () => {
     let world = worldAt("patch");
     let at = START;
     const outcomes: boolean[] = [];
+
     for (let round = 0; round < 4; round += 1) {
       const attempt = act(world, { type: "use_place" }, at);
       outcomes.push(attempt.result.ok);
@@ -179,6 +193,7 @@ describe("using a place", () => {
       ({ world } = done);
       at = done.at + USES.eat.cooldownSeconds * SECOND;
     }
+
     expect(outcomes).toStrictEqual([true, true, true, false]);
   });
 });
@@ -230,6 +245,7 @@ describe("sitting with the animals", () => {
       act(worldAt("lookout"), { type: "watch" }, START).world,
       START
     );
+
     const again = act(done.world, { type: "watch" }, done.at + MINUTE);
     const later = done.at + WATCH_COOLDOWN_SECONDS * SECOND;
 
@@ -271,6 +287,7 @@ describe("looking, talking and waiting", () => {
       { text: "  G'day!  ", type: "say" },
       START
     );
+
     expect(world.said).toStrictEqual({ at: START, text: "G'day!" });
     expect(events).toMatchObject([
       { kind: "said", text: "Pikku said: “G'day!”" },
@@ -294,15 +311,18 @@ describe("looking, talking and waiting", () => {
       { minutes: 5000, type: "wait" },
       START
     ).world;
+
     expect(waiting.creature.activity).toMatchObject({
       endsAt: START + WAIT_MAX_MINUTES * MINUTE,
       kind: "waiting",
     });
+
     const moved = act(
       waiting,
       { place: "soak", type: "go_to" },
       START + SECOND
     );
+
     expect(moved.result.ok).toBeTruthy();
   });
 });
@@ -341,6 +361,7 @@ describe("looking something up", () => {
 
   it("needs something to look up, and not too much of it", () => {
     const nothing = act(worldAt("milk-bar"), { ...browse, topic: "  " }, START);
+
     const tooMuch = act(
       worldAt("milk-bar"),
       { ...browse, topic: "tides ".repeat(20) },
@@ -360,6 +381,7 @@ describe("looking something up", () => {
       act(worldAt("milk-bar"), browse, START).world,
       START
     );
+
     const soon = act(first.world, browse, first.at + 15 * MINUTE);
     const later = act(first.world, browse, first.at + 60 * MINUTE);
 
@@ -407,6 +429,7 @@ describe("bedtime", () => {
       { type: "use_place" },
       bedtime
     ).world;
+
     expect(
       putToBed(eating, bedtime + SECOND).world.creature.activity.kind
     ).toBe("eat");
@@ -513,6 +536,7 @@ describe("making something", () => {
 
   it("needs something to make, said in a few words", () => {
     const nothing = act(worldAt("shed"), { ...make, what: "  " }, START);
+
     const tooMuch = act(
       worldAt("shed"),
       { ...make, what: "a kite ".repeat(20) },

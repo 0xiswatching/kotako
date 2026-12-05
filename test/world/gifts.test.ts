@@ -57,6 +57,7 @@ describe("where a gift lands", () => {
     const taken = PLACE_IDS.filter(
       (place) => place !== "cove" && place !== "hollow"
     );
+
     const landed = Array.from({ length: 40 }, (_unused, count) =>
       landingPlace("hollow", taken, 7, count)
     );

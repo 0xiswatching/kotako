@@ -120,8 +120,10 @@ const TREE_OFF_TRACK = 14;
 const TREE_OFF_SIGHT = 8;
 const TREE_OFF_WALLS = 12;
 const TREE_OFF_THINGS = 9;
+
 /** How far a tree keeps from where animals live, so its crown is off them. */
 const TREE_OFF_HAUNTS = 9;
+
 /** How near two trees may stand, and how near the flag one may. */
 const TREE_APART = 15;
 const FLAG_CLEAR = 40;
@@ -146,13 +148,17 @@ const kindAt = (point: Point, chance: number): TreeKind => {
   if (wetAt(point) > 0.3) {
     return chance < 0.7 ? "tea-tree" : "olive";
   }
+
   if (reachIn(HILL, point) < 1) {
     return chance < 0.45 ? "cypress" : "pine";
   }
+
   const drift = noise(point.x / 120, point.y / 120, 50) * 0.7 + chance * 0.3;
+
   if (drift < 0.42) {
     return "olive";
   }
+
   return drift < 0.62 ? "pine" : "cypress";
 };
 
@@ -166,6 +172,7 @@ const HEIGHTS: Readonly<Record<TreeKind, readonly [number, number]>> = {
 
 /** How far apart the spots tried for a wild tree are, in map units. */
 const GROVE = 27;
+
 /** How big a grove or a clearing is, in map units. */
 const GROVE_SIZE = 140;
 const MIDDLE: Point = { x: 500, y: 350 };
@@ -173,18 +180,23 @@ const MIDDLE: Point = { x: 500, y: 350 };
 /** The trees that grow wherever there is room, in groves. */
 const wild = (): Planted[] => {
   const found: Planted[] = [];
+
   for (let row = 0; row * GROVE < MAP_HEIGHT; row += 1) {
     for (let column = 0; column * GROVE < MAP_WIDTH; column += 1) {
       const seed = row * 131 + column;
       const roll = (turn: number): number => hashUnit(seed + 4001, turn);
+
       const at = {
         x: (column + roll(1)) * GROVE,
         y: (row + roll(2)) * GROVE,
       };
+
       const crowded = [...HAND, ...found].some(
         (other) => Math.hypot(other.x - at.x, other.y - at.y) < TREE_APART
       );
+
       const grove = patchy(at.x / GROVE_SIZE, at.y / GROVE_SIZE, 40);
+
       if (!crowded && grove > 0.47 && roomFor(at)) {
         const kind = kindAt(at, roll(3));
         const [short, tall] = HEIGHTS[kind];
@@ -202,6 +214,7 @@ const wild = (): Planted[] => {
       }
     }
   }
+
   return found;
 };
 
@@ -216,10 +229,12 @@ const plantTrees = (site: Site): void => {
     const at = onGround(site, planted);
     const height = planted.height * SCALE;
     const seed = index * 17 + 3;
+
     const towards = Math.atan2(
       planted.towards.y - planted.y,
       planted.towards.x - planted.x
     );
+
     if (planted.kind === "cypress") {
       growCypress(site.growing, at, { height, seed });
     } else if (planted.kind === "olive") {
@@ -229,16 +244,21 @@ const plantTrees = (site: Site): void => {
     } else {
       growPine(site.growing, at, { height, lean: planted.lean, seed, towards });
     }
+
     // Most trees have a tuft or two at their foot: ferns where it is wet.
     const tufts = Math.floor(hashUnit(index, 77) * 2.6);
+
     for (let tuft = 0; tuft < tufts; tuft += 1) {
       const round = hashUnit(index, 80 + tuft) * TAU;
       const out = 5 + hashUnit(index, 90 + tuft) * 6;
+
       const foot = {
         x: planted.x + Math.cos(round) * out,
         y: planted.y + Math.sin(round) * out,
       };
+
       const size = 0.45 + hashUnit(index, 95 + tuft) * 0.4;
+
       if (wetAt(foot) > 0.25) {
         growFern(site.growing, onGround(site, foot), size, index * 7 + tuft);
       } else {
@@ -315,22 +335,27 @@ interface Thicket extends Point {
 /** Where every shrub and fern grows, between the trees. */
 const thickets = (): Thicket[] => {
   const found: Thicket[] = [];
+
   for (let row = 0; row * THICKET < MAP_HEIGHT; row += 1) {
     for (let column = 0; column * THICKET < MAP_WIDTH; column += 1) {
       const seed = row * 211 + column;
       const roll = (turn: number): number => hashUnit(seed + 6001, turn);
+
       const at = {
         x: (column + roll(1)) * THICKET,
         y: (row + roll(2)) * THICKET,
       };
+
       // Shrubs take the edges of the meadow more than its middle.
       const lush = lushAt(at);
       const wanted = 0.1 + lush * 0.34 + (lush > 0.05 && lush < 0.6 ? 0.14 : 0);
+
       if (roll(3) < wanted && roomForShrub(at)) {
         found.push({ ...at, seed, turn: roll(8) });
       }
     }
   }
+
   return found.toSorted((one, other) => one.turn - other.turn);
 };
 
@@ -343,12 +368,14 @@ export const fillIn = (site: Site): void => {
   for (const at of thickets()) {
     const roll = (turn: number): number => hashUnit(at.seed + 6001, turn);
     const spot = onGround(site, at);
+
     if (wetAt(at) > 0.3 && roll(4) < 0.6) {
       growFern(site.growing, spot, 0.4 + roll(5) * 0.45, at.seed);
     } else {
       // Each kind keeps to drifts of its own.
       const drift = noise(at.x / 70, at.y / 70, 60) * 0.75 + roll(6) * 0.25;
       const kind = SHRUBS[Math.floor(drift * SHRUBS.length)] ?? SHRUBS[0];
+
       if (kind) {
         const [small, big] = kind.size;
         growShrub(site.growing, spot, {

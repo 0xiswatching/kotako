@@ -6,6 +6,7 @@ import { firmest, recall } from "./memory.ts";
 
 /** How many memories one moment may bring to mind. */
 const RECALLED_AT_ONCE = 2;
+
 /** How many memories a mind starting afresh is reminded of. */
 const KNOWN_AT_ONCE = 6;
 
@@ -32,6 +33,7 @@ export const remember = (
     observation.day,
     RECALLED_AT_ONCE
   );
+
   return {
     remembered: {
       known: firmest(state, observation.day, KNOWN_AT_ONCE).map(

@@ -19,14 +19,17 @@ const obliging = (asked: Asked): Answer => {
   if (asked.tools.includes("read_note")) {
     return { call: { args: {}, name: "read_note" }, text: "Back at four." };
   }
+
   if (asked.tools.includes("web_search")) {
     return { search: true, text: "Leaves, mostly." };
   }
+
   return { text: asked.hasImage ? "Red." : "ok" };
 };
 
 const setUp = (fake: Partial<FakeOptions> = {}) => {
   const api = createFakeApi({ baseTokens: 2500, respond: obliging, ...fake });
+
   const context: ProbeContext = {
     budget: createBudget(5),
     client: api.client,
@@ -34,15 +37,18 @@ const setUp = (fake: Partial<FakeOptions> = {}) => {
     log: () => null,
     timeoutMs: 5000,
   };
+
   return { api, context };
 };
 
 /** Leaves a call unanswered, and fails the test if that did not work. */
 const hold = async (context: ProbeContext): Promise<HeldCall> => {
   const held = await holdToolCall(context, "gpt-6-luna");
+
   if ("error" in held) {
     throw new Error(held.error);
   }
+
   return held;
 };
 

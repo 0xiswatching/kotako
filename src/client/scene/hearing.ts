@@ -33,26 +33,32 @@ export interface Heard extends Ear {
 /** How far a point is from the nearest stretch of shore, in metres. */
 export const shoreFrom = (point: Point): number => {
   let least = Number.POSITIVE_INFINITY;
+
   for (const [index, from] of SHORE.entries()) {
     const to = SHORE[(index + 1) % SHORE.length] ?? from;
     least = Math.min(least, offLine(point, from, to));
   }
+
   return least * METRES_PER_UNIT;
 };
 
 /** A tree is heard from this far off, in metres. */
 const TREE_REACH = 14;
+
 /** This many trees right beside it are as leafy as a spot gets. */
 const TREES_FULL = 4;
 
 /** How much there is in leaf round a point: 0 in the open, 1 in a grove. */
 export const treesBy = (point: Point): number => {
   let leafy = 0;
+
   for (const tree of TREES) {
     const away =
       Math.hypot(tree.x - point.x, tree.y - point.y) * METRES_PER_UNIT;
+
     leafy += Math.max(0, 1 - away / TREE_REACH);
   }
+
   return Math.min(1, leafy / TREES_FULL);
 };
 
@@ -62,14 +68,17 @@ const ANIMAL_REACH = 28;
 /** How near a point is to where a kind of animal lives: 1 is among them. */
 const nearTo = (kind: AnimalKind, point: Point): number => {
   let nearest = 0;
+
   for (const [place, haunt] of Object.entries(HAUNTS)) {
     if (animalsAt(place as PlaceId) === kind) {
       const away =
         Math.hypot(haunt.at.x - point.x, haunt.at.y - point.y) *
         METRES_PER_UNIT;
+
       nearest = Math.max(nearest, 1 - smoothstep(away / ANIMAL_REACH));
     }
   }
+
   return nearest;
 };
 
@@ -92,15 +101,19 @@ const birdsongAt = (hour: number): number => {
   const up =
     smoothstep((hour - (SUNRISE - 0.6)) / 1) *
     (1 - smoothstep((hour - (SUNSET - 1.6)) / HALF_LIGHT));
+
   const chorus = Math.exp(-(((hour - CHORUS_AT) / CHORUS_LASTS) ** 2));
+
   return up * (0.55 + 0.45 * chorus);
 };
 
 /** The sea is heard this faintly from anywhere on the island. */
 const SEA_EVERYWHERE = 0.14;
+
 /** From the water's edge it is at its loudest, and from this far it is gone. */
 const SURF_FROM = 3;
 const SURF_REACH = 42;
+
 /** How far back the camera is as the whole island starts to be heard at once. */
 const WHOLE_FROM = 40;
 const WHOLE_BY = 160;

@@ -73,10 +73,13 @@ export const tidyAddress = (
   if (!URL.canParse(text.trim())) {
     return null;
   }
+
   const address = new URL(text.trim());
   const host = address.hostname.toLowerCase();
+
   const named =
     host.includes(".") && !/^[\d.]+$/u.test(host) && !host.startsWith("[");
+
   if (
     (address.protocol !== "https:" && address.protocol !== "http:") ||
     address.username !== "" ||
@@ -86,16 +89,21 @@ export const tidyAddress = (
   ) {
     return null;
   }
+
   address.hash = "";
+
   const followers = [...address.searchParams.keys()].filter((name) =>
     TRACKING.test(name)
   );
+
   for (const name of followers) {
     address.searchParams.delete(name);
   }
+
   if (address.href.length > READING_MAX.address) {
     address.search = "";
   }
+
   return address.href.length > READING_MAX.address
     ? null
     : { site: host.replace(/^www\./u, ""), url: address.href };
@@ -107,13 +115,17 @@ const readSubjects = (value: unknown): string[] => {
   if (!Array.isArray(value)) {
     return [];
   }
+
   const subjects = new Set<string>();
+
   for (const item of value) {
     const subject = typeof item === "string" ? tidySubject(item) : null;
+
     if (subject !== null) {
       subjects.add(subject);
     }
   }
+
   return [...subjects].slice(0, SUBJECTS_MAX);
 };
 
@@ -123,13 +135,17 @@ const readSubjects = (value: unknown): string[] => {
  */
 export const parseReading = (text: string): Parsed<Reading | null> => {
   const fields = readRecord(text);
+
   if (fields === null) {
     return { ok: false, reason: "The answer was not a JSON object." };
   }
+
   const title = typeof fields.title === "string" ? fields.title : "";
   const summary = typeof fields.summary === "string" ? fields.summary : "";
+
   const address =
     typeof fields.url === "string" ? tidyAddress(fields.url) : null;
+
   const reading =
     address === null
       ? null
@@ -142,6 +158,7 @@ export const parseReading = (text: string): Parsed<Reading | null> => {
           ),
           title: clip(title, READING_MAX.title),
         };
+
   return {
     ok: true,
     value:
@@ -163,6 +180,7 @@ export const fitReading = async (
     isFitToShow(moderate, `${reading.title}\n${reading.summary}`),
     ...reading.subjects.map((subject) => isFitToShow(moderate, subject)),
   ]);
+
   return words
     ? {
         ...reading,
@@ -198,6 +216,7 @@ export const createReader =
   (options: ReaderOptions): Reader =>
   async (topic, signal) => {
     const { model } = options;
+
     const outcome = await askOnce({
       agent: {
         instructions: READER_INSTRUCTIONS,
@@ -217,7 +236,9 @@ export const createReader =
       metadata: { purpose: "pikku-reader", world: options.world },
       signal,
     });
+
     const searches = outcome.items.web_search_call ?? 0;
+
     const spend: Spend | null =
       outcome.usage === null
         ? null
@@ -228,15 +249,19 @@ export const createReader =
             model,
             usage: outcome.usage,
           };
+
     if (outcome.status !== "completed") {
       throw new TurnError(
         outcome.error ?? `The turn was ${outcome.status}.`,
         spend
       );
     }
+
     const reading = parseReading(outcome.text);
+
     if (!reading.ok) {
       throw new TurnError(reading.reason, spend);
     }
+
     return { reading: reading.value, spend };
   };

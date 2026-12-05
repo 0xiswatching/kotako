@@ -184,6 +184,7 @@ describe("a new memory", () => {
       { length: MEMORIES_PER_SLEEP + 1 },
       (_unused, index) => `A ${word(index)} thing.`
     );
+
     const { report, state } = consolidate(
       emptyMemory(),
       proposing(...texts),
@@ -202,6 +203,7 @@ describe("when there is no room for a new memory", () => {
   it("takes the place of the faintest recent one, if that is fainter", () => {
     const held = full("short", 0.9);
     held[3] = memory("m4", "A faint thing.", { strength: 0.2 });
+
     const { report, state } = consolidate(
       holding(held),
       proposing("The ferry was late."),
@@ -258,6 +260,7 @@ describe("a subject Pikku has plenty of memories about", () => {
 
   it("gets no more if none of them is fainter", () => {
     const firm = rainy.map((kept) => ({ ...kept, strength: 0.9 }));
+
     const { report, state } = consolidate(
       holding(firm),
       proposing("Rain smells of ferns."),
@@ -275,6 +278,7 @@ describe("a subject Pikku has plenty of memories about", () => {
       memory("m1", "Rain makes the moss shine.", { strength: 0.2 }),
       memory("m2", "Moss drinks the rain.", { strength: 0.9 }),
     ];
+
     const { report, state } = consolidate(
       holding(pairs),
       proposing("After rain the moss is cold."),
@@ -294,6 +298,7 @@ describe("rewriting a memory", () => {
     const state = holding([
       memory("m1", "The ferry was late.", { recalls: 2, tier: "long" }),
     ]);
+
     const { report, state: after } = consolidate(
       state,
       {
@@ -355,10 +360,12 @@ describe("a night's sleep", () => {
   it("pushes out the faintest lasting memory for a firmer one", () => {
     const held = full("long", 0.9);
     held[0] = memory("m1", "A faint thing.", { strength: 0.1, tier: "long" });
+
     const coming = memory("m99", "The ferry was late.", {
       recalls: 3,
       strength: 0.8,
     });
+
     const { report, state } = consolidate(
       holding([...held, coming]),
       proposing(),
@@ -372,6 +379,7 @@ describe("a night's sleep", () => {
 
   it("leaves a recent memory recent if every lasting one is firmer", () => {
     const coming = memory("m99", "The ferry was late.", { recalls: 3 });
+
     const { report, state } = consolidate(
       holding([...full("long", 0.9), coming]),
       proposing(),
@@ -409,6 +417,7 @@ describe("something learnt", () => {
 
   it("pushes the oldest out when there is no more room", () => {
     let state = emptyMemory();
+
     for (let night = 0; night <= SKILL_SLOTS; night += 1) {
       ({ state } = consolidate(
         state,
@@ -423,6 +432,7 @@ describe("something learnt", () => {
 
   it("can take the place of an earlier lesson", () => {
     const first = consolidate(emptyMemory(), learning("Naps are short."), DAY);
+
     const { state } = consolidate(
       first.state,
       learning("Naps are short, and better at home.", "s1"),
@@ -450,6 +460,7 @@ describe("a way Pikku has changed", () => {
 
   it("is not kept so soon after the last one", () => {
     const first = consolidate(emptyMemory(), changing("One."), DAY);
+
     const soon = consolidate(
       first.state,
       changing("Two."),
@@ -464,6 +475,7 @@ describe("a way Pikku has changed", () => {
 
   it("is never more than two: the older one goes", () => {
     let state = emptyMemory();
+
     for (const [index, trait] of ["One.", "Two.", "Three."].entries()) {
       ({ state } = consolidate(
         state,

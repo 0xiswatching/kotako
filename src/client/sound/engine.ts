@@ -40,7 +40,9 @@ const LOUDEST: Readonly<Record<Bed, number>> = {
   rain: 0.8,
   surf: 0.9,
 };
+
 const POP = 0.5;
+
 /** No two pops are quite the same pitch: each is off by up to this much. */
 const POP_STRAYS = 0.06;
 
@@ -48,6 +50,7 @@ const POP_STRAYS = 0.06;
 const EASES = 0.7;
 const FADES_OUT = 0.15;
 const MS_PER_SECOND = 1000;
+
 /** How many fades-out to wait before letting go. */
 const LET_GO_AFTER = 5;
 
@@ -74,11 +77,13 @@ export const startEngine = (context: AudioContext): Engine => {
   const worker = new Worker(new URL("render.worker.ts", import.meta.url), {
     type: "module",
   });
+
   worker.addEventListener("message", (event: MessageEvent<Rendered>) => {
     const { last, left, name, rate, right } = event.data;
     const buffer = context.createBuffer(2, left.length, rate);
     buffer.getChannelData(0).set(left);
     buffer.getChannelData(1).set(right);
+
     if (isBed(name)) {
       const source = context.createBufferSource();
       const gain = context.createGain();
@@ -92,6 +97,7 @@ export const startEngine = (context: AudioContext): Engine => {
     } else {
       pops.set(name === "open", buffer);
     }
+
     if (last) {
       worker.terminate();
     }
@@ -100,15 +106,18 @@ export const startEngine = (context: AudioContext): Engine => {
   return {
     mix: (next) => {
       levels = next;
+
       for (const [bed, gain] of beds) {
         level(bed, gain);
       }
     },
     pop: (rising) => {
       const buffer = pops.get(rising);
+
       if (!buffer) {
         return;
       }
+
       const source = context.createBufferSource();
       const gain = context.createGain();
       source.buffer = buffer;

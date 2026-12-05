@@ -20,6 +20,7 @@ export const STRENGTH: Readonly<Record<Weather, number>> = {
 
 /** The way the wind blows, as an angle on the map: out of the west. */
 const BLOWS = 0.32;
+
 /** How quickly the wind takes up a change in the weather. */
 const TAKES_UP = 0.4;
 
@@ -95,8 +96,10 @@ export const createWind = (): Wind => {
             "vec4 worldPosition = rooted;"
           );
       };
+
       const key = material.customProgramCacheKey();
       material.customProgramCacheKey = () => `${key}|blown`;
+
       return material;
     },
     update: (weather, seconds, elapsed) => {

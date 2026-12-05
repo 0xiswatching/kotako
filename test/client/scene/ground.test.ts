@@ -19,6 +19,7 @@ import { PLACES, PLACE_IDS, TRACK_LINES } from "../../../src/world/map.ts";
 
 /** A track is never steeper than this, as rise over run. */
 const STEEPEST_TRACK = 0.4;
+
 /** How far above the sea a track has to keep, in metres. */
 const DRY = 0.4;
 
@@ -48,8 +49,10 @@ describe("the lie of the land", () => {
     const slopes = TRACK_LINES.flatMap((track) =>
       track.points.slice(1).map((point, index) => {
         const before = track.points[index] ?? point;
+
         const run =
           Math.hypot(point.x - before.x, point.y - before.y) * METRES_PER_UNIT;
+
         return Math.abs(heightAt(point) - heightAt(before)) / run;
       })
     );
@@ -97,6 +100,7 @@ describe("the ground as it is drawn", () => {
   it("is as high as the land it is made from", () => {
     const off = PLACE_IDS.map((id) => {
       const spot = toGround(PLACES[id]);
+
       return Math.abs(ground.heightAt(spot.x, spot.z) - heightAt(PLACES[id]));
     });
 

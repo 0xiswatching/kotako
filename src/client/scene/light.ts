@@ -111,8 +111,10 @@ const MOMENTS: readonly Moment[] = [
 const momentAt = (hour: number): Omit<Moment, "hour"> => {
   for (const [index, after] of MOMENTS.entries()) {
     const before = MOMENTS[index - 1];
+
     if (before && hour <= after.hour) {
       const amount = (hour - before.hour) / (after.hour - before.hour);
+
       return {
         bounce: blend(before.bounce, after.bounce, amount),
         horizon: blend(before.horizon, after.horizon, amount),
@@ -122,6 +124,7 @@ const momentAt = (hour: number): Omit<Moment, "hour"> => {
       };
     }
   }
+
   return NIGHT;
 };
 
@@ -129,6 +132,7 @@ const momentAt = (hour: number): Omit<Moment, "hour"> => {
 export const SUNRISE = 5.6;
 export const SUNSET = 20.2;
 const NOON_HEIGHT = (58 / 180) * Math.PI;
+
 /** The sun is never drawn lower than this, so shadows stay a sane length. */
 const LOWEST = (9 / 180) * Math.PI;
 
@@ -137,11 +141,14 @@ const MOON: readonly [number, number, number] = [-0.45, 0.72, -0.53];
 
 const sunAt = (hour: number): readonly [number, number, number] => {
   const day = (hour - SUNRISE) / (SUNSET - SUNRISE);
+
   if (day <= 0 || day >= 1) {
     return MOON;
   }
+
   const height = Math.max(LOWEST, Math.sin(day * Math.PI) * NOON_HEIGHT);
   const round = day * Math.PI;
+
   return [
     Math.cos(height) * Math.cos(round),
     Math.sin(height),
@@ -165,6 +172,7 @@ const underWeather = (
       zenith: blend(moment.zenith, shade(RAIN_SKY, 0.8), 0.75),
     };
   }
+
   if (weather === "hot") {
     return {
       ...moment,
@@ -172,11 +180,13 @@ const underWeather = (
       sun: shade(blend(moment.sun, hex("#5E4A2A"), 0.25), 1.2),
     };
   }
+
   return moment;
 };
 
 const LAMPS_ON_FROM = 18.4;
 const LAMPS_OFF_FROM = 5.4;
+
 /** How many hours the lamps take to come up or go down. */
 const LAMP_FADE_HOURS = 1.2;
 
@@ -196,6 +206,7 @@ const starsAt = (hour: number, weather: Weather): number => {
   if (weather === "rain") {
     return 0;
   }
+
   return hour >= STARS_UNTIL && hour < STARS_FROM
     ? 1 - smoothstep(hour - STARS_UNTIL + 0.6)
     : smoothstep(mix(1, hour - STARS_FROM, hour >= STARS_FROM ? 1 : 0));
@@ -213,12 +224,16 @@ export const shaftsAt = (hour: number, weather: Weather): number => {
   if (weather === "rain") {
     return 0;
   }
+
   const day = (hour - SUNRISE) / (SUNSET - SUNRISE);
+
   if (day <= 0 || day >= 1) {
     return 0.12;
   }
+
   const low = 1 - Math.sin(day * Math.PI);
   const up = smoothstep(day / 0.06) * smoothstep((1 - day) / 0.06);
+
   return up * (0.28 + 0.6 * low * low);
 };
 
@@ -236,15 +251,18 @@ export const mistAt = (hour: number, weather: Weather): number => {
   if (weather === "rain") {
     return 0.6;
   }
+
   const morning =
     hour < MIST_AT
       ? smoothstep((hour - (MIST_AT - MIST_GATHERS)) / MIST_GATHERS)
       : 1 - smoothstep((hour - MIST_AT) / MIST_LIFTS);
+
   return morning * (weather === "hot" ? 0.4 : 1);
 };
 
 export const lightAt = (hour: number, weather: Weather): Light => {
   const moment = underWeather(momentAt(hour), weather);
+
   return {
     ...moment,
     day: hour > SUNRISE && hour < SUNSET ? 1 : 0,

@@ -70,6 +70,7 @@ const STATUS: Record<GiftRefusal, number> = {
 const personal = (data: unknown, init: ResponseInit = {}): Response => {
   const headers = new Headers(init.headers);
   headers.set("Cache-Control", "no-store");
+
   return Response.json(data, { ...init, headers });
 };
 
@@ -79,15 +80,19 @@ const refused = (why: GiftRefusal): Response =>
 /** What Pikku has kept, and what a browser needs to leave something. */
 export const showGifts = async (door: GiftDoor): Promise<Response> => {
   const page = await door.world.readGifts();
+
   if (page === null) {
     return new Response("Not found", { status: 404 });
   }
+
   const open = page.open && door.keys !== null;
+
   const whole: GiftsPage = {
     ...page,
     open,
     siteKey: open ? (door.keys?.site ?? null) : null,
   };
+
   return Response.json(whole, {
     headers: { "Cache-Control": "public, max-age=5" },
   });
@@ -116,9 +121,11 @@ export const servePicture = async (
   type: string
 ): Promise<Response> => {
   const kept = key === null ? null : await pictures.get(key);
+
   if (kept === null) {
     return new Response("Not found", { status: 404 });
   }
+
   return new Response(kept.body, {
     headers: {
       "Cache-Control": `public, max-age=${HOUR_SECONDS}`,
@@ -143,15 +150,18 @@ export const showPicture = async (
 
 const textOf = (form: FormData, field: string): string => {
   const value = form.get(field);
+
   return typeof value === "string" ? value : "";
 };
 
 /** The picture in a form, or null if there is none or it is too big. */
 const pictureOf = async (form: FormData): Promise<Uint8Array | null> => {
   const file = form.get("picture");
+
   if (file === null || typeof file === "string") {
     return null;
   }
+
   return file.size > PICTURE_MAX_BYTES
     ? null
     : new Uint8Array(await file.arrayBuffer());
@@ -175,18 +185,24 @@ export const leaveGift = async (
   door: GiftDoor
 ): Promise<Response> => {
   const url = new URL(request.url);
+
   if (door.keys === null) {
     return refused("closed");
   }
+
   if (request.headers.get("Origin") !== url.origin) {
     return refused("person");
   }
+
   const size = Number(request.headers.get("Content-Length") ?? Number.NaN);
+
   if (!(size <= BODY_MAX_BYTES)) {
     return refused("picture");
   }
+
   const form = await readForm(request);
   const kind = form === null ? "" : textOf(form, "kind");
+
   if (form === null || (kind !== "note" && kind !== "picture")) {
     return refused("empty");
   }
@@ -198,14 +214,17 @@ export const leaveGift = async (
     send: door.send,
     token: textOf(form, TOKEN_FIELD),
   });
+
   if (!person.ok) {
     return refused("person");
   }
 
   const picture = kind === "picture" ? await pictureOf(form) : null;
+
   if (kind === "picture" && picture === null) {
     return refused("picture");
   }
+
   const { answer, sealed } = await door.world.leaveGift({
     cookie: request.headers.get("Cookie"),
     kind,
@@ -213,6 +232,7 @@ export const leaveGift = async (
     note: kind === "note" ? textOf(form, "note") : null,
     picture,
   });
+
   return personal(answer, {
     headers:
       sealed === null

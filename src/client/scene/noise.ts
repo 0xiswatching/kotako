@@ -16,6 +16,7 @@ export const noise = (x: number, y: number, seed: number): number => {
   const row = Math.floor(y);
   const across = smoothstep(x - column);
   const down = smoothstep(y - row);
+
   return mix(
     mix(cornerAt(column, row, seed), cornerAt(column + 1, row, seed), across),
     mix(

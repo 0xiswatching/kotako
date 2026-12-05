@@ -93,6 +93,7 @@ const deed = (thought: Thought): string => {
   if (thought.action === null) {
     return "";
   }
+
   return thought.accepted === 0
     ? ` Tried: ${thought.action}, which did not work.`
     : ` Did: ${thought.action}.`;
@@ -110,7 +111,9 @@ export const composeDay = (
     at: event.at,
     text: `${formatClock(event.at)}: ${event.text}`,
   }));
+
   let mood = "";
+
   for (const thought of thoughts) {
     const feeling = describeMood(thought.mood).toLowerCase();
     const changed = feeling !== mood;
@@ -120,6 +123,7 @@ export const composeDay = (
       text: `${formatClock(thought.at)}, at ${placeName(thought.place)}${changed ? `, feeling ${feeling}` : ""}: "${thought.text}"${deed(thought)}`,
     });
   }
+
   // Sorting keeps the order things were given in when their times are the
   // same, so what happened comes before what Pikku thought of it.
   return lines
@@ -167,9 +171,12 @@ const readLines = (value: unknown): Proposed[] => {
   if (!Array.isArray(value)) {
     return [];
   }
+
   const lines: Proposed[] = [];
+
   for (const item of value) {
     const fields = readRecord(item);
+
     if (typeof fields?.text === "string") {
       lines.push({
         revises: typeof fields.revises === "string" ? fields.revises : null,
@@ -177,15 +184,18 @@ const readLines = (value: unknown): Proposed[] => {
       });
     }
   }
+
   return lines;
 };
 
 /** Reads the sleeping model's answer. Anything missing is taken as nothing. */
 export const parseProposal = (text: string): Parsed<Proposal> => {
   const fields = readRecord(text);
+
   if (fields === null) {
     return { ok: false, reason: "The answer was not a JSON object." };
   }
+
   return {
     ok: true,
     value: {
@@ -209,6 +219,7 @@ export const fitOnly = async (
   moderate: Moderate
 ): Promise<{ proposal: Proposal; unfit: Verdict[] }> => {
   const unfit: Verdict[] = [];
+
   const sift = async (
     lines: readonly Proposed[],
     kind: Verdict["kind"]
@@ -216,21 +227,25 @@ export const fitOnly = async (
     const fit = await Promise.all(
       lines.map((line) => isFitToShow(moderate, line.text))
     );
+
     for (const passed of fit) {
       if (!passed) {
         // The words themselves are not kept anywhere.
         unfit.push({ kept: false, kind, text: "", why: UNFIT });
       }
     }
+
     return lines.filter((_line, index) => fit[index]);
   };
 
   const memories = await sift(proposal.memories, "memory");
   const skills = await sift(proposal.skills, "skill");
+
   const [trait] =
     proposal.trait === null
       ? []
       : await sift([{ revises: null, text: proposal.trait }], "trait");
+
   return {
     proposal: { memories, skills, trait: trait?.text ?? null },
     unfit,
@@ -263,6 +278,7 @@ export const createSleeper =
   (options: SleeperOptions): Sleeper =>
   async (night, signal) => {
     const { model } = options;
+
     const outcome = await askOnce({
       agent: {
         instructions: SLEEP_INSTRUCTIONS,
@@ -282,6 +298,7 @@ export const createSleeper =
       metadata: { purpose: "pikku-sleep", world: options.world },
       signal,
     });
+
     const spend: Spend | null =
       outcome.usage === null
         ? null
@@ -290,15 +307,19 @@ export const createSleeper =
             model,
             usage: outcome.usage,
           };
+
     if (outcome.status !== "completed") {
       throw new TurnError(
         outcome.error ?? `The turn was ${outcome.status}.`,
         spend
       );
     }
+
     const proposal = parseProposal(outcome.text);
+
     if (!proposal.ok) {
       throw new TurnError(proposal.reason, spend);
     }
+
     return { proposal: proposal.value, spend };
   };

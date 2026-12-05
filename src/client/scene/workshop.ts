@@ -30,6 +30,7 @@ const HALF_DEPTH = (SHED.depth * METRES_PER_UNIT) / 2;
 const EAVES = 2.2;
 const RIDGE = 3.15;
 const POST = 0.2;
+
 /** How low the bench is: Pikku is not tall. And where it stands. */
 const BENCH_HEIGHT = 0.5;
 const BENCH_X = 1.3;
@@ -38,6 +39,7 @@ const BENCH_Z = -0.4;
 const frame = (piece: Piece): void => {
   const x = HALF_WIDTH - POST / 2;
   const z = HALF_DEPTH - POST / 2;
+
   for (const [px, pz] of [
     [-x, -z],
     [x, -z],
@@ -47,6 +49,7 @@ const frame = (piece: Piece): void => {
   ] as const) {
     box(piece.solid, [px, 0, pz], [POST, EAVES, POST], TIMBER);
   }
+
   for (const side of [-1, 1]) {
     beam(
       piece.solid,
@@ -56,6 +59,7 @@ const frame = (piece: Piece): void => {
       TIMBER_DARK
     );
   }
+
   for (const across of [-x, 0, x]) {
     beam(piece.solid, [across, EAVES, -z], [across, EAVES, z], 0.16, TIMBER);
     beam(
@@ -96,6 +100,7 @@ const walls = (piece: Piece): void => {
 /** A row of pots along a shelf. */
 const pots = (piece: Piece, y: number, row: number): void => {
   const colours = [TERRACOTTA, CANVAS, TERRACOTTA_DARK, OLIVE_PALE, PLASTER];
+
   for (let index = 0; index < 4; index += 1) {
     pot(
       piece.solid,
@@ -134,6 +139,7 @@ const fittings = (piece: Piece): void => {
       TIMBER
     );
   }
+
   for (const [row, y] of [0.34, 0.94, 1.54].entries()) {
     box(
       piece.solid,

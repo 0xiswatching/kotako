@@ -34,6 +34,7 @@ import { pop } from "../sound/sound.ts";
  */
 const IslandScene = lazy(async () => {
   const scene = await import("../scene/island-scene.tsx");
+
   return { default: scene.IslandScene };
 });
 
@@ -76,9 +77,11 @@ interface WorldProps {
 const World = ({ state, connected, getNow, covered }: WorldProps) => {
   const now = useNow(getNow, REFRESH_MS);
   const { creature } = advanceCreature(state.creature, now, state.seed);
+
   // A thought explains one activity, so it goes once that activity is over.
   const stillDoingIt =
     creature.activity.startedAt === state.creature.activity.startedAt;
+
   const thinking = useThought(
     stillDoingIt ? state.thought : null,
     state.creature.activity.startedAt
@@ -145,6 +148,7 @@ interface IslandProps {
 export const Island = ({ opened }: IslandProps) => {
   const { connected, getNow, state } = usePikku();
   const [panel, show] = usePanel(opened);
+
   // Opening a panel and shutting one each make their own little pop.
   const open = useCallback(
     (next: PanelId | null): void => {
@@ -153,6 +157,7 @@ export const Island = ({ opened }: IslandProps) => {
     },
     [show]
   );
+
   const beside = useBeside();
   const Contents = panel === null ? null : CONTENTS[panel];
   useTitle(panel === null ? null : TITLES[panel]);

@@ -9,10 +9,13 @@ export const clip = (text: string, max: number): string => {
     .replaceAll(/\p{Cc}+/gu, " ")
     .replaceAll(/\s+/gu, " ")
     .trim();
+
   if (line.length <= max) {
     return line;
   }
+
   const cut = line.slice(0, max - 1);
   const space = cut.lastIndexOf(" ");
+
   return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}${ELLIPSIS}`;
 };

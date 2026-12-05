@@ -90,6 +90,7 @@ const ask = async (
         signal: AbortSignal.timeout(context.timeoutMs),
       }
     );
+
     asked.outcome = await followTurn({
       elapsed,
       events,
@@ -106,20 +107,25 @@ const ask = async (
   } catch (error) {
     asked.error = describeError(error);
   }
+
   asked.ms = Math.round(elapsed());
+
   if (asked.outcome !== null) {
     asked.outcome = await withUsage(api.turns, asked.outcome);
   }
 
   const { usage } = asked.outcome ?? {};
   const price = PRICES[agent.model ?? ""];
+
   if (usage && price) {
     budget.spend(costOf(usage, price));
   }
+
   if (opened.sessionId !== null) {
     try {
       const found = await api.retrieve(opened.sessionId);
       asked.spend = found.spend_control;
+
       if (!context.keepSessions) {
         await api.delete(opened.sessionId);
       }
@@ -127,6 +133,7 @@ const ask = async (
       context.log(`  could not tidy session: ${describeError(error)}`);
     }
   }
+
   return asked;
 };
 
@@ -150,6 +157,7 @@ export const probeModel = async (
   agent: SessionCreateParams.Agent = lean(model)
 ): Promise<ModelProbe> => {
   const asked = await ask(context, agent, GREETING);
+
   return {
     accepted: asked.outcome?.status === "completed",
     error: asked.error,
@@ -192,13 +200,16 @@ export const probeWebSearch = async (
   model: string
 ): Promise<AnswerProbe> => {
   const agent = lean(model);
+
   const asked = await ask(
     context,
     { ...agent, tools: [...(agent.tools ?? []), { type: "web_search" }] },
     "Search the web to find out what capybaras eat. Answer in one sentence and name the site you read."
   );
+
   const searches = asked.outcome?.items.web_search_call ?? 0;
   context.budget.spend(searches * WEB_SEARCH_DOLLARS);
+
   return toAnswer(asked, searches > 0 && asked.outcome?.status === "completed");
 };
 
@@ -223,7 +234,9 @@ export const probeImage = async (
       role: "user",
     },
   ]);
+
   const sawRed = /\bred\b/iu.test(asked.outcome?.text ?? "");
+
   return toAnswer(asked, sawRed && asked.outcome?.status === "completed");
 };
 
@@ -287,6 +300,7 @@ export const holdToolCall = async (
         signal: AbortSignal.timeout(context.timeoutMs),
       }
     );
+
     await followTurn({
       elapsed: () => 0,
       events,
@@ -299,12 +313,15 @@ export const holdToolCall = async (
       reply: () => Promise.resolve(),
       sessionId: null,
     });
+
     return { error: "The model answered without calling the tool." };
   } catch (error) {
     const { sessionId } = opened;
+
     if (error instanceof HeldError && sessionId !== null) {
       return { call: error.call, heldAt: Date.now(), model, sessionId };
     }
+
     return { error: describeError(error) };
   }
 };
@@ -326,6 +343,7 @@ export const answerHeldCall = async (
 ): Promise<ToolWaitProbe> => {
   const { sessions: api } = context.client.beta.agents;
   const { call, sessionId } = held;
+
   const probe: ToolWaitProbe = {
     accepted: false,
     error: null,
@@ -344,6 +362,7 @@ export const answerHeldCall = async (
       { include_obfuscation: false },
       { signal }
     );
+
     await api.events.create(sessionId, {
       events: [
         {
@@ -355,6 +374,7 @@ export const answerHeldCall = async (
         },
       ],
     });
+
     const followed = await followTurn({
       answered: [call.callId],
       elapsed: () => 0,
@@ -366,12 +386,14 @@ export const answerHeldCall = async (
       sessionId,
       turnId: call.turnId,
     });
+
     const outcome = await withUsage(api.turns, followed);
     probe.accepted = outcome.status === "completed";
     probe.error = outcome.error;
     probe.text = outcome.text;
 
     const price = PRICES[held.model];
+
     if (outcome.usage && price) {
       context.budget.spend(costOf(outcome.usage, price));
     }
@@ -386,6 +408,7 @@ export const answerHeldCall = async (
   } catch (error) {
     context.log(`  could not tidy session: ${describeError(error)}`);
   }
+
   return probe;
 };
 
@@ -405,23 +428,29 @@ const settle = async (
   sessionId: string
 ): Promise<void> => {
   const { sessions: api } = context.client.beta.agents;
+
   try {
     let found = await api.retrieve(sessionId);
+
     for (let check = 0; check < SETTLE_CHECKS; check += 1) {
       // The usage turns up a moment after the turn itself has finished.
       if (found.status !== "in_progress" && found.usage !== null) {
         break;
       }
+
       // oxlint-disable-next-line no-await-in-loop -- waiting is the point.
       await sleep(SETTLE_PAUSE_MS);
       // oxlint-disable-next-line no-await-in-loop -- waiting is the point.
       found = await api.retrieve(sessionId);
     }
+
     const usage = toUsage(found.usage);
     const price = PRICES[model];
+
     if (usage && price) {
       context.budget.spend(costOf(usage, price));
     }
+
     if (!context.keepSessions) {
       await api.delete(sessionId);
     }
@@ -457,8 +486,10 @@ export const probeRepeatCreate = async (
         },
         { headers, signal: AbortSignal.timeout(context.timeoutMs) }
       );
+
       ids.add(session.id);
     }
+
     probe.sameSession = ids.size === 1;
   } catch (error) {
     probe.error = describeError(error);
@@ -468,5 +499,6 @@ export const probeRepeatCreate = async (
     // oxlint-disable-next-line no-await-in-loop -- one at a time is plenty.
     await settle(context, model, id);
   }
+
   return probe;
 };

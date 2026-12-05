@@ -54,6 +54,7 @@ const SIGHTS: Readonly<Record<AnimalKind, readonly string[]>> = {
 };
 
 const MS_PER_SECOND = 1000;
+
 /** Keeps the choice of sight apart from everything else that is hashed. */
 const SIGHT_SALT = 4703;
 
@@ -64,5 +65,6 @@ const SIGHT_SALT = 4703;
 export const sightOf = (kind: AnimalKind, startedAt: number): string => {
   const sights = SIGHTS[kind];
   const roll = hashUnit(Math.floor(startedAt / MS_PER_SECOND), SIGHT_SALT);
+
   return sights[Math.floor(roll * sights.length)] ?? "";
 };

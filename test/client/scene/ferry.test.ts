@@ -77,16 +77,19 @@ describe("the ferry", () => {
 
   it("turns no more sharply than a boat its size could", () => {
     let sharpest = 0;
+
     for (let step = 1; step <= 400; step += 1) {
       const before = ferryOn((step - 1) / 400);
       const after = ferryOn(step / 400);
       const moved = Math.hypot(after.x - before.x, after.y - before.y);
+
       const turned = Math.abs(
         Math.atan2(
           Math.sin(after.heading - before.heading),
           Math.cos(after.heading - before.heading)
         )
       );
+
       sharpest = Math.max(sharpest, turned / moved);
     }
 

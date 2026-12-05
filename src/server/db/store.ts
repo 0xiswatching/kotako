@@ -258,11 +258,14 @@ export const migrate = (sql: SqlStorage): void => {
   sql.exec(
     "CREATE TABLE IF NOT EXISTS migrations (version INTEGER PRIMARY KEY)"
   );
+
   const applied = sql
     .exec<{ version: number }>("SELECT MAX(version) AS version FROM migrations")
     .one().version;
+
   for (const [index, statements] of MIGRATIONS.entries()) {
     const version = index + 1;
+
     if (version > (applied ?? 0)) {
       sql.exec(statements);
       sql.exec("INSERT INTO migrations (version) VALUES (?)", version);
@@ -284,6 +287,7 @@ const loadState = <T>(sql: SqlStorage, table: StateTable): T | null => {
   const [row] = sql
     .exec<{ state: string }>(`SELECT state FROM ${table} WHERE id = 1`)
     .toArray();
+
   return row ? (JSON.parse(row.state) as T) : null;
 };
 
@@ -376,17 +380,21 @@ export const restoreMemory = (sql: SqlStorage): boolean => {
       "SELECT id, state FROM memory_snapshots ORDER BY id DESC LIMIT 1"
     )
     .toArray();
+
   if (!row) {
     return false;
   }
+
   saveState(sql, "memory", JSON.parse(row.state));
   sql.exec("DELETE FROM memory_snapshots WHERE id = ?", row.id);
+
   return true;
 };
 
 /** A loop saved before a field was added is given that field's default. */
 export const loadLoop = (sql: SqlStorage): LoopState | null => {
   const stored = loadState<Partial<LoopState>>(sql, "loop");
+
   return stored === null ? null : { ...createLoop(0), ...stored };
 };
 
@@ -485,6 +493,7 @@ const flag = (value: boolean | null): number | null => {
   if (value === null) {
     return null;
   }
+
   return value ? 1 : 0;
 };
 
@@ -583,6 +592,7 @@ export const beginSleep = (
       day
     )
     .toArray();
+
   if (!begun) {
     sql.exec(
       `INSERT INTO sleeps (day, real_at, status, attempts, tried_at)
@@ -591,8 +601,10 @@ export const beginSleep = (
       start.realAt,
       start.at
     );
+
     return true;
   }
+
   if (
     begun.status !== "failed" ||
     begun.attempts >= start.attempts ||
@@ -600,6 +612,7 @@ export const beginSleep = (
   ) {
     return false;
   }
+
   sql.exec(
     `UPDATE sleeps
      SET status = 'running', attempts = attempts + 1, tried_at = ?, error = NULL
@@ -607,6 +620,7 @@ export const beginSleep = (
     start.at,
     day
   );
+
   return true;
 };
 
@@ -695,6 +709,7 @@ export const nextRead = (
       "SELECT id, topic FROM reads WHERE status = 'pending' ORDER BY id LIMIT 1"
     )
     .toArray();
+
   return row ?? null;
 };
 
@@ -856,5 +871,6 @@ export const findAction = (
       callId
     )
     .toArray();
+
   return row ? (JSON.parse(row.result) as ActionResult) : null;
 };

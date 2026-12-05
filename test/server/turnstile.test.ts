@@ -14,6 +14,7 @@ interface Sent {
 const cloudflare = (answer: unknown, sent: Sent[] = []): typeof fetch =>
   ((url: string, init: { body: string }) => {
     sent.push({ body: JSON.parse(init.body) as Sent["body"], url });
+
     return Promise.resolve(Response.json(answer));
   }) as unknown as typeof fetch;
 
@@ -72,6 +73,7 @@ describe("the check that a gift comes from a person", () => {
   it("fails if Cloudflare cannot be reached, or answers with nonsense", async () => {
     const down = (() =>
       Promise.reject(new Error("No route."))) as unknown as typeof fetch;
+
     const odd = (() =>
       Promise.resolve(new Response("<html>"))) as unknown as typeof fetch;
 

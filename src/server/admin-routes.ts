@@ -32,6 +32,7 @@ const shown = (page: AdminPage | null): Response =>
 const textOf = async (request: Request): Promise<string> => {
   try {
     const { text } = (await request.json()) as { text?: unknown };
+
     return typeof text === "string" ? text : "";
   } catch {
     return "";
@@ -49,33 +50,42 @@ export const answerAdmin = async (
   find: () => Promise<AdminWorld>
 ): Promise<Response> => {
   const access = await accessFor(request.headers.get("Authorization"), secret);
+
   if (access === "off") {
     return notFound();
   }
+
   if (access === "denied") {
     return new Response("Unauthorized", {
       headers: { ...PRIVATE, "WWW-Authenticate": "Bearer" },
       status: 401,
     });
   }
+
   const world = await find();
+
   switch (`${request.method} ${path}`) {
     case `GET ${ADMIN_PATH}`: {
       return shown(await world.readAdmin());
     }
+
     case `POST ${ADMIN_PATH}/pause`: {
       return shown(await world.pause());
     }
+
     case `POST ${ADMIN_PATH}/resume`: {
       return shown(await world.resume());
     }
+
     case `POST ${ADMIN_PATH}/event`: {
       const answer = await world.placeEvent(await textOf(request));
+
       return Response.json(answer, {
         headers: PRIVATE,
         status: answer.ok ? 200 : 422,
       });
     }
+
     default: {
       return notFound();
     }

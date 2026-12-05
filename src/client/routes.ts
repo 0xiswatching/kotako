@@ -41,6 +41,7 @@ export type PageId =
 export const pageFor = (pathname: string, building = false): PageId | null => {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/u, "") : pathname;
   const pages = [...PAGES, ...UNLISTED, ...(building ? WORKSHOP : [])];
+
   return pages.find((page) => page.href === path)?.id ?? null;
 };
 
@@ -59,6 +60,7 @@ export const PANELS: readonly Panel[] = PAGES.filter(
 /** The panel an address opens, or null if it opens none. */
 export const panelFor = (pathname: string): PanelId | null => {
   const page = pageFor(pathname);
+
   return PANELS.find((panel) => panel.id === page)?.id ?? null;
 };
 

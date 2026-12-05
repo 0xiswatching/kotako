@@ -39,10 +39,13 @@ const isShape = (value: string): value is Shape =>
 export default {
   fetch: async (request: Request, env: Env): Promise<Response> => {
     const url = new URL(request.url);
+
     if (!LOCAL_HOSTS.has(url.hostname) || url.pathname !== "/run") {
       return refuse("Not found.", 404);
     }
+
     const apiKey = env.OPENAI_API_KEY ?? "";
+
     if (apiKey === "") {
       return refuse("OPENAI_API_KEY is not set. Put it in .dev.vars.");
     }
@@ -52,20 +55,25 @@ export default {
     const dollars = Number(url.searchParams.get("budget"));
     const turns = Number(url.searchParams.get("turns") ?? DEFAULT_TURNS);
     const price = PRICES[model];
+
     if (!price) {
       return refuse(`No price is known for "${model}".`);
     }
+
     if (!isShape(shape)) {
       return refuse(`"${shape}" is not a shape.`);
     }
+
     if (!(dollars > 0 && dollars <= MOST_DOLLARS)) {
       return refuse(`Add ?budget=<dollars>, up to ${MOST_DOLLARS}.`);
     }
+
     if (!(turns >= 1 && turns <= MOST_TURNS)) {
       return refuse(`turns must be from 1 to ${MOST_TURNS}.`);
     }
 
     const lines: string[] = [];
+
     const rehearsal = await rehearse({
       budget: createBudget(dollars),
       client: new OpenAI({ apiKey, maxRetries: 0 }),

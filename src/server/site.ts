@@ -23,9 +23,11 @@ export default {
     if (!isWorlds(new URL(request.url).pathname)) {
       return await handle(request, env, context);
     }
+
     if (import.meta.env.DEV) {
       return await passOn(request, import.meta.env.PIKKU_WORLD);
     }
+
     return await world.fetch(request, env);
   },
 } satisfies ExportedHandler<Env>;

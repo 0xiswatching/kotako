@@ -52,8 +52,10 @@ const fliers = (ground: Ground): Flier[] => {
   const random = createRandom(SEED);
   const meadow = tuftsOn().filter((tuft) => tuft.lush > 0.5);
   const found: Flier[] = [];
+
   for (let index = 0; index < BUTTERFLIES && meadow.length > 0; index += 1) {
     const tuft = meadow[Math.floor(random() * meadow.length)];
+
     if (tuft) {
       const spot = toGround(tuft);
       found.push({
@@ -64,6 +66,7 @@ const fliers = (ground: Ground): Flier[] => {
       });
     }
   }
+
   for (let index = 0; index < GULLS; index += 1) {
     const about = random() * TAU;
     const out = 20 + random() * 60;
@@ -78,6 +81,7 @@ const fliers = (ground: Ground): Flier[] => {
       wing: [0.62 + random() * 0.2, 2.6 + random() * 1.2, 0.5],
     });
   }
+
   return found;
 };
 
@@ -200,11 +204,13 @@ export const createCritters = (ground: Ground): Critters => {
     new BufferAttribute(new Float32Array(wings()), 3)
   );
   pair.instanceCount = flying.length;
+
   const each = (size: number, pick: (flier: Flier) => readonly number[]) =>
     new InstancedBufferAttribute(
       new Float32Array(flying.flatMap((flier) => [...pick(flier)])),
       size
     );
+
   const random = createRandom(SEED + 1);
   pair.setAttribute(
     "home",
@@ -229,11 +235,13 @@ export const createCritters = (ground: Ground): Critters => {
       1
     )
   );
+
   const flown = {
     uLight: { value: new Color(1, 1, 1) },
     uOut: { value: 1 },
     uTime: { value: 0 },
   };
+
   const wingsMesh = new Mesh(
     pair,
     new ShaderMaterial({
@@ -243,14 +251,17 @@ export const createCritters = (ground: Ground): Critters => {
       vertexShader: FLYING,
     })
   );
+
   wingsMesh.frustumCulled = false;
 
   // Fireflies keep to where it is damp: the Hollow, the Soak, the Patch.
   const damp = tuftsOn().filter((tuft) => tuft.wet > 0.25 && tuft.lush > 0.3);
   const spots: number[] = [];
   const phases: number[] = [];
+
   for (let index = 0; index < FIREFLIES && damp.length > 0; index += 1) {
     const tuft = damp[Math.floor(random() * damp.length)];
+
     if (tuft) {
       const spot = toGround(tuft);
       spots.push(
@@ -261,6 +272,7 @@ export const createCritters = (ground: Ground): Critters => {
       phases.push(random() * 40);
     }
   }
+
   const lights = new BufferGeometry();
   lights.setAttribute(
     "position",
@@ -270,11 +282,13 @@ export const createCritters = (ground: Ground): Critters => {
     "phase",
     new BufferAttribute(new Float32Array(phases), 1)
   );
+
   const glown = {
     uLit: { value: 0 },
     uScale: { value: 1000 },
     uTime: { value: 0 },
   };
+
   const fireflies = new Points(
     lights,
     new ShaderMaterial({
@@ -286,6 +300,7 @@ export const createCritters = (ground: Ground): Critters => {
       vertexShader: GLOWING,
     })
   );
+
   fireflies.frustumCulled = false;
   fireflies.renderOrder = 3;
 

@@ -34,8 +34,10 @@ export const anchorFor = (
   if (stored === null) {
     return { realAt: 0, scale, worldAt: 0 };
   }
+
   if (stored.scale === scale) {
     return stored;
   }
+
   return { realAt: realNow, scale, worldAt: readClock(stored, realNow) };
 };

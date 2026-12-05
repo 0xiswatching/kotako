@@ -22,10 +22,13 @@ import {
 
 /** Six on a winter morning on the island, when it is eight hours behind UTC. */
 const MORNING = Date.UTC(2026, 11, 3, 14);
+
 /** Six on a summer morning, when it is seven behind. */
 const SUMMER_MORNING = Date.UTC(2027, 6, 1, 13);
+
 /** Two in the morning on 14 March 2027, the second Sunday of the month. */
 const FORWARD = Date.UTC(2027, 2, 14, 10);
+
 /** Two in the morning on 7 November 2027, the first Sunday of the month. */
 const BACK = Date.UTC(2027, 10, 7, 9);
 
@@ -49,6 +52,7 @@ describe("clock", () => {
     const phases = [0, 2, 6, 9, 12, 15].map((hours) =>
       dayPhase(MORNING + hours * HOUR)
     );
+
     expect(phases).toStrictEqual([
       "dawn",
       "morning",
@@ -107,6 +111,7 @@ describe("the island's clock, which is California's", () => {
   it("keeps a night whole, whichever way the clocks went in it", () => {
     const nights = [FORWARD, BACK].map((change) => {
       const before = dayIndex(change - HOUR);
+
       return [
         dayIndex(change) - before,
         dayIndex(change + 2 * HOUR) - before,
@@ -125,14 +130,18 @@ describe("the island's clock, which is California's", () => {
     const newYear = Date.UTC(2027, 0, 1, 14);
     const wrong: number[] = [];
     let at = newYear;
+
     for (let day = 0; day < 365; day += 1) {
       const next = nextWakeAt(at + HOUR);
+
       const counted =
         dayIndex(next) === dayIndex(at) + 1 &&
         dayIndex(next - 1) === dayIndex(at);
+
       if (!counted || formatClock(next) !== "6:00 am") {
         wrong.push(day);
       }
+
       at = next;
     }
 

@@ -33,9 +33,11 @@ const live = async (seed: number) => {
   const uses = new Set<string>();
   const watched = new Set<string>();
   const thoughts: string[] = [];
+
   const needTotals = Object.fromEntries(
     NEED_IDS.map((id) => [id, 0])
   ) as Record<NeedId, number>;
+
   let moodTotal = 0;
   let samples = 0;
 
@@ -45,20 +47,25 @@ const live = async (seed: number) => {
       const next = await beat(world, loop, mind, at);
       ({ world, loop } = next);
       events.push(...next.events);
+
       if (typeof next.turn?.thought === "string") {
         thoughts.push(next.turn.thought);
       }
+
       if (isUse(world.creature.activity.kind)) {
         uses.add(world.creature.activity.kind);
       }
+
       if (world.creature.activity.kind === "watching") {
         watched.add(animalsAt(world.creature.activity.placeId) ?? "");
       }
     }
+
     if ((at - START) % SAMPLE_EVERY === 0 && !isSleepTime(at)) {
       const { creature } = advanceWorld(world, at).world;
       samples += 1;
       moodTotal += moodOf(creature);
+
       for (const id of NEED_IDS) {
         needTotals[id] += creature.needs[id];
       }
@@ -93,9 +100,11 @@ describe.each([1, 2, 3])("the wanderer, seed %i", (seed) => {
   it("goes to bed every night, close to bedtime, and gets up again", async () => {
     const { events } = await lived;
     const bedtimes = events.filter((event) => event.kind === "slept");
+
     const latest = Math.max(
       ...bedtimes.map((event) => event.at - bedtimeAt(event.at))
     );
+
     expect(bedtimes).toHaveLength(DAYS);
     expect(latest).toBeLessThan(3 * MINUTE);
     expect(events.filter((event) => event.kind === "woke")).toHaveLength(

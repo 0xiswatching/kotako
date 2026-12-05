@@ -17,7 +17,9 @@ export const usePanel = (
     const follow = (): void => {
       setPanel(panelFor(window.location.pathname));
     };
+
     window.addEventListener("popstate", follow);
+
     return () => {
       window.removeEventListener("popstate", follow);
     };

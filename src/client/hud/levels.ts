@@ -17,6 +17,7 @@ export const toneOf = (level: number): Tone => {
   if (level < PRESSES_BELOW) {
     return "low";
   }
+
   return level < WEIGHS_BELOW ? "middling" : "good";
 };
 

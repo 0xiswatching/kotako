@@ -28,12 +28,15 @@ import { CLOUD, CLOUD_UNDER, blend } from "./palette.ts";
 /** How far across the square of sky is, in metres, and how many clouds. */
 const FIELD = 1400;
 const COUNT = 15;
+
 /** How high the clouds are, lowest and highest, and for their shadows. */
 const LOWEST = 80;
 const HIGHEST = 150;
 const SHADOW_HEIGHT = 110;
+
 /** How many points across the picture of their outlines is. */
 const MAP = 160;
+
 /** How near the edge of the square a cloud starts to thin away. */
 const THINS = 160;
 const SEED = 2024;
@@ -51,6 +54,7 @@ interface Cloud {
 
 const drifting = (): Cloud[] => {
   const random = createRandom(SEED);
+
   return Array.from({ length: COUNT }, (_, index) => ({
     height: LOWEST + random() * (HIGHEST - LOWEST),
     seed: index * 37 + 5,
@@ -68,13 +72,16 @@ const NARROW = 0.56;
 const cloudShape = ({ size, seed }: Cloud): Shape => {
   const shape = createShape();
   const lumps = 4 + Math.floor(hashUnit(seed, 1) * 3);
+
   for (let lump = 0; lump < lumps; lump += 1) {
     const along = lumps === 1 ? 0 : (lump / (lumps - 1)) * 2 - 1;
+
     // The lumps in the middle of a cloud are the biggest.
     const big =
       size *
       (0.5 - Math.abs(along) * 0.2) *
       (0.8 + hashUnit(seed, 10 + lump) * 0.4);
+
     blob(
       shape,
       [
@@ -91,10 +98,12 @@ const cloudShape = ({ size, seed }: Cloud): Shape => {
       }
     );
   }
+
   // A cloud is flat underneath.
   for (let index = 1; index < shape.positions.length; index += 3) {
     shape.positions[index] = Math.max(shape.positions[index] ?? 0, 0);
   }
+
   return shape;
 };
 
@@ -104,9 +113,11 @@ const FAR_COUNT = 20;
 const farShape = (): Shape => {
   const shape = createShape();
   const random = createRandom(SEED + 1);
+
   for (let index = 0; index < FAR_COUNT; index += 1) {
     const round = ((index + random() * 0.7) / FAR_COUNT) * TAU;
     const out = 520 + random() * 760;
+
     const cloud = cloudShape({
       height: 0,
       seed: index * 53 + 900,
@@ -115,10 +126,12 @@ const farShape = (): Shape => {
       u: 0,
       v: 0,
     });
+
     // They stand a few degrees over the horizon, where the camera looks.
     const high = out * Math.tan(0.035 + random() * 0.11);
     const cos = Math.cos(round + Math.PI / 2);
     const sin = Math.sin(round + Math.PI / 2);
+
     for (let corner = 0; corner < cloud.positions.length; corner += 3) {
       const x = cloud.positions[corner] ?? 0;
       const z = cloud.positions[corner + 2] ?? 0;
@@ -128,42 +141,53 @@ const farShape = (): Shape => {
         Math.sin(round) * out + x * sin + z * cos
       );
     }
+
     shape.colours.push(...cloud.colours);
   }
+
   return shape;
 };
 
 /** The picture of the clouds' outlines, as seen from straight above. */
 const outlines = (clouds: readonly Cloud[]): DataTexture => {
   const data = new Uint8Array(MAP * MAP);
+
   for (let row = 0; row < MAP; row += 1) {
     for (let column = 0; column < MAP; column += 1) {
       let shade = 0;
+
       for (const cloud of clouds) {
         // The square goes round, so the nearest copy of a cloud is used.
         let across = ((column + 0.5) / MAP - cloud.u) * FIELD;
         let down = ((row + 0.5) / MAP - cloud.v) * FIELD;
         across -= Math.round(across / FIELD) * FIELD;
         down -= Math.round(down / FIELD) * FIELD;
+
         const along =
           across * Math.cos(cloud.turn) + down * Math.sin(cloud.turn);
+
         const aside =
           -across * Math.sin(cloud.turn) + down * Math.cos(cloud.turn);
+
         const reach = Math.hypot(
           along / cloud.size,
           aside / (cloud.size * NARROW)
         );
+
         shade = Math.max(shade, 1 - smoothstep((reach - 0.5) / 0.65));
       }
+
       data[row * MAP + column] = Math.round(shade * 255);
     }
   }
+
   const texture = new DataTexture(data, MAP, MAP, RedFormat);
   texture.wrapS = RepeatWrapping;
   texture.wrapT = RepeatWrapping;
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;
   texture.needsUpdate = true;
+
   return texture;
 };
 
@@ -174,8 +198,10 @@ const DRIFT: Readonly<Record<Weather, number>> = {
   hot: 1.4,
   rain: 5,
 };
+
 /** The way they drift, as an angle on the map: with the wind. */
 const DRIFTS = 0.32;
+
 /** How big the clouds are in each weather, and how grey. */
 const COVER: Readonly<Record<Weather, number>> = {
   breezy: 1,
@@ -183,9 +209,12 @@ const COVER: Readonly<Record<Weather, number>> = {
   hot: 0.6,
   rain: 1.9,
 };
+
 const RAIN_GREY = 0.52;
+
 /** How much of the sun a cloud keeps off what is under it, by day. */
 const SHADE = 0.62;
+
 /** How high the camera is as the clouds thin away, and where they are gone. */
 const THIN_FROM = 34;
 const THIN_GONE = 62;
@@ -195,6 +224,7 @@ const SPOT = `
   uniform vec2 uCloudDrift;
   varying vec2 vCloudAt;
 `;
+
 const SPOTTED = `
   vec4 underCloud = vec4(transformed, 1.0);
   #ifdef USE_INSTANCING
@@ -205,11 +235,13 @@ const SPOTTED = `
     (underCloud.xz + uCloudSlant * (${SHADOW_HEIGHT.toFixed(1)} - underCloud.y)) /
       ${FIELD.toFixed(1)} + 0.5 - uCloudDrift;
 `;
+
 const SHADED = `
   uniform sampler2D uClouds;
   uniform float uCloudShade;
   varying vec2 vCloudAt;
 `;
+
 const SHADING = `
   reflectedLight.directDiffuse *=
     1.0 - uCloudShade * texture2D(uClouds, vCloudAt).r;
@@ -245,13 +277,17 @@ export const createClouds = (): Clouds => {
     transparent: true,
     vertexColors: true,
   });
+
   const group = new Group();
+
   const near = clouds.map((cloud) => {
     const mesh = new Mesh(toGeometry(cloudShape(cloud)), material);
     mesh.rotation.y = -cloud.turn;
     group.add(mesh);
+
     return mesh;
   });
+
   const far = new Mesh(toGeometry(farShape()), material);
   group.add(far);
 
@@ -285,8 +321,10 @@ export const createClouds = (): Clouds => {
             `#include <aomap_fragment>\n${SHADING}`
           );
       };
+
       const key = lit.customProgramCacheKey();
       lit.customProgramCacheKey = () => `${key}|clouded`;
+
       return lit;
     },
     update: ({ weather, towardsSun, day, cameraHeight }, elapsed) => {
@@ -314,8 +352,10 @@ export const createClouds = (): Clouds => {
       material.opacity =
         1 - smoothstep((cameraHeight - THIN_FROM) / (THIN_GONE - THIN_FROM));
       group.visible = material.opacity > 0.01;
+
       for (const [index, cloud] of clouds.entries()) {
         const mesh = near[index];
+
         if (mesh) {
           const u = (((cloud.u + drift.value.x) % 1) + 1) % 1;
           const v = (((cloud.v + drift.value.y) % 1) + 1) % 1;
@@ -324,6 +364,7 @@ export const createClouds = (): Clouds => {
           mesh.scale.setScalar(cover * smoothstep(edge / THINS) + 0.0001);
         }
       }
+
       far.scale.set(1, 0.7 + cover * 0.3, 1);
     },
   };

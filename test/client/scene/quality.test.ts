@@ -50,6 +50,7 @@ describe("how frames are timed", () => {
 
   it("starts counting again whenever a frame keeps up", () => {
     const pace = createPace();
+
     const said = Array.from({ length: 300 }, (_, index) =>
       pace.tooSlow(index % 20 === 0 ? FAST : SLOW)
     );

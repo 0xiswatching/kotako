@@ -56,11 +56,13 @@ const between = (
   let lower = 0;
   let higher = 0;
   let passed = 0;
+
   return samples.map((sample) => {
     lowest += under * (sample - lowest);
     lower += under * (sample - lowest - lower);
     higher += over * (sample - lowest - lower - higher);
     passed += over * (higher - passed);
+
     return passed;
   });
 };
@@ -68,15 +70,18 @@ const between = (
 /** How loud a sound is taken all together. */
 export const loudness = (samples: Float32Array): number => {
   let sum = 0;
+
   for (const sample of samples) {
     sum += sample * sample;
   }
+
   return Math.sqrt(sum / Math.max(1, samples.length));
 };
 
 /** The same sound, as loud as asked. */
 const levelled = (samples: Float32Array, level: number): Float32Array => {
   const scale = level / (loudness(samples) || 1);
+
   return samples.map((sample) => sample * scale);
 };
 
@@ -91,12 +96,14 @@ const FOLD = 0.3;
 const joined = (long: Float32Array, length: number): Float32Array => {
   const out = long.slice(0, length);
   const fold = long.length - length;
+
   for (let index = 0; index < fold; index += 1) {
     const turn = (index / fold) * (Math.PI / 2);
     out[index] =
       (long[index] ?? 0) * Math.sin(turn) +
       (long[length + index] ?? 0) * Math.cos(turn);
   }
+
   return out;
 };
 
@@ -122,11 +129,14 @@ const rolling = (
   random: Random
 ): Float32Array => {
   const waves = turns.map((times) => ({ start: random() * TAU, times }));
+
   return new Float32Array(length).map((_, index) => {
     let sum = 0;
+
     for (const wave of waves) {
       sum += Math.sin((TAU * wave.times * index) / length + wave.start);
     }
+
     return 0.5 + (0.5 * sum) / waves.length;
   });
 };
@@ -136,12 +146,15 @@ const PEAK = 0.9;
 
 const fitted = (left: Float32Array, right: Float32Array): Sound => {
   let most = 0;
+
   for (const side of [left, right]) {
     for (const sample of side) {
       most = Math.max(most, Math.abs(sample));
     }
   }
+
   const scale = most > PEAK ? PEAK / most : 1;
+
   return {
     left: left.map((sample) => sample * scale),
     right: right.map((sample) => sample * scale),
@@ -151,6 +164,7 @@ const fitted = (left: Float32Array, right: Float32Array): Sound => {
 /** How much of a sound each ear gets, from -1 (all left) to 1 (all right). */
 const sides = (pan: number): readonly [number, number] => {
   const turn = ((clamp(pan, -1, 1) + 1) * Math.PI) / 4;
+
   return [Math.cos(turn), Math.sin(turn)];
 };
 
@@ -160,17 +174,21 @@ const WAVES: readonly (readonly [number, number])[] = [
   [7.1, 0.7],
   [12.7, 0.88],
 ];
+
 /** A wave gathers for this long, and takes this long to run back. */
 const GATHERS = 2.1;
 const RUNS_BACK = 2.7;
+
 /** The sea is never quieter than this between waves. */
 const SLACK = 0.14;
 
 /** How high the sea is, from `SLACK` to 1, at each moment of its loop. */
 const swell = (length: number): Float32Array => {
   const whole = length / RATE;
+
   return new Float32Array(length).map((_, index) => {
     let height = 0;
+
     for (const [breaks, size] of WAVES) {
       const since = (((index / RATE - breaks) % whole) + whole) % whole;
       const gathering = smoothstep((since - (whole - GATHERS)) / GATHERS) ** 2;
@@ -179,6 +197,7 @@ const swell = (length: number): Float32Array => {
         size * Math.max(gathering, Math.exp(-since / RUNS_BACK))
       );
     }
+
     return SLACK + (1 - SLACK) * height;
   });
 };
@@ -189,6 +208,7 @@ const later = (samples: Float32Array, seconds: number): Float32Array => {
   const out = new Float32Array(samples.length);
   out.set(samples.subarray(0, samples.length - by), by);
   out.set(samples.subarray(samples.length - by), 0);
+
   return out;
 };
 
@@ -200,6 +220,7 @@ const surfFor = (height: Float32Array, random: Random): Float32Array => {
   const rumble = band(height.length, 40, 260, random);
   const wash = band(height.length, 260, 1500, random);
   const fizz = band(height.length, 1800, 6000, random);
+
   return rumble.map(
     (sample, index) =>
       sample * (0.3 + 0.7 * (height[index] ?? 0)) * 0.9 +
@@ -213,6 +234,7 @@ const ACROSS = 0.12;
 
 const surf = (random: Random): Sound => {
   const height = swell(samplesIn(SECONDS.surf));
+
   return fitted(
     levelled(surfFor(height, random), 0.14),
     levelled(surfFor(later(height, ACROSS), random), 0.14)
@@ -226,8 +248,10 @@ const leavesFor = (
 ): Float32Array => {
   const rustle = band(gust.length, 1300, 7000, random);
   const body = band(gust.length, 60, 320, random);
+
   return rustle.map((sample, index) => {
     const blowing = 0.22 + 0.78 * (gust[index] ?? 0) ** 1.6;
+
     return (
       sample * blowing * (0.78 + 0.22 * (flutter[index] ?? 0)) * 0.7 +
       (body[index] ?? 0) * (0.4 + 0.6 * blowing) * 0.45
@@ -239,6 +263,7 @@ const leaves = (random: Random): Sound => {
   const length = samplesIn(SECONDS.leaves);
   const gust = rolling(length, [1, 2, 3], random);
   const flutter = rolling(length, [17, 23, 31], random);
+
   return fitted(
     levelled(leavesFor(gust, flutter, random), 0.16),
     levelled(leavesFor(gust, flutter, random), 0.16)
@@ -247,6 +272,7 @@ const leaves = (random: Random): Sound => {
 
 /** How many drops are heard on their own each second. */
 const DROPS = 150;
+
 /** A drop is never more than this many times louder than the rain around it. */
 const DROP_MOST = 2.5;
 
@@ -254,12 +280,15 @@ const rainFor = (length: number, random: Random): Float32Array => {
   const steady = band(length, 1500, 9000, random);
   const ease = rolling(length, [2, 5], random);
   const long = new Float32Array(length + samplesIn(FOLD));
+
   for (let index = 0; index < long.length; index += 1) {
     if (random() < DROPS / RATE) {
       long[index] = (random() * 2 - 1) * (0.3 + 0.7 * random());
     }
   }
+
   const patter = levelled(joined(between(long, 700, 3800), length), 1);
+
   return steady.map(
     (sample, index) =>
       sample * (0.88 + 0.12 * (ease[index] ?? 0)) * 0.8 +
@@ -269,6 +298,7 @@ const rainFor = (length: number, random: Random): Float32Array => {
 
 const rain = (random: Random): Sound => {
   const length = samplesIn(SECONDS.rain);
+
   return fitted(
     levelled(rainFor(length, random), 0.16),
     levelled(rainFor(length, random), 0.16)
@@ -306,12 +336,15 @@ const write = (sheet: Sheet, note: Note): void => {
   const [toLeft, toRight] = sides(note.pan);
   const reed = note.reed ?? 0.15;
   let turned = 0;
+
   for (let index = 0; index < length; index += 1) {
     const through = index / length;
     turned += (TAU * note.from * (note.to / note.from) ** through) / RATE;
     const swelling = Math.sin(Math.PI * through) ** 1.5;
+
     const sample =
       (Math.sin(turned) + reed * Math.sin(turned * 2)) * swelling * note.level;
+
     const where = (start + index) % sheet.left.length;
     sheet.left[where] = (sheet.left[where] ?? 0) + sample * toLeft;
     sheet.right[where] = (sheet.right[where] ?? 0) + sample * toRight;
@@ -331,6 +364,7 @@ const CRICKETS: readonly Cricket[] = [
   { chirps: 15, level: 0.55, pan: 0.6, pitch: 4550 },
   { chirps: 19, level: 0.35, pan: 0.1, pitch: 3800 },
 ];
+
 /** A chirp is a few scrapes, each this long, this far apart. */
 const SCRAPES = 3;
 const SCRAPE = 0.011;
@@ -338,9 +372,11 @@ const SCRAPE_EVERY = 0.018;
 
 const crickets = (random: Random): Sound => {
   const sheet = sheetOf(SECONDS.crickets);
+
   for (const cricket of CRICKETS) {
     const every = SECONDS.crickets / cricket.chirps;
     const first = random() * every;
+
     for (let chirp = 0; chirp < cricket.chirps; chirp += 1) {
       for (let scrape = 0; scrape < SCRAPES; scrape += 1) {
         write(sheet, {
@@ -355,6 +391,7 @@ const crickets = (random: Random): Sound => {
       }
     }
   }
+
   return fitted(sheet.left, sheet.right);
 };
 
@@ -387,14 +424,17 @@ const FROGS: readonly Frog[] = [
     rate: 18,
   },
 ];
+
 /** How far from its usual moment a croak may come, in seconds. */
 const CROAK_STRAYS = 0.35;
 
 const frogs = (random: Random): Sound => {
   const sheet = sheetOf(SECONDS.frogs);
+
   for (const frog of FROGS) {
     for (const croak of frog.croaks) {
       const at = croak + (random() * 2 - 1) * CROAK_STRAYS;
+
       for (let beat = 0; beat < frog.beats; beat += 1) {
         const through = beat / (frog.beats - 1);
         write(sheet, {
@@ -410,6 +450,7 @@ const frogs = (random: Random): Sound => {
       }
     }
   }
+
   return fitted(sheet.left, sheet.right);
 };
 
@@ -427,6 +468,7 @@ type Singer = (sheet: Sheet, song: Song, random: Random) => void;
 /** A few quick rising notes and one long falling one. */
 const wren: Singer = (sheet, { at, level, pan, pitch }, random) => {
   const quick = 3 + Math.floor(random() * 3);
+
   for (let note = 0; note < quick; note += 1) {
     write(sheet, {
       at: at + note * 0.12,
@@ -437,6 +479,7 @@ const wren: Singer = (sheet, { at, level, pan, pitch }, random) => {
       to: 4600 * pitch,
     });
   }
+
   write(sheet, {
     at: at + quick * 0.12 + 0.03,
     from: 4800 * pitch,
@@ -472,6 +515,7 @@ const dove: Singer = (sheet, { at, level, pan, pitch }) => {
 /** A run of very short notes, going between two pitches. */
 const trill: Singer = (sheet, { at, level, pan, pitch }, random) => {
   const notes = 8 + Math.floor(random() * 6);
+
   for (let note = 0; note < notes; note += 1) {
     const base = (note % 2 === 0 ? 4300 : 3900) * pitch;
     write(sheet, {
@@ -486,12 +530,14 @@ const trill: Singer = (sheet, { at, level, pan, pitch }, random) => {
 };
 
 const SINGERS: readonly Singer[] = [wren, dove, trill];
+
 /** How many times a bird sings before the sound comes round again. */
 const SONGS = 10;
 
 const birds = (random: Random): Sound => {
   const sheet = sheetOf(SECONDS.birds);
   const every = SECONDS.birds / SONGS;
+
   for (let song = 0; song < SONGS; song += 1) {
     const sing = SINGERS[Math.floor(random() * SINGERS.length)] ?? wren;
     sing(
@@ -505,6 +551,7 @@ const birds = (random: Random): Sound => {
       random
     );
   }
+
   return fitted(sheet.left, sheet.right);
 };
 
@@ -534,6 +581,7 @@ export const renderBed = (bed: Bed): Sound =>
 /** How long a pop lasts, and how long its pitch takes to get where it is going. */
 const POP_SECONDS = 0.14;
 const POP_SLIDES = 0.05;
+
 /** How quickly it comes in and dies away, in seconds. */
 const POP_IN = 0.003;
 const POP_FADES = 0.03;
@@ -548,16 +596,20 @@ export const renderPop = (rising: boolean): Sound => {
   const to = rising ? 760 : 310;
   const out = new Float32Array(length);
   let turned = 0;
+
   for (let index = 0; index < length; index += 1) {
     const seconds = index / RATE;
     const through = Math.min(1, seconds / POP_SLIDES);
     turned += (TAU * from * (to / from) ** through) / RATE;
+
     const swelling =
       Math.min(1, seconds / POP_IN) *
       Math.exp(-seconds / POP_FADES) *
       (1 - smoothstep((seconds - POP_SECONDS * 0.7) / (POP_SECONDS * 0.3)));
+
     out[index] =
       (Math.sin(turned) + 0.15 * Math.sin(turned * 2)) * swelling * 0.8;
   }
+
   return { left: out, right: new Float32Array(out) };
 };

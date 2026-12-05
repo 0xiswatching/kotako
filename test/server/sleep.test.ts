@@ -85,6 +85,7 @@ describe("the diary of a day", () => {
       ],
       []
     );
+
     const feelings = diary
       .split("\n")
       .map((line) => /feeling (?<word>[a-z ]+):/u.exec(line)?.groups?.word);
@@ -226,6 +227,7 @@ const night = { day: 3, diary: "6:00 am: Pikku woke up.", memory: held };
 const setUp = (respond: () => Answer) => {
   const api = createFakeApi({ respond, usageAfterReads: 1 });
   const lines: string[] = [];
+
   const sleeper = createSleeper({
     client: api.client,
     effort: "low",
@@ -236,6 +238,7 @@ const setUp = (respond: () => Answer) => {
     price: PRICE,
     world: "world-1",
   });
+
   return { api, lines, sleeper };
 };
 
@@ -293,11 +296,13 @@ describe("going over a night with a model", () => {
 
   it("clears away a session that an earlier night left behind", async () => {
     let longAgo = true;
+
     const api = createFakeApi({
       createdAt: () => (longAgo ? 0 : Date.now() / 1000),
       respond: dreaming,
       usageAfterReads: 1,
     });
+
     const leftBy = async (purpose: string): Promise<void> => {
       const events = await api.client.beta.agents.sessions.create({
         agent: { model: "gpt-6.1-terra" },
@@ -306,15 +311,18 @@ describe("going over a night with a model", () => {
         metadata: { purpose, world: "world-1" },
         stream: true,
       });
+
       for await (const event of events) {
         if (event.type === "agent.session.idle") {
           break;
         }
       }
     };
+
     await leftBy("pikku-sleep");
     await leftBy("pikku-mind");
     longAgo = false;
+
     const sleeper = createSleeper({
       client: api.client,
       effort: "low",
@@ -325,6 +333,7 @@ describe("going over a night with a model", () => {
       price: PRICE,
       world: "world-1",
     });
+
     await sleeper(night);
 
     // The mind's own session is not this job's to remove.

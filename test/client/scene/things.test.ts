@@ -16,9 +16,11 @@ import {
 describe("the things set out on the island", () => {
   it("stand on dry land, off the tracks and outside the buildings", () => {
     const wet = THINGS.filter((thing) => inlandOf(thing) < 6);
+
     const inTheWay = THINGS.filter(
       (thing) => nearestOnTracks(thing).distance < 8
     );
+
     const indoors = THINGS.filter(
       (thing) => clearOf(SHED, thing) < 1 || clearOf(SHOP, thing) < 1
     );
@@ -36,6 +38,7 @@ describe("the things set out on the island", () => {
 
   it("have no tree growing through them", () => {
     const [bench] = BENCHES;
+
     const nearest = Math.min(
       ...TREES.slice(33).map((tree) => clearOfThings(tree))
     );

@@ -40,25 +40,31 @@ interface Edge {
 const alongShore = (gap: number): Edge[] => {
   const edges: Edge[] = [];
   let since = 0;
+
   for (const [index, at] of SHORE.entries()) {
     const before = SHORE.at(index - 1) ?? at;
     const after = SHORE[(index + 1) % SHORE.length] ?? at;
     since += Math.hypot(at.x - before.x, at.y - before.y);
+
     if (since >= gap) {
       since = 0;
       const length = Math.hypot(after.x - before.x, after.y - before.y) || 1;
+
       const across = {
         x: -(after.y - before.y) / length,
         y: (after.x - before.x) / length,
       };
+
       const facesIn =
         inlandOf({ x: at.x + across.x * 6, y: at.y + across.y * 6 }) > 0;
+
       edges.push({
         at,
         inland: facesIn ? across : { x: -across.x, y: -across.y },
       });
     }
   }
+
   return edges;
 };
 
@@ -70,6 +76,7 @@ const stepIn = (edge: Edge, inland: number, sideways: number): Point => ({
 /** Whether a point is where the jetty comes ashore. */
 const isByJetty = (point: Point): boolean => {
   const { along, across } = alongJetty(point);
+
   return along > -14 && along < 110 && Math.abs(across) < 16;
 };
 
@@ -79,6 +86,7 @@ const LEDGE_GAP = 13;
 const layLedges = (site: Site): void => {
   for (const [index, edge] of alongShore(LEDGE_GAP).entries()) {
     const sandy = coveShare(edge.at) > 0.3;
+
     if (!sandy && !isByJetty(edge.at)) {
       const roll = (turn: number): number => hashUnit(index + 11, turn);
 
@@ -88,6 +96,7 @@ const layLedges = (site: Site): void => {
         between(3, 8, roll(1)),
         between(-3, 3, roll(2))
       );
+
       const upperSpot = toGround(upper);
       ledge(
         site.solid,
@@ -102,6 +111,7 @@ const layLedges = (site: Site): void => {
         between(-4, 1, roll(5)),
         between(-4, 4, roll(6))
       );
+
       const lowerSpot = toGround(lower);
       ledge(
         site.solid,
@@ -118,16 +128,20 @@ const SHELVES = 150;
 
 const layShelves = (site: Site): void => {
   const edges = alongShore(7);
+
   for (let index = 0; index < SHELVES; index += 1) {
     const roll = (turn: number): number => hashUnit(index + 501, turn);
     const edge = edges[Math.floor(roll(1) * edges.length)];
+
     if (edge) {
       const at = stepIn(edge, -between(7, 46, roll(2) ** 1.5), 0);
+
       if (coveShare(at) < 0.5 && !isByJetty(at)) {
         const spot = toGround(at);
         const bed = heightAt(at);
         // A shelf is a low slab on the seabed, never a pillar.
         const top = bed + between(0.14, 0.42, roll(3));
+
         if (top < -0.1 && bed > -1.7) {
           ledge(
             site.solid,
@@ -164,16 +178,20 @@ const isClear = (point: Point): boolean =>
 const stones = (site: Site, at: Point, size: number, seed: number): void => {
   const moss = Math.min(1, lushAt(at) * 0.9 + wetAt(at) * 0.7);
   const others = Math.floor(hashUnit(seed, 61) * 3.4);
+
   for (let index = 0; index <= others; index += 1) {
     const round = hashUnit(seed, 62 + index) * TAU;
+
     const out =
       index === 0
         ? 0
         : (size * (1.3 + hashUnit(seed, 66 + index))) / METRES_PER_UNIT;
+
     const spot = toGround({
       x: at.x + Math.cos(round) * out,
       y: at.y + Math.sin(round) * out,
     });
+
     const stone = createShape();
     boulder(
       stone,
@@ -193,13 +211,16 @@ const scatter = (site: Site): void => {
     for (let column = 0; column * SCATTER < 1000; column += 1) {
       const seed = row * 97 + column;
       const roll = (turn: number): number => hashUnit(seed + 9001, turn);
+
       const at = {
         x: (column + roll(1)) * SCATTER,
         y: (row + roll(2)) * SCATTER,
       };
+
       if (isClear(at)) {
         const spot = toGround(at);
         const y = site.ground.heightAt(spot.x, spot.z);
+
         if (roll(3) < 0.26) {
           stones(site, at, between(0.24, 0.8, roll(4) ** 2), seed);
         } else if (roll(3) < 0.44) {
@@ -217,27 +238,34 @@ const scatter = (site: Site): void => {
 
 /** How far apart the pavers on a track are, in map units. */
 const PAVER_GAP = 7;
+
 /** A track steeper than this is left as bare worn ground. */
 const PAVED_SLOPE = 0.1;
 
 const pave = (site: Site): void => {
   for (const [line, track] of TRACK_LINES.entries()) {
     let since = PAVER_GAP / 2;
+
     for (const [index, at] of track.points.entries()) {
       const before = track.points[index - 1];
+
       if (before) {
         const run = Math.hypot(at.x - before.x, at.y - before.y) || 1;
         since += run;
+
         const slope =
           Math.abs(heightAt(at) - heightAt(before)) / (run * METRES_PER_UNIT);
+
         if (since >= PAVER_GAP && slope < PAVED_SLOPE && coveShare(at) < 0.4) {
           since = 0;
           const seed = line * 1000 + index;
           const aside = (hashUnit(seed, 1) - 0.5) * 5;
+
           const spot = toGround({
             x: at.x - ((at.y - before.y) / run) * aside,
             y: at.y + ((at.x - before.x) / run) * aside,
           });
+
           ledge(
             site.solid,
             [spot.x, site.ground.heightAt(spot.x, spot.z), spot.z],
@@ -264,10 +292,12 @@ const layTerraces = (site: Site): void => {
       const seed = place * 100 + index + 4000;
       const round = ((index + hashUnit(seed, 1)) / TERRACE_SLABS) * 4 * Math.PI;
       const out = Math.sqrt((index + 0.5) / TERRACE_SLABS) * TERRACE_REACH;
+
       const at = {
         x: PLACES[id].x + Math.cos(round) * out,
         y: PLACES[id].y + Math.sin(round) * out,
       };
+
       if (coveShare(at) < 0.4 && inlandOf(at) > 6) {
         const spot = toGround(at);
         ledge(
@@ -309,6 +339,7 @@ export const ISLETS: readonly Islet[] = [
 
 /** Where the low shelf beside an islet is, and how big, for its size. */
 const SHELF = { across: -0.9, down: 0.5, size: 0.4 } as const;
+
 /** A ledge can reach this many times further than its size, at its longest. */
 const LONGEST = 1.62;
 
@@ -318,6 +349,7 @@ const LONGEST = 1.62;
  */
 export const offIslets = (point: Point): number => {
   let least = Number.POSITIVE_INFINITY;
+
   for (const islet of ISLETS) {
     const size = islet.size / METRES_PER_UNIT;
     least = Math.min(
@@ -330,6 +362,7 @@ export const offIslets = (point: Point): number => {
         SHELF.size * size * LONGEST
     );
   }
+
   return least;
 };
 
@@ -338,10 +371,12 @@ const raiseIslet = (site: Site, islet: Islet): void => {
   const roll = (turn: number): number => hashUnit(islet.seed + 70, turn);
   const { size, seed } = islet;
   ledge(site.solid, [x, 0, z], [size, 0.7, 0.6], seed * 31);
+
   const [midX, midZ] = [
     x + (roll(1) - 0.5) * size * 0.5,
     z + (roll(2) - 0.5) * size * 0.4,
   ];
+
   ledge(site.solid, [midX, 0.7, midZ], [size * 0.62, 0.8, 0.2], seed * 31 + 1);
   ledge(
     site.solid,
@@ -355,6 +390,7 @@ const raiseIslet = (site: Site, islet: Islet): void => {
     [size * SHELF.size, 0.3, 0.6],
     seed * 31 + 3
   );
+
   if (size > 7) {
     growPine(site.growing, [midX + size * 0.2, 1.5, midZ - 0.6], {
       height: between(3.4, 5, roll(5)),
@@ -378,6 +414,7 @@ export const layStone = (site: Site): void => {
   scatter(site);
   pave(site);
   layTerraces(site);
+
   for (const islet of ISLETS) {
     raiseIslet(site, islet);
   }

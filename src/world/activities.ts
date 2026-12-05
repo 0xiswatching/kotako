@@ -127,6 +127,7 @@ export const USES: Readonly<Record<UseKind, Use>> = {
  */
 export const BROWSE_PLACE: PlaceId = "milk-bar";
 export const BROWSE_SECONDS = 5 * MINUTES;
+
 /** The old computer needs a long rest between goes. */
 export const BROWSE_COOLDOWN_SECONDS = 60 * MINUTES;
 const BROWSE_GAIN = 0.4;
@@ -155,9 +156,11 @@ const WATCH_GAIN = 0.25;
 /** The use a place offers. Every place has exactly one. */
 export const offeredAt = (place: PlaceId): UseKind => {
   const kind = USE_KINDS.find((candidate) => USES[candidate].place === place);
+
   if (!kind) {
     throw new Error(`No use is defined for ${place}.`);
   }
+
   return kind;
 };
 
@@ -192,9 +195,11 @@ const SHELTER_DISCOMFORT = 0.3;
 
 const baseRates = (): Needs => {
   const rates = { ...BASE_DRAIN };
+
   for (const id of NEED_IDS) {
     rates[id] = -BASE_DRAIN[id];
   }
+
   return rates;
 };
 
@@ -202,31 +207,41 @@ const activityRates = (activity: Activity): Needs => {
   if (activity.kind === "sleeping") {
     return { ...SLEEPING_RATES };
   }
+
   const rates = baseRates();
+
   if (activity.kind === "walking") {
     rates.rest *= WALKING_REST_FACTOR;
   }
+
   if (activity.kind === "inspecting") {
     rates.curiosity = INSPECT_GAIN / INSPECT_SECONDS;
   }
+
   if (activity.kind === "watching") {
     rates.social = WATCH_GAIN / WATCH_SECONDS;
   }
+
   if (activity.kind === "browsing") {
     rates.curiosity = BROWSE_GAIN / BROWSE_SECONDS;
   }
+
   if (activity.kind === "making") {
     rates.curiosity = MAKE_GAIN / MAKE_SECONDS;
   }
+
   if (isUse(activity.kind)) {
     const use = USES[activity.kind];
+
     for (const id of NEED_IDS) {
       const gain = use.gains[id];
+
       if (gain !== undefined) {
         rates[id] = gain / use.seconds;
       }
     }
   }
+
   return rates;
 };
 
@@ -236,12 +251,15 @@ const activityRates = (activity: Activity): Needs => {
  */
 export const needRates = (activity: Activity, weather: Weather): Needs => {
   const rates = activityRates(activity);
+
   if (rates.comfort < 0) {
     const sheltered =
       activity.kind !== "walking" && PLACES[activity.placeId].sheltered;
+
     rates.comfort *= sheltered
       ? SHELTER_DISCOMFORT
       : WEATHER_DISCOMFORT[weather];
   }
+
   return rates;
 };

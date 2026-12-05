@@ -6,5 +6,6 @@ export const describeDay = (daysAgo: number): string => {
   if (daysAgo <= 0) {
     return "Today";
   }
+
   return daysAgo === 1 ? "Yesterday" : `${daysAgo} days ago`;
 };

@@ -15,6 +15,7 @@ const RETINA: Range = rangeFor(2, 2);
 const WIDTH = 1440;
 const HEIGHT = 800;
 const FRAME = 1 / 60;
+
 /** What the page needs of each turn of the screen for its own work. */
 const PAGE = 0.005;
 
@@ -48,22 +49,27 @@ const run = (
 ): Ran => {
   const ran: Ran = { drawn: [tuner.sharpness()], lowered: false, timings: 0 };
   let at = from;
+
   while (at < until) {
     const cost = card(tuner.sharpness());
     const gap = Math.ceil((cost + PAGE) / FRAME) * FRAME;
     at += gap;
     tuner.frame(gap, at);
+
     if (tuner.due(at)) {
       ran.timings += 1;
       const change = tuner.timed(cost, at);
+
       if (change && "lower" in change) {
         ran.lowered = true;
       }
+
       if (change && "sharpness" in change) {
         ran.drawn.push(change.sharpness);
       }
     }
   }
+
   return ran;
 };
 
@@ -141,6 +147,7 @@ describe("tuning a picture to its graphics card", () => {
   it("stops the picture to time it only a few times, however long it runs", () => {
     const timings = [1, 1.5, 2].map((start) => {
       const tuner = createTuner(RETINA, start);
+
       return run(tuner, cardOf(1), 0, 3600).timings;
     });
 
@@ -163,8 +170,10 @@ describe("tuning a picture to its graphics card", () => {
     // little there is to draw.
     const tuner = createTuner(RETINA, 2);
     let timings = 0;
+
     for (let at = 0; at < 3600; at += FRAME * 2) {
       tuner.frame(FRAME * 2, at);
+
       if (tuner.due(at)) {
         timings += 1;
         tuner.timed(BUDGET * 0.8, at);

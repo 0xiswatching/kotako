@@ -75,6 +75,7 @@ const paperBoat = (): Shape => {
   const keelFore: Vec = [0.22, -0.02, 0];
   const keelAft: Vec = [-0.22, -0.02, 0];
   const peak: Vec = [0, 0.5, 0];
+
   for (const side of [-1, 1]) {
     const rail: Vec = [0, 0.17, side * 0.2];
     both(shape, bow, rail, keelFore, PAPER);
@@ -83,6 +84,7 @@ const paperBoat = (): Shape => {
     both(shape, [0.2, 0.15, 0], rail, peak, shade(PAPER, 0.97));
     both(shape, rail, [-0.2, 0.15, 0], peak, shade(PAPER, 0.92));
   }
+
   return shape;
 };
 
@@ -100,16 +102,20 @@ const giftShape = (
   const paper = blend(PAPER, STONE_PALE, fade);
   const trim = blend(TERRACOTTA, STONE_PALE, fade);
   const [x, y, z] = at;
+
   if (gift.kind === "note") {
     box(into, [x, y, z], [0.36, 0.035, 0.25], paper, turn);
     box(into, [x, y + 0.035, z], [0.09, 0.012, 0.09], trim, turn);
+
     return;
   }
+
   const lean: Vec = [
     x + Math.sin(turn) * 0.1,
     y + 0.3,
     z + Math.cos(turn) * 0.1,
   ];
+
   box(
     into,
     [x, y, z],
@@ -131,15 +137,19 @@ const giftShape = (
 const giftsShape = (ground: Ground, gifts: readonly GiftOnMap[]): Shape => {
   const shape = createShape();
   const drawn = new Map<string, number>();
+
   for (const gift of gifts) {
     const count = drawn.get(gift.place) ?? 0;
     drawn.set(gift.place, count + 1);
+
     if (count < DRAWN_PER_PLACE) {
       const base = GIFTS_AT[gift.place] ?? PLACES[gift.place];
+
       const spot = toGround({
         x: base.x + (count - 1) * 2.6,
         y: base.y + (count % 2) * 2.2,
       });
+
       giftShape(
         shape,
         gift,
@@ -148,6 +158,7 @@ const giftsShape = (ground: Ground, gifts: readonly GiftOnMap[]): Shape => {
       );
     }
   }
+
   return shape;
 };
 
@@ -162,8 +173,10 @@ const glyphMaterial = (glyph: string): SpriteMaterial => {
   canvas.width = GLYPH_PX;
   canvas.height = GLYPH_PX;
   const texture = new CanvasTexture(canvas);
+
   const draw = (): void => {
     const context = canvas.getContext("2d");
+
     if (context) {
       context.clearRect(0, 0, GLYPH_PX, GLYPH_PX);
       context.font = GLYPH_FONT;
@@ -174,16 +187,20 @@ const glyphMaterial = (glyph: string): SpriteMaterial => {
       texture.needsUpdate = true;
     }
   };
+
   draw();
+
   // The page's letters may not have arrived yet, and until they have it is
   // drawn in whatever the browser has to hand. It is drawn again once they do.
   const arrived = async (): Promise<void> => {
     await document.fonts.load(GLYPH_FONT);
     draw();
   };
+
   arrived().catch(() => {
     // Without them the letter stays as it was first drawn.
   });
+
   return new SpriteMaterial({
     // Drawn over everything: a letter half hidden behind a tree trunk reads
     // as a mistake, and these are a sign to the visitor more than a thing
@@ -239,10 +256,12 @@ export const createLife = (ground: Ground, matte: Material): Life => {
 
   const sleep = glyphMaterial("z");
   const tune = glyphMaterial("♪");
+
   const floating = Array.from({ length: FLOATING }, () => {
     const sprite = new Sprite(sleep);
     // After everything else, which is what lets it be seen through a tree.
     sprite.renderOrder = OVER_ALL;
+
     return sprite;
   });
 
@@ -255,13 +274,16 @@ export const createLife = (ground: Ground, matte: Material): Life => {
         transparent: true,
       })
     );
+
     ring.rotation.x = -Math.PI / 2;
+
     return ring;
   });
 
   const drops = new Float32Array(STREAKS * 6);
   const rainGeometry = new BufferGeometry();
   rainGeometry.setAttribute("position", new BufferAttribute(drops, 3));
+
   const rain = new LineSegments(
     rainGeometry,
     new LineBasicMaterial({
@@ -270,12 +292,14 @@ export const createLife = (ground: Ground, matte: Material): Life => {
       transparent: true,
     })
   );
+
   rain.frustumCulled = false;
 
   group.add(ferry, boat, gifts, ...floating, ...ripples, rain);
 
   const moveFerry = (at: Ferry | null, seconds: number): void => {
     ferry.visible = at !== null;
+
     if (at) {
       const spot = toGround(at);
       ferry.position.set(spot.x, Math.sin(seconds * 1.3) * 0.04, spot.z);
@@ -297,6 +321,7 @@ export const createLife = (ground: Ground, matte: Material): Life => {
 
   const layGifts = (left: readonly GiftOnMap[]): void => {
     const key = left.map((gift) => `${gift.id}:${gift.state}`).join(",");
+
     if (key !== giftsKey) {
       giftsKey = key;
       gifts.geometry.dispose();
@@ -310,23 +335,29 @@ export const createLife = (ground: Ground, matte: Material): Life => {
   ): { at: Vec; material: SpriteMaterial } | null => {
     const spot = toGround(pikku.at);
     const y = ground.standingAt(spot.x, spot.z);
+
     if (pikku.stance === "curled" && NAPPING.has(pikku.kind)) {
       return { at: [spot.x, y + 0.75, spot.z], material: sleep };
     }
+
     if (pikku.kind === "listen" && pikku.stance === "standing") {
       const radio = toGround(RADIO_AT);
+
       return {
         at: [radio.x, ground.heightAt(radio.x, radio.z) + 1.25, radio.z],
         material: tune,
       };
     }
+
     return null;
   };
 
   const floatGlyphs = (pikku: Staged, seconds: number): void => {
     const source = sourceOf(pikku);
+
     for (const [index, sprite] of floating.entries()) {
       sprite.visible = source !== null && seconds > 0;
+
       if (source) {
         const rise = (seconds / FLOAT_SECONDS + index / FLOATING) % 1;
         sprite.material = source.material;
@@ -344,12 +375,15 @@ export const createLife = (ground: Ground, matte: Material): Life => {
 
   const spreadRipples = (pikku: Staged, seconds: number): void => {
     const spot = toGround(pikku.at);
+
     const wading =
       seconds > 0 &&
       ground.heightAt(spot.x, spot.z) < -0.05 &&
       ground.standingAt(spot.x, spot.z) < 0;
+
     for (const [index, ring] of ripples.entries()) {
       ring.visible = wading;
+
       if (wading) {
         const spread = (seconds / RIPPLE_SECONDS + index / RIPPLES) % 1;
         const size = 0.5 + spread * 1.1;
@@ -362,17 +396,22 @@ export const createLife = (ground: Ground, matte: Material): Life => {
 
   const fall = (weather: Weather, seconds: number, around: Vec): void => {
     rain.visible = weather === "rain";
+
     if (!rain.visible) {
       return;
     }
+
     for (let index = 0; index < STREAKS; index += 1) {
       const x = around[0] + (hashUnit(index, 1) - 0.5) * 2 * RAIN_REACH;
       const z = around[2] + (hashUnit(index, 2) - 0.5) * 2 * RAIN_REACH;
+
       const drop =
         (hashUnit(index, 3) + (seconds * RAIN_SPEED) / RAIN_HEIGHT) % 1;
+
       const y = around[1] - 2 + (1 - drop) * RAIN_HEIGHT;
       drops.set([x, y, z, x + 0.06, y + STREAK, z], index * 6);
     }
+
     rainGeometry.getAttribute("position").needsUpdate = true;
   };
 

@@ -24,11 +24,13 @@ const created = event({
   session: { id: "sess_1" },
   type: "agent.session.created",
 });
+
 const turnCreated = event({
   turn: { id: TURN, subagent_id: null },
   turn_id: TURN,
   type: "agent.session.turn.created",
 });
+
 const callAdded = event({
   item: {
     arguments: { place: "patch" },
@@ -39,6 +41,7 @@ const callAdded = event({
   },
   type: "agent.session.turn.item.added",
 });
+
 const actionRequired = event({
   session: {
     id: "sess_1",
@@ -54,6 +57,7 @@ const actionRequired = event({
   },
   type: "agent.session.requires_action",
 });
+
 const message = (text: string, phase: string | null): AgentSessionEvent =>
   event({
     item: {
@@ -65,12 +69,14 @@ const message = (text: string, phase: string | null): AgentSessionEvent =>
     },
     type: "agent.session.turn.item.done",
   });
+
 const completed = event({
   turn: { error: null, id: TURN, usage: USAGE },
   turn_id: TURN,
   type: "agent.session.turn.completed",
   usage: USAGE,
 });
+
 const idle = event({ session: { id: "sess_1" }, type: "agent.session.idle" });
 
 /** Follows the given events, noting every call and every reply. */
@@ -78,14 +84,17 @@ const follow = (events: AgentSessionEvent[], sessionId: string | null) => {
   const calls: ToolCall[] = [];
   const replies: ToolResult[] = [];
   let clock = 0;
+
   const outcome = followTurn({
     elapsed: () => {
       clock += 100;
+
       return clock;
     },
     events: toAsync(events),
     onCall: (call) => {
       calls.push(call);
+
       return call.name === "go_to"
         ? { ok: true, output: "Walking to the Leafy Patch." }
         : { error: "You can't do that.", ok: false };
@@ -96,6 +105,7 @@ const follow = (events: AgentSessionEvent[], sessionId: string | null) => {
     },
     sessionId,
   });
+
   return { calls, outcome, replies };
 };
 
@@ -112,6 +122,7 @@ describe("following a turn", () => {
       ],
       null
     );
+
     const turn = await outcome;
 
     expect(turn).toMatchObject({
@@ -168,10 +179,12 @@ describe("following a turn", () => {
       },
       type: "agent.session.turn.item.added",
     });
+
     const { outcome, replies } = follow(
       [turnCreated, refused, completed, idle],
       "sess_1"
     );
+
     await outcome;
 
     expect(replies).toStrictEqual([
@@ -190,6 +203,7 @@ describe("following a turn", () => {
       [turnCreated, callAdded, message("Done.", null), completed, idle],
       "sess_1"
     );
+
     const { marks } = await outcome;
 
     expect(marks).toStrictEqual({
@@ -240,6 +254,7 @@ describe("following a turn", () => {
       type: "agent.session.turn.failed",
       usage: null,
     });
+
     const { outcome } = follow([turnCreated, failed, idle], "sess_1");
 
     await expect(outcome).resolves.toMatchObject({
@@ -256,6 +271,7 @@ describe("following a turn", () => {
       type: "agent.session.turn.completed",
       usage: USAGE,
     });
+
     const { outcome } = follow(
       [turnCreated, other, idle, message("Mine.", null), completed, idle],
       "sess_1"
@@ -269,6 +285,7 @@ describe("following a turn", () => {
       session: { error: "Something broke.", id: "sess_1" },
       type: "agent.session.failed",
     });
+
     const { outcome } = follow([turnCreated, failed], "sess_1");
 
     await expect(outcome).resolves.toMatchObject({
@@ -302,12 +319,15 @@ const ENDED: TurnOutcome = {
 /** Reads a turn back, giving its usage only from the given read onwards. */
 const readerFrom = (read: number) => {
   let reads = 0;
+
   const turns: TurnReader = {
     retrieve: () => {
       reads += 1;
+
       return Promise.resolve({ usage: reads >= read ? USAGE : null });
     },
   };
+
   return { reads: () => reads, turns };
 };
 

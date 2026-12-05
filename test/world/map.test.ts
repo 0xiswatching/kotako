@@ -17,12 +17,15 @@ const LONGEST_STEP = 40;
 /** The biggest gap between two neighbouring points on a line. */
 const longestStep = (line: readonly Point[]): number => {
   let longest = 0;
+
   for (const [index, point] of line.entries()) {
     const previous = line[index - 1];
+
     if (previous) {
       longest = Math.max(longest, lineLength([previous, point]));
     }
   }
+
   return longest;
 };
 
@@ -72,6 +75,7 @@ describe("map", () => {
       { x: 10, y: 0 },
       { x: 10, y: 10 },
     ];
+
     expect(pointAlong(line, 0)).toStrictEqual({ x: 0, y: 0 });
     expect(pointAlong(line, 0.25)).toStrictEqual({ x: 5, y: 0 });
     expect(pointAlong(line, 0.75)).toStrictEqual({ x: 10, y: 5 });

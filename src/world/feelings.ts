@@ -35,11 +35,14 @@ const SHORTFALL_CURVE = 1.5;
 
 export const moodOf = (creature: Creature): number => {
   let mood = RESTING_MOOD + creature.moodBump;
+
   for (const id of NEED_IDS) {
     const shortfall =
       Math.max(0, WORRY_BELOW - creature.needs[id]) / WORRY_BELOW;
+
     mood -= MOOD_WEIGHTS[id] * shortfall ** SHORTFALL_CURVE;
   }
+
   return clampFeeling(mood);
 };
 
@@ -55,5 +58,6 @@ const PHASE_ENERGY: Readonly<Record<DayPhase, number>> = {
 
 export const energyOf = (creature: Creature): number => {
   const rested = creature.needs.rest * 2 - 1;
+
   return clampFeeling(rested + PHASE_ENERGY[dayPhase(creature.at)]);
 };

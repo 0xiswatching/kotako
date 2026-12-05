@@ -43,6 +43,7 @@ const isIn = (building: Building, point: Point): boolean => {
   const dy = point.y - building.at.y;
   const forward = dx * building.front.x + dy * building.front.y;
   const across = -dx * building.front.y + dy * building.front.x;
+
   return (
     Math.abs(forward) < building.depth / 2 &&
     Math.abs(across) < building.width / 2
@@ -115,8 +116,10 @@ describe("staging Pikku in the scene", () => {
       placeId: "soak",
       startedAt: 0,
     });
+
     const haunt = HAUNTS.soak ?? { at: PLACES.soak, from: PLACES.soak };
     const sat = stage(watching, 2 * MINUTES);
+
     const towards = Math.atan2(
       haunt.at.y - haunt.from.y,
       haunt.at.x - haunt.from.x

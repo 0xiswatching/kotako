@@ -29,13 +29,16 @@ const scriptTag = (): HTMLScriptElement => {
   const found = document.querySelector<HTMLScriptElement>(
     `script[src="${SCRIPT}"]`
   );
+
   if (found) {
     return found;
   }
+
   const script = document.createElement("script");
   script.src = SCRIPT;
   script.async = true;
   document.head.append(script);
+
   return script;
 };
 
@@ -56,18 +59,23 @@ export const PersonCheck = ({ siteKey, onToken }: PersonCheckProps) => {
 
   useEffect(() => {
     const element = holder.current;
+
     if (!element) {
       return;
     }
+
     let widget: string | null = null;
     let gone = false;
+
     const forget = (): void => {
       onToken(null);
     };
+
     const show = (): void => {
       if (gone || !window.turnstile) {
         return;
       }
+
       widget = window.turnstile.render(element, {
         callback: onToken,
         "error-callback": forget,
@@ -78,6 +86,7 @@ export const PersonCheck = ({ siteKey, onToken }: PersonCheckProps) => {
     };
 
     const script = scriptTag();
+
     if (window.turnstile) {
       show();
     } else {
@@ -87,6 +96,7 @@ export const PersonCheck = ({ siteKey, onToken }: PersonCheckProps) => {
     return () => {
       gone = true;
       script.removeEventListener("load", show);
+
       if (widget !== null) {
         window.turnstile?.remove(widget);
       }

@@ -14,10 +14,12 @@ import type { GiftAnswer } from "../../src/world/pages.ts";
 import { tinyJpeg } from "./fixtures/tiny-jpeg.ts";
 
 const SITE = "https://pikku.world";
+
 const KEYS = {
   secret: "0x4AAAAAAA-not-a-real-secret",
   site: "0x4AAAAAAA-site",
 };
+
 const ID = "0b5c1f0e-6a59-4d6c-9f0a-3b1d2c4e5f60";
 
 type Offer = Parameters<GiftWorld["leaveGift"]>[0];
@@ -30,10 +32,12 @@ const cloudflare = (success: boolean): typeof fetch =>
 const setUp = (overrides: Partial<GiftDoor> = {}) => {
   const offers: Offer[] = [];
   const cookies: (string | null)[] = [];
+
   const world: GiftWorld = {
     giftPicture: (id) => Promise.resolve(id === ID ? `gifts/${id}.jpg` : null),
     leaveGift: (offer) => {
       offers.push(offer);
+
       return Promise.resolve({
         answer: {
           gift: {
@@ -51,9 +55,11 @@ const setUp = (overrides: Partial<GiftDoor> = {}) => {
     readGifts: () => Promise.resolve({ kept: [], open: true, waiting: 2 }),
     readOwnGifts: (cookie) => {
       cookies.push(cookie);
+
       return Promise.resolve({ gifts: [], left: 3 });
     },
   };
+
   const door: GiftDoor = {
     keys: KEYS,
     pictures: {
@@ -68,14 +74,17 @@ const setUp = (overrides: Partial<GiftDoor> = {}) => {
     world,
     ...overrides,
   };
+
   return { cookies, door, offers };
 };
 
 const form = (fields: Record<string, string | Blob>): FormData => {
   const data = new FormData();
+
   for (const [name, value] of Object.entries(fields)) {
     data.set(name, value);
   }
+
   return data;
 };
 
@@ -88,6 +97,7 @@ const post = (
   headers: Record<string, string> = {}
 ): Request => {
   const sized = new Request(`${SITE}/api/gifts`, { body, method: "POST" });
+
   return new Request(sized, {
     headers: {
       "Content-Length": "500",
@@ -100,6 +110,7 @@ const post = (
 
 const whyOf = async (response: Response): Promise<string> => {
   const answer = (await response.json()) as GiftAnswer;
+
   return answer.ok ? "ok" : answer.why;
 };
 
@@ -127,6 +138,7 @@ describe("leaving something for Pikku", () => {
 
   it("hands over a picture, and says who the visitor already is", async () => {
     const { door, offers } = setUp();
+
     const body = form({
       kind: "picture",
       name: "Sam",
@@ -134,6 +146,7 @@ describe("leaving something for Pikku", () => {
       picture: new Blob([tinyJpeg()], { type: "image/jpeg" }),
       [TOKEN_FIELD]: "a-token",
     });
+
     const response = await leaveGift(
       post(body, { Cookie: "pikku_visitor=old.sealed" }),
       door
@@ -156,10 +169,12 @@ describe("leaving something for Pikku", () => {
 
   it("turns away a request from any other site's page", async () => {
     const { door, offers } = setUp();
+
     const elsewhere = await leaveGift(
       post(note(), { Origin: "https://evil.example" }),
       door
     );
+
     const unsaid = new Request(post(note()));
     unsaid.headers.delete("Origin");
 
@@ -170,9 +185,11 @@ describe("leaving something for Pikku", () => {
 
   it("turns away a form that is too big, or does not say how big it is", async () => {
     const { door, offers } = setUp();
+
     const big = post(note(), {
       "Content-Length": String(PICTURE_MAX_BYTES + 20_000),
     });
+
     const unsized = new Request(post(note()));
     unsized.headers.delete("Content-Length");
 
@@ -236,9 +253,11 @@ describe("the page of what Pikku has kept", () => {
 
   it("shows a visitor their own gifts, and lets nothing keep a copy", async () => {
     const { cookies, door } = setUp();
+
     const request = new Request(`${SITE}/api/gifts/mine`, {
       headers: { Cookie: "pikku_visitor=old.sealed" },
     });
+
     const response = await showOwnGifts(request, door);
 
     expect(cookies).toStrictEqual(["pikku_visitor=old.sealed"]);

@@ -22,6 +22,7 @@ import { CREATURE_NAME } from "../../src/world/viewer.ts";
 import { tinyJpeg } from "../server/fixtures/tiny-jpeg.ts";
 
 const ORIGIN = "http://pikku.test";
+
 /** Longer than the walk from anywhere to anywhere. */
 const WALK_MS = 5 * MINUTE;
 
@@ -38,6 +39,7 @@ const judging =
   (judged: Judged, shown: Offering[] = []): Judge =>
   (offering) => {
     shown.push(offering);
+
     return Promise.resolve({ judged, spend: SPEND });
   };
 
@@ -55,6 +57,7 @@ const seeker = (seen: Observation[], target: { place: PlaceId }): Mind => ({
           : { place: target.place, type: "go_to" },
       id: `seeker-${observation.heartbeat}`,
     });
+
     return { thought: "Off I go." };
   },
 });
@@ -80,6 +83,7 @@ const placeOf = (answer: GiftAnswer): PlaceId => {
   if (!answer.ok || answer.gift.place === null) {
     throw new Error("The gift was not taken.");
   }
+
   return answer.gift.place;
 };
 
@@ -101,6 +105,7 @@ const visit = async (agent: CreatureAgent, morning: number) => {
   await agent.whenJudged();
   const told = agent.tellGifts(there + 10_000);
   await agent.beatAt(there + 2 * MINUTE);
+
   return { started, there, told };
 };
 
@@ -108,6 +113,7 @@ describe("a note left for Pikku", () => {
   it("waits where it lands until Pikku comes by, then is told as news", async () => {
     const seen: Observation[] = [];
     const shown: Offering[] = [];
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("gifted"),
       async (agent: CreatureAgent, state) => {
@@ -122,6 +128,7 @@ describe("a note left for Pikku", () => {
         const morning = nextWakeAt(Date.now());
         const early = agent.startJudging(morning);
         const visited = await visit(agent, morning);
+
         return {
           again: agent.tellGifts(visited.there + 11_000),
           early,
@@ -138,6 +145,7 @@ describe("a note left for Pikku", () => {
         };
       }
     );
+
     const where = PLACES[result.place].name;
 
     expect(result).toMatchObject({
@@ -178,6 +186,7 @@ describe("a note left for Pikku", () => {
       env.CreatureAgent.getByName("gifted"),
       async (agent: CreatureAgent) => {
         const second = await agent.leaveGift(aNote("And another thing."));
+
         return {
           mine: await agent.readOwnGifts(cookieOf(second.sealed)),
           page: agent.readGifts(),
@@ -213,15 +222,19 @@ describe("what a visitor may leave", () => {
         const first = await agent.leaveGift(aNote("One."));
         const cookie = cookieOf(first.sealed);
         const more: GiftAnswer[] = [];
+
         for (let left = 1; left <= GIFTS_PER_VISITOR; left += 1) {
           // oxlint-disable-next-line no-await-in-loop -- one after another, as a visitor would.
           const next = await agent.leaveGift(aNote(`Number ${left}.`, cookie));
           more.push(next.answer);
         }
+
         const other = await agent.leaveGift(aNote("From someone else."));
+
         const forged = await agent.leaveGift(
           aNote("Me again.", `${VISITOR_COOKIE}=someone.else`)
         );
+
         return {
           forged: forged.sealed !== null,
           more: more.map((answer) => whyOf(answer)),
@@ -246,11 +259,13 @@ describe("what a visitor may leave", () => {
         agent.useGiftChecks(TRUSTING);
         agent.useJudge(judging(KEEPS));
         const answers: GiftAnswer[] = [];
+
         for (let left = 0; left <= GIFTS_WAITING; left += 1) {
           // oxlint-disable-next-line no-await-in-loop -- one after another.
           const next = await agent.leaveGift(aNote(`Note ${left}.`));
           answers.push(next.answer);
         }
+
         return {
           places: new Set(agent.state?.gifts?.map((gift) => gift.place)),
           whys: answers.map((answer) => whyOf(answer)),
@@ -277,11 +292,13 @@ describe("what a visitor may leave", () => {
           picture: trustWords,
           words: (text) => {
             checked.push(text);
+
             return Promise.resolve(false);
           },
         });
         agent.useJudge(judging(KEEPS));
         const left = await agent.leaveGift(aNote("Something horrid."));
+
         return {
           checked,
           mine: await agent.readOwnGifts(cookieOf(left.sealed)),
@@ -317,10 +334,12 @@ describe("what a visitor may leave", () => {
         agent.useJudge(judging(KEEPS));
         const blank = await agent.leaveGift(aNote(" \n "));
         const long = await agent.leaveGift(aNote("x".repeat(141)));
+
         const broken = await agent.leaveGift({
           ...aPicture(),
           picture: tinyJpeg().subarray(0, 300),
         });
+
         return {
           open: agent.readGifts()?.open,
           whys: [empty, blank, long, broken].map((left) => whyOf(left.answer)),
@@ -340,6 +359,7 @@ describe("a picture left for Pikku", () => {
   it("is kept without the camera's notes, and shown to the judge alone", async () => {
     const shown: Offering[] = [];
     const checked: string[] = [];
+
     const result = await runInDurableObject(
       env.CreatureAgent.getByName(CREATURE_NAME),
       async (agent: CreatureAgent) => {
@@ -349,6 +369,7 @@ describe("a picture left for Pikku", () => {
         agent.useGiftChecks({
           picture: (url) => {
             checked.push(url);
+
             return Promise.resolve(true);
           },
           words: trustWords,
@@ -366,6 +387,7 @@ describe("a picture left for Pikku", () => {
         const stored = await env.PICTURES.get(`gifts/${id}.jpg`);
         const bytes = new Uint8Array((await stored?.arrayBuffer()) ?? []);
         const visited = await visit(agent, nextWakeAt(Date.now()));
+
         return {
           after: agent.giftPicture(id),
           before,
@@ -395,16 +417,20 @@ describe("a picture left for Pikku", () => {
     const page = await exports.default.fetch(
       new Request(`${ORIGIN}/api/gifts`)
     );
+
     const body: { open: boolean; siteKey: string; kept: { id: string }[] } =
       await page.json();
+
     const picture = await exports.default.fetch(
       new Request(`${ORIGIN}/api/gifts/${body.kept[0]?.id}.jpg`)
     );
+
     const missing = await exports.default.fetch(
       new Request(
         `${ORIGIN}/api/gifts/11111111-2222-4333-8444-555555555555.jpg`
       )
     );
+
     const mine = await exports.default.fetch(
       new Request(`${ORIGIN}/api/gifts/mine`)
     );
@@ -437,6 +463,7 @@ describe("a picture left for Pikku", () => {
         const id = left.answer.ok ? left.answer.gift.id : "";
         const before = await env.PICTURES.head(`gifts/${id}.jpg`);
         await visit(agent, nextWakeAt(Date.now()));
+
         return {
           after: await env.PICTURES.head(`gifts/${id}.jpg`),
           before: before !== null,
@@ -474,12 +501,15 @@ describe("a gift that cannot be looked at", () => {
         const first = await visit(agent, nextWakeAt(Date.now()));
         const tooSoon = agent.startJudging(first.there + MINUTE);
         const tries: boolean[] = [];
+
         for (const later of [11, 22, 33]) {
           tries.push(agent.startJudging(first.there + later * MINUTE));
           // oxlint-disable-next-line no-await-in-loop -- one try after another.
           await agent.whenJudged();
         }
+
         const told = agent.tellGifts(first.there + 34 * MINUTE);
+
         return {
           first,
           rows: state.storage.sql

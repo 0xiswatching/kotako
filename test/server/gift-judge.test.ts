@@ -121,6 +121,7 @@ describe("the check on a caption", () => {
 
 const setUp = (respond: (asked: Asked) => Answer) => {
   const api = createFakeApi({ respond, usageAfterReads: 1 });
+
   const judge = createJudge({
     client: api.client,
     effort: "low",
@@ -131,6 +132,7 @@ const setUp = (respond: (asked: Asked) => Answer) => {
     price: PRICE,
     world: "world-1",
   });
+
   return { api, judge };
 };
 
@@ -152,10 +154,13 @@ describe("judging a gift with a model", () => {
 
   it("shows the model a picture, and takes its word for what is in it", async () => {
     const seen: Asked[] = [];
+
     const { judge } = setUp((asked) => {
       seen.push(asked);
+
       return { text: answer({ caption: "A capybara asleep in the sun." }) };
     });
+
     const { judged } = await judge(picture);
 
     expect(seen[0]?.hasImage).toBeTruthy();

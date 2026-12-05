@@ -29,6 +29,7 @@ export const ferryDistance = (progress: number): number => {
   if (progress < ARRIVES_BY) {
     return 1 - smoothstep(progress / ARRIVES_BY);
   }
+
   return smoothstep((progress - LEAVES_FROM) / (1 - LEAVES_FROM));
 };
 
@@ -47,13 +48,16 @@ export const ferryOn = (out: number): Ferry => {
   const near = (1 - out) ** 2;
   const round = 2 * out * (1 - out);
   const far = out ** 2;
+
   // The way it would be going if it were heading out.
   const outX =
     (1 - out) * (FERRY_LINE_UP.x - FERRY_BERTH.x) +
     out * (FERRY_OFFING.x - FERRY_LINE_UP.x);
+
   const outY =
     (1 - out) * (FERRY_LINE_UP.y - FERRY_BERTH.y) +
     out * (FERRY_OFFING.y - FERRY_LINE_UP.y);
+
   return {
     heading: Math.atan2(-outY, -outX),
     x: near * FERRY_BERTH.x + round * FERRY_LINE_UP.x + far * FERRY_OFFING.x,
@@ -66,7 +70,9 @@ export const ferryAt = (activity: Activity, now: number): Ferry | null => {
   if (activity.kind !== "greet" || activity.endsAt === null) {
     return null;
   }
+
   const length = Math.max(1, activity.endsAt - activity.startedAt);
+
   return ferryOn(ferryDistance((now - activity.startedAt) / length));
 };
 
@@ -77,6 +83,7 @@ const BEAM = 2.5;
 const outline = (grow: number): (readonly [number, number])[] => {
   const half = (BEAM / 2) * grow;
   const fore = (LENGTH / 2) * grow;
+
   return [
     [fore, 0],
     [fore * 0.62, half * 0.82],
@@ -105,9 +112,11 @@ export const buildFerry = (into: Shape, glass: Shape): void => {
 
   // The cabin, with a window down each side, and its roof.
   box(into, [-0.7, 0.72, 0], [3, 1.2, 1.7], { side: CANVAS, top: CANVAS });
+
   for (const side of [-1, 1]) {
     box(glass, [-0.7, 1.2, side * 0.86], [2.3, 0.46, 0.04], INDOORS);
   }
+
   box(glass, [0.81, 1.2, 0], [0.04, 0.46, 1.2], INDOORS);
   box(into, [-0.7, 1.92, 0], [3.5, 0.12, 2.1], {
     side: TERRACOTTA_DARK,

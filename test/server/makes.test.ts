@@ -61,6 +61,7 @@ describe("how a made thing is shown", () => {
 
   it("carries the day Pikku was told of it", () => {
     const { creature } = createWorld(7, AT);
+
     const row = {
       height: 600,
       id: 3,
