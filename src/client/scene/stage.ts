@@ -7,6 +7,7 @@ import {
   MeshLambertMaterial,
   PCFShadowMap,
   PerspectiveCamera,
+  PointLight,
   Scene,
   WebGLRenderer,
 } from "three";
@@ -18,7 +19,9 @@ import { createGround } from "./ground.ts";
 import { toGround } from "./island.ts";
 import { lightAt } from "./light.ts";
 import { approach, clamp, turnBetween } from "./maths.ts";
+import { LAMP_GLASS } from "./palette.ts";
 import { createPikku } from "./pikku.ts";
+import { buildScenery } from "./scenery.ts";
 import { createSky } from "./sky.ts";
 import type { Staged } from "./staging.ts";
 import { buildTerrain } from "./terrain.ts";
@@ -65,6 +68,10 @@ const HAZE_FULL = 2400;
 /** A light is this many times its colour to light a thing its own colour. */
 const FULL = Math.PI;
 
+/** How brightly a lamp lights what is near it, and how far its light goes. */
+const LAMP_POWER = 14;
+const LAMP_REACH = 14;
+
 const SHADOW_MAP = 2048;
 /** How far the sun stands off from what it lights, in metres. */
 const SUN_DISTANCE = 300;
@@ -91,6 +98,23 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
   terrain.receiveShadow = true;
   terrain.castShadow = true;
   scene.add(terrain);
+
+  const scenery = buildScenery(ground);
+  const things = new Mesh(scenery.solid, matte);
+  things.receiveShadow = true;
+  things.castShadow = true;
+  const lit = new MeshLambertMaterial({
+    emissive: new Color(...LAMP_GLASS),
+    emissiveIntensity: 0,
+    vertexColors: true,
+  });
+  const glass = new Mesh(scenery.glass, lit);
+  const lamps = scenery.lamps.map(([x, y, z]) => {
+    const lamp = new PointLight(new Color(...LAMP_GLASS), 0, LAMP_REACH, 2);
+    lamp.position.set(x, y, z);
+    return lamp;
+  });
+  scene.add(things, glass, ...lamps);
 
   const water = createWater(ground);
   scene.add(water.sea, water.pool);
@@ -133,6 +157,11 @@ export const createStage = (canvas: HTMLCanvasElement): Stage => {
     sun.color.setRGB(...now.sun);
     sky.update(now);
     haze.color.setRGB(...now.horizon);
+    lit.emissiveIntensity = now.lamps * 1.6;
+    for (const lamp of lamps) {
+      lamp.intensity = now.lamps * LAMP_POWER;
+      lamp.visible = now.lamps > 0;
+    }
     (scene.background as Color | null)?.setRGB(...now.horizon);
     const [x, y, z] = now.towardsSun;
     sun.position.set(

@@ -37,7 +37,7 @@ const colourAt = (depth: number): readonly [...Rgb, number] => {
   const mid = smoothstep(depth / MID_DEPTH);
   const deep = smoothstep((depth - MID_DEPTH) / (DEEP_DEPTH - MID_DEPTH));
   const colour = blend(blend(SEA_SHALLOW, SEA, mid), SEA_DEEP, deep);
-  return [...colour, 0.34 + 0.38 * mid + 0.22 * deep];
+  return [...colour, 0.5 + 0.28 * mid + 0.22 * deep];
 };
 
 const seaGeometry = (ground: Ground): BufferGeometry => {
@@ -72,7 +72,9 @@ const seaGeometry = (ground: Ground): BufferGeometry => {
 };
 
 const POOL_SIDES = 14;
-const POOL_ALPHA = 0.62;
+/** How much of its bed the pool hides, in its middle and at its edge. */
+const POOL_MIDDLE = 0.78;
+const POOL_EDGE = 0.3;
 
 const poolGeometry = (): BufferGeometry => {
   const middle = toGround(POOL);
@@ -94,9 +96,14 @@ const poolGeometry = (): BufferGeometry => {
       ...rim(index + 1),
       ...rim(index)
     );
-    for (let corner = 0; corner < 3; corner += 1) {
-      colours.push(...POOL_WATER, POOL_ALPHA);
-    }
+    colours.push(
+      ...POOL_WATER,
+      POOL_MIDDLE,
+      ...SEA_SHALLOW,
+      POOL_EDGE,
+      ...SEA_SHALLOW,
+      POOL_EDGE
+    );
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute(

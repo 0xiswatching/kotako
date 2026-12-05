@@ -47,9 +47,9 @@ const NIGHT: Omit<Moment, "hour"> = {
 };
 
 const DAY: Omit<Moment, "hour"> = {
-  bounce: hex("#A9988A"),
+  bounce: hex("#C8AE8E"),
   horizon: hex("#A8D0F6"),
-  sky: hex("#CDC8C8"),
+  sky: hex("#D0CAC2"),
   sun: shade(hex("#FFF6E6"), 0.46),
   zenith: hex("#5C9BEE"),
 };
