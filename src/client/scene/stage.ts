@@ -21,6 +21,7 @@ import type { Weather } from "../../world/weather.ts";
 import { createRig, sideAt } from "./camera.ts";
 import type { Rig } from "./camera.ts";
 import { createClouds } from "./clouds.ts";
+import { createCritters } from "./critters.ts";
 import { grassMaterial, growGrass } from "./grass.ts";
 import { createGround } from "./ground.ts";
 import { toGround } from "./island.ts";
@@ -202,6 +203,9 @@ export const createStage = (
   }
   scene.add(water.sea, water.pool);
 
+  const critters = createCritters(ground);
+  scene.add(critters.group);
+
   const sky = createSky();
   scene.add(sky.group);
 
@@ -351,6 +355,7 @@ export const createStage = (
   return {
     dispose: () => {
       clouds.dispose();
+      critters.dispose();
       mirror.dispose();
       picture.dispose();
       renderer.dispose();
@@ -380,6 +385,18 @@ export const createStage = (
         seconds,
         shine,
         towardsSun: now.towardsSun,
+      });
+      critters.update({
+        dark: now.lamps,
+        day: now.day,
+        light: [
+          Math.min(1, now.sky[0] + now.sun[0] * 0.5),
+          Math.min(1, now.sky[1] + now.sun[1] * 0.5),
+          Math.min(1, now.sky[2] + now.sun[2] * 0.5),
+        ],
+        scale: canvas.height / (2 * Math.tan((camera.fov * Math.PI) / 360)),
+        seconds,
+        weather: view.weather,
       });
       clouds.update(
         {
