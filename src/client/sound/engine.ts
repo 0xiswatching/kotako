@@ -21,8 +21,11 @@ export interface Engine {
   stop: () => void;
 }
 
-/** How loud everything is together, where 1 is as loud as it was made. */
-const MASTER = 0.6;
+/**
+ * How loud everything is together, where 1 is as loud as it was made. It is
+ * kept low: this is the island in the background, not something to listen to.
+ */
+const MASTER = 0.15;
 
 /**
  * How loud each sound is at its loudest, beside the others. The ones that
