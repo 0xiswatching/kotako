@@ -2,7 +2,7 @@ import type { Activity } from "../../world/activities.ts";
 import type { Point } from "../../world/map.ts";
 import { box, beam, slab, triangle } from "./kit.ts";
 import type { Shape } from "./kit.ts";
-import { FERRY_BERTH, FERRY_OFFING } from "./layout.ts";
+import { FERRY_BERTH, FERRY_LINE_UP, FERRY_OFFING } from "./layout.ts";
 import { smoothstep } from "./maths.ts";
 import {
   CANVAS,
@@ -32,17 +32,42 @@ export const ferryDistance = (progress: number): number => {
   return smoothstep((progress - LEAVES_FROM) / (1 - LEAVES_FROM));
 };
 
-/** Where the ferry is on the map, or null when there is no ferry. */
-export const ferryAt = (activity: Activity, now: number): Point | null => {
+export interface Ferry extends Point {
+  /** The way its bow points, as an angle on the map. */
+  heading: number;
+}
+
+/**
+ * Where the ferry is when it is so far out, from 0 (tied up) to 1 (as far
+ * out as it goes). It comes in on a curve that keeps it off the islets and
+ * brings it in line with the jetty, and it backs out the same way, so its
+ * bow is always towards the shore.
+ */
+export const ferryOn = (out: number): Ferry => {
+  const near = (1 - out) ** 2;
+  const round = 2 * out * (1 - out);
+  const far = out ** 2;
+  // The way it would be going if it were heading out.
+  const outX =
+    (1 - out) * (FERRY_LINE_UP.x - FERRY_BERTH.x) +
+    out * (FERRY_OFFING.x - FERRY_LINE_UP.x);
+  const outY =
+    (1 - out) * (FERRY_LINE_UP.y - FERRY_BERTH.y) +
+    out * (FERRY_OFFING.y - FERRY_LINE_UP.y);
+  return {
+    heading: Math.atan2(-outY, -outX),
+    x: near * FERRY_BERTH.x + round * FERRY_LINE_UP.x + far * FERRY_OFFING.x,
+    y: near * FERRY_BERTH.y + round * FERRY_LINE_UP.y + far * FERRY_OFFING.y,
+  };
+};
+
+/** Where the ferry is, or null when there is no ferry. */
+export const ferryAt = (activity: Activity, now: number): Ferry | null => {
   if (activity.kind !== "greet" || activity.endsAt === null) {
     return null;
   }
   const length = Math.max(1, activity.endsAt - activity.startedAt);
-  const out = ferryDistance((now - activity.startedAt) / length);
-  return {
-    x: FERRY_BERTH.x + (FERRY_OFFING.x - FERRY_BERTH.x) * out,
-    y: FERRY_BERTH.y + (FERRY_OFFING.y - FERRY_BERTH.y) * out,
-  };
+  return ferryOn(ferryDistance((now - activity.startedAt) / length));
 };
 
 const LENGTH = 7.4;

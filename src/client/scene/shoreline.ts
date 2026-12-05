@@ -286,8 +286,8 @@ interface Islet extends Point {
 }
 
 /** The rocky islets out to sea, on the map and past its edges. */
-const ISLETS: readonly Islet[] = [
-  { seed: 1, size: 9, x: 1130, y: 760 },
+export const ISLETS: readonly Islet[] = [
+  { seed: 1, size: 9, x: 1148, y: 742 },
   { seed: 2, size: 6, x: 1250, y: 640 },
   { seed: 3, size: 13, x: 1420, y: 930 },
   { seed: 4, size: 8, x: 1290, y: 330 },
@@ -300,6 +300,32 @@ const ISLETS: readonly Islet[] = [
   { seed: 11, size: 9, x: 930, y: -180 },
   { seed: 12, size: 16, x: 1700, y: 420 },
 ];
+
+/** Where the low shelf beside an islet is, and how big, for its size. */
+const SHELF = { across: -0.9, down: 0.5, size: 0.4 } as const;
+/** A ledge can reach this many times further than its size, at its longest. */
+const LONGEST = 1.62;
+
+/**
+ * How far a point on the map is from the nearest islet's rock, in map
+ * units. It is less than nothing for a point that is on one.
+ */
+export const offIslets = (point: Point): number => {
+  let least = Number.POSITIVE_INFINITY;
+  for (const islet of ISLETS) {
+    const size = islet.size / METRES_PER_UNIT;
+    least = Math.min(
+      least,
+      Math.hypot(point.x - islet.x, point.y - islet.y) - size * LONGEST,
+      Math.hypot(
+        point.x - (islet.x + SHELF.across * size),
+        point.y - (islet.y + SHELF.down * size)
+      ) -
+        SHELF.size * size * LONGEST
+    );
+  }
+  return least;
+};
 
 const raiseIslet = (site: Site, islet: Islet): void => {
   const { x, z } = toGround(islet);
@@ -319,8 +345,8 @@ const raiseIslet = (site: Site, islet: Islet): void => {
   );
   ledge(
     site.solid,
-    [x - size * 0.9, 0, z + size * 0.5],
-    [size * 0.4, 0.3, 0.6],
+    [x + size * SHELF.across, 0, z + size * SHELF.down],
+    [size * SHELF.size, 0.3, 0.6],
     seed * 31 + 3
   );
   if (size > 7) {

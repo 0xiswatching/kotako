@@ -61,8 +61,16 @@ export const FLAG_AT: Point = { x: 612, y: 108 };
 
 /** Where the ferry ties up, alongside the far end of the jetty. */
 export const FERRY_BERTH: Point = onJetty(86, -17);
-/** Where the ferry comes in from, far out along the line of the jetty. */
-export const FERRY_OFFING: Point = onJetty(1900, -60);
+/**
+ * Where the ferry comes in from, far out and off to one side: the way
+ * straight out from the jetty has an islet in it.
+ */
+export const FERRY_OFFING: Point = onJetty(1900, 500);
+/**
+ * What the ferry steers by, straight out from its berth. It comes round
+ * towards this, so that it is in line with the jetty by the time it ties up.
+ */
+export const FERRY_LINE_UP: Point = onJetty(226, -17);
 
 /** Where a paper boat drifts about, on the water beside the jetty. */
 export const PAPER_BOAT_AT: Point = onJetty(38, 27);

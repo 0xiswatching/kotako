@@ -22,6 +22,7 @@ import { createRig, fieldFor, sideAt } from "./camera.ts";
 import type { Rig } from "./camera.ts";
 import { createClouds } from "./clouds.ts";
 import { createCritters } from "./critters.ts";
+import type { Ferry } from "./ferry.ts";
 import { grassMaterial, growGrass } from "./grass.ts";
 import { createGround } from "./ground.ts";
 import { toGround } from "./island.ts";
@@ -54,8 +55,8 @@ export interface View {
   hour: number;
   weather: Weather;
   pikku: Staged;
-  /** Where the ferry is on the map, or null when there is none. */
-  ferry: Point | null;
+  /** Where the ferry is and which way it points, or null when there is none. */
+  ferry: Ferry | null;
   /** What visitors have left that is on the island now. */
   gifts: readonly GiftOnMap[];
 }

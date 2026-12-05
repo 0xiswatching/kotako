@@ -15,13 +15,13 @@ import {
 import type { Material } from "three";
 
 import type { GiftOnMap } from "../../world/gifts.ts";
-import type { Point } from "../../world/map.ts";
 import { PLACES } from "../../world/map.ts";
 import { hashUnit } from "../../world/random.ts";
 import type { Weather } from "../../world/weather.ts";
 import { buildFerry } from "./ferry.ts";
+import type { Ferry } from "./ferry.ts";
 import type { Ground } from "./ground.ts";
-import { JETTY, toGround } from "./island.ts";
+import { toGround } from "./island.ts";
 import { beam, box, createShape, toGeometry, triangle } from "./kit.ts";
 import type { Shape, Vec } from "./kit.ts";
 import { GIFTS_AT, PAPER_BOAT_AT, RADIO_AT } from "./layout.ts";
@@ -47,8 +47,8 @@ export interface Living {
   /** The hour's weather. */
   weather: Weather;
   pikku: Staged;
-  /** Where the ferry is on the map, or null when there is none. */
-  ferry: Point | null;
+  /** Where the ferry is and which way it points, or null when there is none. */
+  ferry: Ferry | null;
   /** What visitors have left that is on the island now. */
   gifts: readonly GiftOnMap[];
 }
@@ -201,8 +201,6 @@ export const createLife = (ground: Ground, matte: Material): Life => {
   const hull = new Mesh(toGeometry(ferryShape), matte);
   hull.castShadow = true;
   ferry.add(hull, new Mesh(toGeometry(ferryGlass), matte));
-  // The ferry lies along the jetty, its bow to the shore.
-  ferry.rotation.y = Math.PI - JETTY.angle;
   ferry.visible = false;
 
   const boat = new Mesh(toGeometry(paperBoat()), matte);
@@ -246,11 +244,13 @@ export const createLife = (ground: Ground, matte: Material): Life => {
 
   group.add(ferry, boat, gifts, ...floating, ...ripples, rain);
 
-  const moveFerry = (at: Point | null, seconds: number): void => {
+  const moveFerry = (at: Ferry | null, seconds: number): void => {
     ferry.visible = at !== null;
     if (at) {
       const spot = toGround(at);
       ferry.position.set(spot.x, Math.sin(seconds * 1.3) * 0.04, spot.z);
+      // The scene turns the other way round the upright from the map.
+      ferry.rotation.y = -at.heading;
       ferry.rotation.z = Math.sin(seconds * 0.9) * 0.012;
     }
   };
