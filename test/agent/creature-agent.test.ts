@@ -4,8 +4,15 @@ import { runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
+import { REAL_DAY_MS, spendingDayStart } from "../../src/server/budget.ts";
 import type { CreatureAgent } from "../../src/server/creature-agent.ts";
-import { loadWorld, migrate, saveWorld } from "../../src/server/db/store.ts";
+import {
+  loadWorld,
+  migrate,
+  saveLoop,
+  saveWorld,
+} from "../../src/server/db/store.ts";
+import { createLoop } from "../../src/server/heartbeat.ts";
 import type { PendingTurn } from "../../src/server/heartbeat.ts";
 import type { Read } from "../../src/server/jobs/reader.ts";
 import type { Night, Slept } from "../../src/server/jobs/sleep.ts";
@@ -806,26 +813,39 @@ describe("a mind that takes its time", () => {
 // in this file shares the one world.
 describe("the daily budget", () => {
   it("sends Pikku to bed once the day's money is spent", async () => {
-    const morning = nextWakeAt(Date.now());
     const MINUTE = 60_000;
+    // Money's day ends at midnight UTC, which is four in the afternoon on
+    // the island. Two hours before that Pikku is always up and the day's
+    // money still counts, whatever the time is where this is run.
+    const afternoon = spendingDayStart(Date.now()) + REAL_DAY_MS - 120 * MINUTE;
+    const out = createWorld(1, afternoon);
     const result = await runInDurableObject(
-      pikku(),
+      env.CreatureAgent.getByName("spendthrift"),
       async (agent: CreatureAgent, state) => {
+        await agent.onStart();
         const { sql } = state.storage;
+        saveWorld(sql, {
+          ...out,
+          creature: {
+            ...out.creature,
+            activity: { ...out.creature.activity, placeId: "jetty" },
+          },
+        });
+        saveLoop(sql, createLoop(afternoon));
         // A turn that cost more than a whole day is allowed.
         sql.exec(
           `INSERT INTO turns (
              heartbeat, at, real_at, ms, ok, input_tokens, cached_tokens,
              output_tokens, reasoning_tokens, dollars
            ) VALUES (0, ?, ?, 0, 1, 0, 0, 0, 0, 1000)`,
-          morning,
+          afternoon,
           Date.now()
         );
         const before = sql.exec("SELECT COUNT(*) AS turns FROM turns").one();
-        // Long enough to finish whatever Pikku was doing and walk home.
-        await agent.beatAt(morning);
-        await agent.beatAt(morning + 40 * MINUTE);
-        await agent.beatAt(morning + 50 * MINUTE);
+        // Long enough to walk home from the far end of the island.
+        await agent.beatAt(afternoon);
+        await agent.beatAt(afternoon + 40 * MINUTE);
+        await agent.beatAt(afternoon + 50 * MINUTE);
         const after = sql.exec("SELECT COUNT(*) AS turns FROM turns").one();
         return { after, before, state: agent.state };
       }
