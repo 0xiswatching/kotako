@@ -12,9 +12,16 @@ export interface Quality {
   worked: boolean;
   /** Whether the worked picture has its edges smoothed. */
   smooth: boolean;
-  /** The share of the picture's size its creases are worked out at. */
+  /**
+   * The most pixels across that its creases are worked out at, for each one
+   * a page is measured in. They are soft, so they never need as many as the
+   * picture has, and they are the dearest part of it by far.
+   */
   creases: number;
-  /** The most pixels drawn for each one a page is measured in. */
+  /**
+   * The most pixels drawn for each one a page is measured in. Fewer are
+   * drawn on a machine that cannot draw so many in time.
+   */
   sharpness: number;
   /** Whether the sea shows what stands over it. */
   mirrored: boolean;
@@ -37,7 +44,7 @@ export const QUALITIES: Readonly<Record<Tier, Quality>> = {
     worked: true,
   },
   lean: {
-    creases: 0.5,
+    creases: 0.75,
     growth: 0.6,
     mirrored: true,
     shadows: 2048,

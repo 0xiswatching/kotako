@@ -38,8 +38,11 @@ export interface Moment {
 }
 
 export interface Picture {
-  /** Matches the picture to the size of the canvas, in pixels. */
-  resize: (width: number, height: number) => void;
+  /**
+   * Matches the picture to the size of the canvas, in pixels. `sharpness`
+   * is how many of those there are to each one a page is measured in.
+   */
+  resize: (width: number, height: number, sharpness: number) => void;
   /** Draws the world as a picture on the screen. */
   draw: (moment: Moment) => void;
   dispose: () => void;
@@ -56,7 +59,9 @@ const CREASE_SHADE: Rgb = [0.42, 0.33, 0.3];
 
 /** How far a crease reaches, in metres, and how finely it is worked out. */
 const CREASE_REACH = 0.9;
-const CREASE_SAMPLES = 12;
+const CREASE_SAMPLES = 8;
+/** How many times each pixel of them is looked at again to smooth them. */
+const CREASE_SMOOTHING = 4;
 
 /** What glows, how much and how widely. */
 const GLOW_FROM = 1;
@@ -236,7 +241,7 @@ const createFull = (
     lumaPhi: 10,
     radiusExponent: 2,
     rings: 2,
-    samples: 8,
+    samples: CREASE_SMOOTHING,
   });
   creases.output = GTAOPass.OUTPUT.Off;
 
@@ -347,14 +352,14 @@ const createFull = (
       }
       run(develop, null);
     },
-    resize: (width, height) => {
+    resize: (width, height, sharpness) => {
       world.setSize(width, height);
       lit.setSize(width, height);
       shaftTarget.setSize(
         Math.max(1, Math.round(width * SHAFT_SHARE)),
         Math.max(1, Math.round(height * SHAFT_SHARE))
       );
-      const share = quality.creases;
+      const share = Math.min(1, quality.creases / sharpness);
       creases.setSize(
         Math.max(1, Math.round(width * share)),
         Math.max(1, Math.round(height * share))
