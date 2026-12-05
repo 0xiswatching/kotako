@@ -195,7 +195,8 @@ describe("the loop", () => {
     );
     socket.close();
 
-    expect(state?.thought).toBeTypeOf("string");
+    // The stand-in mind acts and says nothing.
+    expect(state?.thought).toBeNull();
     expect(state?.creature.activity.kind).not.toBe("idle");
   });
 

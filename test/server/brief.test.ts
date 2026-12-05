@@ -375,6 +375,17 @@ describe("reading what the model asked for", () => {
     expect(parseAnswer(text)).toStrictEqual({
       ok: false,
       reason: "Waiting needs a number of minutes.",
+  it("reads an empty thought as a turn taken in silence", () => {
+    const empty = JSON.stringify({ do: { action: "inspect" }, thought: "" });
+    const blank = JSON.stringify({ do: { action: "inspect" }, thought: " \n" });
+
+    expect(parseAnswer(empty)).toStrictEqual({
+      ok: true,
+      value: { action: { type: "inspect" }, thought: null },
+    });
+    expect(parseAnswer(blank)).toMatchObject({ value: { thought: null } });
+  });
+
     });
   });
 });

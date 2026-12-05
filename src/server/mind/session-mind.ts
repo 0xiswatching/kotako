@@ -46,7 +46,8 @@ interface Owed {
 interface Decided {
   heartbeat: number;
   action: Action;
-  thought: string;
+  /** Null for a turn taken in silence. */
+  thought: string | null;
 }
 
 /**
@@ -285,7 +286,7 @@ const messageFor = (
 /** What to remember once a move has been made. */
 const afterMove = (
   state: SessionState,
-  thought: string,
+  thought: string | null,
   result: ActionResult
 ): Partial<SessionState> => ({
   // The model hears how its move went at the start of its next turn.
@@ -293,7 +294,7 @@ const afterMove = (
     ? `Your last move worked: ${result.summary}`
     : `Your last move did not work: ${result.reason}`,
   thoughts:
-    state.thoughts.at(-1) === thought
+    thought === null || state.thoughts.at(-1) === thought
       ? state.thoughts
       : [...state.thoughts, thought].slice(-CARRIED_THOUGHTS),
 });

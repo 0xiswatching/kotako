@@ -26,7 +26,7 @@ import type { Observation } from "./observation.ts";
 /**
  * Everything the model is told: who Pikku is, what a turn looks like, and
  * what it may do. Each turn the model answers once, with the one thing Pikku
- * will do next and a thought to go with it.
+ * will do next and a thought to go with it, if there is one.
  *
  * The persona is the part of Pikku that does not change. What Pikku comes to
  * remember will be added to it, and can never take its place.
@@ -65,7 +65,9 @@ const placeLine = (id: PlaceId): string => {
 export const PLACE_LIST = `The island's places, and the one thing each is for:
 ${PLACE_IDS.map(placeLine).join("\n")}`;
 
-const RULES = `Every turn, answer with the one thing you will do next and one short thought in your own voice, under 20 words. The thought is whatever is on your mind as you do it, as you would think it to yourself: sometimes what you are up to and why, and as often a question you are turning over, something you have noticed, an opinion, or a plan for later. You need not say what you are about to do, which can be seen. Let one thought lead to the next.
+const RULES = `Every turn, answer with the one thing you will do next, and with a thought if you have one: a short one in your own voice, under 20 words. The thought is whatever is on your mind as you do it, as you would think it to yourself: sometimes what you are up to and why, and as often a question you are turning over, something you have noticed, an opinion, or a plan for later. You need not say what you are about to do, which can be seen. Let one thought lead to the next.
+
+Not every turn has a thought in it. When you are only waiting, resting or carrying on, and nothing new has come to mind, leave the thought empty and say nothing. Never fill a quiet moment for the sake of it, and never think the same thing twice.
 
 The things you can do:
 - go_to: walk to another place, named by its id.
@@ -207,6 +209,9 @@ const move = (
  */
 export const ANSWER_SCHEMA: Schema = {
   additionalProperties: false,
+ *
+ * The thought is always there, as every field has to be, and is left empty
+ * for a turn with nothing in it to say.
   properties: {
     do: {
       anyOf: [
@@ -317,11 +322,15 @@ export const parseAction = (name: string, details: unknown): Parsed<Action> => {
 };
 
 export interface Decision {
-  thought: string;
+  /** Null for a turn Pikku had nothing to say about. */
+  thought: string | null;
   action: Action;
 }
 
-/** Reads the model's answer: the thing to do, and the thought behind it. */
+/**
+ * Reads the model's answer: the thing to do, and the thought behind it. A
+ * thought left empty is a turn taken in silence.
+ */
 export const parseAnswer = (text: string): Parsed<Decision> => {
   const fields = readRecord(text);
   if (fields === null) {
@@ -334,6 +343,10 @@ export const parseAnswer = (text: string): Parsed<Decision> => {
   }
   const action = parseAction(chosen.action, chosen);
   return action.ok
-    ? { ok: true, value: { action: action.value, thought } }
+    ? {
+        ok: true,
+        value: { action: action.value, thought: said === "" ? null : said },
+      }
     : action;
+  const said = thought.trim();
 };

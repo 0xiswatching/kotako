@@ -1,7 +1,6 @@
 import type { Action } from "../../world/actions.ts";
 import { HOME } from "../../world/actions.ts";
 import { USES, USE_KINDS } from "../../world/activities.ts";
-import type { AnimalKind } from "../../world/animals.ts";
 import { ANIMAL_PLACES } from "../../world/animals.ts";
 import type { PlaceId } from "../../world/map.ts";
 import type { NeedId } from "../../world/needs.ts";
@@ -15,6 +14,9 @@ import type { Observation } from "./observation.ts";
  * A stand-in mind with no AI in it. It looks after whichever need is lowest,
  * wanders when all is well, and heads home before bed. It exists so the world
  * and the viewer can run, and be tested, before the real mind is connected.
+ *
+ * It never says a word. Anything it said would be a line somebody wrote for
+ * it, said over and over, and Pikku's thoughts are meant to be Pikku's own.
  */
 
 /** A need below this is worth doing something about. */
@@ -28,40 +30,10 @@ const HOME_MARGIN_SECONDS = 30 * 60;
 const SUPPER_MARGIN_SECONDS = 60 * 60;
 const SUPPER_BELOW = 0.7;
 
-type Motive = NeedId | AnimalKind | "bed" | "wander" | "idle";
-
-const THOUGHTS: Readonly<Record<Motive, string[]>> = {
-  bed: ["Getting late. Home time.", "Nearly bedtime. Better head back."],
-  belly: ["Tummy's rumbling.", "Could really go a leaf or two."],
-  birds: [
-    "What are the birds squabbling about now?",
-    "Might say hello to the birds.",
-  ],
-  comfort: ["Bit much, this weather.", "Could do with cooling off."],
-  social: ["Wonder who's about.", "It's gone a bit quiet."],
-  curiosity: ["What's over there?", "Feels like finding something out."],
-  frogs: ["Wonder what the frogs are up to.", "Frogs are good listeners."],
-  idle: ["Nice just sitting here.", "No rush."],
-  rabbits: [
-    "Might sit with the rabbits a while.",
-    "Let's see how the rabbits are getting on.",
-  ],
-  rest: ["Legs are tired.", "Could do with a lie down."],
-  wander: ["Feels like a wander.", "Haven't been that way in a while."],
-};
-
-interface Choice {
-  action: Action;
-  thought: string;
-}
-
 type Random = () => number;
 
 const pick = <T>(items: readonly T[], random: Random): T | undefined =>
   items[Math.floor(random() * items.length)];
-
-const thoughtFor = (motive: Motive, random: Random): string =>
-  pick(THOUGHTS[motive], random) ?? "";
 
 /** Makes a close place more likely to be picked without ruling out a far one. */
 const NEARNESS_SECONDS = 60;
@@ -108,37 +80,25 @@ const lowestNeed = (observation: Observation): NeedId => {
   return lowest;
 };
 
-const headHome = (observation: Observation, random: Random): Choice =>
+const headHome = (observation: Observation): Action =>
   observation.place === HOME
-    ? {
-        action: { minutes: 2, type: "wait" },
-        thought: thoughtFor("bed", random),
-      }
-    : {
-        action: { place: HOME, type: "go_to" },
-        thought: thoughtFor("bed", random),
-      };
+    ? { minutes: 2, type: "wait" }
+    : { place: HOME, type: "go_to" };
 
 const tendTo = (
   need: NeedId,
   observation: Observation,
   random: Random
-): Choice | null => {
-  const thought = thoughtFor(need, random);
+): Action | null => {
   const helpsHere = USES[observation.use.kind].gains[need] !== undefined;
   if (helpsHere && observation.use.readyInSeconds === 0) {
-    return { action: { type: "use_place" }, thought };
+    return { type: "use_place" };
   }
   if (need === "social" && observation.animals?.readyInSeconds === 0) {
-    return {
-      action: { type: "watch" },
-      thought: thoughtFor(observation.animals.kind, random),
-    };
+    return { type: "watch" };
   }
   const place = placeFor(need, observation, random);
-  return place === undefined
-    ? null
-    : { action: { place, type: "go_to" }, thought };
+  return place === undefined ? null : { place, type: "go_to" };
 };
 
 const WANDER_CHANCE = 0.4;
@@ -148,48 +108,33 @@ const LOOK_CHANCE = 0.15;
 const WAIT_MIN_MINUTES = 2;
 const WAIT_SPREAD_MINUTES = 8;
 
-const passTheTime = (observation: Observation, random: Random): Choice => {
+const passTheTime = (observation: Observation, random: Random): Action => {
   const roll = random();
   const somewhere = pick(observation.elsewhere, random);
   if (roll < WANDER_CHANCE && somewhere) {
-    return {
-      action: { place: somewhere.place, type: "go_to" },
-      thought: thoughtFor("wander", random),
-    };
+    return { place: somewhere.place, type: "go_to" };
   }
   if (
     roll < WANDER_CHANCE + ENJOY_CHANCE &&
     observation.use.readyInSeconds === 0
   ) {
-    return {
-      action: { type: "use_place" },
-      thought: thoughtFor(observation.use.serves, random),
-    };
+    return { type: "use_place" };
   }
   if (
     roll < WANDER_CHANCE + ENJOY_CHANCE + WATCH_CHANCE &&
     observation.animals?.readyInSeconds === 0
   ) {
-    return {
-      action: { type: "watch" },
-      thought: thoughtFor(observation.animals.kind, random),
-    };
+    return { type: "watch" };
   }
   if (
     roll < WANDER_CHANCE + ENJOY_CHANCE + WATCH_CHANCE + LOOK_CHANCE &&
     observation.lookReadyInSeconds === 0
   ) {
-    return {
-      action: { type: "inspect" },
-      thought: thoughtFor("curiosity", random),
-    };
+    return { type: "inspect" };
   }
   return {
-    action: {
-      minutes: WAIT_MIN_MINUTES + Math.floor(random() * WAIT_SPREAD_MINUTES),
-      type: "wait",
-    },
-    thought: thoughtFor("idle", random),
+    minutes: WAIT_MIN_MINUTES + Math.floor(random() * WAIT_SPREAD_MINUTES),
+    type: "wait",
   };
 };
 
@@ -207,9 +152,9 @@ const pressingNeed = (observation: Observation): NeedId | null => {
   return observation.needs[lowest] < ACT_BELOW ? lowest : null;
 };
 
-const choose = (observation: Observation, random: Random): Choice => {
+const choose = (observation: Observation, random: Random): Action => {
   if (observation.secondsUntilBedtime < HOME_MARGIN_SECONDS) {
-    return headHome(observation, random);
+    return headHome(observation);
   }
   const need = pressingNeed(observation);
   const tended = need === null ? null : tendTo(need, observation, random);
@@ -220,11 +165,10 @@ export const createWanderer = (seed: number): Mind => ({
   moderate: trustWords,
   takeTurn: async (observation, act): Promise<Turn> => {
     const random = createRandom(hash32(seed, observation.heartbeat));
-    const { action, thought } = choose(observation, random);
-    const result = await act({
-      action,
+    await act({
+      action: choose(observation, random),
       id: `wanderer-${observation.heartbeat}`,
     });
-    return { thought: result.ok ? thought : null };
+    return { thought: null };
   },
 });

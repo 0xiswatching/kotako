@@ -32,6 +32,7 @@ const live = async (seed: number) => {
   const events: WorldEvent[] = [];
   const uses = new Set<string>();
   const watched = new Set<string>();
+  const thoughts: string[] = [];
   const needTotals = Object.fromEntries(
     NEED_IDS.map((id) => [id, 0])
   ) as Record<NeedId, number>;
@@ -44,6 +45,9 @@ const live = async (seed: number) => {
       const next = await beat(world, loop, mind, at);
       ({ world, loop } = next);
       events.push(...next.events);
+      if (typeof next.turn?.thought === "string") {
+        thoughts.push(next.turn.thought);
+      }
       if (isUse(world.creature.activity.kind)) {
         uses.add(world.creature.activity.kind);
       }
@@ -65,6 +69,7 @@ const live = async (seed: number) => {
     averageMood: moodTotal / samples,
     averageNeeds: NEED_IDS.map((id) => needTotals[id] / samples),
     events,
+    thoughts,
     turns: loop.turns,
     uses,
     watched,
@@ -77,6 +82,12 @@ describe.each([1, 2, 3])("the wanderer, seed %i", (seed) => {
   it("never asks for anything the world has to refuse", async () => {
     const { events } = await lived;
     expect(events.map((event) => event.kind)).not.toContain("refused");
+  });
+
+  it("never says a word, having none of its own to say", async () => {
+    const { thoughts, turns } = await lived;
+    expect(turns).toBeGreaterThan(100);
+    expect(thoughts).toHaveLength(0);
   });
 
   it("goes to bed every night, close to bedtime, and gets up again", async () => {

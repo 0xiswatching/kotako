@@ -320,7 +320,12 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
     lastMove = result.ok
       ? `Your last move worked: ${result.summary}`
       : `Your last move did not work: ${result.reason}`;
-    return { acted: { action, result }, outcome, problem: null, thought };
+    return {
+      acted: { action, result },
+      outcome,
+      problem: null,
+      thought: thought ?? "",
+    };
   };
 
   const record = (sample: TurnSample): void => {
