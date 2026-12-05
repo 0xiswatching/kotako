@@ -6,6 +6,7 @@ import { growingGeometry } from "./growth.ts";
 import { buildJetty } from "./jetty.ts";
 import { toGeometry } from "./kit.ts";
 import type { Vec } from "./kit.ts";
+import { tendPatch } from "./leafy-patch.ts";
 import { buildMilkBar } from "./milk-bar.ts";
 import { fillIn, plant } from "./planting.ts";
 import { layStone } from "./shoreline.ts";
@@ -34,6 +35,7 @@ export const buildScenery = (ground: Ground): Scenery => {
   const site = createSite(ground);
   layStone(site);
   plant(site);
+  tendPatch(site);
   buildJetty(site);
   buildWorkshop(site);
   buildMilkBar(site);

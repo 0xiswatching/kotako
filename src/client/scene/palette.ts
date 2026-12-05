@@ -111,6 +111,17 @@ export const LEAF = hex("#7FB25A");
 export const LEAF_DARK = hex("#689A4A");
 export const STRAW = hex("#DDBF7C");
 
+/** What grows to be eaten at the Leafy Patch, and what it is cooked in. */
+export const BERRY = hex("#D0405E");
+export const BERRY_DARK = hex("#6B4A9C");
+export const CABBAGE = hex("#C3DC8E");
+export const GOURD = hex("#EE9A3C");
+export const GOURD_PALE = hex("#F2CF6A");
+export const IRON = hex("#4D4A4A");
+export const CHARRED = hex("#3D332E");
+export const EMBER = hex("#FF8A3C");
+export const STEW = hex("#E3B45A");
+
 export const CUSHION = hex("#4F7F9E");
 export const CUSHION_SIDE = hex("#43708D");
 export const CUSHION_PIPING = hex("#7DAAC3");

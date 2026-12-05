@@ -12,7 +12,6 @@ import {
   BROOM,
   LAVENDER,
   LEAF,
-  LEAF_DARK,
   MYRTLE,
   OLEANDER,
   ROSEMARY,
@@ -26,7 +25,6 @@ import {
   growAgave,
   growCypress,
   growFern,
-  growLeafy,
   growOlive,
   growPine,
   growShrub,
@@ -39,8 +37,8 @@ import { clearOfThings } from "./things.ts";
 
 /**
  * What grows on the island: the trees, a few set down by hand and the rest
- * wherever there is room for one, the shrubs and ferns between them, and
- * the bed of leaves at the Leafy Patch. The grass is grown elsewhere.
+ * wherever there is room for one, and the shrubs and ferns between them.
+ * The Leafy Patch is planted in its own file, and the grass in another.
  */
 
 export type TreeKind = "pine" | "cypress" | "olive" | "tea-tree";
@@ -389,29 +387,7 @@ export const fillIn = (site: Site): void => {
   }
 };
 
-/** How many plants grow in the Leafy Patch. */
-const PATCH_PLANTS = 54;
-
-const plantPatch = (site: Site): void => {
-  for (let index = 0; index < PATCH_PLANTS; index += 1) {
-    const roll = (turn: number): number => hashUnit(index + 301, turn);
-    const round = roll(1) * TAU;
-    const out = Math.sqrt(roll(2)) * 0.96;
-    growLeafy(
-      site.growing,
-      onGround(site, {
-        x: PATCH.x + Math.cos(round) * out * PATCH.radiusX,
-        y: PATCH.y + Math.sin(round) * out * PATCH.radiusY,
-      }),
-      0.3 + roll(3) * 0.3,
-      index + 40,
-      blend(LEAF_DARK, LEAF, roll(4))
-    );
-  }
-};
-
-/** Plants the trees and the Leafy Patch. See `fillIn` for the rest. */
+/** Plants the trees. See `fillIn` for the rest. */
 export const plant = (site: Site): void => {
   plantTrees(site);
-  plantPatch(site);
 };

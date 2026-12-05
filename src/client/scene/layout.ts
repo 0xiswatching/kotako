@@ -92,6 +92,12 @@ export const RADIO_AT: Point = fromBuilding(SHOP, SHOP.depth / 2 + 1, -10);
 /** The old computer under the lean-to at the side of the Milk Bar. */
 export const COMPUTER_AT: Point = fromBuilding(SHOP, 3, SHOP.width / 2 + 5);
 
+/**
+ * The fire at the Leafy Patch, with a pot hung over it. It is straight
+ * ahead of Pikku at the spot Pikku eats from, a few steps into the leaves.
+ */
+export const HEARTH_AT: Point = { x: 379, y: 195 };
+
 /** The workbench in the Shed, which Pikku stands at the end of. */
 export const BENCH_AT: Point = fromBuilding(SHED, 2, 6.5);
 

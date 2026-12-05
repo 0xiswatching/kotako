@@ -313,13 +313,45 @@ export interface ShrubLook {
   leaves: readonly [Rgb, Rgb];
   /** The colour of its flower spikes, if it is in flower. */
   bloom?: Rgb;
+  /** The colour of its berries, if it is in fruit. */
+  berries?: Rgb;
 }
+
+/** How big a berry is, in metres, and how many a lump of a bush bears. */
+const BERRY_SIZE = 0.085;
+const BERRIES = 7;
+
+/** Berries on a lump of a bush, on its top and its sides. */
+const fruit = (
+  part: Form,
+  [x, y, z]: Vec,
+  [wide, tall]: readonly [number, number],
+  seed: number,
+  colour: Rgb
+): void => {
+  for (let berry = 0; berry < BERRIES; berry += 1) {
+    const about = roll(seed, 110 + berry) * TAU;
+    const lean = between(0.35, 1.5, roll(seed, 120 + berry));
+    const flat = Math.sin(lean);
+    box(
+      part,
+      [
+        x + Math.cos(about) * flat * wide * 0.94,
+        y + Math.cos(lean) * tall * 0.94 - BERRY_SIZE / 2,
+        z + Math.sin(about) * flat * wide * 0.94,
+      ],
+      [BERRY_SIZE, BERRY_SIZE, BERRY_SIZE],
+      vary(colour, roll(seed, 130 + berry), 0.1),
+      roll(seed, 140 + berry) * TAU
+    );
+  }
+};
 
 /** A shrub: a mound made of a few rough lumps, sometimes in flower. */
 export const growShrub = (
   into: Growing,
   [x, y, z]: Vec,
-  { size, seed, leaves: [dark, pale], bloom }: ShrubLook
+  { size, seed, leaves: [dark, pale], bloom, berries }: ShrubLook
 ): void => {
   grown(
     into,
@@ -350,6 +382,11 @@ export const growShrub = (
           roughness: 0.26,
           seed: seed + 50 + lump,
         });
+
+        if (berries) {
+          fruit(part, middle, [wide, tall], seed + lump, berries);
+        }
+
         const spikes = bloom ? 3 + Math.floor(roll(seed, 60 + lump) * 3) : 0;
 
         for (let spike = 0; spike < spikes; spike += 1) {

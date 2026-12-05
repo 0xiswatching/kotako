@@ -88,7 +88,8 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
     y: 420,
   },
   patch: {
-    blurb: "A patch of soft green leaves, good for eating.",
+    blurb:
+      "A patch of soft green leaves and berry bushes, with a pot on the fire. Good for eating.",
     id: "patch",
     name: "the Leafy Patch",
     sheltered: false,

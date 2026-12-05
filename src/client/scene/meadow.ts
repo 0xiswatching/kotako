@@ -8,7 +8,7 @@ import {
 } from "./ground.ts";
 import { HILL, BED, PATCH, POOL, reachIn } from "./island.ts";
 import type { Oval } from "./island.ts";
-import { SHED, SHOP, STANDS, outsideHaunts } from "./layout.ts";
+import { HEARTH_AT, SHED, SHOP, STANDS, outsideHaunts } from "./layout.ts";
 import type { Building } from "./layout.ts";
 import { clamp, mix, smoothstep } from "./maths.ts";
 import { patchy } from "./noise.ts";
@@ -61,6 +61,10 @@ const PLACE_EASE = 12;
 const SPOT_BARE = 4;
 const SPOT_EASE = 8;
 
+/** How far from the fire at the Leafy Patch nothing grows. */
+const HEARTH_BARE = 4;
+const HEARTH_EASE = 5;
+
 /** How much of the grass is left where animals live, and how it eases in. */
 const GRAZED = 0.3;
 const GRAZED_EASE = 9;
@@ -84,7 +88,9 @@ const trodden = (point: Point): number => {
     share = Math.min(share, smoothstep((distance - SPOT_BARE) / SPOT_EASE));
   }
 
-  return share;
+  const hearth = Math.hypot(point.x - HEARTH_AT.x, point.y - HEARTH_AT.y);
+
+  return Math.min(share, smoothstep((hearth - HEARTH_BARE) / HEARTH_EASE));
 };
 
 /** How big the patches of grass and of bare stone are, in map units. */
