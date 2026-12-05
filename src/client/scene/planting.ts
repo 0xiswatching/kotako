@@ -35,6 +35,7 @@ import {
 import { offSight } from "./sight.ts";
 import { onGround } from "./site.ts";
 import type { Site } from "./site.ts";
+import { clearOfThings } from "./things.ts";
 
 /**
  * What grows on the island: the trees, a few set down by hand and the rest
@@ -118,6 +119,7 @@ const TREE_INLAND = 13;
 const TREE_OFF_TRACK = 14;
 const TREE_OFF_SIGHT = 8;
 const TREE_OFF_WALLS = 12;
+const TREE_OFF_THINGS = 9;
 /** How near two trees may stand, and how near the flag one may. */
 const TREE_APART = 15;
 const FLAG_CLEAR = 40;
@@ -133,6 +135,7 @@ const roomFor = (point: Point): boolean =>
   reachIn(NEST, point) > 1.7 &&
   clearOf(SHED, point) > TREE_OFF_WALLS &&
   clearOf(SHOP, point) > TREE_OFF_WALLS &&
+  clearOfThings(point) > TREE_OFF_THINGS &&
   Math.hypot(point.x - FLAG_AT.x, point.y - FLAG_AT.y) > FLAG_CLEAR;
 
 /** What kind of tree takes to a point: it goes by the ground. */
@@ -283,6 +286,7 @@ const SHRUB_INLAND = 10;
 const SHRUB_OFF_TRACK = 8.5;
 const SHRUB_OFF_SIGHT = 5;
 const SHRUB_OFF_WALLS = 5;
+const SHRUB_OFF_THINGS = 4;
 
 const roomForShrub = (point: Point): boolean =>
   inlandOf(point) > SHRUB_INLAND &&
@@ -294,6 +298,7 @@ const roomForShrub = (point: Point): boolean =>
   reachIn(NEST, point) > 1.6 &&
   clearOf(SHED, point) > SHRUB_OFF_WALLS &&
   clearOf(SHOP, point) > SHRUB_OFF_WALLS &&
+  clearOfThings(point) > SHRUB_OFF_THINGS &&
   Math.hypot(point.x - FLAG_AT.x, point.y - FLAG_AT.y) > 12;
 
 interface Thicket extends Point {

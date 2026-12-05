@@ -72,6 +72,8 @@ export const DAISY = hex("#FBF5E4");
 export const BROOM = hex("#F0C744");
 export const LAVENDER = hex("#9580D0");
 
+export const BOAT_BLUE = hex("#5B8FB0");
+
 export const CLOUD = hex("#FFFDF8");
 export const CLOUD_UNDER = hex("#DCE2EC");
 

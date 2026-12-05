@@ -10,6 +10,7 @@ import { buildMilkBar } from "./milk-bar.ts";
 import { fillIn, plant } from "./planting.ts";
 import { layStone } from "./shoreline.ts";
 import { createSite } from "./site.ts";
+import { setOut } from "./things.ts";
 import { buildWorkshop } from "./workshop.ts";
 
 /** Everything that stands on the island, ready to draw. */
@@ -37,6 +38,7 @@ export const buildScenery = (ground: Ground): Scenery => {
   buildWorkshop(site);
   buildMilkBar(site);
   furnish(site);
+  setOut(site);
   const rooted = site.growing.sways.length;
   fillIn(site);
   return {

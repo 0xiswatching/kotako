@@ -311,11 +311,11 @@ export const growShrub = (
         const round = ((lump + roll(seed, 10 + lump) * 0.8) / lumps) * TAU;
         const out = first ? 0 : size * between(0.4, 0.7, roll(seed, 20 + lump));
         const wide =
-          size * (first ? 0.72 : between(0.36, 0.56, roll(seed, 30 + lump)));
-        const tall = wide * between(0.62, 0.86, roll(seed, 40 + lump));
+          size * (first ? 0.62 : between(0.34, 0.52, roll(seed, 30 + lump)));
+        const tall = wide * between(0.8, 1.05, roll(seed, 40 + lump));
         const middle: Vec = [
           x + Math.cos(round) * out,
-          y + tall * 0.5,
+          y + tall * 0.7,
           z + Math.sin(round) * out,
         ];
         blob(part, middle, {
