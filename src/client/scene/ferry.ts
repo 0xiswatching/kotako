@@ -22,7 +22,37 @@ import {
 
 /** The share of a visit the ferry spends coming in, and the point it leaves. */
 const ARRIVES_BY = 0.3;
-const LEAVES_FROM = 0.82;
+const LEAVES_FROM = 0.76;
+
+/**
+ * Leaving has three parts, given here as shares of the time it takes. The
+ * ferry backs off its berth until it is clear of the jetty, swings round,
+ * and goes out bow first. It begins to swing before it has stopped backing
+ * and is going ahead before the swing is done, so the three run together.
+ */
+const BACKED_OFF_BY = 0.26;
+const SWINGS_FROM = 0.14;
+const SWUNG_BY = 0.46;
+const AHEAD_FROM = 0.34;
+
+/** How far out it backs before it swings, as a share of the way out. */
+const SWINGS_AT = 0.16;
+
+/** The share of its way out it spends getting up to speed. */
+const GATHERS_WAY = 0.2;
+
+/** Slow away and then steady, from 0 to 1 as `share` goes from 0 to 1. */
+const underWay = (share: number): number => {
+  const steady = 1 - GATHERS_WAY / 2;
+
+  return share < GATHERS_WAY
+    ? share ** 2 / (2 * GATHERS_WAY) / steady
+    : (share - GATHERS_WAY / 2) / steady;
+};
+
+/** How much of its leaving the ferry has done, from 0 to 1. */
+const leavingAt = (progress: number): number =>
+  Math.min(1, Math.max(0, (progress - LEAVES_FROM) / (1 - LEAVES_FROM)));
 
 /** How far out the ferry is, from 1 (out of sight) to 0 (tied up). */
 export const ferryDistance = (progress: number): number => {
@@ -30,7 +60,16 @@ export const ferryDistance = (progress: number): number => {
     return 1 - smoothstep(progress / ARRIVES_BY);
   }
 
-  return smoothstep((progress - LEAVES_FROM) / (1 - LEAVES_FROM));
+  const leaving = leavingAt(progress);
+
+  if (leaving < AHEAD_FROM) {
+    return SWINGS_AT * smoothstep(leaving / BACKED_OFF_BY);
+  }
+
+  return (
+    SWINGS_AT +
+    (1 - SWINGS_AT) * underWay((leaving - AHEAD_FROM) / (1 - AHEAD_FROM))
+  );
 };
 
 export interface Ferry extends Point {
@@ -40,9 +79,9 @@ export interface Ferry extends Point {
 
 /**
  * Where the ferry is when it is so far out, from 0 (tied up) to 1 (as far
- * out as it goes). It comes in on a curve that keeps it off the islets and
- * brings it in line with the jetty, and it backs out the same way, so its
- * bow is always towards the shore.
+ * out as it goes), and the way it points coming in. It comes in on a curve
+ * that keeps it off the islets and brings it in line with the jetty, and it
+ * goes out the same way.
  */
 export const ferryOn = (out: number): Ferry => {
   const near = (1 - out) ** 2;
@@ -65,6 +104,21 @@ export const ferryOn = (out: number): Ferry => {
   };
 };
 
+/**
+ * Where the ferry is and the way it points, so far through a visit, from 0
+ * to 1. Coming in and tied up, its bow is towards the shore. Leaving, it
+ * backs away like that, and then swings its bow round to the open sea. It
+ * swings the way the course out bends, so the turn runs on into the course.
+ */
+export const ferryThrough = (progress: number): Ferry => {
+  const comingIn = ferryOn(ferryDistance(progress));
+  const leaving = leavingAt(progress);
+
+  const swung = smoothstep((leaving - SWINGS_FROM) / (SWUNG_BY - SWINGS_FROM));
+
+  return { ...comingIn, heading: comingIn.heading + Math.PI * swung };
+};
+
 /** Where the ferry is, or null when there is no ferry. */
 export const ferryAt = (activity: Activity, now: number): Ferry | null => {
   if (activity.kind !== "greet" || activity.endsAt === null) {
@@ -73,10 +127,12 @@ export const ferryAt = (activity: Activity, now: number): Ferry | null => {
 
   const length = Math.max(1, activity.endsAt - activity.startedAt);
 
-  return ferryOn(ferryDistance((now - activity.startedAt) / length));
+  return ferryThrough((now - activity.startedAt) / length);
 };
 
-const LENGTH = 7.4;
+/** How long the ferry is and how wide, in metres. */
+export const FERRY_LENGTH = 7.4;
+const LENGTH = FERRY_LENGTH;
 const BEAM = 2.5;
 
 /** The shape of the deck from above: a blunt bow and a square stern. */
