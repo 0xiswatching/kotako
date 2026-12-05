@@ -543,12 +543,17 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
     const paying = settle(state.owed, heartbeat, fresh ? LAST_CALL_MS : 0);
     const tidying = fresh ? tidy(old, paying, newDay) : Promise.resolve();
 
-    keep({
-      ...(fresh
-        ? { day: observation.day, inputs: [], sessionId: null, settings }
-        : {}),
-      stale: true,
-    });
+    keep(
+      fresh
+        ? {
+            day: observation.day,
+            inputs: [],
+            sessionId: null,
+            settings,
+            stale: true,
+          }
+        : { stale: true }
+    );
 
     /** Finishes the bookkeeping for a turn, however it went. */
     const close = async (outcome: TurnOutcome | null): Promise<Paid> => {

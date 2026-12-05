@@ -71,9 +71,15 @@ export const feed = (
     held.set(subject, Math.min(WEIGHT_CEILING, (held.get(subject) ?? 0) + by));
   }
 
-  return [...held]
-    .map(([subject, weight]) => ({ subject, touchedOn: day, weight }))
-    .filter((interest) => interest.weight >= FORGET_BELOW)
+  const kept: Interest[] = [];
+
+  for (const [subject, weight] of held) {
+    if (weight >= FORGET_BELOW) {
+      kept.push({ subject, touchedOn: day, weight });
+    }
+  }
+
+  return kept
     .toSorted((first, second) => second.weight - first.weight)
     .slice(0, INTEREST_SLOTS);
 };
@@ -85,11 +91,13 @@ export const keenest = (
   limit: number
 ): string[] =>
   interests
-    .map((interest) => ({
-      subject: interest.subject,
-      weight: weightOn(interest, day),
-    }))
-    .filter((interest) => interest.weight >= FORGET_BELOW)
+    .flatMap((interest) => {
+      const weight = weightOn(interest, day);
+
+      return weight >= FORGET_BELOW
+        ? [{ subject: interest.subject, weight }]
+        : [];
+    })
     .toSorted((first, second) => second.weight - first.weight)
     .slice(0, limit)
     .map((interest) => interest.subject);

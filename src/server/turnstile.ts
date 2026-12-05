@@ -69,6 +69,13 @@ export interface TurnstileCheck {
   send?: typeof fetch;
 }
 
+/** What Cloudflare is asked. The address goes only if it is known. */
+interface Question {
+  response: string;
+  secret: string;
+  remoteip?: string;
+}
+
 const no = (why: string): Checked => ({ ok: false, why });
 
 /**
@@ -87,13 +94,15 @@ export const checkTurnstile = async (
     return no("The check is set up for testing only.");
   }
 
+  const question: Question = { response: check.token, secret: check.secret };
+
+  if (check.ip !== null) {
+    question.remoteip = check.ip;
+  }
+
   try {
     const response = await (check.send ?? fetch)(VERIFY_URL, {
-      body: JSON.stringify({
-        response: check.token,
-        secret: check.secret,
-        ...(check.ip === null ? {} : { remoteip: check.ip }),
-      }),
+      body: JSON.stringify(question),
       headers: { "Content-Type": "application/json" },
       method: "POST",
       signal: AbortSignal.timeout(VERIFY_LIMIT_MS),

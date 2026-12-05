@@ -343,12 +343,13 @@ const voiceOf = (rehearsal: Rehearsal): string => {
 };
 
 const stoppedLines = (summaries: RehearsalSummary[]): string[] =>
-  summaries
-    .filter((summary) => summary.stopped !== null)
-    .map(
-      (summary) =>
-        `${summary.model}, ${summary.shape} stopped after ${summary.turns} turns: ${summary.stopped ?? ""}`
-    );
+  summaries.flatMap((summary) =>
+    summary.stopped === null
+      ? []
+      : [
+          `${summary.model}, ${summary.shape} stopped after ${summary.turns} turns: ${summary.stopped}`,
+        ]
+  );
 
 const reportedLine = (summaries: RehearsalSummary[]): string => {
   const reported = present(summaries.map((summary) => summary.reportedCents));
