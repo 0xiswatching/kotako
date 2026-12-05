@@ -48,6 +48,10 @@ const startWorld = (): void => {
       "src/server/index.ts",
       "--port",
       WORLD_PORT,
+      // The world is on this machine, and should know it. Left to itself,
+      // Wrangler tells the Worker it is at the address it is deployed to,
+      // where the keys that let anyone leave a gift here are refused.
+      "--infer-origin-from-routes=false",
       "--show-interactive-dev-session=false",
     ],
     { stdio: ["ignore", "inherit", "inherit"] }

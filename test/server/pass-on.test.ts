@@ -21,6 +21,14 @@ const worldAnswering = (answer: Response) => {
   return { send, sent };
 };
 
+/** A gift on its way to the world, sent from a page at this address. */
+const giftFrom = (origin: string): Request =>
+  new Request("http://localhost:4321/api/gifts", {
+    body: "kind=note",
+    headers: { origin },
+    method: "POST",
+  });
+
 describe("passing a request on to the world", () => {
   it("sends the same path and question to the world's address", async () => {
     const { send, sent } = worldAnswering(new Response("ok"));
@@ -52,6 +60,17 @@ describe("passing a request on to the world", () => {
       "Bearer a-secret-made-up-for-the-test"
     );
     await expect(onward?.text()).resolves.toBe("paused=1");
+  });
+
+  it("says a request from the site's own pages came from the world's", async () => {
+    const { send, sent } = worldAnswering(new Response("ok"));
+
+    await passOn(giftFrom("http://localhost:4321"), WORLD, send);
+    await passOn(giftFrom("https://elsewhere.example"), WORLD, send);
+
+    expect(
+      sent.map(({ request }) => request.headers.get("origin"))
+    ).toStrictEqual(["http://localhost:8787", "https://elsewhere.example"]);
   });
 
   it("asks for the live connection as a WebSocket still", async () => {

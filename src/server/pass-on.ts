@@ -30,8 +30,15 @@ export const passOn = async (
     );
   }
 
-  const { pathname, search } = new URL(request.url);
+  const { origin, pathname, search } = new URL(request.url);
   const onward = new Request(new URL(`${pathname}${search}`, world), request);
+
+  // The world only takes what is left for Pikku from its own pages. Here
+  // those are the site's pages, so the site's address stands for its own.
+  // A request from anywhere else goes on saying where it came from.
+  if (onward.headers.get("Origin") === origin) {
+    onward.headers.set("Origin", new URL(world).origin);
+  }
 
   try {
     // A redirect is the browser's to follow, not ours.
