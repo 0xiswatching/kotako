@@ -1,0 +1,171 @@
+# Pikku
+
+Pikku is an autonomous capybara: an always-on AI creature living on a small simulated island. It is one Cloudflare Worker. The Worker serves the viewer's static files and routes everything else to a single Durable Object, which holds the whole world, runs the heartbeat and gives the mind its turns. The README explains how each part behaves; read the part you mean to change first.
+
+| Path | What |
+| --- | --- |
+| `src/world/` | The simulation: places, needs, weather and the clock. Plain TypeScript with no dependencies, shared by the Worker and the viewer |
+| `src/server/` | The Worker and the Durable Object (`creature-agent.ts`), built on the `agents` package |
+| `src/server/mind/` | The mind: one long-lived session on OpenAI's Agents API, and the scripted stand-in that takes its place when there is no key |
+| `src/server/memory/` | The rules for what is remembered |
+| `src/server/jobs/` | The work done beside the mind: going over the day, judging gifts, making things and reading the web |
+| `src/client/` | The viewer: Vite, React and Tailwind |
+| `src/client/scene/` | The island in three dimensions, drawn with `three` |
+| `src/client/hud/`, `src/client/panels/` | What is laid over the island, and the pages that open beside it |
+| `test/` | Tests for each of these, in matching folders |
+
+Commands (Bun, and Node.js 22.22 or newer):
+
+- `bun run dev`: run the Worker and the viewer together. With no keys set, the stand-in runs in place of the mind and costs nothing. Settings for one machine go in `.dev.vars`, which git ignores
+- `bun run build`: build the Worker and the viewer into `dist/`
+- `bun run types`: regenerate `worker-configuration.d.ts` with `wrangler types`, then typecheck with `tsc --build`. Rerun it after changing `wrangler.jsonc`
+- `bun run test`: run Vitest. `test/agent/` runs inside workerd through `@cloudflare/vitest-plugin`; everything else runs in Node
+- `bun run check` / `bun run fix`: lint and format with Ultracite (oxlint + oxfmt). The husky pre-commit hook runs `check`, `test` and `types`
+
+What to keep true:
+
+- **The world is deterministic.** The Worker and every viewer work the world out separately and have to agree, so `src/world/` takes the time as an argument and its chance from the world's seed. It never calls `Date.now()` or `Math.random()`, and it imports nothing.
+- **Nothing Pikku says is written in advance.** Everything it says comes from the mind, and a turn with nothing to say is silent. If Pikku should know something, tell the mind and let it choose its own words.
+- **Tests cost nothing.** Anything that talks to the Agents API is tested against the pretend one in `test/fake-agents-api.ts`. Never add a test that calls OpenAI, and never run the paid test (`bun run spike`) without being asked: it spends real money.
+- **Nothing a visitor writes reaches the mind unchecked**, and no picture reaches it at all. A change to gifts, or anything new that lets words in from outside, has to keep that true.
+- **Secrets stay out of the repo.** Keys live in `.dev.vars` and in Worker secrets. Don't print them, and don't commit them.
+- **Hosting is Cloudflare**: one Worker and one Durable Object. Don't add another host, and don't deploy without being asked.
+- **Pikku is its own character and world.** Don't bring in names, characters, art, places or text from other works.
+
+Before writing code against a moving API, read its current docs and the installed package's types; don't work from memory. That goes for the Cloudflare Agents SDK (`agents`), for Wrangler's config, and for OpenAI's Agents API, whose shapes in `src/server/mind/` were checked against the `openai` package and the live service (see "Testing the Agents API" in the README).
+
+The island is low-poly: broad flat facets, matte flat colours and one directional sun. Build shapes from the kit in `src/client/scene/kit.ts` and take colours from `palette.ts`. In development, `/studio` shows the island with Pikku doing any one thing, at any hour and in any weather (`?doing=sleeping&place=hollow&hour=22`); look at a change to the scene there, by day and by night. The interface is cut paper and a notebook: build from `src/client/styles.css` and `src/client/hud/` before adding anything new.
+
+The README says how each part behaves. When you change the behaviour, update it in the same commit.
+
+# Ultracite Code Standards
+
+This project uses **Ultracite**, a zero-config preset that enforces strict code quality standards through automated formatting and linting.
+
+## Quick Reference
+
+- **Format code**: `bunx ultracite fix`
+- **Check for issues**: `bunx ultracite check`
+- **Diagnose setup**: `bunx ultracite doctor`
+
+Oxlint + Oxfmt (the underlying engine) provides robust linting and formatting. Most issues are automatically fixable.
+
+---
+
+## Core Principles
+
+Write code that is **accessible, performant, type-safe, and maintainable**. Focus on clarity and explicit intent over brevity.
+
+### Type Safety & Explicitness
+
+- Use explicit types for function parameters and return values when they enhance clarity
+- Prefer `unknown` over `any` when the type is genuinely unknown
+- Use const assertions (`as const`) for immutable values and literal types
+- Leverage TypeScript's type narrowing instead of type assertions
+- Use meaningful variable names instead of magic numbers - extract constants with descriptive names
+
+### Modern JavaScript/TypeScript
+
+- Write functions as arrow functions assigned to `const`, and define them above where they're used
+- Prefer `for...of` loops over `.forEach()` and indexed `for` loops
+- Use optional chaining (`?.`) and nullish coalescing (`??`) for safer property access
+- Prefer template literals over string concatenation
+- Use destructuring for object and array assignments
+- Use `const` by default, `let` only when reassignment is needed, never `var`
+
+### Async & Promises
+
+- Always `await` promises in async functions - don't forget to use the return value
+- Use `async/await` syntax instead of promise chains for better readability
+- Handle errors appropriately in async code with try-catch blocks
+- Don't use async functions as Promise executors
+
+### React & JSX
+
+- Use function components over class components
+- Call hooks at the top level only, never conditionally
+- When a hook dependency rule fires, first check whether the effect is needed, and whether adding the dependency changes when it runs
+- Use the `key` prop for elements in iterables (prefer unique IDs over array indices)
+- Nest children between opening and closing tags instead of passing as props
+- Don't define components inside other components
+- In JSX, work out a multi-way condition in a variable or helper above the `return`, not in a chain of ternaries
+
+### Accessibility
+
+- Use semantic HTML first; add ARIA only when no native element fits
+- Provide meaningful alt text for images
+- Use proper heading hierarchy
+- Add labels for form inputs
+- Make anything clickable a `<button>` or a link, so it works from the keyboard; don't add key handlers to a `<div>`
+- Use semantic elements (`<button>`, `<nav>`, etc.) instead of divs with roles
+
+### Error Handling & Debugging
+
+- Remove `console.log`, `debugger`, and `alert` statements from production code
+- Throw `Error` objects with descriptive messages, not strings or other values
+- Use `try-catch` blocks meaningfully - don't catch errors just to rethrow them
+- Prefer early returns over nested conditionals for error cases
+
+### Code Organization
+
+- Keep functions focused and under reasonable cognitive complexity limits
+- Extract complex conditions into well-named boolean variables
+- Use early returns to reduce nesting, and put braces around every `if` body, including a one-line guard
+- Use a single ternary for a choice between two values. For three or more outcomes, use early returns or a lookup; never nest ternaries
+- Group related code together and separate concerns
+- Avoid import cycles; move shared code into a module both sides import
+- Don't leave TODO or FIXME comments in new code. For an existing one, do the task, delete it if it's done, or leave it; never reword it to get past the linter
+
+### Security
+
+- Add `rel="noopener noreferrer"` when using `target="_blank"` on links
+- Avoid `dangerouslySetInnerHTML` unless absolutely necessary
+- Don't use `eval()` or assign directly to `document.cookie`
+- Validate and sanitize user input
+
+### Performance
+
+- Avoid spread syntax in accumulators within loops
+- Use top-level regex literals instead of creating them in loops, unless the regex has the `g` or `y` flag (a shared one keeps its position between calls)
+- Avoid barrel files (index files that only re-export other modules) inside an app; a package's entry point is fine
+- Use proper image components (e.g., Next.js `<Image>`) over `<img>` tags
+
+### Framework-Specific Guidance
+
+**Next.js:**
+
+- Use Next.js `<Image>` component for images
+- Use `next/head` or App Router metadata API for head elements
+- Use Server Components for async data fetching instead of async Client Components
+
+**React 19+:**
+
+- Use ref as a prop instead of `React.forwardRef`
+
+**Solid/Svelte/Vue/Qwik:**
+
+- Use `class` and `for` attributes (not `className` or `htmlFor`)
+
+---
+
+## Testing
+
+- Write assertions inside `it()` or `test()` blocks
+- Avoid done callbacks in async tests - use async/await instead
+- Don't use `.only` or `.skip` in committed code
+- Keep test suites reasonably flat - avoid excessive `describe` nesting
+
+## When Oxlint + Oxfmt Can't Help
+
+Oxlint + Oxfmt will catch most mechanical issues automatically. Focus your attention on:
+
+1. **Business logic correctness** - Oxlint + Oxfmt can't validate your algorithms
+2. **Meaningful naming** - Use descriptive names for functions, variables, and types
+3. **Architecture decisions** - Component structure, data flow, and API design
+4. **Edge cases** - Handle boundary conditions and error states
+5. **User experience** - Accessibility, performance, and usability considerations
+6. **Documentation** - Add comments for complex logic, but prefer self-documenting code
+
+---
+
+Most formatting and common issues are automatically fixed by Oxlint + Oxfmt. Run `bunx ultracite fix` before committing to ensure compliance.
