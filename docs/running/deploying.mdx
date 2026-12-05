@@ -60,12 +60,15 @@ Make the admin secret long and random, such as the output of `openssl rand -base
   </Step>
   <Step title="Deploy for the first time">
 
+Stop `bun run dev` first, as the build will not run beside it.
+
 ```sh
-bun run build
-bunx wrangler deploy --secrets-file .env.deploy
+bun run build && bunx wrangler deploy --secrets-file .env.deploy
 ```
 
 This builds the site into `dist/`, with the Worker and its config beside the pages, and deploys the Worker with its secrets. Wrangler finds the built config by itself. The Worker serves the built files beside the Durable Object.
+
+The two are joined so that nothing is sent unless the build finished. Without a build, Wrangler tries the source instead, and stops at imports named `astro:` that it cannot resolve.
 
 Then delete `.env.deploy`. The secrets are kept by Cloudflare from here on.
 
