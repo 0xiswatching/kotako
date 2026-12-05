@@ -121,35 +121,66 @@ const headShape = (): Shape =>
 const LEG_LENGTH = 0.36;
 const LEG_SIDES = 5;
 
-const legShape = (seed: number): Shape => {
-  const ring = (y: number, radius: number, forward: number): Vec[] =>
-    rumpled(
-      levelRing([forward, y, 0], radius, radius * 0.95, {
-        sides: LEG_SIDES,
-        turn: 0.5,
-      }),
-      seed + Math.round(y * 100)
-    );
-  const shape = createShape();
-  loft(
-    shape,
-    [
-      ring(0.08, 0.15, 0),
-      ring(-0.14, 0.128, 0),
-      ring(-0.29, 0.116, 0.012),
-      ring(-LEG_LENGTH, 0.112, 0.02),
-    ],
-    {
-      end: COAT_FOOT,
-      side: (index, side) =>
-        vary(
-          blend(COAT_LEG, COAT_FOOT, index / 2),
-          hashUnit(seed, side + index * 13),
-          0.04
-        ),
-      start: COAT_LEG,
-    }
+/**
+ * One ring of a leg: how far above the hip it is, its reach along the body
+ * and across it, how far forward it sits, and how far in towards the middle
+ * of the body.
+ */
+type LegRing = readonly [
+  y: number,
+  along: number,
+  across: number,
+  forward: number,
+  inward: number,
+];
+
+/**
+ * A leg from the top down. It does not stop where it meets the body: it
+ * carries on up inside as a haunch, narrowing and leaning in, so that what
+ * shows is a leg growing out of the flank and never the flat top of one
+ * stuck on underneath. A hind haunch is the bigger.
+ */
+const legRings = (hind: boolean): readonly LegRing[] => [
+  [0.3, 0.13, 0.08, 0, 0.1],
+  [0.14, hind ? 0.18 : 0.165, 0.125, 0, 0.035],
+  [0.02, 0.15, 0.125, 0, 0.01],
+  [-0.14, 0.128, 0.122, 0, 0],
+  [-0.29, 0.116, 0.11, 0.012, 0],
+  [-LEG_LENGTH, 0.112, 0.106, 0.02, 0],
+];
+
+/** The coat down a leg: the body's own at the haunch, darker to the foot. */
+const LEG_COATS: readonly Rgb[] = [
+  COAT,
+  COAT,
+  blend(COAT, COAT_LEG, 0.4),
+  blend(COAT, COAT_LEG, 0.8),
+  blend(COAT_LEG, COAT_FOOT, 0.45),
+];
+
+/** `side` is -1 for a leg on Pikku's left and 1 for one on the right. */
+const legShape = (seed: number, side: number, hind: boolean): Shape => {
+  const rings = legRings(hind).map(
+    ([y, along, across, forward, inward], index): Vec[] =>
+      rumpled(
+        levelRing([forward, y, -side * inward], along, across, {
+          sides: LEG_SIDES,
+          turn: 0.5,
+        }),
+        seed + index * 31
+      )
   );
+  const shape = createShape();
+  loft(shape, rings, {
+    end: COAT_FOOT,
+    side: (index, around) =>
+      vary(
+        LEG_COATS[index] ?? COAT_FOOT,
+        hashUnit(seed, around + index * 13),
+        0.04
+      ),
+    start: COAT,
+  });
   return facingOut(shape);
 };
 
@@ -403,7 +434,9 @@ export const createPikku = (
   const legs = HIPS.map((hip, index) => {
     const leg = new Group();
     leg.position.set(...hip);
-    leg.add(coatMesh(legShape(307 + index), coat));
+    leg.add(
+      coatMesh(legShape(307 + index, Math.sign(hip[2]), index >= 2), coat)
+    );
     frame.add(leg);
     return leg;
   });
