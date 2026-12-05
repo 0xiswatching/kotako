@@ -253,6 +253,9 @@ describe("the animals", () => {
 
   it("are in the list of places and in the rules", () => {
     expect(INSTRUCTIONS).toMatch(/- soak: .+ Frogs live beside it\.\n/u);
+    expect(INSTRUCTIONS).toMatch(
+      /- cove: .+ Fish live in the shallows there\.\n/u
+    );
     expect(INSTRUCTIONS).toMatch(/- jetty: .+ minutes\.\n/u);
     expect(INSTRUCTIONS).toContain(
       "- watch: sit a while with the animals that live beside the place you are at"

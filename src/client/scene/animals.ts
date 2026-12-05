@@ -1,7 +1,6 @@
 import { Group, Mesh } from "three";
 import type { Material } from "three";
 
-import type { AnimalKind } from "../../world/animals.ts";
 import type { PlaceId, Point } from "../../world/map.ts";
 import { hashUnit } from "../../world/random.ts";
 import type { Ground } from "./ground.ts";
@@ -34,25 +33,24 @@ import {
   FROG_THROAT,
   RABBIT_COATS,
   SCUT,
-  SHOREBIRD_BACK,
-  SHOREBIRD_BREAST,
   blend,
   shade,
   vary,
 } from "./palette.ts";
 import { ANIMALS, roam } from "./roaming.ts";
-import type { Animal, Whereabouts } from "./roaming.ts";
+import type { Animal, Roamer, Whereabouts } from "./roaming.ts";
 import type { Staged } from "./staging.ts";
 
 /**
- * The rabbits, the frogs and the birds. Each is a few lumps with broad
+ * The rabbits, the frogs and the birds. The fish are drawn in a file of
+ * their own, since they are never still. Each is a few lumps with broad
  * facets, built facing along x and standing on the ground at the origin,
  * like Pikku. Where each one is comes from `roaming`; this is what it looks
  * like, and what it does with itself while it sits.
  */
 
 /** How much bigger than life each kind is drawn, so that it reads from afar. */
-const SIZES: Readonly<Record<AnimalKind, number>> = {
+const SIZES: Readonly<Record<Roamer, number>> = {
   birds: 1.5,
   frogs: 1.3,
   rabbits: 1.2,
@@ -275,40 +273,31 @@ const BIRD_NECK: Vec = [0.07, 0.175, 0];
 /** Where a wing is hinged, on the bird's right. */
 const SHOULDER: Vec = [0.03, 0.142, 0.05];
 
-/** How much longer in the leg a bird of the shore is, in metres. */
-const WADING = 0.035;
-
-/** What a bird looks like: its colours, and how long in the leg it is. */
+/** The colours of a bird: its back, and its breast. */
 interface Plumage {
   back: Rgb;
   breast: Rgb;
-  stilt: number;
 }
 
-const birdBody = ({ back, breast, stilt }: Plumage, seed: number): Form => {
-  const raised = BIRD_BODY.map(([x, y, up, out]): Ring => [
-    x,
-    y + stilt,
-    up,
-    out,
-  ]);
+const PLUMAGE: Plumage = { back: BIRD_BACK, breast: BIRD_BREAST };
 
-  const form = lump(raised, 6, (ring, side) =>
+const birdBody = ({ back, breast }: Plumage, seed: number): Form => {
+  const form = lump(BIRD_BODY, 6, (ring, side) =>
     vary(isUnder(side, 6) ? breast : back, hashUnit(seed + ring, side), 0.05)
   );
 
   leaf(
     form,
-    [-0.065, 0.122 + stilt, 0.024],
-    [-0.065, 0.122 + stilt, -0.024],
-    [-0.175, 0.14 + stilt, 0],
+    [-0.065, 0.122, 0.024],
+    [-0.065, 0.122, -0.024],
+    [-0.175, 0.14, 0],
     shade(back, 0.85)
   );
 
   for (const side of [-1, 1]) {
     beam(
       form,
-      [0, 0.06 + stilt, side * 0.022],
+      [0, 0.06, side * 0.022],
       [0.005, 0, side * 0.022],
       0.012,
       BIRD_LEG
@@ -370,14 +359,6 @@ const part = (form: Form, material: Material): Mesh => {
   return mesh;
 };
 
-/** The birds at these places are birds of the shore. */
-const SHORES: ReadonlySet<PlaceId> = new Set(["cove"]);
-
-const plumageOf = (animal: Animal): Plumage =>
-  SHORES.has(animal.place)
-    ? { back: SHOREBIRD_BACK, breast: SHOREBIRD_BREAST, stilt: WADING }
-    : { back: BIRD_BACK, breast: BIRD_BREAST, stilt: 0 };
-
 const build = (animal: Animal, material: Material): Body => {
   const root = new Group();
   root.scale.setScalar(SIZES[animal.kind] * animal.size);
@@ -407,25 +388,20 @@ const build = (animal: Animal, material: Material): Body => {
     return { frame, head: null, root, throat, wings: [] };
   }
 
-  const plumage = plumageOf(animal);
   const head = new Group();
-  head.position.set(BIRD_NECK[0], BIRD_NECK[1] + plumage.stilt, BIRD_NECK[2]);
+  head.position.set(...BIRD_NECK);
   head.rotation.order = "YZX";
-  head.add(part(birdHead(plumage, animal.seed), material));
+  head.add(part(birdHead(PLUMAGE, animal.seed), material));
 
   const wings = [-1, 1].map((side) => {
     const wing = new Group();
-    wing.position.set(
-      SHOULDER[0],
-      SHOULDER[1] + plumage.stilt,
-      SHOULDER[2] * side
-    );
-    wing.add(part(birdWing(plumage, side), material));
+    wing.position.set(SHOULDER[0], SHOULDER[1], SHOULDER[2] * side);
+    wing.add(part(birdWing(PLUMAGE, side), material));
 
     return wing;
   });
 
-  frame.add(part(birdBody(plumage, animal.seed), material), head, ...wings);
+  frame.add(part(birdBody(PLUMAGE, animal.seed), material), head, ...wings);
 
   return { frame, head, root, throat: null, wings };
 };
@@ -530,7 +506,7 @@ const poseBird = (body: Body, animal: Animal, moment: Moment): void => {
 };
 
 const POSES: Readonly<
-  Record<AnimalKind, (body: Body, animal: Animal, moment: Moment) => void>
+  Record<Roamer, (body: Body, animal: Animal, moment: Moment) => void>
 > = {
   birds: poseBird,
   frogs: poseFrog,
@@ -552,7 +528,7 @@ export const settledAt = (hour: number): number =>
     : 1 - smoothstep((hour - DAWN) / SETTLING);
 
 /** Frogs are up all night. */
-const SLEEPS: Readonly<Record<AnimalKind, boolean>> = {
+const SLEEPS: Readonly<Record<Roamer, boolean>> = {
   birds: true,
   frogs: false,
   rabbits: true,
@@ -603,7 +579,7 @@ export const createAnimals = (ground: Ground, material: Material): Animals => {
   const update = ({ dark, hour, pikku, seconds }: Roaming): void => {
     const night = settledAt(hour);
     const watched = watchedBy(pikku);
-    const settledFor = (kind: AnimalKind): number => (SLEEPS[kind] ? night : 0);
+    const settledFor = (kind: Roamer): number => (SLEEPS[kind] ? night : 0);
     const everywhere = roam(seconds, settledFor);
 
     for (const [index, animal] of ANIMALS.entries()) {

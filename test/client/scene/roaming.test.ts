@@ -28,6 +28,16 @@ const night = (kind: AnimalKind): number => (kind === "frogs" ? 0 : 1);
 const between = (one: Point, other: Point): number =>
   Math.hypot(one.x - other.x, one.y - other.y);
 
+/** The places whose animals live on the land, and the ones in the sea. */
+const ASHORE = ANIMAL_PLACES.filter((place) => animalsAt(place) !== "fish");
+const AFLOAT = ANIMAL_PLACES.filter((place) => animalsAt(place) === "fish");
+
+/** How far Pikku will walk from a place to sit with its animals. */
+const A_SHORT_WALK = 45;
+
+/** The fish are further: Pikku goes down to the water's edge for them. */
+const DOWN_TO_THE_WATER = 55;
+
 /** Points round the edge of a haunt, and its middle. */
 const groundOf = (place: (typeof ANIMAL_PLACES)[number]): Point[] => {
   const haunt = HAUNTS[place];
@@ -69,8 +79,9 @@ describe("where the animals live", () => {
     expect(Object.keys(HAUNTS).toSorted()).toStrictEqual(
       ANIMAL_PLACES.toSorted()
     );
+    // The fish are not among them: they swim in schools of their own.
     expect(new Set(ANIMALS.map((animal) => animal.place))).toStrictEqual(
-      new Set(ANIMAL_PLACES)
+      new Set(ASHORE)
     );
     expect(
       ANIMALS.every((animal) => animal.kind === animalsAt(animal.place))
@@ -78,7 +89,7 @@ describe("where the animals live", () => {
   });
 
   it("is dry ground, and level enough to sit on", () => {
-    const spreads = ANIMAL_PLACES.map((place) => {
+    const spreads = ASHORE.map((place) => {
       const heights = groundOf(place).map((point) => heightAt(point));
 
       return {
@@ -91,6 +102,22 @@ describe("where the animals live", () => {
       0
     );
     expect(Math.max(...spreads.map((found) => found.spread))).toBeLessThan(1);
+  });
+
+  it("is under the sea all over for the fish, with dry sand to watch from", () => {
+    const shallowest = Math.max(
+      ...AFLOAT.flatMap((place) => groundOf(place)).map((point) =>
+        heightAt(point)
+      )
+    );
+
+    const watched = AFLOAT.map((place) => HAUNTS[place]?.from ?? PLACES[place]);
+
+    expect(AFLOAT).toStrictEqual(["cove"]);
+    expect(shallowest).toBeLessThan(-0.25);
+    expect(
+      Math.min(...watched.map((point) => heightAt(point)))
+    ).toBeGreaterThan(0);
   });
 
   it("is off the tracks and clear of walls", () => {
@@ -117,9 +144,11 @@ describe("where the animals live", () => {
     const awkward = ANIMAL_PLACES.filter((place) => {
       const haunt = HAUNTS[place];
 
+      const walk = AFLOAT.includes(place) ? DOWN_TO_THE_WATER : A_SHORT_WALK;
+
       return (
         !haunt ||
-        between(haunt.from, PLACES[place]) >= 45 ||
+        between(haunt.from, PLACES[place]) >= walk ||
         between(haunt.from, haunt.at) <= haunt.reach + 3
       );
     });

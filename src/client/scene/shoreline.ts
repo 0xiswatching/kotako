@@ -13,6 +13,7 @@ import {
   toGround,
 } from "./island.ts";
 import { add, createForm } from "./kit.ts";
+import type { Vec } from "./kit.ts";
 import { SHED, CAFE, offStands, outsideHaunts } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import { lushAt, wetAt } from "./meadow.ts";
@@ -80,10 +81,27 @@ const isByJetty = (point: Point): boolean => {
   return along > -14 && along < 110 && Math.abs(across) < 16;
 };
 
+/**
+ * A slab of stone at the water's edge or under it: where its middle is on
+ * the map, how high its foot is in metres, and what the kit is asked for.
+ */
+interface Slab {
+  at: Point;
+  foot: number;
+  /** Its radius, how thick it is over its foot, and how far it is sunk. */
+  size: Vec;
+  seed: number;
+}
+
+/** A ledge can reach this many times further than its size, at its longest. */
+const LONGEST = 1.62;
+
 /** How far apart the slabs at the water's edge are, in map units. */
 const LEDGE_GAP = 13;
 
-const layLedges = (site: Site): void => {
+const ledgesAlong = (): Slab[] => {
+  const slabs: Slab[] = [];
+
   for (const [index, edge] of alongShore(LEDGE_GAP).entries()) {
     const sandy = coveShare(edge.at) > 0.3;
 
@@ -97,37 +115,33 @@ const layLedges = (site: Site): void => {
         between(-3, 3, roll(2))
       );
 
-      const upperSpot = toGround(upper);
-      ledge(
-        site.solid,
-        [upperSpot.x, heightAt(upper), upperSpot.z],
-        [between(1.1, 2.1, roll(3)), between(0.08, 0.26, roll(4)), 1.2],
-        index * 3 + 1
-      );
-
-      // A wider one at the waterline, which the sea laps at.
-      const lower = stepIn(
-        edge,
-        between(-4, 1, roll(5)),
-        between(-4, 4, roll(6))
-      );
-
-      const lowerSpot = toGround(lower);
-      ledge(
-        site.solid,
-        [lowerSpot.x, 0, lowerSpot.z],
-        [between(1.4, 2.6, roll(7)), between(0.1, 0.3, roll(8)), 1.6],
-        index * 3 + 2
+      slabs.push(
+        {
+          at: upper,
+          foot: heightAt(upper),
+          seed: index * 3 + 1,
+          size: [between(1.1, 2.1, roll(3)), between(0.08, 0.26, roll(4)), 1.2],
+        },
+        // A wider one at the waterline, which the sea laps at.
+        {
+          at: stepIn(edge, between(-4, 1, roll(5)), between(-4, 4, roll(6))),
+          foot: 0,
+          seed: index * 3 + 2,
+          size: [between(1.4, 2.6, roll(7)), between(0.1, 0.3, roll(8)), 1.6],
+        }
       );
     }
   }
+
+  return slabs;
 };
 
-/** How many shelves lie under the shallows. */
+/** How many shelves are tried for, under the shallows. */
 const SHELVES = 150;
 
-const layShelves = (site: Site): void => {
+const shelvesUnder = (): Slab[] => {
   const edges = alongShore(7);
+  const slabs: Slab[] = [];
 
   for (let index = 0; index < SHELVES; index += 1) {
     const roll = (turn: number): number => hashUnit(index + 501, turn);
@@ -137,21 +151,52 @@ const layShelves = (site: Site): void => {
       const at = stepIn(edge, -between(7, 46, roll(2) ** 1.5), 0);
 
       if (coveShare(at) < 0.5 && !isByJetty(at)) {
-        const spot = toGround(at);
         const bed = heightAt(at);
         // A shelf is a low slab on the seabed, never a pillar.
         const top = bed + between(0.14, 0.42, roll(3));
 
         if (top < -0.1 && bed > -1.7) {
-          ledge(
-            site.solid,
-            [spot.x, top, spot.z],
-            [between(1.3, 3, roll(4)), 0, top - bed + 0.5],
-            index + 2000
-          );
+          slabs.push({
+            at,
+            foot: top,
+            seed: index + 2000,
+            size: [between(1.3, 3, roll(4)), 0, top - bed + 0.5],
+          });
         }
       }
     }
+  }
+
+  return slabs;
+};
+
+/** The slabs along the water's edge, and the shelves under the shallows. */
+const SLABS: readonly Slab[] = [...ledgesAlong(), ...shelvesUnder()];
+
+/**
+ * How high the stone at the water's edge comes at a point on the map, in
+ * metres against the top of the water, or as low as can be where there is
+ * none. A slab is taken to reach as far all round as it does at its longest.
+ */
+export const stoneOver = (point: Point): number => {
+  let highest = Number.NEGATIVE_INFINITY;
+
+  for (const { at, foot, size } of SLABS) {
+    const [radius, thick] = size;
+    const reach = (radius * LONGEST) / METRES_PER_UNIT;
+
+    if (Math.hypot(point.x - at.x, point.y - at.y) < reach) {
+      highest = Math.max(highest, foot + thick);
+    }
+  }
+
+  return highest;
+};
+
+const laySlabs = (site: Site): void => {
+  for (const { at, foot, seed, size } of SLABS) {
+    const spot = toGround(at);
+    ledge(site.solid, [spot.x, foot, spot.z], size, seed);
   }
 };
 
@@ -340,9 +385,6 @@ export const ISLETS: readonly Islet[] = [
 /** Where the low shelf beside an islet is, and how big, for its size. */
 const SHELF = { across: -0.9, down: 0.5, size: 0.4 } as const;
 
-/** A ledge can reach this many times further than its size, at its longest. */
-const LONGEST = 1.62;
-
 /**
  * How far a point on the map is from the nearest islet's rock, in map
  * units. It is less than nothing for a point that is on one.
@@ -409,8 +451,7 @@ const raiseIslet = (site: Site, islet: Islet): void => {
 
 /** Lays the island's stone, and raises the islets around it. */
 export const layStone = (site: Site): void => {
-  layLedges(site);
-  layShelves(site);
+  laySlabs(site);
   scatter(site);
   pave(site);
   layTerraces(site);

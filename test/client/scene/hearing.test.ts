@@ -149,4 +149,16 @@ describe("what the island sounds like", () => {
     expect(mixFor(heard({ at: roost })).birds).toBeLessThan(morning);
     expect(mixFor(heard({ at: roost, hour: MIDNIGHT })).birds).toBe(0);
   });
+
+  it("has the birds by the Cafe as well, and fewer down at the Cove", () => {
+    const cafe = HAUNTS.cafe?.at ?? INLAND;
+    const cove = HAUNTS.cove?.at ?? INLAND;
+    const roosting = mixFor(heard({ at: cafe, hour: MORNING })).birds;
+
+    expect(roosting).toBeGreaterThan(0.8);
+    // Nobody roosts at the Cove now: what is heard there is from far off.
+    expect(mixFor(heard({ at: cove, hour: MORNING })).birds).toBeLessThan(
+      roosting / 2
+    );
+  });
 });

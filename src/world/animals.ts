@@ -8,13 +8,17 @@ import { hashUnit } from "./random.ts";
  * the places, and Pikku can go and sit with them for the company.
  */
 
-export const ANIMAL_KINDS = ["rabbits", "frogs", "birds"] as const;
+export const ANIMAL_KINDS = ["rabbits", "frogs", "birds", "fish"] as const;
 
 export type AnimalKind = (typeof ANIMAL_KINDS)[number];
 
-/** Which animals live beside each place. Some places have none. */
+/**
+ * Which animals live beside each place. Some places have none. The fish
+ * are in the shallows off the Cove, and are sat with from the water's edge.
+ */
 const LIVING_AT: Readonly<Partial<Record<PlaceId, AnimalKind>>> = {
-  cove: "birds",
+  cafe: "birds",
+  cove: "fish",
   hollow: "frogs",
   lookout: "birds",
   patch: "rabbits",
@@ -38,6 +42,12 @@ const SIGHTS: Readonly<Record<AnimalKind, readonly string[]>> = {
     "One hopped right up close, had a look and hopped off again.",
     "They took off all at once and came straight back down.",
     "The smallest one sang the same three notes over and over.",
+  ],
+  fish: [
+    "They all turned at once, as if one of them had given the word.",
+    "One jumped clean out of the water and looked surprised to have done it.",
+    "A little one came right up to the edge, had a look and shot off.",
+    "They went round and round the same patch of nothing, quite content.",
   ],
   frogs: [
     "Two shared a stone and neither would budge.",

@@ -14,6 +14,12 @@ import { TAU, mix, smoothstep, turnBetween } from "./maths.ts";
  * another not far off, and sits again.
  */
 
+/**
+ * The animals that get about on the land. The fish never sit, and how they
+ * swim is worked out in `schools`.
+ */
+export type Roamer = Exclude<AnimalKind, "fish">;
+
 /** How one kind of animal gets about. Lengths are in metres. */
 interface Habit {
   /** How long it is from one move to the next, shortest and longest. */
@@ -26,7 +32,7 @@ interface Habit {
   fliesFrom: number | null;
 }
 
-const HABITS: Readonly<Record<AnimalKind, Habit>> = {
+const HABITS: Readonly<Record<Roamer, Habit>> = {
   birds: {
     every: [2.6, 6],
     fliesFrom: 0.7,
@@ -48,7 +54,7 @@ const HABITS: Readonly<Record<AnimalKind, Habit>> = {
 };
 
 /** How near two of a kind may sit to each other, in metres. */
-const ROOM: Readonly<Record<AnimalKind, number>> = {
+const ROOM: Readonly<Record<Roamer, number>> = {
   birds: 0.34,
   frogs: 0.42,
   rabbits: 0.6,
@@ -56,7 +62,7 @@ const ROOM: Readonly<Record<AnimalKind, number>> = {
 
 /** How many animals there are at each haunt. */
 const HOW_MANY: Readonly<Partial<Record<PlaceId, number>>> = {
-  cove: 5,
+  cafe: 5,
   hollow: 3,
   lookout: 4,
   patch: 4,
@@ -65,7 +71,7 @@ const HOW_MANY: Readonly<Partial<Record<PlaceId, number>>> = {
 };
 
 export interface Animal {
-  kind: AnimalKind;
+  kind: Roamer;
   /** The place it lives beside. */
   place: PlaceId;
   /** The spot it keeps coming back to, on the map. */
@@ -91,7 +97,7 @@ const animalsIn = (place: PlaceId): Animal[] => {
   const haunt = HAUNTS[place];
   const kind = animalsAt(place);
 
-  if (!haunt || kind === null) {
+  if (!haunt || kind === null || kind === "fish") {
     return [];
   }
 
@@ -299,7 +305,7 @@ const makeRoom = (
  */
 export const roam = (
   seconds: number,
-  settled: (kind: AnimalKind) => number
+  settled: (kind: Roamer) => number
 ): Whereabouts[] => {
   const found = ANIMALS.map((animal) =>
     whereabouts(animal, seconds, settled(animal.kind))

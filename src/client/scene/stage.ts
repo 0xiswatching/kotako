@@ -25,6 +25,7 @@ import type { Framing, Rig } from "./camera.ts";
 import { createClouds } from "./clouds.ts";
 import { createCritters } from "./critters.ts";
 import type { Ferry } from "./ferry.ts";
+import { FISH_SEEN, createFish } from "./fish.ts";
 import { grassMaterial, growGrass } from "./grass.ts";
 import { createGround } from "./ground.ts";
 import type { Ear } from "./hearing.ts";
@@ -287,6 +288,18 @@ export const createStage = (
   const animals = createAnimals(ground, matte);
   scene.add(animals.group);
 
+  const fish = createFish(
+    clouds.shade(
+      new MeshLambertMaterial({
+        opacity: FISH_SEEN,
+        transparent: true,
+        vertexColors: true,
+      })
+    )
+  );
+
+  scene.add(fish.mesh);
+
   const sky = createSky();
   scene.add(sky.group);
 
@@ -486,11 +499,14 @@ export const createStage = (
     water.sea.visible = false;
     water.pool.visible = false;
     sky.group.visible = false;
+    // The fish are under the water, which shows only what is over it.
+    fish.mesh.visible = false;
     scene.background = null;
     renderer.setClearAlpha(0);
     mirror.draw(renderer, scene, camera);
     renderer.setClearAlpha(1);
     scene.background = backdrop;
+    fish.mesh.visible = true;
     sky.group.visible = true;
     water.pool.visible = true;
     water.sea.visible = true;
@@ -585,6 +601,7 @@ export const createStage = (
         pikku: view.pikku,
         seconds,
       });
+      fish.update(seconds, now.lamps);
       wind.update(view.weather, seconds, elapsed);
       life.update(view, seconds);
       rain.update({

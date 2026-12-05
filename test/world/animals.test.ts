@@ -9,18 +9,23 @@ import {
 import { SECOND } from "../../src/world/clock.ts";
 
 describe("the animals on the island", () => {
-  it("has every kind living somewhere, and more than one lot of each", () => {
+  it("has every kind living somewhere, and two lots of all but the fish", () => {
     const living = ANIMAL_PLACES.map((place) => animalsAt(place));
 
-    for (const kind of ANIMAL_KINDS) {
-      expect(living.filter((found) => found === kind)).toHaveLength(2);
-    }
+    const lots = ANIMAL_KINDS.map(
+      (kind) => living.filter((found) => found === kind).length
+    );
+
+    expect(ANIMAL_KINDS).toStrictEqual(["rabbits", "frogs", "birds", "fish"]);
+    expect(lots).toStrictEqual([2, 2, 2, 1]);
   });
 
-  it("leaves the places that already have company to themselves", () => {
-    expect(animalsAt("jetty")).toBeNull();
-    expect(animalsAt("cafe")).toBeNull();
+  it("has the fish at the Cove, the birds by the Cafe and none at the Jetty", () => {
+    expect(animalsAt("cove")).toBe("fish");
+    expect(animalsAt("cafe")).toBe("birds");
+    expect(animalsAt("lookout")).toBe("birds");
     expect(animalsAt("soak")).toBe("frogs");
+    expect(animalsAt("jetty")).toBeNull();
   });
 
   it("tells the same visit the same way every time", () => {

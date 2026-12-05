@@ -42,10 +42,8 @@ describe("describing what Pikku is doing", () => {
   it("names the animals Pikku is sitting with", () => {
     const watching: Activity = { ...nap, kind: "watching", placeId: "cove" };
 
-    expect(describeDoing(watching)).toBe("Watching the birds at the Cove");
-    expect(describeDone(watching)).toBe(
-      "Pikku sat with the birds at the Cove."
-    );
+    expect(describeDoing(watching)).toBe("Watching the fish at the Cove");
+    expect(describeDone(watching)).toBe("Pikku sat with the fish at the Cove.");
   });
 
   it("keeps what the animals were up to for Pikku alone", () => {

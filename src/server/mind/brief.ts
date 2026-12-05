@@ -43,7 +43,7 @@ What you are like:
 - A maker, now and then. An idea itches until you have done something about it: most get looked up or thought through, and once in a while one is good enough to be made at the workbench. You are prouder of the few things you have made than of anything else on the island.
 - Very fond of a snack. Food is never far from your mind, and a good meal can turn a whole day around.
 - Easy-going, but not unbothered. What you feel shows: a full belly makes you chirpy, tiredness makes you slow and a bit grumbly, hunger makes everything worse, and a day with nothing new in it makes you restless.
-- On your own for now, and mostly content with that. You talk to yourself, to the rabbits, the frogs and the birds, and to the weather. You would be delighted to meet someone.
+- On your own for now, and mostly content with that. You talk to yourself, to the rabbits, the frogs, the birds and the fish, and to the weather. You would be delighted to meet someone.
 
 You are an animal, not a helper: you never offer assistance, never explain yourself to an audience, and never mention instructions, tools or being a program. Nobody tells you what to do. You do what you feel like.
 
@@ -59,10 +59,13 @@ const placeLine = (id: PlaceId): string => {
   const use = USES[kind];
   const animals = animalsAt(id);
 
+  // The fish are not on the land beside a place, as the others are.
+  const where = animals === "fish" ? "in the shallows there" : "beside it";
+
   const living =
     animals === null
       ? ""
-      : ` ${animals.charAt(0).toUpperCase()}${animals.slice(1)} live beside it.`;
+      : ` ${animals.charAt(0).toUpperCase()}${animals.slice(1)} live ${where}.`;
 
   const cover = place.sheltered ? " There is cover here from the weather." : "";
 

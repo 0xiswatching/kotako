@@ -344,8 +344,10 @@ export interface Haunt {
 }
 
 export const HAUNTS: Readonly<Partial<Record<PlaceId, Haunt>>> = {
-  // On the sand, a little above where the water comes to.
-  cove: { at: { x: 272, y: 558 }, from: { x: 278, y: 543 }, reach: 11 },
+  // On the open ground off the Cafe's front corner, a hop from the table.
+  cafe: { at: { x: 797, y: 434 }, from: { x: 783, y: 434 }, reach: 9 },
+  // In the shallows, where the fish are, watched from the water's edge.
+  cove: { at: { x: 284, y: 597 }, from: { x: 286, y: 570 }, reach: 12 },
   // In the damp ground under the tea-trees.
   hollow: { at: { x: 244, y: 316 }, from: { x: 233, y: 307 }, reach: 9 },
   // On the level top of the hill, with the island laid out beyond.

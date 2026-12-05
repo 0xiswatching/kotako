@@ -156,15 +156,24 @@ export const FROG_BACKS: readonly Rgb[] = [
 
 export const FROG_THROAT = hex("#E3E9AE");
 
-/** A small bird of the hill: brown above, with a breast the colour of rust. */
+/** A small bird: brown above, with a breast the colour of rust. */
 export const BIRD_BACK = hex("#8B6F52");
 export const BIRD_BREAST = hex("#E0733A");
-
-/** A small bird of the shore: the colour of dry sand, and white beneath. */
-export const SHOREBIRD_BACK = hex("#B5A286");
-export const SHOREBIRD_BREAST = hex("#F6F1E4");
 export const BEAK = hex("#3B2E26");
 export const BIRD_LEG = hex("#C98B4A");
 
 export const EYE = hex("#1F1410");
 export const CATCHLIGHT = hex("#FFE7C2");
+
+/**
+ * The fish, each kind by its back and its belly. They are drawn a little
+ * thin over the sea, which pales them, so their backs are strong colours.
+ */
+export const FISH_SLATE = hex("#2B3F55");
+export const FISH_SILVER = hex("#C9D6DC");
+export const FISH_AMBER = hex("#C2491C");
+export const FISH_AMBER_PALE = hex("#F2A65A");
+export const FISH_BLUE = hex("#1E4F7A");
+export const FISH_BLUE_PALE = hex("#6FA8C8");
+export const FISH_GOLD = hex("#E0A812");
+export const FISH_GOLD_PALE = hex("#F3D36B");

@@ -321,6 +321,9 @@ export const createWater = (ground: Ground, mirror: Mirror): Water => {
   };
 
   const open = sheet(true);
+  // The sea hides nothing by being nearer: the fish are under it and are
+  // drawn after it. Nothing else that is drawn later goes below its top.
+  open.depthWrite = false;
   const still = sheet(false);
   const sea = new Mesh(seaGeometry(ground), open);
   sea.receiveShadow = true;
