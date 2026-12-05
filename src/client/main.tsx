@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 
 import { App } from "./app.tsx";
 
-import "@fontsource-variable/figtree";
+import "allo-font/friendly";
 
 import "./styles.css";
 
