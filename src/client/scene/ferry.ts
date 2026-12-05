@@ -1,7 +1,7 @@
 import type { Activity } from "../../world/activities.ts";
 import type { Point } from "../../world/map.ts";
 import { box, beam, slab, triangle } from "./kit.ts";
-import type { Shape } from "./kit.ts";
+import type { Form } from "./kit.ts";
 import { FERRY_BERTH, FERRY_LINE_UP, FERRY_OFFING } from "./layout.ts";
 import { smoothstep } from "./maths.ts";
 import {
@@ -99,7 +99,7 @@ const outline = (grow: number): (readonly [number, number])[] => {
  * The ferry itself, built along its own length with its bow towards +x and
  * its waterline at height zero.
  */
-export const buildFerry = (into: Shape, glass: Shape): void => {
+export const buildFerry = (into: Form, glass: Form): void => {
   slab(into, outline(0.86), [-0.4, 0.28], {
     side: TERRACOTTA_DARK,
     top: TERRACOTTA_DARK,

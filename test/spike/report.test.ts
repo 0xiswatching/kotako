@@ -43,7 +43,7 @@ const rehearsal = (samples: TurnSample[]): Rehearsal => ({
       usage: { cached: 0, input: 0, output: 0, reasoning: 0 },
     },
   ],
-  shape: "tool",
+  kind: "tool",
   stopped: null,
 });
 

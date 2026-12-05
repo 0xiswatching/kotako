@@ -45,6 +45,8 @@ The build is a server build for Cloudflare (`deployment: cloudflare()`), because
 
 The docs say how each part behaves, and the README is a short way in to them. When you change the behaviour, update the page that describes it in the same commit, and keep its figures in step with the code: the docs quote limits, times and prices that are set in `src/`.
 
+The linter also runs Ultracite's anti-slop preset, which is strict about types. What comes from outside (a model's answer, a visitor's form, another service's reply) is read as `Json` and checked with the guards in `src/server/json.ts`, not asserted to be what it should be. A `typeof` check lives in a guard with a name, nothing takes an `unknown` but a guard or the `cause` of an error, and a table looked up by a name from outside is a `Map`. An assertion that has to stay says why it holds in a `// SAFETY:` comment above it. The preset keeps the word "shape" out of names, so the kit's word for a list of triangles is a form.
+
 # Ultracite Code Standards
 
 This project uses **Ultracite**, a zero-config preset that enforces strict code quality standards through automated formatting and linting.

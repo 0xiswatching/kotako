@@ -1,8 +1,8 @@
 import OpenAI from "openai";
 
 import { PRICES } from "../../src/server/mind/cost.ts";
-import type { Shape } from "./brief.ts";
-import { SHAPES } from "./brief.ts";
+import type { TurnKind } from "./brief.ts";
+import { TURN_KINDS } from "./brief.ts";
 import { createBudget } from "./budget.ts";
 import { rehearse } from "./rehearsal.ts";
 import { summarise } from "./report.ts";
@@ -33,9 +33,10 @@ const TURNS_PER_DAY = 5000;
 const refuse = (message: string, status = 400): Response =>
   Response.json({ error: message }, { status });
 
-const SHAPE_NAMES = new Set<string>(SHAPES);
+const TURN_KIND_NAMES = new Set<string>(TURN_KINDS);
 
-const isShape = (value: string): value is Shape => SHAPE_NAMES.has(value);
+const isTurnKind = (value: string): value is TurnKind =>
+  TURN_KIND_NAMES.has(value);
 
 export default {
   fetch: async (request: Request, env: Env): Promise<Response> => {
@@ -52,7 +53,7 @@ export default {
     }
 
     const model = url.searchParams.get("model") ?? "gpt-6-luna";
-    const shape = url.searchParams.get("shape") ?? "tool";
+    const kind = url.searchParams.get("kind") ?? "tool";
     const dollars = Number(url.searchParams.get("budget"));
     const turns = Number(url.searchParams.get("turns") ?? DEFAULT_TURNS);
     const price = PRICES.get(model);
@@ -61,8 +62,8 @@ export default {
       return refuse(`No price is known for "${model}".`);
     }
 
-    if (!isShape(shape)) {
-      return refuse(`"${shape}" is not a shape.`);
+    if (!isTurnKind(kind)) {
+      return refuse(`"${kind}" is not a kind of turn.`);
     }
 
     if (!(dollars > 0 && dollars <= MOST_DOLLARS)) {
@@ -86,7 +87,7 @@ export default {
       model,
       price,
       rotateAtTokens: 20_000,
-      shape,
+      kind,
       timeoutMs: 60_000,
       turns: Math.floor(turns),
     });

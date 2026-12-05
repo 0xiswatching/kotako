@@ -10,23 +10,23 @@ import { SAY_MAX_LENGTH, WAIT_MAX_MINUTES } from "../../src/world/actions.ts";
 import { PLACE_IDS } from "../../src/world/map.ts";
 
 /**
- * The two shapes of turn the test compares. In the `structured` shape the
+ * The two kinds of turn the test compares. In the `structured` kind the
  * model answers once with an action and a thought together, which is how
- * Pikku's mind works. In the `tool` shape, kept here to measure against, the
+ * Pikku's mind works. In the `tool` kind, kept here to measure against, the
  * model calls a tool, sees how it went and ends with a thought, so a turn is
  * two model calls.
  */
 
-export type Shape = "tool" | "structured";
+export type TurnKind = "tool" | "structured";
 
-export const SHAPES: readonly Shape[] = ["tool", "structured"];
+export const TURN_KINDS: readonly TurnKind[] = ["tool", "structured"];
 
 const TOOL_RULES =
   "Every turn, do exactly one thing by calling one tool. Once you see how it went, answer with one short thought in your own voice, under 20 words: what you are up to and why, as you would think it to yourself.";
 
 /** The instructions for a session, which never change while it lasts. */
-export const instructionsFor = (shape: Shape): string =>
-  shape === "tool"
+export const instructionsFor = (kind: TurnKind): string =>
+  kind === "tool"
     ? [PERSONA, PLACE_LIST, TOOL_RULES].join("\n\n")
     : INSTRUCTIONS;
 
@@ -78,7 +78,7 @@ export const TOOLS: readonly FunctionTool[] = [
   }),
 ];
 
-/** What the `tool` shape's closing answer must look like. */
+/** What a `tool` turn's closing answer must look like. */
 export const THOUGHT_SCHEMA: Schema = {
   additionalProperties: false,
   properties: { thought: { type: "string" } },
@@ -86,7 +86,7 @@ export const THOUGHT_SCHEMA: Schema = {
   type: "object",
 };
 
-/** Reads the `tool` shape's closing answer, or null if it is not one. */
+/** Reads a `tool` turn's closing answer, or null if it is not one. */
 export const parseThought = (text: string): string | null => {
   const fields = readRecord(text);
 

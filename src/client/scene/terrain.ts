@@ -4,7 +4,7 @@ import { hashUnit } from "../../world/random.ts";
 import type { Ground } from "./ground.ts";
 import { coveShare, nearestOnTracks, trackShare } from "./ground.ts";
 import { toMap } from "./island.ts";
-import { createShape, toGeometry, triangle } from "./kit.ts";
+import { createForm, toGeometry, triangle } from "./kit.ts";
 import type { Vec } from "./kit.ts";
 import { smoothstep } from "./maths.ts";
 import { lushAt, wetAt } from "./meadow.ts";
@@ -88,7 +88,7 @@ const colourOf = (corners: readonly [Vec, Vec, Vec], roll: number): Rgb => {
 
 /** The island and the seabed around it, as one mesh. */
 export const buildTerrain = (ground: Ground): BufferGeometry => {
-  const shape = createShape();
+  const form = createForm();
 
   for (const [index, [a, b, c]] of ground.triangles.entries()) {
     const corners: readonly [Vec, Vec, Vec] = [
@@ -97,8 +97,8 @@ export const buildTerrain = (ground: Ground): BufferGeometry => {
       [c.x, c.y, c.z],
     ];
 
-    triangle(shape, ...corners, colourOf(corners, hashUnit(index, 11)));
+    triangle(form, ...corners, colourOf(corners, hashUnit(index, 11)));
   }
 
-  return toGeometry(shape);
+  return toGeometry(form);
 };

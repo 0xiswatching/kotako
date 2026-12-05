@@ -5,12 +5,12 @@ import {
   beam,
   blob,
   box,
-  createShape,
+  createForm,
   facingOut,
   quad,
   triangle,
 } from "./kit.ts";
-import type { Shape, Vec } from "./kit.ts";
+import type { Form, Vec } from "./kit.ts";
 import { TAU } from "./maths.ts";
 import type { Rgb } from "./palette.ts";
 import {
@@ -35,7 +35,7 @@ import { agave, blade, leafy, tree } from "./props.ts";
 
 /**
  * Everything that grows on the island and is big enough to be a thing of
- * its own, as the grass is not. Each is built as a plain shape and then
+ * its own, as the grass is not. Each is built as a plain form and then
  * rooted, so that it stands fast at its foot and moves in the wind above.
  */
 
@@ -53,10 +53,10 @@ const leavesOf =
 /** Builds a plant on its own, and roots it at `foot`. */
 const grown = (
   into: Growing,
-  build: (part: Shape) => void,
+  build: (part: Form) => void,
   rooting: { foot: number; height: number; reach: number; stiff?: number }
 ): void => {
-  const part = createShape();
+  const part = createForm();
   build(part);
   rooted(into, part, rooting);
 };
@@ -126,7 +126,7 @@ export const growCypress = (
         })
       );
 
-      const leaves = createShape();
+      const leaves = createForm();
       const colour = leavesOf(CYPRESS_DARK, CYPRESS);
       const foot: Vec = [x, y + height * 0.08, z];
 

@@ -22,8 +22,8 @@ import { buildFerry } from "./ferry.ts";
 import type { Ferry } from "./ferry.ts";
 import type { Ground } from "./ground.ts";
 import { toGround } from "./island.ts";
-import { beam, box, createShape, toGeometry, triangle } from "./kit.ts";
-import type { Shape, Vec } from "./kit.ts";
+import { beam, box, createForm, toGeometry, triangle } from "./kit.ts";
+import type { Form, Vec } from "./kit.ts";
 import { GIFTS_AT, PAPER_BOAT_AT, RADIO_AT } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import {
@@ -62,14 +62,14 @@ export interface Life {
   update: (living: Living, seconds: number, around: Vec) => void;
 }
 
-const both = (into: Shape, a: Vec, b: Vec, c: Vec, colour: Rgb): void => {
+const both = (into: Form, a: Vec, b: Vec, c: Vec, colour: Rgb): void => {
   triangle(into, a, b, c, colour);
   triangle(into, a, c, b, shade(colour, 0.9));
 };
 
 /** A boat folded from a sheet of paper, bigger than a real one would be. */
-const paperBoat = (): Shape => {
-  const shape = createShape();
+const paperBoat = (): Form => {
+  const form = createForm();
   const bow: Vec = [0.5, 0.24, 0];
   const stern: Vec = [-0.5, 0.24, 0];
   const keelFore: Vec = [0.22, -0.02, 0];
@@ -78,26 +78,21 @@ const paperBoat = (): Shape => {
 
   for (const side of [-1, 1]) {
     const rail: Vec = [0, 0.17, side * 0.2];
-    both(shape, bow, rail, keelFore, PAPER);
-    both(shape, rail, keelAft, keelFore, shade(PAPER, 0.95));
-    both(shape, rail, stern, keelAft, PAPER);
-    both(shape, [0.2, 0.15, 0], rail, peak, shade(PAPER, 0.97));
-    both(shape, rail, [-0.2, 0.15, 0], peak, shade(PAPER, 0.92));
+    both(form, bow, rail, keelFore, PAPER);
+    both(form, rail, keelAft, keelFore, shade(PAPER, 0.95));
+    both(form, rail, stern, keelAft, PAPER);
+    both(form, [0.2, 0.15, 0], rail, peak, shade(PAPER, 0.97));
+    both(form, rail, [-0.2, 0.15, 0], peak, shade(PAPER, 0.92));
   }
 
-  return shape;
+  return form;
 };
 
 /** How many of the things left at one place are drawn. */
 const DRAWN_PER_PLACE = 3;
 
 /** A note in its envelope, or a picture in its frame, on the ground. */
-const giftShape = (
-  into: Shape,
-  gift: GiftOnMap,
-  at: Vec,
-  turn: number
-): void => {
+const giftForm = (into: Form, gift: GiftOnMap, at: Vec, turn: number): void => {
   const fade = gift.state === "kept" ? 0.45 : 0;
   const paper = blend(PAPER, STONE_PALE, fade);
   const trim = blend(TERRACOTTA, STONE_PALE, fade);
@@ -133,9 +128,9 @@ const giftShape = (
   beam(into, [x, y + 0.3, z], [lean[0], y, lean[2] + 0.12], 0.03, trim);
 };
 
-/** The gifts as one shape, each lying near the place it was left at. */
-const giftsShape = (ground: Ground, gifts: readonly GiftOnMap[]): Shape => {
-  const shape = createShape();
+/** The gifts as one form, each lying near the place it was left at. */
+const giftsForm = (ground: Ground, gifts: readonly GiftOnMap[]): Form => {
+  const form = createForm();
   const drawn = new Map<string, number>();
 
   for (const gift of gifts) {
@@ -150,8 +145,8 @@ const giftsShape = (ground: Ground, gifts: readonly GiftOnMap[]): Shape => {
         y: base.y + (count % 2) * 2.2,
       });
 
-      giftShape(
-        shape,
+      giftForm(
+        form,
         gift,
         [spot.x, ground.heightAt(spot.x, spot.z), spot.z],
         hashUnit(count, 5) * 1.2 - 0.6
@@ -159,7 +154,7 @@ const giftsShape = (ground: Ground, gifts: readonly GiftOnMap[]): Shape => {
     }
   }
 
-  return shape;
+  return form;
 };
 
 const GLYPH_PX = 96;
@@ -236,11 +231,11 @@ const NAPPING: ReadonlySet<string> = new Set(["nap", "sleeping"]);
 export const createLife = (ground: Ground, matte: Material): Life => {
   const group = new Group();
 
-  const ferryShape = createShape();
-  const ferryGlass = createShape();
-  buildFerry(ferryShape, ferryGlass);
+  const ferryForm = createForm();
+  const ferryGlass = createForm();
+  buildFerry(ferryForm, ferryGlass);
   const ferry = new Group();
-  const hull = new Mesh(toGeometry(ferryShape), matte);
+  const hull = new Mesh(toGeometry(ferryForm), matte);
   hull.castShadow = true;
   ferry.add(hull, new Mesh(toGeometry(ferryGlass), matte));
   ferry.visible = false;
@@ -325,7 +320,7 @@ export const createLife = (ground: Ground, matte: Material): Life => {
     if (key !== giftsKey) {
       giftsKey = key;
       gifts.geometry.dispose();
-      gifts.geometry = toGeometry(giftsShape(ground, left));
+      gifts.geometry = toGeometry(giftsForm(ground, left));
     }
   };
 

@@ -9,8 +9,8 @@ import OpenAI from "openai";
 import { PRICES } from "../src/server/mind/cost.ts";
 import type { Effort } from "../src/server/mind/session-mind.ts";
 import { EFFORTS } from "../src/server/mind/session-mind.ts";
-import type { Shape } from "./spike/brief.ts";
-import { SHAPES } from "./spike/brief.ts";
+import type { TurnKind } from "./spike/brief.ts";
+import { TURN_KINDS } from "./spike/brief.ts";
 import type { Budget } from "./spike/budget.ts";
 import { createBudget } from "./spike/budget.ts";
 import type { HeldCall, ProbeContext } from "./spike/probes.ts";
@@ -44,7 +44,7 @@ const HELP = `Usage: bun run spike [options]
   --models <a,b>         Models to rehearse on. Default: gpt-6-luna,gpt-6.1-terra
   --check-models <a,b>   Models to ask whether the API accepts them.
                          Default: gpt-6-luna,gpt-6.1-terra,gpt-6-sol,gpt-6.2-sol
-  --shapes <a,b>         tool, structured or both. Default: tool,structured
+  --kinds <a,b>          tool, structured or both. Default: tool,structured
   --turns <n>            Turns in each rehearsal. Default: 100
   --effort <level>       Reasoning effort: ${EFFORTS.join(", ")}. Default: low
   --rotate-at <tokens>   Start a new session once one model call reads more
@@ -72,7 +72,7 @@ const { values: flags } = parseArgs({
     models: { default: "gpt-6-luna,gpt-6.1-terra", type: "string" },
     out: { type: "string" },
     "rotate-at": { default: "20000", type: "string" },
-    shapes: { default: "tool,structured", type: "string" },
+    kinds: { default: "tool,structured", type: "string" },
     skip: { default: "", type: "string" },
     timeout: { default: "60", type: "string" },
     "tool-wait": { default: "120", type: "string" },
@@ -100,10 +100,11 @@ const positive = (name: string, value: string): number => {
     : fail(`--${name} must be a number above zero, not "${value}".`);
 };
 
-const SHAPE_NAMES = new Set<string>(SHAPES);
+const TURN_KIND_NAMES = new Set<string>(TURN_KINDS);
 const EFFORT_NAMES = new Set<string>(EFFORTS);
 
-const isShape = (value: string): value is Shape => SHAPE_NAMES.has(value);
+const isTurnKind = (value: string): value is TurnKind =>
+  TURN_KIND_NAMES.has(value);
 
 const isEffort = (value: string): value is Effort => EFFORT_NAMES.has(value);
 
@@ -111,8 +112,8 @@ const SECOND = 1000;
 const PARTS = new Set(["models", "rehearsals", "extras"]);
 
 const readOptions = () => {
-  const shapes = list(flags.shapes).map((shape) =>
-    isShape(shape) ? shape : fail(`"${shape}" is not a shape.`)
+  const kinds = list(flags.kinds).map((kind) =>
+    isTurnKind(kind) ? kind : fail(`"${kind}" is not a kind of turn.`)
   );
 
   const effort = isEffort(flags.effort)
@@ -140,7 +141,7 @@ const readOptions = () => {
     keepSessions: flags.keep,
     models,
     rotateAtTokens: positive("rotate-at", flags["rotate-at"]),
-    shapes,
+    kinds,
     skip,
     timeoutMs: positive("timeout", flags.timeout) * SECOND,
     toolWaitMs: positive("tool-wait", flags["tool-wait"]) * SECOND,
@@ -152,7 +153,7 @@ const readOptions = () => {
 type Options = ReturnType<typeof readOptions>;
 
 const describePlan = (options: Options): string => {
-  const { checkModels, models, shapes, skip, turns } = options;
+  const { checkModels, models, kinds, skip, turns } = options;
   const lines = ["This run would:"];
 
   if (!skip.includes("models")) {
@@ -163,7 +164,7 @@ const describePlan = (options: Options): string => {
 
   if (!skip.includes("rehearsals")) {
     lines.push(
-      `- rehearse ${turns} heartbeats on each of ${models.join(", ")}, in each shape (${shapes.join(", ")}), at "${options.effort}" reasoning effort`
+      `- rehearse ${turns} heartbeats on each of ${models.join(", ")}, in each kind of turn (${kinds.join(", ")}), at "${options.effort}" reasoning effort`
     );
   }
 
@@ -197,10 +198,10 @@ const runRehearsals = async (
   const rehearsals: Results["rehearsals"] = [];
 
   const runs = models.flatMap((model) =>
-    options.shapes.map((shape) => ({ model, shape }))
+    options.kinds.map((kind) => ({ model, kind }))
   );
 
-  for (const [index, { model, shape }] of runs.entries()) {
+  for (const [index, { model, kind }] of runs.entries()) {
     const price = PRICES.get(model);
 
     if (!price || budget.isSpent()) {
@@ -211,7 +212,7 @@ const runRehearsals = async (
     // cannot leave nothing for those after it.
     const share = createBudget(budget.left() / (runs.length - index));
     log(
-      `\nRehearsing ${options.turns} turns on ${model}, ${shape} shape, with up to $${share.limit.toFixed(2)}:`
+      `\nRehearsing ${options.turns} turns on ${model}, of the ${kind} kind, with up to $${share.limit.toFixed(2)}:`
     );
 
     // oxlint-disable-next-line no-await-in-loop -- one at a time, to time each fairly.
@@ -224,7 +225,7 @@ const runRehearsals = async (
       model,
       price,
       rotateAtTokens: options.rotateAtTokens,
-      shape,
+      kind,
       timeoutMs: options.timeoutMs,
       turns: options.turns,
     });

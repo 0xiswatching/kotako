@@ -12,8 +12,8 @@ import type { Material } from "three";
 
 import { createRandom, hashUnit } from "../../world/random.ts";
 import type { Weather } from "../../world/weather.ts";
-import { blob, createShape, toGeometry } from "./kit.ts";
-import type { Shape } from "./kit.ts";
+import { blob, createForm, toGeometry } from "./kit.ts";
+import type { Form } from "./kit.ts";
 import { TAU, approach, clamp, smoothstep } from "./maths.ts";
 import { CLOUD, CLOUD_UNDER, blend } from "./palette.ts";
 
@@ -69,8 +69,8 @@ const drifting = (): Cloud[] => {
 const NARROW = 0.56;
 
 /** A cloud, built about its own middle: a row of lumps with a flat base. */
-const cloudShape = ({ size, seed }: Cloud): Shape => {
-  const shape = createShape();
+const cloudForm = ({ size, seed }: Cloud): Form => {
+  const form = createForm();
   const lumps = 4 + Math.floor(hashUnit(seed, 1) * 3);
 
   for (let lump = 0; lump < lumps; lump += 1) {
@@ -83,7 +83,7 @@ const cloudShape = ({ size, seed }: Cloud): Shape => {
       (0.8 + hashUnit(seed, 10 + lump) * 0.4);
 
     blob(
-      shape,
+      form,
       [
         along * size * 0.72,
         big * 0.2,
@@ -100,25 +100,25 @@ const cloudShape = ({ size, seed }: Cloud): Shape => {
   }
 
   // A cloud is flat underneath.
-  for (let index = 1; index < shape.positions.length; index += 3) {
-    shape.positions[index] = Math.max(shape.positions[index] ?? 0, 0);
+  for (let index = 1; index < form.positions.length; index += 3) {
+    form.positions[index] = Math.max(form.positions[index] ?? 0, 0);
   }
 
-  return shape;
+  return form;
 };
 
 /** The far clouds, which stand along the horizon and stay where they are. */
 const FAR_COUNT = 20;
 
-const farShape = (): Shape => {
-  const shape = createShape();
+const farForm = (): Form => {
+  const form = createForm();
   const random = createRandom(SEED + 1);
 
   for (let index = 0; index < FAR_COUNT; index += 1) {
     const round = ((index + random() * 0.7) / FAR_COUNT) * TAU;
     const out = 520 + random() * 760;
 
-    const cloud = cloudShape({
+    const cloud = cloudForm({
       height: 0,
       seed: index * 53 + 900,
       size: 60 + random() * 80,
@@ -135,17 +135,17 @@ const farShape = (): Shape => {
     for (let corner = 0; corner < cloud.positions.length; corner += 3) {
       const x = cloud.positions[corner] ?? 0;
       const z = cloud.positions[corner + 2] ?? 0;
-      shape.positions.push(
+      form.positions.push(
         Math.cos(round) * out + x * cos - z * sin,
         high + (cloud.positions[corner + 1] ?? 0),
         Math.sin(round) * out + x * sin + z * cos
       );
     }
 
-    shape.colours.push(...cloud.colours);
+    form.colours.push(...cloud.colours);
   }
 
-  return shape;
+  return form;
 };
 
 /** The picture of the clouds' outlines, as seen from straight above. */
@@ -281,14 +281,14 @@ export const createClouds = (): Clouds => {
   const group = new Group();
 
   const near = clouds.map((cloud) => {
-    const mesh = new Mesh(toGeometry(cloudShape(cloud)), material);
+    const mesh = new Mesh(toGeometry(cloudForm(cloud)), material);
     mesh.rotation.y = -cloud.turn;
     group.add(mesh);
 
     return mesh;
   });
 
-  const far = new Mesh(toGeometry(farShape()), material);
+  const far = new Mesh(toGeometry(farForm()), material);
   group.add(far);
 
   let cover: number | null = null;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Shape } from "../../scripts/spike/brief.ts";
+import type { TurnKind } from "../../scripts/spike/brief.ts";
 import { createBudget } from "../../scripts/spike/budget.ts";
 import { rehearse } from "../../scripts/spike/rehearsal.ts";
 import type { Answer, Asked, Call, FakeOptions } from "../fake-agents-api.ts";
@@ -43,13 +43,13 @@ const asStructured = (asked: Asked): Answer => {
 };
 
 const run = (
-  shape: Shape,
+  kind: TurnKind,
   turns: number,
   fake: Partial<FakeOptions> = {},
   dollars = 100
 ) => {
   const api = createFakeApi({
-    respond: shape === "tool" ? asTool : asStructured,
+    respond: kind === "tool" ? asTool : asStructured,
     ...fake,
   });
 
@@ -66,7 +66,7 @@ const run = (
     model: "gpt-6.1-terra",
     price: PRICE,
     rotateAtTokens: 20_000,
-    shape,
+    kind,
     timeoutMs: 5000,
     turns,
   });
@@ -74,7 +74,7 @@ const run = (
   return { api, lines, rehearsal };
 };
 
-describe("a rehearsal in the tool shape", () => {
+describe("a rehearsal of the tool kind", () => {
   it("runs every turn through the real world", async () => {
     const { api, rehearsal } = run("tool", 6);
     const { samples, stopped } = await rehearsal;
@@ -237,7 +237,7 @@ describe("a rehearsal's sessions", () => {
       model: "gpt-6.1-terra",
       price: PRICE,
       rotateAtTokens: 20_000,
-      shape: "tool",
+      kind: "tool",
       timeoutMs: 5000,
       turns: 1,
     });
@@ -246,7 +246,7 @@ describe("a rehearsal's sessions", () => {
   });
 });
 
-describe("a rehearsal in the structured shape", () => {
+describe("a rehearsal of the structured kind", () => {
   it("takes the action from the answer, with no tool calls", async () => {
     const { api, rehearsal } = run("structured", 3);
     const { samples } = await rehearsal;

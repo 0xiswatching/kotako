@@ -12,7 +12,7 @@ import {
   beam,
   blob,
   box,
-  createShape,
+  createForm,
   facingOut,
   levelRing,
   loft,
@@ -20,7 +20,7 @@ import {
   triangle,
   uprightRing,
 } from "./kit.ts";
-import type { Shape, Vec } from "./kit.ts";
+import type { Form, Vec } from "./kit.ts";
 import { hauntWatchedFrom } from "./layout.ts";
 import { TAU, mix, smoothstep, turnBetween } from "./maths.ts";
 import type { Rgb } from "./palette.ts";
@@ -72,10 +72,10 @@ const lump = (
   rings: readonly Ring[],
   sides: number,
   colour: (ring: number, side: number) => Rgb
-): Shape => {
-  const shape = createShape();
+): Form => {
+  const form = createForm();
   loft(
-    shape,
+    form,
     rings.map(([x, y, up, out], index) =>
       // Every other ring is turned half a side, to cut the skin in triangles.
       uprightRing([x, y, 0], up, out, {
@@ -90,17 +90,17 @@ const lump = (
     }
   );
 
-  return facingOut(shape);
+  return facingOut(form);
 };
 
 /** A flat piece that is seen from both of its sides. */
-const leaf = (into: Shape, a: Vec, b: Vec, c: Vec, colour: Rgb): void => {
+const leaf = (into: Form, a: Vec, b: Vec, c: Vec, colour: Rgb): void => {
   triangle(into, a, b, c, colour);
   triangle(into, a, c, b, shade(colour, 0.88));
 };
 
 /** A dark bead of an eye on each side of a head. */
-const eyes = (into: Shape, [x, y, z]: Vec, radius: number): void => {
+const eyes = (into: Form, [x, y, z]: Vec, radius: number): void => {
   for (const side of [-1, 1]) {
     blob(into, [x, y, z * side], {
       colour: () => EYE,
@@ -141,36 +141,36 @@ const RABBIT_HEAD: readonly Ring[] = [
 
 const RABBIT_NECK: Vec = [0.15, 0.2, 0];
 
-const rabbitBody = (coat: Rgb, seed: number): Shape => {
+const rabbitBody = (coat: Rgb, seed: number): Form => {
   const pale = blend(coat, SCUT, 0.4);
 
-  const shape = lump(RABBIT_BODY, 6, (ring, side) =>
+  const form = lump(RABBIT_BODY, 6, (ring, side) =>
     vary(isUnder(side, 6) ? pale : coat, hashUnit(seed + ring, side), 0.04)
   );
 
-  blob(shape, [-0.2, 0.14, 0], {
+  blob(form, [-0.2, 0.14, 0], {
     colour: () => SCUT,
     radius: [0.042, 0.042, 0.042],
     seed,
   });
 
   for (const side of [-1, 1]) {
-    box(shape, [-0.07, 0, side * 0.085], [0.13, 0.035, 0.05], pale);
-    box(shape, [0.1, 0, side * 0.045], [0.05, 0.03, 0.035], pale);
+    box(form, [-0.07, 0, side * 0.085], [0.13, 0.035, 0.05], pale);
+    box(form, [0.1, 0, side * 0.045], [0.05, 0.03, 0.035], pale);
   }
 
-  return shape;
+  return form;
 };
 
-const rabbitHead = (coat: Rgb, seed: number): Shape => {
-  const shape = lump(RABBIT_HEAD, 6, (ring, side) =>
+const rabbitHead = (coat: Rgb, seed: number): Form => {
+  const form = lump(RABBIT_HEAD, 6, (ring, side) =>
     vary(coat, hashUnit(seed + ring + 40, side), 0.04)
   );
 
   const inner = shade(coat, 0.82);
 
   for (const side of [-1, 1]) {
-    const ear = createShape();
+    const ear = createForm();
     loft(
       ear,
       [
@@ -180,18 +180,18 @@ const rabbitHead = (coat: Rgb, seed: number): Shape => {
       ],
       { end: inner, side: (ring) => (ring === 0 ? coat : inner) }
     );
-    add(shape, facingOut(ear));
+    add(form, facingOut(ear));
   }
 
-  eyes(shape, [0.045, 0.03, 0.06], 0.015);
-  blob(shape, [0.128, -0.008, 0], {
+  eyes(form, [0.045, 0.03, 0.06], 0.015);
+  blob(form, [0.128, -0.008, 0], {
     colour: () => shade(coat, 0.6),
     radius: [0.012, 0.011, 0.014],
     roughness: 0,
     seed,
   });
 
-  return shape;
+  return form;
 };
 
 const FROG_BODY: readonly Ring[] = [
@@ -204,8 +204,8 @@ const FROG_BODY: readonly Ring[] = [
 
 const FROG_THROAT_AT: Vec = [0.1, 0.034, 0];
 
-const frogBody = (back: Rgb, seed: number): Shape => {
-  const shape = lump(FROG_BODY, 6, (ring, side) =>
+const frogBody = (back: Rgb, seed: number): Form => {
+  const form = lump(FROG_BODY, 6, (ring, side) =>
     vary(
       isUnder(side, 6) ? FROG_THROAT : back,
       hashUnit(seed + ring, side),
@@ -217,13 +217,13 @@ const frogBody = (back: Rgb, seed: number): Shape => {
 
   for (const side of [-1, 1]) {
     // An eye stands up out of the head, with the bead on the outside of it.
-    blob(shape, [0.075, 0.132, side * 0.045], {
+    blob(form, [0.075, 0.132, side * 0.045], {
       colour: () => back,
       radius: [0.03, 0.028, 0.028],
       roughness: 0,
       seed,
     });
-    blob(shape, [0.086, 0.138, side * 0.064], {
+    blob(form, [0.086, 0.138, side * 0.064], {
       colour: () => EYE,
       radius: [0.014, 0.016, 0.012],
       roughness: 0,
@@ -231,36 +231,36 @@ const frogBody = (back: Rgb, seed: number): Shape => {
     });
     // A hind leg, folded: out to the knee, back in to the foot.
     beam(
-      shape,
+      form,
       [-0.05, 0.05, side * 0.07],
       [-0.1, 0.06, side * 0.13],
       0.05,
       leg
     );
     beam(
-      shape,
+      form,
       [-0.1, 0.06, side * 0.13],
       [-0.02, 0.016, side * 0.12],
       0.036,
       leg
     );
-    box(shape, [0.005, 0, side * 0.125], [0.075, 0.016, 0.045], leg);
-    beam(shape, [0.07, 0.05, side * 0.06], [0.09, 0, side * 0.085], 0.03, leg);
+    box(form, [0.005, 0, side * 0.125], [0.075, 0.016, 0.045], leg);
+    beam(form, [0.07, 0.05, side * 0.06], [0.09, 0, side * 0.085], 0.03, leg);
   }
 
-  return shape;
+  return form;
 };
 
-const frogThroat = (seed: number): Shape => {
-  const shape = createShape();
-  blob(shape, [0, 0, 0], {
+const frogThroat = (seed: number): Form => {
+  const form = createForm();
+  blob(form, [0, 0, 0], {
     colour: (roll) => vary(FROG_THROAT, roll, 0.03),
     radius: [0.045, 0.03, 0.05],
     roughness: 0.04,
     seed,
   });
 
-  return shape;
+  return form;
 };
 
 const BIRD_BODY: readonly Ring[] = [
@@ -285,7 +285,7 @@ interface Plumage {
   stilt: number;
 }
 
-const birdBody = ({ back, breast, stilt }: Plumage, seed: number): Shape => {
+const birdBody = ({ back, breast, stilt }: Plumage, seed: number): Form => {
   const raised = BIRD_BODY.map(([x, y, up, out]): Ring => [
     x,
     y + stilt,
@@ -293,12 +293,12 @@ const birdBody = ({ back, breast, stilt }: Plumage, seed: number): Shape => {
     out,
   ]);
 
-  const shape = lump(raised, 6, (ring, side) =>
+  const form = lump(raised, 6, (ring, side) =>
     vary(isUnder(side, 6) ? breast : back, hashUnit(seed + ring, side), 0.05)
   );
 
   leaf(
-    shape,
+    form,
     [-0.065, 0.122 + stilt, 0.024],
     [-0.065, 0.122 + stilt, -0.024],
     [-0.175, 0.14 + stilt, 0],
@@ -307,21 +307,21 @@ const birdBody = ({ back, breast, stilt }: Plumage, seed: number): Shape => {
 
   for (const side of [-1, 1]) {
     beam(
-      shape,
+      form,
       [0, 0.06 + stilt, side * 0.022],
       [0.005, 0, side * 0.022],
       0.012,
       BIRD_LEG
     );
-    box(shape, [0.014, 0, side * 0.022], [0.04, 0.008, 0.024], BIRD_LEG);
+    box(form, [0.014, 0, side * 0.022], [0.04, 0.008, 0.024], BIRD_LEG);
   }
 
-  return shape;
+  return form;
 };
 
-const birdHead = ({ back }: Plumage, seed: number): Shape => {
-  const shape = createShape();
-  blob(shape, [0, 0, 0], {
+const birdHead = ({ back }: Plumage, seed: number): Form => {
+  const form = createForm();
+  blob(form, [0, 0, 0], {
     colour: (roll) => vary(back, roll, 0.04),
     radius: [0.046, 0.044, 0.043],
     roughness: 0.03,
@@ -339,31 +339,31 @@ const birdHead = ({ back }: Plumage, seed: number): Shape => {
     const next = corners[(index + 1) % corners.length];
 
     if (next) {
-      leaf(shape, corner, next, tip, BEAK);
+      leaf(form, corner, next, tip, BEAK);
     }
   }
 
-  eyes(shape, [0.02, 0.01, 0.037], 0.011);
+  eyes(form, [0.02, 0.01, 0.037], 0.011);
 
-  return shape;
+  return form;
 };
 
 /** A wing, hinged at the origin and reaching out along z. */
-const birdWing = ({ back }: Plumage, side: number): Shape => {
-  const shape = createShape();
+const birdWing = ({ back }: Plumage, side: number): Form => {
+  const form = createForm();
   const feather = shade(back, 0.8);
   const front: Vec = [0.045, 0, 0];
   const rear: Vec = [-0.05, 0, 0];
   const tip: Vec = [-0.04, 0, side * 0.15];
   const elbow: Vec = [0.02, 0, side * 0.1];
-  leaf(shape, front, rear, tip, feather);
-  leaf(shape, front, tip, elbow, shade(feather, 0.92));
+  leaf(form, front, rear, tip, feather);
+  leaf(form, front, tip, elbow, shade(feather, 0.92));
 
-  return shape;
+  return form;
 };
 
-const part = (shape: Shape, material: Material): Mesh => {
-  const mesh = new Mesh(toGeometry(shape), material);
+const part = (form: Form, material: Material): Mesh => {
+  const mesh = new Mesh(toGeometry(form), material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
 

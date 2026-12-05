@@ -9,14 +9,14 @@ import {
 import type { ActivityKind } from "../../world/activities.ts";
 import { hashUnit } from "../../world/random.ts";
 import {
-  createShape,
+  createForm,
   facingOut,
   levelRing,
   loft,
   toGeometry,
   uprightRing,
 } from "./kit.ts";
-import type { Shape, Vec } from "./kit.ts";
+import type { Form, Vec } from "./kit.ts";
 import { TAU, approach, mix, smoothstep } from "./maths.ts";
 import type { Rgb } from "./palette.ts";
 import {
@@ -92,7 +92,7 @@ const barrel = (
   squareness: number,
   seed: number,
   colour: (ring: number, roll: number) => Rgb
-): Shape => {
+): Form => {
   const rings = specs.map(([x, y, up, out], index) =>
     rumpled(
       uprightRing([x, y, 0], up, out, {
@@ -106,20 +106,20 @@ const barrel = (
     )
   );
 
-  const shape = createShape();
-  loft(shape, rings, {
+  const form = createForm();
+  loft(form, rings, {
     end: colour(specs.length - 1, 0.5),
     side: (ring, side) => colour(ring, hashUnit(seed + ring, side + 97)),
     start: colour(0, 0.5),
   });
 
-  return facingOut(shape);
+  return facingOut(form);
 };
 
-const torsoShape = (): Shape =>
+const torsoForm = (): Form =>
   barrel(TORSO, 2.3, 101, (_, roll) => vary(COAT, roll, 0.045));
 
-const headShape = (): Shape =>
+const headForm = (): Form =>
   barrel(HEAD, 3, 211, (ring, roll) =>
     vary(ring >= MUZZLE_FROM ? COAT_MUZZLE : COAT, roll, 0.035)
   );
@@ -165,7 +165,7 @@ const LEG_COATS: readonly Rgb[] = [
 ];
 
 /** `side` is -1 for a leg on Pikku's left and 1 for one on the right. */
-const legShape = (seed: number, side: number, hind: boolean): Shape => {
+const legForm = (seed: number, side: number, hind: boolean): Form => {
   const rings = legRings(hind).map(
     ([y, along, across, forward, inward], index): Vec[] =>
       rumpled(
@@ -177,8 +177,8 @@ const legShape = (seed: number, side: number, hind: boolean): Shape => {
       )
   );
 
-  const shape = createShape();
-  loft(shape, rings, {
+  const form = createForm();
+  loft(form, rings, {
     end: COAT_FOOT,
     side: (index, around) =>
       vary(
@@ -189,13 +189,13 @@ const legShape = (seed: number, side: number, hind: boolean): Shape => {
     start: COAT,
   });
 
-  return facingOut(shape);
+  return facingOut(form);
 };
 
-const earShape = (seed: number): Shape => {
-  const shape = createShape();
+const earForm = (seed: number): Form => {
+  const form = createForm();
   loft(
-    shape,
+    form,
     [
       levelRing([0, -0.03, 0], 0.062, 0.046, { sides: 5, squareness: 3 }),
       levelRing([-0.004, 0.05, 0], 0.066, 0.044, { sides: 5, squareness: 3 }),
@@ -208,7 +208,7 @@ const earShape = (seed: number): Shape => {
     }
   );
 
-  return facingOut(shape);
+  return facingOut(form);
 };
 
 /** Where each leg joins the body: front left and right, hind left and right. */
@@ -427,8 +427,8 @@ export interface Pikku {
   update: (look: PikkuLook, seconds: number, elapsed: number) => void;
 }
 
-const coatMesh = (shape: Shape, material: MeshLambertMaterial): Mesh => {
-  const mesh = new Mesh(toGeometry(shape), material);
+const coatMesh = (form: Form, material: MeshLambertMaterial): Mesh => {
+  const mesh = new Mesh(toGeometry(form), material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
 
@@ -454,7 +454,7 @@ export const createPikku = (
   const frame = new Group();
   group.add(frame);
 
-  const torso = coatMesh(torsoShape(), coat);
+  const torso = coatMesh(torsoForm(), coat);
   torso.position.y = TORSO_HEIGHT;
   frame.add(torso);
 
@@ -462,7 +462,7 @@ export const createPikku = (
     const leg = new Group();
     leg.position.set(...hip);
     leg.add(
-      coatMesh(legShape(307 + index, Math.sign(hip[2]), index >= 2), coat)
+      coatMesh(legForm(307 + index, Math.sign(hip[2]), index >= 2), coat)
     );
     frame.add(leg);
 
@@ -472,7 +472,7 @@ export const createPikku = (
   const head = new Group();
   head.position.set(...NECK);
   head.rotation.order = "YZX";
-  head.add(coatMesh(headShape(), coat));
+  head.add(coatMesh(headForm(), coat));
   frame.add(head);
 
   const eyeGlass = new MeshLambertMaterial({ color: 0xff_ff_ff });
@@ -497,7 +497,7 @@ export const createPikku = (
     const ear = new Group();
     ear.position.set(EAR_AT[0], EAR_AT[1], EAR_AT[2] * side);
     ear.rotation.set(0.3 * side, 0, 0.18);
-    ear.add(coatMesh(earShape(401 + side), coat));
+    ear.add(coatMesh(earForm(401 + side), coat));
     head.add(ear);
 
     return ear;

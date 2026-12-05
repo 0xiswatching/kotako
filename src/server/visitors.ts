@@ -59,7 +59,7 @@ export const sealVisitor = async (
   id: string
 ): Promise<string> => `${id}.${await sign(secret, id)}`;
 
-const ID_SHAPE = /^[\w-]{16,64}$/u;
+const ID_PATTERN = /^[\w-]{16,64}$/u;
 
 /** The visitor a sealed value belongs to, or null if it was not sealed by us. */
 export const openVisitor = async (
@@ -72,7 +72,7 @@ export const openVisitor = async (
     id === undefined ||
     signature === undefined ||
     rest.length > 0 ||
-    !ID_SHAPE.test(id)
+    !ID_PATTERN.test(id)
   ) {
     return null;
   }

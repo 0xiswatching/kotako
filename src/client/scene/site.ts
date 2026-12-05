@@ -5,29 +5,29 @@ import type { Ground } from "./ground.ts";
 import { createGrowing } from "./growth.ts";
 import type { Growing } from "./growth.ts";
 import { toGround } from "./island.ts";
-import { add, createShape } from "./kit.ts";
-import type { Shape, Vec } from "./kit.ts";
+import { add, createForm } from "./kit.ts";
+import type { Form, Vec } from "./kit.ts";
 import type { Building } from "./layout.ts";
 
 /**
- * What the island's scenery is built into: one shape for everything matte
+ * What the island's scenery is built into: one form for everything matte
  * that stands still, one for all that grows and moves in the wind, one for
  * glass, which glows after dark, and the spots where lamps hang.
  */
 export interface Site {
   ground: Ground;
-  solid: Shape;
+  solid: Form;
   growing: Growing;
-  glass: Shape;
+  glass: Form;
   lamps: Vec[];
 }
 
 export const createSite = (ground: Ground): Site => ({
-  glass: createShape(),
+  glass: createForm(),
   ground,
   growing: createGrowing(),
   lamps: [],
-  solid: createShape(),
+  solid: createForm(),
 });
 
 /** A point on the map as a spot on the ground, at the ground's own height. */
@@ -42,15 +42,15 @@ export const onGround = (site: Site, point: Point, lift = 0): Vec => {
  * has the same parts as a site, in its own measure.
  */
 export interface Piece {
-  solid: Shape;
-  glass: Shape;
+  solid: Form;
+  glass: Form;
   lamps: Vec[];
 }
 
 export const createPiece = (): Piece => ({
-  glass: createShape(),
+  glass: createForm(),
   lamps: [],
-  solid: createShape(),
+  solid: createForm(),
 });
 
 /** Sets a piece down on the island, turned about the upright. */

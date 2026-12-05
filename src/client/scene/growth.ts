@@ -2,15 +2,15 @@ import { BufferAttribute } from "three";
 import type { BufferGeometry } from "three";
 
 import { toGeometry } from "./kit.ts";
-import type { Shape } from "./kit.ts";
+import type { Form } from "./kit.ts";
 import { clamp } from "./maths.ts";
 
 /**
  * Whatever grows and so moves in the wind: trees, shrubs, leaves. It is a
- * shape like any other, with one more thing known about each corner: how
+ * form like any other, with one more thing known about each corner: how
  * far it is free to move.
  */
-export interface Growing extends Shape {
+export interface Growing extends Form {
   /** How far each corner travels in a full breeze, in metres. */
   sways: number[];
 }
@@ -35,12 +35,12 @@ export interface Rooting {
 const WHIP = 1.5;
 
 /**
- * Plants a shape: it is held fast at its foot and moves more the higher up
+ * Plants a form: it is held fast at its foot and moves more the higher up
  * it goes.
  */
 export const rooted = (
   into: Growing,
-  part: Shape,
+  part: Form,
   { foot, height, reach, stiff = 0 }: Rooting
 ): void => {
   for (let index = 1; index < part.positions.length; index += 3) {
@@ -56,12 +56,12 @@ export const rooted = (
 };
 
 /**
- * Hangs a shape out in the wind as cloth is hung: `looseAt` says how far
+ * Hangs a form out in the wind as cloth is hung: `looseAt` says how far
  * each corner is free to flap, in metres, and 0 holds it fast.
  */
 export const hung = (
   into: Growing,
-  part: Shape,
+  part: Form,
   looseAt: (x: number, y: number, z: number) => number
 ): void => {
   for (let index = 0; index < part.positions.length; index += 3) {

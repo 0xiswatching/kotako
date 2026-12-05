@@ -8,7 +8,7 @@ import {
   add,
   beam,
   box,
-  createShape,
+  createForm,
   facingOut,
   facingUp,
   levelRing,
@@ -120,7 +120,7 @@ const LABEL_ROUND = (TAU * 2.5) / BED_SIDES;
 const buildBed = (site: Site): void => {
   const at = onGround(site, BED_AT);
 
-  const side = createShape();
+  const side = createForm();
   loft(
     side,
     BED_RINGS.slice(0, BED_SEAM + 1).map((ring) => bedRing(at, ring, null)),
@@ -133,7 +133,7 @@ const buildBed = (site: Site): void => {
     bedRing(at, ring, index === 0 ? null : index)
   );
 
-  const top = createShape();
+  const top = createForm();
   loft(top, rings, { side: bedTop });
   const middle: Vec = [at[0], at[1] + BED_MIDDLE, at[2]];
   const button = rings.at(-1) ?? [];
@@ -243,7 +243,7 @@ const raiseFlag = (site: Site): void => {
 
   beam(site.solid, [x, y, z], [x, y + POLE, z], [0.14, 0.08], TIMBER);
   // The flag is a pennant, cut into strips so that it can ripple.
-  const cloth = createShape();
+  const cloth = createForm();
 
   const edge = (share: number, sign: number): Vec => [
     x + share * FLAG_LONG,

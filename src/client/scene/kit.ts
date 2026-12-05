@@ -12,22 +12,22 @@ import type { Rgb } from "./palette.ts";
 
 /**
  * The building kit. Everything on the island is made from a few simple
- * solids with broad, flat facets, each facet one colour. A shape is only a
+ * solids with broad, flat facets, each facet one colour. A form is only a
  * list of triangles until it is turned into something to draw.
  */
 
 export type Vec = readonly [number, number, number];
 
-export interface Shape {
+export interface Form {
   positions: number[];
   colours: number[];
 }
 
-export const createShape = (): Shape => ({ colours: [], positions: [] });
+export const createForm = (): Form => ({ colours: [], positions: [] });
 
 /** Adds one triangle, its corners going anticlockwise seen from outside. */
 export const triangle = (
-  into: Shape,
+  into: Form,
   a: Vec,
   b: Vec,
   c: Vec,
@@ -42,7 +42,7 @@ const distanceSquared = (a: Vec, b: Vec): number =>
 
 /** Adds a four-cornered facet as two triangles, cut the shorter way. */
 export const quad = (
-  into: Shape,
+  into: Form,
   [a, b, c, d]: readonly [Vec, Vec, Vec, Vec],
   colour: Rgb
 ): void => {
@@ -80,7 +80,7 @@ export interface LoftLook {
   end?: Rgb;
 }
 
-const closeOff = (into: Shape, ring: readonly Vec[], colour: Rgb): void => {
+const closeOff = (into: Form, ring: readonly Vec[], colour: Rgb): void => {
   const middle = middleOf(ring);
 
   for (const [index, point] of ring.entries()) {
@@ -98,7 +98,7 @@ const closeOff = (into: Shape, ring: readonly Vec[], colour: Rgb): void => {
  * see `facingOut`.
  */
 export const loft = (
-  into: Shape,
+  into: Form,
   rings: readonly (readonly Vec[])[],
   look: LoftLook
 ): void => {
@@ -130,34 +130,34 @@ export const loft = (
   }
 };
 
-const cornerOf = (shape: Shape, index: number): Vec => [
-  shape.positions[index] ?? 0,
-  shape.positions[index + 1] ?? 0,
-  shape.positions[index + 2] ?? 0,
+const cornerOf = (form: Form, index: number): Vec => [
+  form.positions[index] ?? 0,
+  form.positions[index + 1] ?? 0,
+  form.positions[index + 2] ?? 0,
 ];
 
 const CORNER = 3;
 const FACET = CORNER * 3;
 
 /**
- * Turns every facet of a solid to face away from its middle. Shapes are
+ * Turns every facet of a solid to face away from its middle. Forms are
  * built without minding which way round their corners go, then put right
  * here. It suits anything that can be seen whole from its own middle.
  */
-export const facingOut = (shape: Shape): Shape => {
+export const facingOut = (form: Form): Form => {
   const corners: Vec[] = [];
 
-  for (let index = 0; index < shape.positions.length; index += CORNER) {
-    corners.push(cornerOf(shape, index));
+  for (let index = 0; index < form.positions.length; index += CORNER) {
+    corners.push(cornerOf(form, index));
   }
 
   const middle = middleOf(corners);
-  const positions = [...shape.positions];
+  const positions = [...form.positions];
 
   for (let index = 0; index < positions.length; index += FACET) {
-    const a = cornerOf(shape, index);
-    const b = cornerOf(shape, index + CORNER);
-    const c = cornerOf(shape, index + CORNER * 2);
+    const a = cornerOf(form, index);
+    const b = cornerOf(form, index + CORNER);
+    const c = cornerOf(form, index + CORNER * 2);
 
     const normal = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(
       new Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2])
@@ -174,15 +174,15 @@ export const facingOut = (shape: Shape): Shape => {
     }
   }
 
-  return { colours: shape.colours, positions };
+  return { colours: form.colours, positions };
 };
 
 /**
- * Turns every facet of a shape to face its middle: the inside of a bowl, or
+ * Turns every facet of a form to face its middle: the inside of a bowl, or
  * of a boat.
  */
-export const facingIn = (shape: Shape): Shape => {
-  const { colours, positions } = facingOut(shape);
+export const facingIn = (form: Form): Form => {
+  const { colours, positions } = facingOut(form);
 
   for (let index = 0; index < positions.length; index += FACET) {
     const b = positions.slice(index + CORNER, index + CORNER * 2);
@@ -194,16 +194,16 @@ export const facingIn = (shape: Shape): Shape => {
 };
 
 /**
- * Turns every facet of a shape to face the sky: the top of a cushion, or of
+ * Turns every facet of a form to face the sky: the top of a cushion, or of
  * anything else that lies open under it and dips in the middle.
  */
-export const facingUp = (shape: Shape): Shape => {
-  const positions = [...shape.positions];
+export const facingUp = (form: Form): Form => {
+  const positions = [...form.positions];
 
   for (let index = 0; index < positions.length; index += FACET) {
-    const a = cornerOf(shape, index);
-    const b = cornerOf(shape, index + CORNER);
-    const c = cornerOf(shape, index + CORNER * 2);
+    const a = cornerOf(form, index);
+    const b = cornerOf(form, index + CORNER);
+    const c = cornerOf(form, index + CORNER * 2);
     const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
 
     if (up < 0) {
@@ -211,11 +211,11 @@ export const facingUp = (shape: Shape): Shape => {
     }
   }
 
-  return { colours: shape.colours, positions };
+  return { colours: form.colours, positions };
 };
 
-/** Adds one shape to another, moved by a matrix if one is given. */
-export const add = (into: Shape, part: Shape, matrix?: Matrix4): void => {
+/** Adds one form to another, moved by a matrix if one is given. */
+export const add = (into: Form, part: Form, matrix?: Matrix4): void => {
   if (!matrix) {
     into.positions.push(...part.positions);
     into.colours.push(...part.colours);
@@ -252,7 +252,7 @@ const ROUND = 2;
 const squared = (value: number, squareness: number): number =>
   Math.sign(value) * Math.abs(value) ** (ROUND / squareness);
 
-export interface RingShape {
+export interface RingOutline {
   sides: number;
   /** How far round the first point is, as a share of one side. */
   turn?: number;
@@ -267,7 +267,7 @@ export const levelRing = (
   [x, y, z]: Vec,
   radiusX: number,
   radiusZ: number,
-  { sides, turn = 0, squareness = ROUND }: RingShape
+  { sides, turn = 0, squareness = ROUND }: RingOutline
 ): Vec[] =>
   Array.from({ length: sides }, (_, index): Vec => {
     const angle = ((index + turn) / sides) * TAU;
@@ -287,7 +287,7 @@ export const uprightRing = (
   [x, y, z]: Vec,
   radiusY: number,
   radiusZ: number,
-  { sides, turn = 0, squareness = ROUND }: RingShape
+  { sides, turn = 0, squareness = ROUND }: RingOutline
 ): Vec[] =>
   Array.from({ length: sides }, (_, index): Vec => {
     const angle = ((index + turn) / sides) * TAU;
@@ -311,7 +311,7 @@ export interface SlabLook {
  * the ground: a paver, a ledge, a tabletop. Its underside is left open.
  */
 export const slab = (
-  into: Shape,
+  into: Form,
   outline: readonly (readonly [number, number])[],
   [bottom, top]: readonly [number, number],
   { top: topColour, side, bevel = 0 }: SlabLook
@@ -331,7 +331,7 @@ export const slab = (
     });
   };
 
-  const part = createShape();
+  const part = createForm();
 
   const rings =
     bevel > 0
@@ -344,7 +344,7 @@ export const slab = (
 
 /** A box standing on the ground at a spot, turned about the upright. */
 export const box = (
-  into: Shape,
+  into: Form,
   [x, y, z]: Vec,
   [width, height, depth]: Vec,
   colour: Rgb | SlabLook,
@@ -383,7 +383,7 @@ const isEven = (
  * rail, a branch. `thickness` is its width at each end.
  */
 export const beam = (
-  into: Shape,
+  into: Form,
   from: Vec,
   to: Vec,
   thickness: number | readonly [number, number],
@@ -420,7 +420,7 @@ export const beam = (
 
   // A square's corners are further out than its sides are.
   const reach = 1 / Math.cos(Math.PI / sides) / 2;
-  const part = createShape();
+  const part = createForm();
   loft(part, [ringAt(start, thickFrom * reach), ringAt(end, thickTo * reach)], {
     end: colour,
     side: () => colour,
@@ -445,7 +445,7 @@ const SNAP = 1000;
 
 /** A rough lump with broad facets: a boulder, the crown of a tree. */
 export const blob = (
-  into: Shape,
+  into: Form,
   [x, y, z]: Vec,
   { radius, detail = 0, roughness = 0.12, seed, colour }: BlobLook
 ): void => {
@@ -481,16 +481,16 @@ export const blob = (
   }
 };
 
-/** Turns a shape into something that can be drawn. */
-export const toGeometry = (shape: Shape): BufferGeometry => {
+/** Turns a form into something that can be drawn. */
+export const toGeometry = (form: Form): BufferGeometry => {
   const geometry = new BufferGeometry();
   geometry.setAttribute(
     "position",
-    new BufferAttribute(new Float32Array(shape.positions), CORNER)
+    new BufferAttribute(new Float32Array(form.positions), CORNER)
   );
   geometry.setAttribute(
     "color",
-    new BufferAttribute(new Float32Array(shape.colours), CORNER)
+    new BufferAttribute(new Float32Array(form.colours), CORNER)
   );
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();

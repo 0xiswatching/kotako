@@ -19,7 +19,7 @@ export const SLOW_TURN_MS = 25_000;
 
 export interface RehearsalSummary {
   model: string;
-  shape: string;
+  kind: string;
   effort: string;
   turns: number;
   failed: number;
@@ -96,7 +96,7 @@ export const summarise = (
     refused: samples.filter((sample) => sample.accepted === false).length,
     reportedCents: reported.length === 0 ? null : sum(reported),
     sessions: sessions.length,
-    shape: rehearsal.shape,
+    kind: rehearsal.kind,
     slow: samples.filter(
       (sample) => sample.endedMs === null || sample.endedMs > SLOW_TURN_MS
     ).length,
@@ -206,7 +206,7 @@ const timingTable = (summaries: RehearsalSummary[]): string =>
   table(
     [
       "Model",
-      "Shape",
+      "Kind",
       "Turns",
       "Failed",
       "Turn median",
@@ -219,7 +219,7 @@ const timingTable = (summaries: RehearsalSummary[]): string =>
     ],
     summaries.map((summary) => [
       summary.model,
-      summary.shape,
+      summary.kind,
       String(summary.turns),
       String(summary.failed),
       seconds(summary.turnMs.median),
@@ -239,7 +239,7 @@ const costTable = (
   table(
     [
       "Model",
-      "Shape",
+      "Kind",
       "Input/turn",
       "Cached/turn",
       "Output/turn",
@@ -251,7 +251,7 @@ const costTable = (
     ],
     summaries.map((summary) => [
       summary.model,
-      summary.shape,
+      summary.kind,
       count(summary.tokens.input),
       count(summary.tokens.cached),
       count(summary.tokens.output),
@@ -336,7 +336,7 @@ const voiceOf = (rehearsal: Rehearsal): string => {
   const picked = thoughts.filter((_, index) => index % step === 0);
 
   return [
-    `${rehearsal.model}, ${rehearsal.shape}:`,
+    `${rehearsal.model}, ${rehearsal.kind}:`,
     ...picked.slice(0, VOICE_LINES).map((thought) => `  thought: ${thought}`),
     ...said.slice(0, VOICE_LINES).map((line) => `  ${line ?? ""}`),
   ].join("\n");
@@ -347,7 +347,7 @@ const stoppedLines = (summaries: RehearsalSummary[]): string[] =>
     summary.stopped === null
       ? []
       : [
-          `${summary.model}, ${summary.shape} stopped after ${summary.turns} turns: ${summary.stopped}`,
+          `${summary.model}, ${summary.kind} stopped after ${summary.turns} turns: ${summary.stopped}`,
         ]
   );
 

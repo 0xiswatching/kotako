@@ -28,7 +28,7 @@ It reports:
 - how long a turn takes;
 - what a turn costs, and what that comes to over a day.
 
-It does this for two shapes of turn: one where the model acts by calling a tool, and one where its answer is the action. The full results are saved under `.spike/`, which git ignores.
+It does this for two kinds of turn: one where the model acts by calling a tool, and one where its answer is the action. The full results are saved under `.spike/`, which git ignores.
 
 ## How it keeps to its budget
 
@@ -47,7 +47,7 @@ curl "http://localhost:8799/run?budget=0.5"
 
 Run in December 2026 with version 7.69 of the `openai` package: 100 heartbeats for each row, with a day's cost worked out at 5,000 heartbeats. That was the pace planned at the time. Pikku now lives in real time and takes a few hundred turns a day, so a day costs a small fraction of these figures.
 
-| Model | Shape of turn | Median | 95th percentile | Cost a day |
+| Model | Kind of turn | Median | 95th percentile | Cost a day |
 | --- | --- | --- | --- | --- |
 | `gpt-6-luna` | Tool call | 5.7s | 7.8s | $1.55 |
 | `gpt-6-luna` | Answer is the action | 3.8s | 5.8s | $0.92 |
@@ -75,4 +75,4 @@ The tests never call OpenAI. Anything that talks to the Agents API is tested aga
 
 ## Where it is written
 
-`scripts/spike-agents-api.ts` is the script, and `scripts/spike/` holds its parts, including a version of the mind that can take either shape of turn.
+`scripts/spike-agents-api.ts` is the script, and `scripts/spike/` holds its parts, including a version of the mind that can take either kind of turn.

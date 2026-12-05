@@ -12,7 +12,7 @@ import {
   reachIn,
   toGround,
 } from "./island.ts";
-import { add, createShape } from "./kit.ts";
+import { add, createForm } from "./kit.ts";
 import { SHED, SHOP, offStands, outsideHaunts } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import { lushAt, wetAt } from "./meadow.ts";
@@ -192,7 +192,7 @@ const stones = (site: Site, at: Point, size: number, seed: number): void => {
       y: at.y + Math.sin(round) * out,
     });
 
-    const stone = createShape();
+    const stone = createForm();
     boulder(
       stone,
       [spot.x, site.ground.heightAt(spot.x, spot.z), spot.z],

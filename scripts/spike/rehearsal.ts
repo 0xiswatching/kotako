@@ -20,7 +20,7 @@ export interface RehearsalOptions extends Omit<MindOptions, "client"> {
 
 export interface Rehearsal {
   model: string;
-  shape: MindOptions["shape"];
+  kind: MindOptions["kind"];
   effort: MindOptions["effort"];
   samples: TurnSample[];
   sessions: SessionRecord[];
@@ -78,7 +78,7 @@ export const rehearse = async (
     model: options.model,
     samples: mind.samples,
     sessions: mind.sessions,
-    shape: options.shape,
+    kind: options.kind,
     stopped,
   };
 };

@@ -9,14 +9,14 @@ import {
   add,
   beam,
   box,
-  createShape,
+  createForm,
   facingIn,
   facingOut,
   loft,
   quad,
   triangle,
 } from "./kit.ts";
-import type { Shape, Vec } from "./kit.ts";
+import type { Form, Vec } from "./kit.ts";
 import { SHED, SHOP, fromBuilding } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import { lushAt, wetAt } from "./meadow.ts";
@@ -55,43 +55,38 @@ import type { Site } from "./site.ts";
 const between = (low: number, high: number, chance: number): number =>
   low + (high - low) * chance;
 
-/** Sets a shape built about its own foot down at a spot, turned. */
-const setAt = (
-  into: Shape,
-  part: Shape,
-  [x, y, z]: Vec,
-  turn: number
-): void => {
+/** Sets a form built about its own foot down at a spot, turned. */
+const setAt = (into: Form, part: Form, [x, y, z]: Vec, turn: number): void => {
   add(into, part, new Matrix4().makeRotationY(turn).setPosition(x, y, z));
 };
 
 /** A bench of planks, facing +z. */
-const benchShape = (): Shape => {
-  const shape = createShape();
+const benchForm = (): Form => {
+  const form = createForm();
 
   for (const side of [-1, 1]) {
-    box(shape, [side * 0.62, 0, 0], [0.1, 0.4, 0.44], TIMBER_DARK);
-    box(shape, [side * 0.62, 0.4, -0.25], [0.08, 0.52, 0.06], TIMBER_DARK);
+    box(form, [side * 0.62, 0, 0], [0.1, 0.4, 0.44], TIMBER_DARK);
+    box(form, [side * 0.62, 0.4, -0.25], [0.08, 0.52, 0.06], TIMBER_DARK);
   }
 
   for (const [index, z] of [-0.15, 0, 0.15].entries()) {
-    box(shape, [0, 0.4, z], [1.6, 0.05, 0.13], {
+    box(form, [0, 0.4, z], [1.6, 0.05, 0.13], {
       side: shade(TIMBER, 0.9),
       top: vary(TIMBER, hashUnit(index, 3), 0.06),
     });
   }
 
   for (const y of [0.56, 0.76]) {
-    box(shape, [0, y, -0.25], [1.6, 0.12, 0.04], vary(TIMBER, y, 0.05));
+    box(form, [0, y, -0.25], [1.6, 0.12, 0.04], vary(TIMBER, y, 0.05));
   }
 
-  return shape;
+  return form;
 };
 
 /** A post with a board for each place it points the way to. */
-const signShape = (at: Point, places: readonly PlaceId[]): Shape => {
-  const shape = createShape();
-  box(shape, [0, -0.2, 0], [0.11, 2.3, 0.11], TIMBER_DARK);
+const signForm = (at: Point, places: readonly PlaceId[]): Form => {
+  const form = createForm();
+  box(form, [0, -0.2, 0], [0.11, 2.3, 0.11], TIMBER_DARK);
 
   for (const [index, id] of places.entries()) {
     const place = PLACES[id];
@@ -101,7 +96,7 @@ const signShape = (at: Point, places: readonly PlaceId[]): Shape => {
     const way: readonly [number, number] = [Math.cos(turn), -Math.sin(turn)];
     const board = vary(PAPER, hashUnit(index, 7), 0.04);
     box(
-      shape,
+      form,
       [way[0] * 0.36, y, way[1] * 0.36],
       [0.62, 0.19, 0.045],
       { side: board, top: shade(board, 0.9) },
@@ -110,11 +105,11 @@ const signShape = (at: Point, places: readonly PlaceId[]): Shape => {
     const tip: Vec = [way[0] * 0.84, y + 0.095, way[1] * 0.84];
     const low: Vec = [way[0] * 0.67, y, way[1] * 0.67];
     const high: Vec = [way[0] * 0.67, y + 0.19, way[1] * 0.67];
-    triangle(shape, low, tip, high, TERRACOTTA);
-    triangle(shape, low, high, tip, TERRACOTTA);
+    triangle(form, low, tip, high, TERRACOTTA);
+    triangle(form, low, high, tip, TERRACOTTA);
   }
 
-  return shape;
+  return form;
 };
 
 /** The hull of a rowing boat at each station along it, stern to bow. */
@@ -128,7 +123,7 @@ const STATIONS: readonly (readonly [number, number, number])[] = [
 ];
 
 /** A rowing boat, its bow towards +x. */
-const boatShape = (paint: Rgb): Shape => {
+const boatForm = (paint: Rgb): Form => {
   const rings = STATIONS.map(([x, half, high]): Vec[] => [
     [x, high, -half],
     [x, high * 0.34, -half * 0.8],
@@ -137,8 +132,8 @@ const boatShape = (paint: Rgb): Shape => {
     [x, high, half],
   ]);
 
-  const outside = createShape();
-  const inside = createShape();
+  const outside = createForm();
+  const inside = createForm();
 
   for (let station = 0; station + 1 < rings.length; station += 1) {
     const here = rings[station] ?? [];
@@ -177,28 +172,28 @@ const boatShape = (paint: Rgb): Shape => {
     }
   }
 
-  const shape = createShape();
-  add(shape, facingOut(outside));
-  add(shape, facingIn(inside));
+  const form = createForm();
+  add(form, facingOut(outside));
+  add(form, facingIn(inside));
 
   for (const x of [-0.7, 0.35]) {
-    box(shape, [x, 0.3, 0], [0.24, 0.04, 1.16], TIMBER);
+    box(form, [x, 0.3, 0], [0.24, 0.04, 1.16], TIMBER);
   }
 
-  beam(shape, [-1.2, 0.36, 0.22], [0.9, 0.44, 0.34], 0.045, TIMBER_PALE);
-  beam(shape, [-1.2, 0.36, -0.22], [0.9, 0.44, -0.34], 0.045, TIMBER_PALE);
+  beam(form, [-1.2, 0.36, 0.22], [0.9, 0.44, 0.34], 0.045, TIMBER_PALE);
+  beam(form, [-1.2, 0.36, -0.22], [0.9, 0.44, -0.34], 0.045, TIMBER_PALE);
 
-  return shape;
+  return form;
 };
 
 /** How many panels a parasol has. */
 const PANELS = 8;
 
 /** A beach parasol, leaning a little, over a striped towel. */
-const parasolShape = (): Shape => {
-  const shape = createShape();
+const parasolForm = (): Form => {
+  const form = createForm();
   const top: Vec = [0.22, 2.2, 0];
-  beam(shape, [0, -0.2, 0], top, 0.05, TIMBER_PALE);
+  beam(form, [0, -0.2, 0], top, 0.05, TIMBER_PALE);
 
   for (let panel = 0; panel < PANELS; panel += 1) {
     const rim = (index: number): Vec => {
@@ -212,20 +207,20 @@ const parasolShape = (): Shape => {
     };
 
     const colour = panel % 2 === 0 ? TERRACOTTA : CANVAS;
-    triangle(shape, top, rim(panel + 1), rim(panel), colour);
-    triangle(shape, top, rim(panel), rim(panel + 1), shade(colour, 0.78));
+    triangle(form, top, rim(panel + 1), rim(panel), colour);
+    triangle(form, top, rim(panel), rim(panel + 1), shade(colour, 0.78));
   }
 
   for (let stripe = 0; stripe < 5; stripe += 1) {
     box(
-      shape,
+      form,
       [1.1, 0.01, -0.72 + stripe * 0.36],
       [0.9, 0.02, 0.36],
       stripe % 2 === 0 ? BOAT_BLUE : PAPER
     );
   }
 
-  return shape;
+  return form;
 };
 
 /** A level ring of so many points about the upright, at a height. */
@@ -239,12 +234,12 @@ const ringOf =
     });
 
 /** A barrel, standing. */
-const barrelShape = (seed: number): Shape => {
-  const shape = createShape();
+const barrelForm = (seed: number): Form => {
+  const form = createForm();
   const wood = vary(TIMBER, hashUnit(seed, 1), 0.08);
   const ring = ringOf(8);
   loft(
-    shape,
+    form,
     [
       ring(0, 0.25),
       ring(0.22, 0.31),
@@ -260,67 +255,67 @@ const barrelShape = (seed: number): Shape => {
     }
   );
 
-  return facingOut(shape);
+  return facingOut(form);
 };
 
 /** A crate, with its lid a shade paler. */
-const crateShape = (size: number, seed: number): Shape => {
-  const shape = createShape();
+const crateForm = (size: number, seed: number): Form => {
+  const form = createForm();
   const wood = vary(TIMBER_PALE, hashUnit(seed, 2), 0.1);
-  box(shape, [0, 0, 0], [size, size * 0.8, size], {
+  box(form, [0, 0, 0], [size, size * 0.8, size], {
     side: shade(wood, 0.9),
     top: wood,
   });
   box(
-    shape,
+    form,
     [0, size * 0.8, 0],
     [size * 1.04, 0.04, size * 1.04],
     shade(wood, 1.06)
   );
 
-  return shape;
+  return form;
 };
 
 /** A beehive on short legs, with a pitched lid. */
-const hiveShape = (seed: number): Shape => {
-  const shape = createShape();
+const hiveForm = (seed: number): Form => {
+  const form = createForm();
 
   for (const x of [-0.2, 0.2]) {
     for (const z of [-0.2, 0.2]) {
-      box(shape, [x, 0, z], [0.06, 0.22, 0.06], TIMBER_DARK);
+      box(form, [x, 0, z], [0.06, 0.22, 0.06], TIMBER_DARK);
     }
   }
 
   const paint = vary(seed % 2 === 0 ? PAPER : STRAW, hashUnit(seed, 3), 0.05);
-  box(shape, [0, 0.22, 0], [0.52, 0.26, 0.52], paint);
-  box(shape, [0, 0.5, 0], [0.52, 0.24, 0.52], shade(paint, 0.94));
-  box(shape, [0, 0.74, 0], [0.62, 0.07, 0.62], TERRACOTTA_DARK);
+  box(form, [0, 0.22, 0], [0.52, 0.26, 0.52], paint);
+  box(form, [0, 0.5, 0], [0.52, 0.24, 0.52], shade(paint, 0.94));
+  box(form, [0, 0.74, 0], [0.62, 0.07, 0.62], TERRACOTTA_DARK);
 
-  return shape;
+  return form;
 };
 
 /** A stack of split logs. */
-const woodpileShape = (): Shape => {
-  const shape = createShape();
+const woodpileForm = (): Form => {
+  const form = createForm();
 
   for (const [row, count] of [5, 4, 3].entries()) {
     for (let log = 0; log < count; log += 1) {
       const z = (log - (count - 1) / 2) * 0.23;
       const y = 0.11 + row * 0.2;
       const bark = vary(TIMBER_DARK, hashUnit(row, log), 0.12);
-      beam(shape, [-0.45, y, z], [0.45, y, z], 0.2, bark, 6);
+      beam(form, [-0.45, y, z], [0.45, y, z], 0.2, bark, 6);
     }
   }
 
-  return shape;
+  return form;
 };
 
 /** A buoy, floating: a float with a mark on a pole. */
-const buoyShape = (): Shape => {
-  const shape = createShape();
+const buoyForm = (): Form => {
+  const form = createForm();
   const ring = ringOf(7);
   loft(
-    shape,
+    form,
     [
       ring(-0.3, 0.05),
       ring(-0.05, 0.3),
@@ -330,7 +325,7 @@ const buoyShape = (): Shape => {
     ],
     { end: POPPY, side: (level) => (level === 1 ? PAPER : POPPY), start: POPPY }
   );
-  const whole = facingOut(shape);
+  const whole = facingOut(form);
   box(whole, [0, 0.95, 0], [0.16, 0.16, 0.16], PAPER);
 
   return whole;
@@ -364,7 +359,7 @@ const layWall = (site: Site, from: Point, to: Point, seed: number): void => {
 
     for (let course = 0; course < courses; course += 1) {
       const high = between(0.24, 0.34, roll(10 + course));
-      const stone = createShape();
+      const stone = createForm();
       box(
         stone,
         [
@@ -447,7 +442,7 @@ const hangWashing = (site: Site, from: Point, to: Point): void => {
     beam(site.solid, along(part / 6), along((part + 1) / 6), 0.02, PAPER, 3);
   }
 
-  const cloth = createShape();
+  const cloth = createForm();
   let share = 0.1;
 
   for (const [index, colour] of WASHING.entries()) {
@@ -643,14 +638,14 @@ export const setOut = (site: Site): void => {
     // A bench is built facing +z, which is south on the map.
     setAt(
       site.solid,
-      benchShape(),
+      benchForm(),
       onGround(site, bench.at),
       Math.PI / 2 - bench.towards
     );
   }
 
   for (const sign of SIGNS) {
-    setAt(site.solid, signShape(sign.at, sign.to), onGround(site, sign.at), 0);
+    setAt(site.solid, signForm(sign.at, sign.to), onGround(site, sign.at), 0);
   }
 
   for (const [index, [from, to]] of WALLS.entries()) {
@@ -664,28 +659,28 @@ export const setOut = (site: Site): void => {
   const beach = onGround(site, BEACHED.at);
   setAt(
     site.solid,
-    boatShape(BOAT_BLUE),
+    boatForm(BOAT_BLUE),
     [beach[0], beach[1] + 0.02, beach[2]],
     -BEACHED.towards
   );
   setAt(
     site.solid,
-    parasolShape(),
+    parasolForm(),
     onGround(site, PARASOL.at),
     -PARASOL.towards
   );
   const mooring = toGround(MOORED);
-  setAt(site.solid, boatShape(TERRACOTTA), [mooring.x, -0.14, mooring.z], -0.9);
+  setAt(site.solid, boatForm(TERRACOTTA), [mooring.x, -0.14, mooring.z], -0.9);
 
   for (const buoy of BUOYS) {
     const spot = toGround(buoy);
-    setAt(site.solid, buoyShape(), [spot.x, 0, spot.z], 0);
+    setAt(site.solid, buoyForm(), [spot.x, 0, spot.z], 0);
   }
 
   for (const [index, hive] of HIVES.entries()) {
     setAt(
       site.solid,
-      hiveShape(index),
+      hiveForm(index),
       onGround(site, hive),
       hashUnit(index, 11) * 0.6
     );
@@ -693,7 +688,7 @@ export const setOut = (site: Site): void => {
 
   setAt(
     site.solid,
-    woodpileShape(),
+    woodpileForm(),
     onGround(site, WOODPILE),
     Math.atan2(-SHED.front.x, -SHED.front.y)
   );
@@ -701,8 +696,8 @@ export const setOut = (site: Site): void => {
   for (const [index, store] of STORES.entries()) {
     const part =
       index % 2 === 0
-        ? barrelShape(index)
-        : crateShape(between(0.5, 0.7, hashUnit(index, 13)), index);
+        ? barrelForm(index)
+        : crateForm(between(0.5, 0.7, hashUnit(index, 13)), index);
 
     setAt(site.solid, part, onGround(site, store), hashUnit(index, 17) * TAU);
   }

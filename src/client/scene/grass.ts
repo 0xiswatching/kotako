@@ -137,7 +137,7 @@ const toDrawn = ({ positions, shades, sways }: Cut): BufferGeometry => {
 };
 
 /** One tuft, a metre tall, to be sized as it is set down. */
-const tuftShape = (): BufferGeometry => {
+const tuftForm = (): BufferGeometry => {
   const cut: Cut = { positions: [], shades: [], sways: [] };
 
   for (let blade = 0; blade < BLADES; blade += 1) {
@@ -173,7 +173,7 @@ const PETALS = 5;
 const NOD = 0.07;
 
 /** One flower head, a metre across, seen from above and from the side. */
-const flowerShape = (): BufferGeometry => {
+const flowerForm = (): BufferGeometry => {
   const cut: Cut = { positions: [], shades: [], sways: [] };
 
   for (let petal = 0; petal < PETALS; petal += 1) {
@@ -272,8 +272,8 @@ export const growGrass = (
       noise(tuft.x / 27, tuft.y / 27, 30) > 0.52
   );
 
-  const tufts = new InstancedMesh(tuftShape(), material, grown.length);
-  const flowers = new InstancedMesh(flowerShape(), material, blooming.length);
+  const tufts = new InstancedMesh(tuftForm(), material, grown.length);
+  const flowers = new InstancedMesh(flowerForm(), material, blooming.length);
   const matrix = new Matrix4();
   const turn = new Quaternion();
   const upright = new Vector3(0, 1, 0);

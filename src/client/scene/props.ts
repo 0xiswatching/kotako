@@ -4,14 +4,14 @@ import {
   beam,
   blob,
   box,
-  createShape,
+  createForm,
   facingOut,
   levelRing,
   loft,
   slab,
   triangle,
 } from "./kit.ts";
-import type { Shape, Vec } from "./kit.ts";
+import type { Form, Vec } from "./kit.ts";
 import { TAU } from "./maths.ts";
 import type { Rgb } from "./palette.ts";
 import {
@@ -53,7 +53,7 @@ const MOSS_FROM = 0.3;
 const MOSS_OVER = 0.4;
 
 /** A stone with its upward facets greened, as moss takes to the top. */
-export const mossed = (stone: Shape, share: number, seed: number): Shape => {
+export const mossed = (stone: Form, share: number, seed: number): Form => {
   const colours = [...stone.colours];
   const at = stone.positions;
 
@@ -98,7 +98,7 @@ export const mossed = (stone: Shape, share: number, seed: number): Shape => {
 
 /** A boulder, part sunk into the ground. */
 export const boulder = (
-  into: Shape,
+  into: Form,
   [x, y, z]: Vec,
   size: number,
   seed: number
@@ -121,7 +121,7 @@ export const boulder = (
  * track, a step. `sunk` is how far down into the ground it goes.
  */
 export const ledge = (
-  into: Shape,
+  into: Form,
   [x, y, z]: Vec,
   [radius, height, sunk]: Vec,
   seed: number
@@ -158,7 +158,7 @@ interface TreeLook {
   seed: number;
 }
 
-const crown = (into: Shape, at: Vec, radius: number, seed: number): void => {
+const crown = (into: Form, at: Vec, radius: number, seed: number): void => {
   blob(into, at, {
     colour: (chance) =>
       vary(blend(OLIVE_DARK, chance > 0.5 ? OLIVE_PALE : OLIVE, 0.7), chance),
@@ -171,7 +171,7 @@ const crown = (into: Shape, at: Vec, radius: number, seed: number): void => {
 
 /** A tree: a leaning trunk and three flat crowns. */
 export const tree = (
-  into: Shape,
+  into: Form,
   [x, y, z]: Vec,
   { height, towards, lean, seed }: TreeLook
 ): void => {
@@ -225,7 +225,7 @@ export const tree = (
  * far along it is widest: near its foot for a spike, half way for a leaf.
  */
 export const blade = (
-  into: Shape,
+  into: Form,
   [base, tip]: readonly [Vec, Vec],
   [width, part]: readonly [number, number],
   colour: Rgb
@@ -251,7 +251,7 @@ export const blade = (
 
 /** A tuft of stiff, pointed leaves fanning out from the ground. */
 export const agave = (
-  into: Shape,
+  into: Form,
   [x, y, z]: Vec,
   size: number,
   seed: number,
@@ -281,7 +281,7 @@ export const agave = (
 
 /** A plant with broad, soft leaves, low to the ground. */
 export const leafy = (
-  into: Shape,
+  into: Form,
   [x, y, z]: Vec,
   size: number,
   seed: number,
@@ -311,7 +311,7 @@ export const leafy = (
 
 /** A pot, turned from a row of rings: [height, radius] up from its foot. */
 export const pot = (
-  into: Shape,
+  into: Form,
   [x, y, z]: Vec,
   size: number,
   colour: Rgb,
@@ -323,7 +323,7 @@ export const pot = (
     [1.26, 0.72],
   ]
 ): void => {
-  const part = createShape();
+  const part = createForm();
   loft(
     part,
     profile.map(([height, radius]) =>
@@ -341,7 +341,7 @@ export const pot = (
 
 /** A squared post with a block on top, as on the jetty. */
 export const post = (
-  into: Shape,
+  into: Form,
   [x, y, z]: Vec,
   [width, height]: readonly [number, number],
   turn: number,
@@ -385,11 +385,11 @@ const under = (point: Vec): Vec => [point[0], point[1] - SHEET, point[2]];
  * edge is given as its two ends, the same way round.
  */
 export const tiledSlope = (
-  into: Shape,
+  into: Form,
   [topLeft, topRight]: readonly [Vec, Vec],
   [bottomLeft, bottomRight]: readonly [Vec, Vec]
 ): void => {
-  const sheet = createShape();
+  const sheet = createForm();
   loft(
     sheet,
     [
@@ -441,7 +441,7 @@ export interface RoofLook {
  * middle: x runs along the ridge and z from back to front.
  */
 export const tiledRoof = (
-  into: Shape,
+  into: Form,
   { width, depth, eaves, ridge }: RoofLook
 ): void => {
   const half = width / 2;
@@ -471,7 +471,7 @@ export const tiledRoof = (
 
 /** A table: a top on four legs. `size` is its width, height and depth. */
 export const table = (
-  into: Shape,
+  into: Form,
   [x, y, z]: Vec,
   [width, height, depth]: Vec,
   colour: Rgb = TIMBER

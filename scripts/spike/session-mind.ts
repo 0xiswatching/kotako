@@ -22,7 +22,7 @@ import type {
 import { followTurn, toUsage, withUsage } from "../../src/server/mind/turn.ts";
 import type { Action, ActionResult } from "../../src/world/actions.ts";
 import { labelAction } from "../../src/world/actions.ts";
-import type { Shape } from "./brief.ts";
+import type { TurnKind } from "./brief.ts";
 import {
   THOUGHT_SCHEMA,
   TOOLS,
@@ -32,21 +32,21 @@ import {
 import type { Budget } from "./budget.ts";
 
 /**
- * Pikku's mind as one long session on the Agents API, in either shape, with
- * a stopwatch on every turn. It is the thing being tested, and a first draft
+ * Pikku's mind as one long session on the Agents API, taking either kind of
+ * turn, with a stopwatch on every one. It is the thing being tested, and a first draft
  * of the mind milestone 2 will build.
  */
 
 export interface MindOptions {
   client: OpenAI;
   model: string;
-  shape: Shape;
+  kind: TurnKind;
   effort: Effort;
   price: Price;
   budget: Budget;
   /**
    * Start a new session once one model call reads more input than this. A
-   * turn in the `tool` shape is two calls, so its input is counted per call.
+   * turn of the `tool` kind is two calls, so its input is counted per call.
    */
   rotateAtTokens: number;
   /** Give up on a turn that takes longer than this. */
@@ -118,21 +118,21 @@ const NO_PROGRAMS = {
 /** The settings the plan gives the mind: no subagents, no code, few words. */
 export const agentFor = (
   model: string,
-  shape: Shape,
+  kind: TurnKind,
   effort: Effort
 ): SessionCreateParams.Agent => ({
-  instructions: instructionsFor(shape),
+  instructions: instructionsFor(kind),
   model,
   multi_agent: { enabled: false },
   reasoning: { effort },
   text: {
     format: {
-      schema: shape === "tool" ? THOUGHT_SCHEMA : ANSWER_SCHEMA,
+      schema: kind === "tool" ? THOUGHT_SCHEMA : ANSWER_SCHEMA,
       type: "json_schema",
     },
     verbosity: "low",
   },
-  tools: shape === "tool" ? [...TOOLS, NO_PROGRAMS] : [NO_PROGRAMS],
+  tools: kind === "tool" ? [...TOOLS, NO_PROGRAMS] : [NO_PROGRAMS],
 });
 
 interface OpenSession {
@@ -147,7 +147,7 @@ interface Acted {
   result: ActionResult;
 }
 
-/** What came of a turn, whichever shape it took. */
+/** What came of a turn, whichever kind it was. */
 interface Taken {
   outcome: TurnOutcome;
   /** What Pikku did, if anything. */
@@ -163,9 +163,9 @@ const round = (value: number | null): number | null =>
   value === null ? null : Math.round(value);
 
 export const createSessionMind = (options: MindOptions): SessionMind => {
-  const { budget, client, log, shape } = options;
+  const { budget, client, log, kind } = options;
   const { sessions: api } = client.beta.agents;
-  const agent = agentFor(options.model, shape, options.effort);
+  const agent = agentFor(options.model, kind, options.effort);
 
   const samples: TurnSample[] = [];
   const sessions: SessionRecord[] = [];
@@ -230,7 +230,7 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
           agent,
           environment: { type: "none" },
           input: text,
-          metadata: { purpose: "pikku-spike", shape },
+          metadata: { purpose: "pikku-spike", kind },
           spend_control: { limit: budget.sessionLimitCents() },
           stream: true,
           stream_options: { include_obfuscation: false },
@@ -292,7 +292,7 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
     return lines.join("\n");
   };
 
-  /** A turn in the `tool` shape: the model acts through a tool call. */
+  /** A turn of the `tool` kind: the model acts through a tool call. */
   const takeToolTurn = async (text: string, act: Act): Promise<Taken> => {
     let acted: Acted | null = null;
 
@@ -316,7 +316,7 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
     return { acted, outcome, problem: null, thought };
   };
 
-  /** A turn in the `structured` shape: the answer itself is the action. */
+  /** A turn of the `structured` kind: the answer itself is the action. */
   const takeStructuredTurn = async (text: string, act: Act): Promise<Taken> => {
     const outcome = await runTurn(text, () => ({
       error: "There are no tools here.",
@@ -342,7 +342,7 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
       id: outcome.turnId ?? crypto.randomUUID(),
     });
 
-    // This shape hears how its move went at the start of its next turn.
+    // This kind of turn hears how its move went at the start of the next.
     lastMove = result.ok
       ? `Your last move worked: ${result.summary}`
       : `Your last move did not work: ${result.reason}`;
@@ -408,7 +408,7 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
       ...blank(turn),
       accepted: acted?.result.ok ?? null,
       action: acted === null ? null : labelAction(acted.action),
-      actionMs: round(shape === "tool" ? marks.firstCall : marks.answer),
+      actionMs: round(kind === "tool" ? marks.firstCall : marks.answer),
       calls: outcome.calls,
       createdMs: round(marks.created),
       dollars,
@@ -455,7 +455,7 @@ export const createSessionMind = (options: MindOptions): SessionMind => {
 
     try {
       const taken =
-        shape === "tool"
+        kind === "tool"
           ? await takeToolTurn(text, act)
           : await takeStructuredTurn(text, act);
 
