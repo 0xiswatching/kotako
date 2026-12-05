@@ -32,7 +32,10 @@ export const SoundSwitch = () => {
         />
         <Icon aria-hidden="true" className={ICON} />
       </button>
-      <Tip side="below">{on ? "Sound is on" : "Sound is off"}</Tip>
+      {/* On a narrow screen there is no room under it that is not taken. */}
+      <div className="max-sm:hidden">
+        <Tip side="below">{on ? "Sound is on" : "Sound is off"}</Tip>
+      </div>
     </div>
   );
 };
