@@ -103,7 +103,7 @@ The island page draws the world with [three.js](https://threejs.org). The server
 - **The picture is finished after it is drawn.** The corners where things meet are darkened, shafts of light come in when the sun is low, bright things glow, and the whole is graded before it reaches the screen. The sea shows what stands over it, foams at the shore and glitters under the sun.
 - **It asks less of a small machine.** A phone gets shorter shadows, less grass and a plainer picture, and any device that cannot keep up is stepped down while it runs.
 - **The camera stays with Pikku.** It stands side-on at Pikku's eye level, a little behind, and leaves room in the picture for what Pikku is looking at. Each place has a side it likes to be seen from.
-- **A visitor can look around.** Drag to swing the camera, and pinch, scroll or use the buttons to move in and out. Pulled right back, the island is seen from above with north at the top and the places named. Left alone, the camera drifts back.
+- **A visitor can look around.** Drag to swing the camera, and pinch or scroll to move in and out. Pulled right back, the island is seen from above with north at the top and the places named. Left alone, the camera drifts back.
 - **The places are the world's own.** Where Pikku is, and when, comes from the simulation. The scene adds the staging: Pikku walks over to the water to drink, stands at the end of the bench to make something and curls up in the nest to sleep.
 - **It holds still when asked.** With reduced motion turned on, the sea, the walk and the rain are held still, while Pikku still moves from place to place.
 

@@ -1,4 +1,3 @@
-import { LocateFixed, Minus, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -115,8 +114,6 @@ const LONGEST_FRAME = 0.1;
 /** How far the camera swings for each pixel it is dragged, in radians. */
 const SWING_PER_PIXEL = 0.006;
 const TIP_PER_PIXEL = 0.004;
-/** How much one press of a button moves the camera in or out. */
-const ZOOM_STEP = 1.5;
 /** How much a pinch on a trackpad, and a turn of a wheel, move it. */
 const ZOOM_PER_PINCH = 0.01;
 const ZOOM_PER_WHEEL = 0.0016;
@@ -195,13 +192,6 @@ const followDrags = (
     element.removeEventListener("wheel", wheel);
   };
 };
-
-const BUTTON =
-  "relative grid size-11 place-items-center rounded-full bg-white/85 shadow-sm ring-1 ring-stone-950/5 backdrop-blur-md hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 sm:size-10";
-const ICON = "size-5 shrink-0 stroke-stone-700";
-/** Makes a small button big enough for a finger. */
-const REACH =
-  "absolute top-1/2 left-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden";
 
 /** Whether this browser can draw in three dimensions at all. */
 const canDraw = (): boolean => {
@@ -360,44 +350,6 @@ export const IslandScene = ({
           ))}
         </ul>
       ) : null}
-      <div
-        className="absolute right-(--edge-right) bottom-(--edge-bottom) flex gap-2 data-whole:max-sm:bottom-[calc(var(--edge-bottom)+--spacing(13))] data-whole:max-sm:flex-col"
-        data-whole={whole ? "" : undefined}
-      >
-        <button
-          aria-label="Back to Pikku"
-          className={BUTTON}
-          onClick={() => {
-            stage.current?.rig.reset();
-          }}
-          type="button"
-        >
-          <span aria-hidden="true" className={REACH} />
-          <LocateFixed aria-hidden="true" className={ICON} />
-        </button>
-        <button
-          aria-label="Move closer"
-          className={BUTTON}
-          onClick={() => {
-            stage.current?.rig.zoom(1 / ZOOM_STEP);
-          }}
-          type="button"
-        >
-          <span aria-hidden="true" className={REACH} />
-          <Plus aria-hidden="true" className={ICON} />
-        </button>
-        <button
-          aria-label="Move further away"
-          className={BUTTON}
-          onClick={() => {
-            stage.current?.rig.zoom(ZOOM_STEP);
-          }}
-          type="button"
-        >
-          <span aria-hidden="true" className={REACH} />
-          <Minus aria-hidden="true" className={ICON} />
-        </button>
-      </div>
     </div>
   );
 };

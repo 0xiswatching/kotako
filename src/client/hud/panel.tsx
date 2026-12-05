@@ -44,7 +44,7 @@ export const Panel = ({ title, onClose, children }: PanelProps) => {
   return (
     <dialog
       aria-labelledby="panel-title"
-      className="fixed z-20 m-0 flex h-auto max-h-none w-auto max-w-none flex-col overflow-hidden border-0 bg-white p-0 text-stone-950 shadow-xl ring-1 ring-stone-950/10 transition-[opacity,translate] duration-200 ease-out outline-none max-sm:inset-x-0 max-sm:top-[calc(var(--edge-top)+--spacing(13))] max-sm:bottom-0 max-sm:rounded-t-3xl sm:top-[calc(var(--edge-top)+--spacing(13))] sm:right-(--edge-right) sm:bottom-[calc(var(--edge-bottom)+--spacing(13))] sm:left-auto sm:w-104 sm:rounded-3xl starting:translate-y-3 starting:opacity-0 motion-reduce:starting:translate-y-0"
+      className="fixed z-20 m-0 flex h-auto max-h-none w-auto max-w-none flex-col overflow-hidden border-0 bg-white p-0 text-stone-950 shadow-xl ring-1 ring-stone-950/10 transition-[opacity,translate] duration-200 ease-out outline-none max-sm:inset-x-0 max-sm:top-[calc(var(--edge-top)+--spacing(13))] max-sm:bottom-0 max-sm:rounded-t-3xl sm:top-[calc(var(--edge-top)+--spacing(13))] sm:right-(--edge-right) sm:bottom-[calc(var(--edge-bottom)+--spacing(15))] sm:left-auto sm:w-104 sm:rounded-3xl starting:translate-y-3 starting:opacity-0 motion-reduce:starting:translate-y-0"
       id="panel"
       open
       ref={panel}

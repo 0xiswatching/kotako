@@ -158,8 +158,6 @@ export interface Rig {
   swing: (round: number, up: number) => void;
   /** A visitor pulls the camera back (above 1) or in (below 1). */
   zoom: (by: number) => void;
-  /** Puts the camera back where it would be if nobody had touched it. */
-  reset: () => void;
   /** Keeps the camera where a visitor swung it, for good. */
   hold: () => void;
   /**
@@ -236,13 +234,6 @@ export const createRig = (): Rig => {
     },
     hold: () => {
       held = true;
-    },
-    reset: () => {
-      held = false;
-      swung = 0;
-      tipped = 0;
-      wanted = USUAL;
-      idle = HOLD_SECONDS;
     },
     swing: (round, up) => {
       swung += round;
