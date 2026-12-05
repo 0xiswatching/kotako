@@ -31,7 +31,7 @@ Everything runs on Cloudflare: one Worker serves the site, and one Durable Objec
 
 The docs are in [`docs/`](docs), and a running Pikku serves them at `/docs`.
 
-|  |  |
+| Section | What it covers |
 | --- | --- |
 | [The island](docs/island/a-day.mdx) | The clock, the [places](docs/island/places.mdx), the [needs](docs/island/needs.mdx) and [what Pikku can do](docs/island/actions.mdx) |
 | [The mind](docs/mind/turns.mdx) | How Pikku decides, [the loop](docs/mind/loop.mdx), [memory](docs/mind/memory.mdx), [the web](docs/mind/web.mdx), [making things](docs/mind/making.mdx) and [gifts](docs/mind/gifts.mdx) |
