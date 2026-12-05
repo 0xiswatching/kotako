@@ -180,7 +180,7 @@ describe("a world stored before a need was renamed", () => {
       env.CreatureAgent.getByName("renamed"),
       (_agent: CreatureAgent, state) => {
         const { sql } = state.storage;
-        migrate(sql);
+        migrate(sql, RENAMED - 1);
         saveWorld(sql, createWorld(1, Date.now()));
         sql.exec(
           `UPDATE world SET state = json_remove(
@@ -188,7 +188,6 @@ describe("a world stored before a need was renamed", () => {
              '$.creature.needs.social'
            )`
         );
-        sql.exec("DELETE FROM migrations WHERE version >= ?", RENAMED);
         migrate(sql);
 
         return loadWorld(sql)?.creature.needs;

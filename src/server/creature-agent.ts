@@ -3,7 +3,13 @@ import type { Connection } from "agents";
 import OpenAI from "openai";
 
 import { rouse } from "../world/actions.ts";
-import type { AdminPage, Busy, HappeningAnswer } from "../world/admin.ts";
+import type {
+  AdminGifts,
+  AdminPage,
+  Busy,
+  GiftRemoval,
+  HappeningAnswer,
+} from "../world/admin.ts";
 import { FAILURES_SHOWN, SPEND_DAYS_SHOWN } from "../world/admin.ts";
 import { DAY_MS, MINUTE, dayStartAt, isSleepTime } from "../world/clock.ts";
 import { dayBeganAt, dayNumber } from "../world/creature.ts";
@@ -61,13 +67,17 @@ import {
   beginJudging,
   endJudging,
   forgetPicture,
+  giftById,
   giftCount,
   giftsOf,
   giftsOnMap,
   keptGifts,
+  latestGifts,
   leftBy,
   markGiftTold,
+  removeGift,
   shownPicture,
+  toldOfGift,
   untoldGifts,
   waitingAt,
   waitingPlaces,
@@ -126,11 +136,13 @@ import type { Looked } from "./db/store.ts";
 import { diaryOf } from "./diary.ts";
 import type { Found } from "./gifts.ts";
 import {
+  adminView,
   keptView,
   newsOfGift,
   ownView,
   pictureKey,
   pictureUrl,
+  withoutNews,
 } from "./gifts.ts";
 import type { LoopState, Step } from "./heartbeat.ts";
 import { beat, createLoop } from "./heartbeat.ts";
@@ -1105,18 +1117,86 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       return false;
     }
 
-    const news = over.map((opened) => newsOfGift(opened, at));
-    this.ctx.storage.transactionSync(() => {
-      appendEvents(this.#sql, news);
-      saveLoop(this.#sql, { ...loop, inbox: [...loop.inbox, ...news] });
+    const told = over.map((opened) => ({
+      id: opened.id,
+      news: newsOfGift(opened, at),
+    }));
 
-      for (const opened of over) {
-        markGiftTold(this.#sql, opened.id, at);
+    this.ctx.storage.transactionSync(() => {
+      saveLoop(this.#sql, {
+        ...loop,
+        inbox: [...loop.inbox, ...told.map(({ news }) => news)],
+      });
+
+      for (const { id, news } of told) {
+        markGiftTold(this.#sql, id, news);
       }
     });
     this.#publish();
 
     return true;
+  }
+
+  /** The latest things left for Pikku, whatever became of them, for an admin. */
+  listGifts(limit: number): AdminGifts {
+    return {
+      gifts: latestGifts(this.#sql, limit).map((row) => adminView(row)),
+      total: giftCount(this.#sql),
+    };
+  }
+
+  /**
+   * Takes a gift off the island for good, on an admin's word. It goes from
+   * the map and from what Pikku has kept, the line that told of it goes from
+   * the diary, and its picture is deleted. If Pikku has not been told of it
+   * yet, Pikku never is. What Pikku has already been told stays told.
+   */
+  async removeGift(id: string): Promise<GiftRemoval> {
+    // Nothing may be looking at the gift, or telling of it, as it goes. What
+    // follows the wait runs without a break, so nothing can begin after it.
+    while (this.#beating !== null || this.#judging !== null) {
+      // oxlint-disable-next-line no-await-in-loop -- waiting is the point.
+      await Promise.all([this.#beating, this.#judging]);
+    }
+
+    const row = giftById(this.#sql, id);
+
+    if (row === null) {
+      return { ok: false, why: "unknown" };
+    }
+
+    const before = row.removed_at !== null;
+
+    if (before && row.picture === null) {
+      return { ok: false, why: "removed" };
+    }
+
+    const told = before ? [] : toldOfGift(this.#sql, id);
+
+    if (!before) {
+      const loop = loadLoop(this.#sql);
+      this.ctx.storage.transactionSync(() => {
+        removeGift(this.#sql, id, this.#now(), Date.now());
+
+        if (loop !== null) {
+          saveLoop(this.#sql, {
+            ...loop,
+            inbox: withoutNews(loop.inbox, told),
+          });
+        }
+      });
+      this.#publish();
+    }
+
+    // The picture goes last. By now nothing shows it, and the gift knows
+    // where it is until it has gone, so asking again finishes a removal
+    // that failed here.
+    if (row.picture !== null) {
+      await this.env.PICTURES.delete(row.picture);
+      forgetPicture(this.#sql, id);
+    }
+
+    return { gift: adminView(row), lines: told.length, ok: true };
   }
 
   /** The checks on what visitors leave, or null if there is no key for them. */

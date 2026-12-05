@@ -252,9 +252,23 @@ const MIGRATIONS: readonly string[] = [
   )
   WHERE json_extract(state, '$.creature.needs.company') IS NOT NULL;
   `,
+  // What is told of a gift is kept with the gift's ID, so that the line can
+  // go with the gift if an admin takes it off the island.
+  `
+  ALTER TABLE gifts ADD COLUMN removed_at INTEGER;
+  ALTER TABLE events ADD COLUMN gift TEXT;
+  CREATE INDEX events_gift ON events (gift) WHERE gift IS NOT NULL;
+  `,
 ];
 
-export const migrate = (sql: SqlStorage): void => {
+/**
+ * Makes every change to the store that has not been made yet, in order. With
+ * a number, it stops after that many: a store as it was before a later one.
+ */
+export const migrate = (
+  sql: SqlStorage,
+  through: number = MIGRATIONS.length
+): void => {
   sql.exec(
     "CREATE TABLE IF NOT EXISTS migrations (version INTEGER PRIMARY KEY)"
   );
@@ -266,7 +280,7 @@ export const migrate = (sql: SqlStorage): void => {
   for (const [index, statements] of MIGRATIONS.entries()) {
     const version = index + 1;
 
-    if (version > (applied ?? 0)) {
+    if (version > (applied ?? 0) && version <= through) {
       sql.exec(statements);
       sql.exec("INSERT INTO migrations (version) VALUES (?)", version);
     }

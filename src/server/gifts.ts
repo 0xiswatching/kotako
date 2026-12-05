@@ -1,5 +1,6 @@
 import { Buffer } from "node:buffer";
 
+import type { AdminGift, GiftState } from "../world/admin.ts";
 import type { Creature } from "../world/creature.ts";
 import { dayNumber } from "../world/creature.ts";
 import type { GiftFate, GiftKind } from "../world/gifts.ts";
@@ -63,6 +64,24 @@ export type OwnRow = {
   told_at: number | null;
 };
 
+/** A gift as an admin is shown it, whatever became of it. */
+// oxlint-disable-next-line typescript/consistent-type-definitions
+export type AdminRow = {
+  id: string;
+  name: string;
+  kind: GiftKind;
+  note: string | null;
+  caption: string | null;
+  picture: string | null;
+  place: PlaceId | null;
+  real_at: number;
+  status: "waiting" | "judging" | "judged";
+  outcome: GiftFate | null;
+  found_at: number | null;
+  told_at: number | null;
+  removed_at: number | null;
+};
+
 /** Where in the bucket a gift's picture is kept. */
 export const pictureKey = (id: string): string => `gifts/${id}.jpg`;
 
@@ -121,6 +140,54 @@ export const keptView = (row: KeptRow, creature: Creature): KeptGift => ({
   note: row.kind === "note" ? row.note : null,
   place: row.place,
 });
+
+/**
+ * Where a gift has got to. One that was turned away at the door was never
+ * found, which is what tells it from one the judge found unfit.
+ */
+const stateOf = (row: AdminRow): GiftState => {
+  if (row.removed_at !== null) {
+    return "removed";
+  }
+
+  if (row.status !== "judged") {
+    return row.status;
+  }
+
+  return row.found_at === null ? "refused" : (row.outcome ?? "lost");
+};
+
+export const adminView = (row: AdminRow): AdminGift => ({
+  caption: row.caption,
+  from: row.name,
+  id: row.id,
+  kind: row.kind,
+  leftAt: row.real_at,
+  note: row.note,
+  pictured: row.picture !== null,
+  place: row.place,
+  shown:
+    row.removed_at === null && row.outcome === "kept" && row.told_at !== null,
+  state: stateOf(row),
+});
+
+/**
+ * News with what was told of a gift taken out of it. News of a gift is the
+ * same line wherever it is kept, so it is found by what it says and when.
+ */
+export const withoutNews = (
+  inbox: readonly WorldEvent[],
+  gone: readonly WorldEvent[]
+): WorldEvent[] =>
+  inbox.filter(
+    (event) =>
+      !gone.some(
+        (news) =>
+          news.at === event.at &&
+          news.kind === event.kind &&
+          news.text === event.text
+      )
+  );
 
 /** What became of it is kept back until Pikku and the viewers have been told. */
 export const ownView = (row: OwnRow): OwnGift => ({

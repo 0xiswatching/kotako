@@ -13,6 +13,7 @@ import { TurnError } from "../../src/server/mind/mind.ts";
 import { trustWords } from "../../src/server/mind/moderation.ts";
 import type { Observation } from "../../src/server/mind/observation.ts";
 import { VISITOR_COOKIE } from "../../src/server/visitors.ts";
+import type { AdminGifts, GiftRemoval } from "../../src/world/admin.ts";
 import { MINUTE, nextWakeAt } from "../../src/world/clock.ts";
 import { GIFTS_PER_VISITOR, GIFTS_WAITING } from "../../src/world/gifts.ts";
 import type { PlaceId } from "../../src/world/map.ts";
@@ -22,6 +23,9 @@ import { CREATURE_NAME } from "../../src/world/viewer.ts";
 import { tinyJpeg } from "../server/fixtures/tiny-jpeg.ts";
 
 const ORIGIN = "http://pikku.test";
+
+/** The secret the tests' configuration sets. */
+const SECRET = "a-secret-only-the-tests-know";
 
 /** Longer than the walk from anywhere to anywhere. */
 const WALK_MS = 5 * MINUTE;
@@ -44,6 +48,32 @@ const judging =
   };
 
 const KEEPS: Judged = { caption: null, outcome: "kept" };
+
+type Looked = Awaited<ReturnType<Judge>>;
+
+/** What ends a look that is being held open. */
+interface Held {
+  end: (looked: Looked) => void;
+}
+
+/** A look at a gift that goes on until the test ends it. */
+const heldLook = () => {
+  const held: Held = {
+    end: () => {
+      throw new Error("The look has not begun.");
+    },
+  };
+
+  // oxlint-disable-next-line promise/avoid-new -- the test ends it by hand.
+  const promise = new Promise<Looked>((resolve) => {
+    held.end = resolve;
+  });
+
+  return { end: (looked: Looked) => held.end(looked), promise };
+};
+
+/** Whether a line has the words of the note these tests remove in it. */
+const isUnkind = (line: string): boolean => line.includes("unkind");
 
 /** Where a seeker is pointed. A test moves it by changing the place. */
 interface Target {
@@ -93,6 +123,16 @@ const placeOf = (answer: GiftAnswer): PlaceId => {
 };
 
 const whyOf = (answer: GiftAnswer): string => (answer.ok ? "ok" : answer.why);
+
+/** Asks as an admin does, with the secret. A body makes it a POST. */
+const asAdmin = (path: string, body?: string): Promise<Response> =>
+  exports.default.fetch(
+    new Request(`${ORIGIN}${path}`, {
+      body,
+      headers: { Authorization: `Bearer ${SECRET}` },
+      method: body === undefined ? "GET" : "POST",
+    })
+  );
 
 /** The cookie a browser would send back after being given this value. */
 const cookieOf = (sealed: string | null): string =>
@@ -453,6 +493,72 @@ describe("a picture left for Pikku", () => {
     });
   });
 
+  it("is gone from everywhere once an admin removes it", async () => {
+    const listed = await asAdmin("/api/admin/gifts");
+    const before: AdminGifts = await listed.json();
+    const [kept] = before.gifts;
+    const id = kept?.id ?? "";
+    const remove = JSON.stringify({ id });
+    const removing = await asAdmin("/api/admin/gifts/remove", remove);
+    const removal: GiftRemoval = await removing.json();
+    const again = await asAdmin("/api/admin/gifts/remove", remove);
+
+    const unknown = await asAdmin(
+      "/api/admin/gifts/remove",
+      JSON.stringify({ id: "11111111-2222-4333-8444-555555555555" })
+    );
+
+    const stranger = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/gifts`)
+    );
+
+    const page = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/gifts`)
+    );
+
+    const picture = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/gifts/${id}.jpg`)
+    );
+
+    const relisted = await asAdmin("/api/admin/gifts");
+    const after: AdminGifts = await relisted.json();
+
+    expect([before, removal]).toMatchObject([
+      {
+        gifts: [{ from: "Sam", pictured: true, shown: true, state: "kept" }],
+        total: 1,
+      },
+      {
+        gift: { caption: "A capybara asleep in the sun.", from: "Sam", id },
+        lines: 1,
+        ok: true,
+      },
+    ]);
+    expect([
+      removing.status,
+      again.status,
+      unknown.status,
+      stranger.status,
+      picture.status,
+    ]).toStrictEqual([200, 409, 404, 401, 404]);
+    await expect(page.json()).resolves.toMatchObject({ kept: [] });
+    await expect(env.PICTURES.head(`gifts/${id}.jpg`)).resolves.toBeNull();
+    expect(after.gifts).toStrictEqual([
+      {
+        caption: null,
+        from: "",
+        id,
+        kind: "picture",
+        leftAt: kept?.leftAt,
+        note: null,
+        pictured: false,
+        place: kept?.place,
+        shown: false,
+        state: "removed",
+      },
+    ]);
+  });
+
   it("is deleted when Pikku lets it go", async () => {
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("picky"),
@@ -485,6 +591,197 @@ describe("a picture left for Pikku", () => {
     expect(result.news).toContain(
       `Pikku found a picture from Sam at ${PLACES[result.place].name}, had a look and let the wind take it.`
     );
+  });
+});
+
+describe("a gift an admin takes off the island", () => {
+  it("goes from the map, the diary and what Pikku has yet to be told", async () => {
+    const seen: Observation[] = [];
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("taken"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        const target: Target = { place: "hollow" };
+        agent.useMind(seeker(seen, target));
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging(KEEPS));
+        const left = await agent.leaveGift(aNote("Something unkind."));
+        target.place = placeOf(left.answer);
+        const id = left.answer.ok ? left.answer.gift.id : "";
+        const morning = nextWakeAt(Date.now());
+        await agent.beatAt(morning);
+        const there = morning + WALK_MS;
+        await agent.beatAt(there);
+        agent.startJudging(there);
+        await agent.whenJudged();
+        agent.tellGifts(there + 10_000);
+        const told = agent.state?.events.map((event) => event.text);
+        const removal = await agent.removeGift(id);
+        await agent.beatAt(there + 2 * MINUTE);
+
+        return {
+          again: await agent.removeGift(id),
+          diary: JSON.stringify(agent.readDiary(null)),
+          events: agent.state?.events.map((event) => event.text),
+          kept: agent.readGifts()?.kept,
+          mine: await agent.readOwnGifts(cookieOf(left.sealed)),
+          news: seen.flatMap((observation) =>
+            observation.news.map((event) => event.text)
+          ),
+          onMap: agent.state?.gifts,
+          removal,
+          rows: state.storage.sql
+            .exec(
+              `SELECT name, note, status, outcome, dollars,
+                      removed_at IS NOT NULL AS removed FROM gifts`
+            )
+            .toArray(),
+          told,
+        };
+      }
+    );
+
+    expect(result).toMatchObject({
+      again: { ok: false, why: "removed" },
+      kept: [],
+      mine: {
+        gifts: [{ fate: "unfit", kind: "note" }],
+        left: GIFTS_PER_VISITOR - 1,
+      },
+      onMap: [],
+      removal: {
+        gift: { from: "Sam", note: "Something unkind.", state: "kept" },
+        lines: 1,
+        ok: true,
+      },
+    });
+    expect(result.told?.some(isUnkind)).toBeTruthy();
+    expect([
+      result.events?.some(isUnkind),
+      result.news.some(isUnkind),
+      isUnkind(result.diary),
+    ]).toStrictEqual([false, false, false]);
+    expect(result.rows).toStrictEqual([
+      {
+        dollars: 0.001,
+        name: "",
+        note: null,
+        outcome: "unfit",
+        removed: 1,
+        status: "judged",
+      },
+    ]);
+  });
+
+  it("is never found if it goes before Pikku comes by", async () => {
+    const seen: Observation[] = [];
+    const shown: Offering[] = [];
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("taken-early"),
+      async (agent: CreatureAgent) => {
+        await agent.onStart();
+        const target: Target = { place: "hollow" };
+        agent.useMind(seeker(seen, target));
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging(KEEPS, shown));
+        const left = await agent.leaveGift(aNote("Not for the island."));
+        target.place = placeOf(left.answer);
+        const id = left.answer.ok ? left.answer.gift.id : "";
+        const waiting = agent.state?.gifts?.length;
+        const removal = await agent.removeGift(id);
+        const visited = await visit(agent, nextWakeAt(Date.now()));
+
+        return {
+          listed: agent.listGifts(5),
+          onMap: agent.state?.gifts,
+          page: agent.readGifts(),
+          removal,
+          visited,
+          waiting,
+        };
+      }
+    );
+
+    expect(result).toMatchObject({
+      listed: {
+        gifts: [{ from: "", note: null, state: "removed" }],
+        total: 1,
+      },
+      onMap: [],
+      page: { kept: [], waiting: 0 },
+      removal: {
+        gift: { note: "Not for the island.", shown: false, state: "waiting" },
+        lines: 0,
+        ok: true,
+      },
+      visited: { started: false, told: false },
+      waiting: 1,
+    });
+    expect(shown).toStrictEqual([]);
+    expect(
+      seen.flatMap((observation) => observation.news).map((event) => event.kind)
+    ).not.toContain("gift");
+  });
+});
+
+describe("a gift that is removed while Pikku is looking at it", () => {
+  it("waits for the look to end, and goes all the same", async () => {
+    const seen: Observation[] = [];
+    const looking = heldLook();
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("taken-midway"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        const target: Target = { place: "hollow" };
+        agent.useMind(seeker(seen, target));
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(() => looking.promise);
+        const left = await agent.leaveGift(aNote("Caught in the act."));
+        target.place = placeOf(left.answer);
+        const id = left.answer.ok ? left.answer.gift.id : "";
+        const morning = nextWakeAt(Date.now());
+        await agent.beatAt(morning);
+        const there = morning + WALK_MS;
+        await agent.beatAt(there);
+        const started = agent.startJudging(there);
+        const removing = agent.removeGift(id);
+
+        const during = state.storage.sql
+          .exec("SELECT status, note FROM gifts")
+          .toArray();
+
+        looking.end({ judged: KEEPS, spend: SPEND });
+        const removal = await removing;
+
+        return {
+          during,
+          kept: agent.readGifts()?.kept,
+          removal,
+          rows: state.storage.sql
+            .exec("SELECT status, outcome, note FROM gifts")
+            .toArray(),
+          started,
+          told: agent.tellGifts(there + 10_000),
+        };
+      }
+    );
+
+    expect(result.started).toBeTruthy();
+    expect(result.during).toStrictEqual([
+      { note: "Caught in the act.", status: "judging" },
+    ]);
+    expect(result.removal).toMatchObject({
+      gift: { shown: false, state: "kept" },
+      lines: 0,
+      ok: true,
+    });
+    expect(result.rows).toStrictEqual([
+      { note: null, outcome: "unfit", status: "judged" },
+    ]);
+    expect([result.kept, result.told]).toStrictEqual([[], false]);
   });
 });
 

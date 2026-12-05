@@ -1,6 +1,7 @@
 import type { GiftFate, GiftKind, GiftOnMap } from "../../world/gifts.ts";
 import type { PlaceId } from "../../world/map.ts";
-import type { Found, KeptRow, Opened, OwnRow } from "../gifts.ts";
+import type { WorldEvent, WorldEventKind } from "../../world/world.ts";
+import type { AdminRow, Found, KeptRow, Opened, OwnRow } from "../gifts.ts";
 import type { Judged } from "../jobs/gifts.ts";
 import type { Spend } from "../mind/mind.ts";
 import { spendColumns } from "./store.ts";
@@ -211,8 +212,79 @@ export const untoldGifts = (sql: SqlStorage): Opened[] =>
     )
     .toArray();
 
-export const markGiftTold = (sql: SqlStorage, id: string, at: number): void => {
-  sql.exec("UPDATE gifts SET told_at = ? WHERE id = ?", at, id);
+/**
+ * Notes that Pikku and viewers have been told of a gift, and keeps what they
+ * were told. The line is kept with the gift's ID, so that it can be found
+ * again by the gift.
+ */
+export const markGiftTold = (
+  sql: SqlStorage,
+  id: string,
+  news: WorldEvent
+): void => {
+  sql.exec(
+    "INSERT INTO events (at, kind, text, gift) VALUES (?, ?, ?, ?)",
+    news.at,
+    news.kind,
+    news.text,
+    id
+  );
+  sql.exec("UPDATE gifts SET told_at = ? WHERE id = ?", news.at, id);
+};
+
+// oxlint-disable-next-line typescript/consistent-type-definitions
+type ToldRow = { at: number; kind: WorldEventKind; text: string };
+
+/** What has been told of a gift, oldest first. */
+export const toldOfGift = (sql: SqlStorage, id: string): WorldEvent[] =>
+  sql
+    .exec<ToldRow>(
+      "SELECT at, kind, text FROM events WHERE gift = ? ORDER BY id",
+      id
+    )
+    .toArray();
+
+const ADMIN_COLUMNS = `id, name, kind, note, caption, picture, place, real_at,
+  status, outcome, found_at, told_at, removed_at`;
+
+/** The latest things left, or tried, whatever became of them. */
+export const latestGifts = (sql: SqlStorage, limit: number): AdminRow[] =>
+  sql
+    .exec<AdminRow>(
+      `SELECT ${ADMIN_COLUMNS} FROM gifts
+       ORDER BY real_at DESC, rowid DESC LIMIT ?`,
+      limit
+    )
+    .toArray();
+
+export const giftById = (sql: SqlStorage, id: string): AdminRow | null =>
+  sql
+    .exec<AdminRow>(`SELECT ${ADMIN_COLUMNS} FROM gifts WHERE id = ?`, id)
+    .toArray()[0] ?? null;
+
+/**
+ * Takes a gift off the island for good. It is left as one that was turned
+ * away at the door is: nothing of what it was is kept, only that it was
+ * left, so that it still counts towards what its visitor may leave and what
+ * looking at it cost. What was told of it goes too. Where its picture is
+ * stays until the picture itself has been deleted.
+ */
+export const removeGift = (
+  sql: SqlStorage,
+  id: string,
+  at: number,
+  realAt: number
+): void => {
+  sql.exec(
+    `UPDATE gifts
+     SET name = '', note = NULL, caption = NULL, status = 'judged',
+         outcome = 'unfit', told_at = COALESCE(told_at, ?), removed_at = ?
+     WHERE id = ?`,
+    at,
+    realAt,
+    id
+  );
+  sql.exec("DELETE FROM events WHERE gift = ?", id);
 };
 
 // oxlint-disable-next-line typescript/consistent-type-definitions

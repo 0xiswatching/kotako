@@ -1,10 +1,17 @@
-import type { AdminPage, HappeningAnswer } from "../world/admin.ts";
+import type {
+  AdminGifts,
+  AdminPage,
+  GiftRemoval,
+  HappeningAnswer,
+} from "../world/admin.ts";
+import { ADMIN_GIFTS_MOST, ADMIN_GIFTS_SHOWN } from "../world/admin.ts";
 import { accessFor } from "./admin.ts";
 import { isText, readRecord } from "./json.ts";
 
 /**
- * The requests the admin page makes. Every one of them has to carry the
- * admin secret, and none of them is there at all until a secret is set.
+ * The requests an admin makes, from the admin page or from the command
+ * line. Every one of them has to carry the admin secret, and none of them
+ * is there at all until a secret is set.
  */
 
 /** The part of Pikku's world these requests use. */
@@ -13,6 +20,8 @@ export interface AdminWorld {
   pause: () => Promise<AdminPage | null>;
   resume: () => Promise<AdminPage | null>;
   placeEvent: (text: string) => Promise<HappeningAnswer>;
+  listGifts: (limit: number) => Promise<AdminGifts>;
+  removeGift: (id: string) => Promise<GiftRemoval>;
 }
 
 const ADMIN_PATH = "/api/admin";
@@ -29,16 +38,28 @@ const notFound = (): Response =>
 const shown = (page: AdminPage | null): Response =>
   page === null ? notFound() : Response.json(page, { headers: PRIVATE });
 
-/** The words a request asks to happen, if it is a request that has any. */
-const textOf = async (request: Request): Promise<string> => {
+/** One field of a request's JSON, if it has it and it is text. */
+const fieldOf = async (request: Request, field: string): Promise<string> => {
   try {
-    const fields = readRecord(await request.text());
+    const value = readRecord(await request.text())?.[field];
 
-    return isText(fields?.text) ? fields.text : "";
+    return isText(value) ? value : "";
   } catch {
     return "";
   }
 };
+
+/** How many gifts a request asks to be shown: a whole number, within reason. */
+const limitOf = (request: Request): number => {
+  const asked = Number(new URL(request.url).searchParams.get("limit"));
+
+  return Number.isInteger(asked) && asked > 0
+    ? Math.min(asked, ADMIN_GIFTS_MOST)
+    : ADMIN_GIFTS_SHOWN;
+};
+
+/** Why a gift could not be removed, as a status. */
+const REMOVAL_STATUS = { removed: 409, unknown: 404 } as const;
 
 /**
  * Answers a request under the admin path. The world is only looked for once
@@ -79,11 +100,26 @@ export const answerAdmin = async (
     }
 
     case `POST ${ADMIN_PATH}/event`: {
-      const answer = await world.placeEvent(await textOf(request));
+      const answer = await world.placeEvent(await fieldOf(request, "text"));
 
       return Response.json(answer, {
         headers: PRIVATE,
         status: answer.ok ? 200 : 422,
+      });
+    }
+
+    case `GET ${ADMIN_PATH}/gifts`: {
+      return Response.json(await world.listGifts(limitOf(request)), {
+        headers: PRIVATE,
+      });
+    }
+
+    case `POST ${ADMIN_PATH}/gifts/remove`: {
+      const answer = await world.removeGift(await fieldOf(request, "id"));
+
+      return Response.json(answer, {
+        headers: PRIVATE,
+        status: answer.ok ? 200 : REMOVAL_STATUS[answer.why],
       });
     }
 

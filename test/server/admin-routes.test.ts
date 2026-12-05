@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AdminWorld } from "../../src/server/admin-routes.ts";
 import { answerAdmin, isAdminPath } from "../../src/server/admin-routes.ts";
-import type { AdminPage } from "../../src/world/admin.ts";
+import type { AdminGift, AdminPage } from "../../src/world/admin.ts";
 
 const SECRET = "a-long-enough-secret";
 const ORIGIN = "http://pikku.test";
@@ -12,11 +12,30 @@ const pageWith = (paused: boolean): AdminPage =>
   // SAFETY: the routes hand a page on as it is, and read nothing in it.
   ({ paused: paused ? { since: 1 } : null }) as AdminPage;
 
+/** A note Pikku kept, as an admin is shown it. */
+const A_GIFT: AdminGift = {
+  caption: null,
+  from: "Sam",
+  id: "a-gift",
+  kind: "note",
+  leftAt: 1,
+  note: "Hello!",
+  pictured: false,
+  place: "jetty",
+  shown: true,
+  state: "kept",
+};
+
 /** A pretend world that keeps a note of what it was asked. */
 const pretend = () => {
   const asked: string[] = [];
 
   const world: AdminWorld = {
+    listGifts: (limit) => {
+      asked.push(`gifts: ${limit}`);
+
+      return Promise.resolve({ gifts: [A_GIFT], total: 1 });
+    },
     pause: () => {
       asked.push("pause");
 
@@ -33,6 +52,18 @@ const pretend = () => {
       asked.push("read");
 
       return Promise.resolve(pageWith(false));
+    },
+    removeGift: (id) => {
+      asked.push(`remove: ${id}`);
+
+      if (id === A_GIFT.id) {
+        return Promise.resolve({ gift: A_GIFT, lines: 1, ok: true });
+      }
+
+      return Promise.resolve({
+        ok: false,
+        why: id === "a-gone-gift" ? "removed" : "unknown",
+      });
     },
     resume: () => {
       asked.push("resume");
@@ -173,6 +204,76 @@ describe("what the admin page can ask for", () => {
     ]);
   });
 
+  it("is for the latest gifts, twenty of them unless told how many", async () => {
+    const path = "/api/admin/gifts";
+
+    /** What the world is asked for when the request ends this way. */
+    const askedBy = async (query: string): Promise<string[]> => {
+      const { asked, find } = pretend();
+      await answerAdmin(ask(`${path}${query}`), path, SECRET, find);
+
+      return asked;
+    };
+
+    const { find } = pretend();
+    const shown = await answerAdmin(ask(path), path, SECRET, find);
+
+    expect(shown.status).toBe(200);
+    expect(shown.headers.get("Cache-Control")).toBe("no-store");
+    await expect(shown.json()).resolves.toStrictEqual({
+      gifts: [A_GIFT],
+      total: 1,
+    });
+    await expect(
+      Promise.all(
+        ["", "?limit=5", "?limit=5000", "?limit=some", "?limit=-3"].map(
+          (query) => askedBy(query)
+        )
+      )
+    ).resolves.toStrictEqual([
+      ["gifts: 20"],
+      ["gifts: 5"],
+      ["gifts: 100"],
+      ["gifts: 20"],
+      ["gifts: 20"],
+    ]);
+  });
+
+  it("is for a gift to be removed, by its ID", async () => {
+    const { asked, find } = pretend();
+    const path = "/api/admin/gifts/remove";
+
+    const removing = (body: string): Promise<Response> =>
+      answerAdmin(ask(path, { body, method: "POST" }), path, SECRET, find);
+
+    const done = await removing(JSON.stringify({ id: "a-gift" }));
+    const again = await removing(JSON.stringify({ id: "a-gone-gift" }));
+    const unknown = await removing(JSON.stringify({ id: "no-such-gift" }));
+    const unnamed = await removing("not json");
+
+    expect([
+      done.status,
+      again.status,
+      unknown.status,
+      unnamed.status,
+    ]).toStrictEqual([200, 409, 404, 404]);
+    await expect(done.json()).resolves.toStrictEqual({
+      gift: A_GIFT,
+      lines: 1,
+      ok: true,
+    });
+    await expect(again.json()).resolves.toStrictEqual({
+      ok: false,
+      why: "removed",
+    });
+    expect(asked).toStrictEqual([
+      "remove: a-gift",
+      "remove: a-gone-gift",
+      "remove: no-such-gift",
+      "remove: ",
+    ]);
+  });
+
   it("is nothing else", async () => {
     const { asked, find } = pretend();
 
@@ -190,10 +291,22 @@ describe("what the admin page can ask for", () => {
         SECRET,
         find
       ),
+      answerAdmin(
+        ask("/api/admin/gifts", { method: "POST" }),
+        "/api/admin/gifts",
+        SECRET,
+        find
+      ),
+      answerAdmin(
+        ask("/api/admin/gifts/remove"),
+        "/api/admin/gifts/remove",
+        SECRET,
+        find
+      ),
     ]);
 
     expect(answers.map((answer) => answer.status)).toStrictEqual([
-      404, 404, 404,
+      404, 404, 404, 404, 404,
     ]);
     expect(asked).toStrictEqual([]);
   });

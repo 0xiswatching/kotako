@@ -208,6 +208,8 @@ With no secret set they answer 404, as if nothing were there. With the wrong one
 | `POST /api/admin/pause` | Puts Pikku to bed until resumed. Answers as `GET /api/admin` does |
 | `POST /api/admin/resume` | Lets Pikku up. Answers as `GET /api/admin` does |
 | `POST /api/admin/event` | Makes something happen on the island |
+| `GET /api/admin/gifts` | The latest gifts, whatever became of them |
+| `POST /api/admin/gifts/remove` | Takes a gift off the island for good |
 
 `POST /api/admin/event` takes a JSON body with the sentence, of up to 200 characters:
 
@@ -217,7 +219,27 @@ With no secret set they answer 404, as if nothing were there. With the wrong one
 
 It answers `{ "ok": true, "text": … }` with the sentence as it was kept, or with status 422 and `{ "ok": false, "why": … }`, where `why` is `empty` or `unfit`.
 
-The shape of what `GET /api/admin` answers is `AdminPage`, in `src/world/admin.ts`.
+`GET /api/admin/gifts` answers the latest twenty things that were left, newest first, and how many have ever been left. `?limit=` asks for another number, up to 100. Each gift comes with who it is from, what it says, where it landed, whether anyone else can see it and where it has got to:
+
+| State | What it means |
+| --- | --- |
+| `waiting` | It is on the island, and Pikku has not found it |
+| `judging` | Pikku has found it, and it is being looked at |
+| `kept`, `gone`, `food`, `unfit`, `lost` | What became of it once it was looked at. See [Gifts](/docs/mind/gifts) |
+| `refused` | The check turned it away before it reached the island |
+| `removed` | An admin took it off the island |
+
+Nothing is kept of a gift that was refused or removed, so those come with no name and no note.
+
+`POST /api/admin/gifts/remove` takes a JSON body with the gift's ID:
+
+```json
+{ "id": "0b9f6c1e-52a7-4d0c-9e8b-3a1f5c7d2e4b" }
+```
+
+It answers `{ "ok": true, "gift": …, "lines": … }`, with the gift as it was and how many lines went from the diary with it. For an ID it does not know it answers 404 and `{ "ok": false, "why": "unknown" }`, and for a gift that has already been removed, 409 and `"why": "removed"`. See [Removing a gift](/docs/running/admin#removing-a-gift) for what goes and what stays.
+
+The shapes of what these answer are `AdminPage`, `AdminGifts` and `GiftRemoval`, in `src/world/admin.ts`.
 
 ## Where it is written
 

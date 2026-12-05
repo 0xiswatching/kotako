@@ -1,6 +1,9 @@
+import type { GiftFate, GiftKind } from "./gifts.ts";
+import type { PlaceId } from "./map.ts";
+
 /**
- * What the admin page is shown and may ask for. Only whoever holds the
- * admin secret ever sees any of it.
+ * What an admin is shown and may ask for. Only whoever holds the admin
+ * secret ever sees any of it.
  */
 
 /** The longest thing that can be made to happen on the island, in characters. */
@@ -112,3 +115,56 @@ export interface AdminPage {
 export type HappeningAnswer =
   | { ok: true; text: string }
   | { ok: false; why: "empty" | "unfit" };
+
+/** How many of the latest gifts an admin is shown, unless more are asked for. */
+export const ADMIN_GIFTS_SHOWN = 20;
+
+/** The most gifts an admin can be shown at once. */
+export const ADMIN_GIFTS_MOST = 100;
+
+/**
+ * Where a gift has got to, as an admin is told it: still to be found, being
+ * looked at, what became of it once Pikku had looked, turned away before it
+ * reached the island, or taken off the island by an admin.
+ */
+export type GiftState =
+  | "waiting"
+  | "judging"
+  | GiftFate
+  | "refused"
+  | "removed";
+
+/** A gift as an admin sees it, whatever became of it. */
+export interface AdminGift {
+  id: string;
+  kind: GiftKind;
+  /** Who it is from, in their words. Empty once nothing of it is kept. */
+  from: string;
+  note: string | null;
+  /** What the judge saw in a picture. */
+  caption: string | null;
+  /** Null for one that never reached the island. */
+  place: PlaceId | null;
+  /** The real time it was left. */
+  leftAt: number;
+  state: GiftState;
+  /** Whether it is on the page of what Pikku has kept, for anyone to see. */
+  shown: boolean;
+  /** Whether a picture of it is still kept. */
+  pictured: boolean;
+}
+
+/** The latest gifts, newest first. */
+export interface AdminGifts {
+  gifts: AdminGift[];
+  /** How many things have ever been left, or tried. */
+  total: number;
+}
+
+/**
+ * What comes of asking for a gift to be taken off the island: the gift as it
+ * was, and how many lines of the diary went with it.
+ */
+export type GiftRemoval =
+  | { ok: true; gift: AdminGift; lines: number }
+  | { ok: false; why: "unknown" | "removed" };

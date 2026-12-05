@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import type { Opened } from "../../src/server/gifts.ts";
+import type { AdminRow, Opened } from "../../src/server/gifts.ts";
 import {
+  adminView,
   keptView,
   newsOfGift,
   ownView,
   pictureKey,
   pictureUrl,
+  withoutNews,
 } from "../../src/server/gifts.ts";
 import { DAY_MS, dayStartAt } from "../../src/world/clock.ts";
 import type { GiftFate } from "../../src/world/gifts.ts";
@@ -115,6 +117,88 @@ describe("a gift on the pages", () => {
       leftAt: 5,
       place: "cove",
     });
+  });
+});
+
+/** A note Pikku found, kept and told of, as an admin's row of it. */
+const adminRow = (fields: Partial<AdminRow>): AdminRow => ({
+  caption: null,
+  found_at: 7,
+  id: "gift-1",
+  kind: "note",
+  name: "Sam",
+  note: "Hello from the mainland!",
+  outcome: "kept",
+  picture: null,
+  place: "cove",
+  real_at: 5,
+  removed_at: null,
+  status: "judged",
+  told_at: 9,
+  ...fields,
+});
+
+const stateOf = (fields: Partial<AdminRow>): string =>
+  adminView(adminRow(fields)).state;
+
+describe("a gift as an admin sees it", () => {
+  it("is all of it, with whether anyone else can see it", () => {
+    expect(adminView(adminRow({}))).toStrictEqual({
+      caption: null,
+      from: "Sam",
+      id: "gift-1",
+      kind: "note",
+      leftAt: 5,
+      note: "Hello from the mainland!",
+      pictured: false,
+      place: "cove",
+      shown: true,
+      state: "kept",
+    });
+    expect(adminView(adminRow({ told_at: null })).shown).toBeFalsy();
+    expect(adminView(adminRow({ outcome: "gone" })).shown).toBeFalsy();
+    expect(
+      adminView(adminRow({ picture: "gifts/gift-1.jpg" })).pictured
+    ).toBeTruthy();
+  });
+
+  it("says where it has got to", () => {
+    const waiting = { found_at: null, outcome: null, told_at: null };
+
+    expect([
+      stateOf({ ...waiting, status: "waiting" }),
+      stateOf({ ...waiting, found_at: 7, status: "judging" }),
+      stateOf({ outcome: "gone" }),
+      stateOf({ outcome: "food" }),
+      stateOf({ outcome: "lost" }),
+    ]).toStrictEqual(["waiting", "judging", "gone", "food", "lost"]);
+  });
+
+  it("tells one turned away at the door from one the judge found unfit", () => {
+    expect(stateOf({ found_at: null, outcome: "unfit" })).toBe("refused");
+    expect(stateOf({ outcome: "unfit" })).toBe("unfit");
+  });
+
+  it("says when an admin took it off the island, and that nobody sees it", () => {
+    const removed = adminView(
+      adminRow({ name: "", note: null, outcome: "unfit", removed_at: 12 })
+    );
+
+    expect(removed).toMatchObject({ from: "", shown: false, state: "removed" });
+  });
+});
+
+describe("news of a gift that is taken off the island", () => {
+  it("goes from what Pikku has yet to be told, and nothing else does", () => {
+    const gift = newsOfGift(opened({}), START);
+    const other = newsOfGift(opened({ name: "Kim" }), START);
+    const boat = { at: START, kind: "happened" as const, text: "A boat." };
+
+    expect(withoutNews([boat, gift, other], [gift])).toStrictEqual([
+      boat,
+      other,
+    ]);
+    expect(withoutNews([boat, other], [])).toStrictEqual([boat, other]);
   });
 });
 

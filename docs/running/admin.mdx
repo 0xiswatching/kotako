@@ -1,6 +1,6 @@
 ---
 title: The admin page
-description: The page for whoever runs Pikku. It shows how the loop is doing and what has been spent, and can pause Pikku or make something happen.
+description: The page for whoever runs Pikku. It shows how the loop is doing and what has been spent, and can pause Pikku or make something happen. Whoever holds its secret can also see every gift and remove one.
 sidebar:
   icon: shield
 ---
@@ -65,13 +65,45 @@ The sentence is checked like anything else that is shown. Then it goes in the di
 
 This is the one way to put words in front of the mind by hand, so it is worth being careful with. It tells Pikku what happened. It does not tell Pikku what to do, think or say, and what Pikku makes of it is Pikku's own.
 
+## Removing a gift
+
+Everything a visitor leaves is checked before it reaches the island, and judged when Pikku finds it. Something can still get through that you would rather not show. So whoever holds the admin secret can see every gift, whatever became of it, and take any of them off the island.
+
+Neither is on the page. Both are requests, described under [Its API](#its-api).
+
+Removing a gift is for good:
+
+- It goes from the map and from the page of what Pikku has kept.
+- The line that told of it goes from the diary and from the viewer.
+- Its picture is deleted.
+- If Pikku has not found it yet, Pikku never does. If Pikku has found it but not yet been told of it, Pikku never is.
+- Nothing of what it said is kept, nor who it was from. It still counts as one of the three its visitor may leave that day, and its visitor is shown that it could not be left.
+
+If the gift is being looked at when you ask, the removal waits for the look to end.
+
+Two things stay as they are:
+
+- **What Pikku already knows.** Once a turn has been told of a gift, it has been told. What Pikku thought of it, said of it or remembers of it is Pikku's own, and stays.
+- **A picture someone has already loaded.** Their browser may go on showing its own copy for up to an hour.
+
 ## Its API
 
-The page is a thin layer over four requests, which you can make yourself. Each has to carry the secret as a bearer token.
+The page is a thin layer over four requests, which you can make yourself. Two more are for gifts. Each has to carry the secret as a bearer token.
 
 ```sh
 curl https://your-pikku.example/api/admin \
   -H "Authorization: Bearer $ADMIN_SECRET"
 ```
 
-See [the API reference](/docs/reference/api#the-admin-requests) for all four.
+To see the latest gifts, and to remove one by its ID:
+
+```sh
+curl https://your-pikku.example/api/admin/gifts \
+  -H "Authorization: Bearer $ADMIN_SECRET"
+
+curl https://your-pikku.example/api/admin/gifts/remove \
+  -H "Authorization: Bearer $ADMIN_SECRET" \
+  -d '{ "id": "0b9f6c1e-52a7-4d0c-9e8b-3a1f5c7d2e4b" }'
+```
+
+See [the API reference](/docs/reference/api#the-admin-requests) for all six.
