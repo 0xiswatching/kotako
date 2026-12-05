@@ -1,0 +1,254 @@
+import { describe, expect, it } from "vitest";
+
+import type { Command, Context } from "../../scripts/admin/commands.ts";
+import { isCommand, run } from "../../scripts/admin/commands.ts";
+import { A_NOTE, A_PAGE } from "./fixtures.ts";
+
+const ORIGIN = "https://pikku.example";
+const SECRET = "a-long-enough-secret";
+
+/** What a pretend Pikku was sent. */
+interface Sent {
+  url: string;
+  method: string;
+  secret: string | null;
+  body: string | null;
+}
+
+/** A pretend Pikku that answers everything the same way, and keeps what came. */
+const pikku = (status: number, body: string) => {
+  const sent: Sent[] = [];
+
+  const send: typeof fetch = async (input, init) => {
+    const request = new Request(input, init);
+
+    sent.push({
+      body: request.body === null ? null : await request.text(),
+      method: request.method,
+      secret: request.headers.get("Authorization"),
+      url: request.url,
+    });
+
+    return new Response(body, { status });
+  };
+
+  const context: Context = {
+    send,
+    target: { origin: ORIGIN, secret: SECRET },
+    zone: "UTC",
+  };
+
+  return { context, sent };
+};
+
+/** Runs a command against a pretend Pikku, with the words that follow it. */
+const asking = async (
+  command: Command,
+  answer: { status: number; body: string },
+  words: string[] = [],
+  limit?: string
+) => {
+  const { context, sent } = pikku(answer.status, answer.body);
+  const outcome = await run(command, { limit, words }, context);
+
+  return { outcome, sent };
+};
+
+/** What a Pikku answers with, as it comes over the wire. */
+const PAGE = JSON.stringify(A_PAGE);
+const GIFTS = JSON.stringify({ gifts: [A_NOTE], total: 9 });
+const REMOVED = JSON.stringify({ gift: A_NOTE, lines: 1, ok: true });
+const no = (why: string): string => JSON.stringify({ ok: false, why });
+
+describe("the admin commands", () => {
+  it("are the six there are", () => {
+    expect(
+      ["status", "gifts", "remove-gift", "pause", "resume", "happen"].every(
+        (name) => isCommand(name)
+      )
+    ).toBeTruthy();
+    expect([isCommand("delete"), isCommand(undefined)]).toStrictEqual([
+      false,
+      false,
+    ]);
+  });
+
+  it("each ask one thing of a Pikku, carrying the secret", async () => {
+    const ok = { body: PAGE, status: 200 };
+
+    const asked = await Promise.all([
+      asking("status", ok),
+      asking("pause", ok),
+      asking("resume", ok),
+    ]);
+
+    expect(asked.map(({ sent }) => sent)).toStrictEqual([
+      [
+        {
+          body: null,
+          method: "GET",
+          secret: `Bearer ${SECRET}`,
+          url: `${ORIGIN}/api/admin`,
+        },
+      ],
+      [
+        {
+          body: null,
+          method: "POST",
+          secret: `Bearer ${SECRET}`,
+          url: `${ORIGIN}/api/admin/pause`,
+        },
+      ],
+      [
+        {
+          body: null,
+          method: "POST",
+          secret: `Bearer ${SECRET}`,
+          url: `${ORIGIN}/api/admin/resume`,
+        },
+      ],
+    ]);
+    expect(asked[0]?.outcome).toMatchObject({ answer: A_PAGE, ok: true });
+    expect(asked[0]?.outcome.said).toContain(
+      "Doing: Watching the frogs at the Hollow"
+    );
+  });
+});
+
+describe("the command that lists gifts", () => {
+  it("asks for the latest, or for as many as it is told", async () => {
+    const ok = { body: GIFTS, status: 200 };
+    const plain = await asking("gifts", ok);
+    const five = await asking("gifts", ok, [], "5");
+    const lots = await asking("gifts", ok, [], "lots");
+
+    expect([
+      plain.sent.map(({ url }) => url),
+      five.sent.map(({ url }) => url),
+      lots.sent,
+    ]).toStrictEqual([
+      [`${ORIGIN}/api/admin/gifts`],
+      [`${ORIGIN}/api/admin/gifts?limit=5`],
+      [],
+    ]);
+    expect(plain.outcome.said).toContain("The latest 1 of 9 left at");
+    expect(lots.outcome).toStrictEqual({
+      ok: false,
+      said: "--limit is a whole number from 1 to 100.",
+    });
+  });
+});
+
+describe("the command that removes a gift", () => {
+  it("asks for it by its ID, and says what went", async () => {
+    const { outcome, sent } = await asking(
+      "remove-gift",
+      { body: REMOVED, status: 200 },
+      [` ${A_NOTE.id} `]
+    );
+
+    expect(sent).toStrictEqual([
+      {
+        body: JSON.stringify({ id: A_NOTE.id }),
+        method: "POST",
+        secret: `Bearer ${SECRET}`,
+        url: `${ORIGIN}/api/admin/gifts/remove`,
+      },
+    ]);
+    expect(outcome.ok).toBeTruthy();
+    expect(outcome.said).toContain(
+      "Removed a note from Sam at the Jetty from https://pikku.example. It was: kept."
+    );
+  });
+
+  it("says so when there is no such gift, or it has gone already", async () => {
+    const unknown = await asking(
+      "remove-gift",
+      { body: no("unknown"), status: 404 },
+      ["no-such-gift"]
+    );
+
+    const gone = await asking(
+      "remove-gift",
+      { body: no("removed"), status: 409 },
+      [A_NOTE.id]
+    );
+
+    const unnamed = await asking("remove-gift", { body: "", status: 200 });
+
+    expect([
+      unknown.outcome.said,
+      gone.outcome.said,
+      unnamed.outcome.said,
+    ]).toStrictEqual([
+      "No gift has that ID. `gifts` lists them with their IDs.",
+      "That gift has already been removed.",
+      "Say which gift, by its ID. `gifts` lists them with their IDs.",
+    ]);
+    expect([
+      unknown.outcome.ok,
+      gone.outcome.ok,
+      unnamed.outcome.ok,
+      unnamed.sent.length,
+    ]).toStrictEqual([false, false, false, 0]);
+  });
+});
+
+describe("the command that makes something happen", () => {
+  it("sends the sentence, and says what came of it", async () => {
+    const happened = await asking(
+      "happen",
+      {
+        body: JSON.stringify({ ok: true, text: "A boat went past." }),
+        status: 200,
+      },
+      ["A", "boat", "went", "past."]
+    );
+
+    const unfit = await asking("happen", { body: no("unfit"), status: 422 }, [
+      "Something unkind.",
+    ]);
+
+    expect(happened.sent.map(({ body, url }) => [url, body])).toStrictEqual([
+      [
+        `${ORIGIN}/api/admin/event`,
+        JSON.stringify({ text: "A boat went past." }),
+      ],
+    ]);
+    expect([happened.outcome.said, unfit.outcome.said]).toStrictEqual([
+      "It happened at https://pikku.example, and Pikku is told at the next turn: “A boat went past.”",
+      "That is not something that can happen on the island.",
+    ]);
+  });
+});
+
+describe("a Pikku that will not answer the admin commands", () => {
+  it("is said to have refused, without the secret being repeated", async () => {
+    const wrong = await asking("status", { body: "Unauthorized", status: 401 });
+    const none = await asking("gifts", { body: "Not found", status: 404 });
+    const broken = await asking("pause", { body: "Oops", status: 500 });
+
+    const said = [wrong.outcome.said, none.outcome.said, broken.outcome.said];
+
+    expect(said).toStrictEqual([
+      "https://pikku.example did not take the admin secret. Check that it is that Pikku's own.",
+      "https://pikku.example has no admin requests: no admin secret is set there, or it is not a Pikku.",
+      "https://pikku.example answered 500.",
+    ]);
+    expect(said.join("\n")).not.toContain(SECRET);
+  });
+
+  it("is said to be out of reach when nothing answers at all", async () => {
+    const context: Context = {
+      send: () => Promise.reject(new Error("fetch failed")),
+      target: { origin: ORIGIN, secret: SECRET },
+    };
+
+    await expect(
+      run("status", { limit: undefined, words: [] }, context)
+    ).resolves.toStrictEqual({
+      ok: false,
+      said: "https://pikku.example could not be reached: fetch failed",
+    });
+  });
+});

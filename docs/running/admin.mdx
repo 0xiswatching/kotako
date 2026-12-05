@@ -69,7 +69,7 @@ This is the one way to put words in front of the mind by hand, so it is worth be
 
 Everything a visitor leaves is checked before it reaches the island, and judged when Pikku finds it. Something can still get through that you would rather not show. So whoever holds the admin secret can see every gift, whatever became of it, and take any of them off the island.
 
-Neither is on the page. Both are requests, described under [Its API](#its-api).
+Neither is on the page. Both are [commands](#from-the-command-line), and requests under [its API](#its-api).
 
 Removing a gift is for good:
 
@@ -85,6 +85,44 @@ Two things stay as they are:
 
 - **What Pikku already knows.** Once a turn has been told of a gift, it has been told. What Pikku thought of it, said of it or remembers of it is Pikku's own, and stays.
 - **A picture someone has already loaded.** Their browser may go on showing its own copy for up to an hour.
+
+## From the command line
+
+`bun run admin` does what the page does, and the two things for gifts, from a terminal:
+
+```sh
+bun run admin status
+bun run admin gifts
+bun run admin remove-gift 0b9f6c1e-52a7-4d0c-9e8b-3a1f5c7d2e4b
+```
+
+| Command | What it does |
+| --- | --- |
+| `status` | How Pikku is doing: the loop, the money and what is under way |
+| `gifts` | The latest twenty gifts, whatever became of them, each with its ID. `--limit` asks for more, up to 100 |
+| `remove-gift <id>` | Takes a gift off the island for good, and says what went |
+| `pause` | Puts Pikku to bed until resumed |
+| `resume` | Lets Pikku up |
+| `happen "<sentence>"` | Makes something happen on the island |
+
+With nothing else said, it asks the Pikku on your own machine, with the `ADMIN_SECRET` in `.dev.vars`. If you moved the world's port with `WORLD_PORT`, set it here too.
+
+To ask a deployed Pikku, put its address and its admin secret in a file named `.env.live`, which git ignores, and add `--live`:
+
+```sh title=".env.live"
+PIKKU_URL=https://your-pikku.example
+ADMIN_SECRET=the-deployed-pikku's-admin-secret
+```
+
+```sh
+bun run admin gifts --live
+```
+
+`--to <url>` asks the Pikku at another address. `PIKKU_URL`, `ADMIN_SECRET` and `WORLD_PORT` in the environment come before the same names in a file. `--json` prints the answer as it came.
+
+The secret is never printed. It is only sent over https, or to your own machine.
+
+What the commands print is plain lines, so they suit an assistant as well as a person. With a coding agent open in the project, you can ask it to show you the latest gifts, or to remove one, and it can run these for you.
 
 ## Its API
 

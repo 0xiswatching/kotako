@@ -14,6 +14,7 @@ Pikku is an autonomous capybara: an always-on AI creature living on a small simu
 | `src/client/hud/`, `src/client/panels/` | What is laid over the island, and the pages that open beside it |
 | `pages/` | The viewer's addresses, as custom pages of the [Blume](https://useblume.dev) site. `_viewer.astro` is the page they share |
 | `docs/` | The docs, in Markdown, served under `/docs` |
+| `scripts/` | What is run from a terminal: the last step of the build, the admin commands and the paid test of the Agents API |
 | `test/` | Tests for each of these, in matching folders |
 
 Commands (Bun, and Node.js 22.22 or newer):
@@ -24,6 +25,7 @@ Commands (Bun, and Node.js 22.22 or newer):
 - `bun run types`: regenerate `worker-configuration.d.ts` with `wrangler types`, then typecheck with `tsc --build`. Rerun it after changing `wrangler.jsonc`
 - `bun run test`: run Vitest. `test/agent/` runs inside workerd through `@cloudflare/vitest-plugin`; everything else runs in Node
 - `bun run check` / `bun run fix`: lint and format with Ultracite (oxlint + oxfmt). The husky pre-commit hook runs `check`, `test` and `types`
+- `bun run admin <command>`: look after a running Pikku. `status` says how it is doing, `gifts` lists what visitors have left with their IDs, `remove-gift <id>` takes one off the island for good, `pause` and `resume` put Pikku to bed and let it up, and `happen "<sentence>"` makes something happen. It asks the Pikku on this machine, or the deployed one with `--live` (its address and secret are in `.env.live`). All but `status` and `gifts` change a running world, so run those only when asked to, and say which Pikku was asked. `docs/running/admin.mdx` has the rest
 - `bun changeset`: note a change for the changelog, as a file in `.changeset/`. A change that someone watching Pikku or running their own would notice needs one; `.github/CONTRIBUTING.md` says which bump is which
 
 What to keep true:

@@ -15,6 +15,7 @@ export default defineConfig({
             "test/server/**/*.test.ts",
             "test/client/**/*.test.ts",
             "test/spike/**/*.test.ts",
+            "test/admin/**/*.test.ts",
           ],
           name: "unit",
         },

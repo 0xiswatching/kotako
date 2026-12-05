@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  reportGifts,
+  reportRemoval,
+  reportStatus,
+} from "../../scripts/admin/report.ts";
+import { A_NOTE, A_PAGE, A_PICTURE, A_REFUSAL, NOW } from "./fixtures.ts";
+
+const LAYOUT = { origin: "https://pikku.example", zone: "UTC" };
+
+describe("the gifts, as the admin commands list them", () => {
+  it("come newest first, each with what it says and the ID to remove it by", () => {
+    const gifts = [A_NOTE, A_PICTURE, A_REFUSAL];
+
+    expect(reportGifts({ gifts, total: 41 }, LAYOUT)).toBe(
+      [
+        "The latest 3 of 41 left at https://pikku.example, newest first:",
+        "",
+        "Kept: a note from Sam at the Jetty, left 14 Nov, 22:13, on the gifts page for anyone to see",
+        "  “Hello from the mainland!”",
+        "  ID 0b9f6c1e-52a7-4d0c-9e8b-3a1f5c7d2e4b",
+        "",
+        "Kept: a picture from Kim at the Cove, left 14 Nov, 21:13, on the gifts page for anyone to see",
+        "  It shows: A capybara asleep in the sun.",
+        "  https://pikku.example/api/gifts/7d2e4b0b-9f6c-41e5-a2a7-4d0c9e8b3a1f.jpg",
+        "  ID 7d2e4b0b-9f6c-41e5-a2a7-4d0c9e8b3a1f",
+        "",
+        "Refused at the door: a note, left 14 Nov, 20:13",
+        "  ID 3a1f5c7d-2e4b-40b9-8f6c-1e52a74d0c9e",
+      ].join("\n")
+    );
+  });
+
+  it("say when that is all of them, and when there are none", () => {
+    const all = reportGifts({ gifts: [A_REFUSAL], total: 1 }, LAYOUT);
+
+    expect(all.split("\n")[0]).toBe(
+      "All 1 left at https://pikku.example, newest first:"
+    );
+    expect(reportGifts({ gifts: [], total: 0 }, LAYOUT)).toBe(
+      "Nothing has been left at https://pikku.example."
+    );
+  });
+
+  it("give no address for a picture that nobody can see", () => {
+    const waiting = { ...A_PICTURE, shown: false, state: "waiting" as const };
+    const said = reportGifts({ gifts: [waiting], total: 1 }, LAYOUT);
+
+    expect(said).toContain("Waiting to be found: a picture from Kim");
+    expect(said).not.toContain(".jpg");
+  });
+});
+
+describe("a gift that has been removed", () => {
+  it("is told as it was, with how much of the diary went with it", () => {
+    expect(reportRemoval(A_NOTE, 1, LAYOUT)).toBe(
+      [
+        "Removed a note from Sam at the Jetty from https://pikku.example. It was: kept.",
+        "  “Hello from the mainland!”",
+        "1 line went from the diary with it.",
+      ].join("\n")
+    );
+    expect(reportRemoval(A_REFUSAL, 0, LAYOUT)).toBe(
+      [
+        "Removed a note from https://pikku.example. It was: refused at the door.",
+        "0 lines went from the diary with it.",
+      ].join("\n")
+    );
+  });
+});
+
+describe("how Pikku is doing, as the admin commands say it", () => {
+  it("is the island, the loop and the money, a line each", () => {
+    expect(reportStatus(A_PAGE, LAYOUT)).toBe(
+      [
+        "Pikku at https://pikku.example",
+        "Running.",
+        "Island time: 2:05 pm, day 2, clock at 1×",
+        "Doing: Watching the frogs at the Hollow",
+        "Mind: gpt-6-luna, 76 turns so far",
+        "Last tick: 3 s ago",
+        "Last turn: 1 min ago, took 5 s: watch",
+        "Under way now: looking at a gift",
+        "Spent today: $0.084 of $10.00, until 15 Nov, 00:00",
+        "Spent ever: $0.64",
+      ].join("\n")
+    );
+  });
+
+  it("says when Pikku is paused, and when turns are going wrong", () => {
+    const said = reportStatus(
+      {
+        ...A_PAGE,
+        loop: { ...A_PAGE.loop, failures: 3 },
+        paused: { since: NOW - 120_000 },
+      },
+      LAYOUT
+    );
+
+    expect(said).toContain(
+      "Paused 2 min ago. Pikku sleeps until resumed, and nothing that costs money is started."
+    );
+    expect(said).toContain("Turns failed in a row: 3");
+  });
+});

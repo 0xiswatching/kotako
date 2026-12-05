@@ -1,0 +1,144 @@
+import {
+  describeBusy,
+  describeIsland,
+  describeSpent,
+  describeState,
+  describeTick,
+  describeTurn,
+  dollars,
+} from "../../src/client/admin/words.ts";
+import type {
+  AdminGift,
+  AdminGifts,
+  AdminPage,
+  GiftState,
+} from "../../src/world/admin.ts";
+import { isPlaceId, PLACES } from "../../src/world/map.ts";
+
+/**
+ * How the admin commands say what they found, in lines for a terminal. They
+ * are written to be read by a person or by an assistant working for one.
+ */
+
+/** What a report needs to know that is not in the answer it reports. */
+export interface Layout {
+  /** The address of the Pikku that answered. */
+  origin: string;
+  /** The time zone to give real times in. The machine's own, if not given. */
+  zone?: string;
+}
+
+/** A real time, as a date and a time of day. */
+const when = (realAt: number, layout: Layout): string =>
+  new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    month: "short",
+    timeZone: layout.zone,
+  }).format(realAt);
+
+const STATES: ReadonlyMap<GiftState, string> = new Map([
+  ["waiting", "Waiting to be found"],
+  ["judging", "Being looked at"],
+  ["kept", "Kept"],
+  ["gone", "Let go"],
+  ["food", "Food, sent back"],
+  ["unfit", "Judged unfit"],
+  ["lost", "Lost before it was looked at"],
+  ["refused", "Refused at the door"],
+  ["removed", "Removed by an admin"],
+]);
+
+/** What a gift is and who left it where, as far as that is still known. */
+const describeGift = (gift: AdminGift): string => {
+  const from = gift.from === "" ? "" : ` from ${gift.from}`;
+
+  const at =
+    gift.place !== null && isPlaceId(gift.place)
+      ? ` at ${PLACES[gift.place].name}`
+      : "";
+
+  return `a ${gift.kind}${from}${at}`;
+};
+
+/** What a gift says or shows, if anything of it is kept. */
+const wordsOf = (gift: AdminGift): string[] => [
+  ...(gift.note === null ? [] : [`“${gift.note}”`]),
+  ...(gift.caption === null ? [] : [`It shows: ${gift.caption}`]),
+];
+
+/** Where anyone can see a picture Pikku kept. */
+const pictureOf = (gift: AdminGift, layout: Layout): string[] =>
+  gift.shown && gift.pictured
+    ? [`${layout.origin}/api/gifts/${gift.id}.jpg`]
+    : [];
+
+const INDENT = "  ";
+
+const reportGift = (gift: AdminGift, layout: Layout): string => {
+  const state = STATES.get(gift.state) ?? gift.state;
+  const seen = gift.shown ? ", on the gifts page for anyone to see" : "";
+
+  return [
+    `${state}: ${describeGift(gift)}, left ${when(gift.leftAt, layout)}${seen}`,
+    ...[...wordsOf(gift), ...pictureOf(gift, layout), `ID ${gift.id}`].map(
+      (line) => `${INDENT}${line}`
+    ),
+  ].join("\n");
+};
+
+/** The latest gifts, newest first, each with the ID to remove it by. */
+export const reportGifts = (answer: AdminGifts, layout: Layout): string => {
+  if (answer.gifts.length === 0) {
+    return `Nothing has been left at ${layout.origin}.`;
+  }
+
+  const count =
+    answer.gifts.length === answer.total
+      ? `All ${answer.total}`
+      : `The latest ${answer.gifts.length} of ${answer.total}`;
+
+  return [
+    `${count} left at ${layout.origin}, newest first:`,
+    ...answer.gifts.map((gift) => reportGift(gift, layout)),
+  ].join("\n\n");
+};
+
+/** A gift that has just been removed, as it was, and what went with it. */
+export const reportRemoval = (
+  gift: AdminGift,
+  lines: number,
+  layout: Layout
+): string => {
+  const state = (STATES.get(gift.state) ?? gift.state).toLowerCase();
+  const diary = lines === 1 ? "1 line" : `${lines} lines`;
+
+  return [
+    `Removed ${describeGift(gift)} from ${layout.origin}. It was: ${state}.`,
+    ...wordsOf(gift).map((line) => `${INDENT}${line}`),
+    `${diary} went from the diary with it.`,
+  ].join("\n");
+};
+
+/** How Pikku is doing, in a few lines. */
+export const reportStatus = (page: AdminPage, layout: Layout): string => {
+  const { island, loop, models, money, now } = page;
+
+  const failures =
+    loop.failures === 0 ? [] : [`Turns failed in a row: ${loop.failures}`];
+
+  return [
+    `Pikku at ${layout.origin}`,
+    describeState(page),
+    `Island time: ${describeIsland(island)}, clock at ${island.clockScale}×`,
+    `Doing: ${island.doing}`,
+    `Mind: ${models.mind}, ${loop.turns} turns so far`,
+    `Last tick: ${describeTick(page)}`,
+    `Last turn: ${describeTurn(loop.lastTurn, now)}`,
+    ...failures,
+    `Under way now: ${describeBusy(loop.busy)}`,
+    `Spent today: ${describeSpent(money)}, until ${when(money.dayEndsAt, layout)}`,
+    `Spent ever: ${dollars(money.ever)}`,
+  ].join("\n");
+};

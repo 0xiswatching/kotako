@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+
+import type { Asked } from "../../scripts/admin/target.ts";
+import { fileFor, findTarget } from "../../scripts/admin/target.ts";
+
+const SECRET = "a-long-enough-secret";
+
+const asked = (fields: Partial<Asked>): Asked => ({
+  env: {},
+  live: false,
+  to: undefined,
+  vars: { ADMIN_SECRET: SECRET },
+  ...fields,
+});
+
+const whyNot = (fields: Partial<Asked>): string => {
+  const found = findTarget(asked(fields));
+
+  return found.ok ? "found" : found.why;
+};
+
+const originOf = (fields: Partial<Asked>): string => {
+  const found = findTarget(asked(fields));
+
+  return found.ok ? found.target.origin : found.why;
+};
+
+describe("the Pikku the admin commands ask", () => {
+  it("is the one on this machine unless another is named", () => {
+    expect(findTarget(asked({}))).toStrictEqual({
+      ok: true,
+      target: { origin: "http://localhost:8787", secret: SECRET },
+    });
+    expect(fileFor(false)).toBe(".dev.vars");
+  });
+
+  it("is on whichever port the world has been moved to", () => {
+    const moved = { ADMIN_SECRET: SECRET, WORLD_PORT: "8799" };
+
+    expect(originOf({ vars: moved })).toBe("http://localhost:8799");
+    expect(originOf({ env: { WORLD_PORT: "8798" }, vars: moved })).toBe(
+      "http://localhost:8798"
+    );
+  });
+
+  it("is the deployed one when that is asked for, from its own file", () => {
+    const live = { ADMIN_SECRET: SECRET, PIKKU_URL: "https://pikku.example" };
+
+    expect(fileFor(true)).toBe(".env.live");
+    expect(originOf({ live: true, vars: live })).toBe("https://pikku.example");
+    expect(whyNot({ live: true })).toBe(
+      "Say where the deployed Pikku is: set PIKKU_URL in .env.live, or pass --to."
+    );
+  });
+
+  it("is wherever it is told, which comes before anything in a file", () => {
+    const filed = { ADMIN_SECRET: SECRET, PIKKU_URL: "https://filed.example" };
+    const env = { PIKKU_URL: "https://env.example" };
+
+    expect([
+      originOf({ vars: filed }),
+      originOf({ env, vars: filed }),
+      originOf({ env, to: "https://told.example/admin?x=1", vars: filed }),
+    ]).toStrictEqual([
+      "https://filed.example",
+      "https://env.example",
+      "https://told.example",
+    ]);
+  });
+});
+
+describe("the admin secret", () => {
+  it("only goes over https, or to this machine", () => {
+    expect([
+      whyNot({ to: "http://127.0.0.1:8787" }),
+      whyNot({ to: "http://[::1]:8787" }),
+      whyNot({ to: "http://pikku.localhost:8787" }),
+      whyNot({ to: "https://pikku.example" }),
+    ]).toStrictEqual(["found", "found", "found", "found"]);
+    expect([
+      whyNot({ to: "http://pikku.example" }),
+      whyNot({ to: "ftp://localhost" }),
+      whyNot({ to: "not an address" }),
+    ]).toStrictEqual([
+      "http://pikku.example is not asked: the admin secret only goes over https, or to this machine.",
+      "ftp://localhost is not asked: the admin secret only goes over https, or to this machine.",
+      "not an address is not an address.",
+    ]);
+  });
+
+  it("comes from the environment before the file, and has to be there", () => {
+    const found = findTarget(
+      asked({ env: { ADMIN_SECRET: "the-environment's-own" } })
+    );
+
+    expect(found).toMatchObject({
+      target: { secret: "the-environment's-own" },
+    });
+    expect([
+      whyNot({ vars: {} }),
+      whyNot({ vars: { ADMIN_SECRET: "  " } }),
+      whyNot({ live: true, to: "https://pikku.example", vars: {} }),
+    ]).toStrictEqual([
+      "There is no admin secret to ask with. Set ADMIN_SECRET in .dev.vars.",
+      "There is no admin secret to ask with. Set ADMIN_SECRET in .dev.vars.",
+      "There is no admin secret to ask with. Set ADMIN_SECRET in .env.live.",
+    ]);
+  });
+});

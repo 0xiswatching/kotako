@@ -19,6 +19,7 @@
     "test/world",
     "test/server",
     "test/spike",
+    "test/admin",
     "test/fake-agents-api.ts"
   ]
 }
