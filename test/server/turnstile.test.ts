@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { JsonObject } from "../../src/server/json.ts";
 import { checkTurnstile, isLocalHost } from "../../src/server/turnstile.ts";
 
 const REAL_SECRET = "0x4AAAAAAA-not-a-real-secret";
@@ -11,12 +12,21 @@ interface Sent {
 }
 
 /** Stands in for Cloudflare, and keeps what it was asked. */
-const cloudflare = (answer: unknown, sent: Sent[] = []): typeof fetch =>
-  ((url: string, init: { body: string }) => {
-    sent.push({ body: JSON.parse(init.body) as Sent["body"], url });
+const cloudflare =
+  (answer: JsonObject, sent: Sent[] = []): typeof fetch =>
+  (input, init) => {
+    // The check sends its question as JSON: an object of strings.
+    const body: Sent["body"] = JSON.parse(String(init?.body));
+    sent.push({ body, url: String(input) });
 
     return Promise.resolve(Response.json(answer));
-  }) as unknown as typeof fetch;
+  };
+
+/** Cloudflare when it cannot be reached. */
+const down: typeof fetch = () => Promise.reject(new Error("No route."));
+
+/** Cloudflare when it answers with something that is not JSON. */
+const odd: typeof fetch = () => Promise.resolve(new Response("<html>"));
 
 const check = (overrides: Partial<Parameters<typeof checkTurnstile>[0]>) =>
   checkTurnstile({
@@ -71,12 +81,6 @@ describe("the check that a gift comes from a person", () => {
   });
 
   it("fails if Cloudflare cannot be reached, or answers with nonsense", async () => {
-    const down = (() =>
-      Promise.reject(new Error("No route."))) as unknown as typeof fetch;
-
-    const odd = (() =>
-      Promise.resolve(new Response("<html>"))) as unknown as typeof fetch;
-
     await expect(check({ send: down })).resolves.toStrictEqual({
       ok: false,
       why: "The check could not be made.",

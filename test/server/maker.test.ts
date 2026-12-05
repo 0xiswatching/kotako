@@ -1,4 +1,3 @@
-import type OpenAI from "openai";
 import type { SessionCreateParams } from "openai/resources/beta/agents/sessions/sessions";
 import { describe, expect, it } from "vitest";
 
@@ -13,6 +12,7 @@ import {
 } from "../../src/server/jobs/maker.ts";
 import type { Moderate } from "../../src/server/mind/moderation.ts";
 import { MADE_MAX_BYTES } from "../../src/world/made.ts";
+import { clientWith } from "../fake-agents-api.ts";
 import { tinyPng } from "./fixtures/tiny-png.ts";
 
 /** A pretend session that is making something, as the API would report it. */
@@ -46,13 +46,16 @@ const listed = <T>(items: readonly T[]): AsyncIterable<T> => ({
   },
 });
 
+/** What a pretend Agents API was asked to do, by the session's ID. */
+interface Asked {
+  cancelled: string[];
+  created: SessionCreateParams[];
+  deleted: string[];
+}
+
 /** A pretend Agents API with one session, and a note of what it was asked. */
 const pretend = (session: Pretend) => {
-  const asked = {
-    cancelled: [] as string[],
-    created: [] as SessionCreateParams[],
-    deleted: [] as string[],
-  };
+  const asked: Asked = { cancelled: [], created: [], deleted: [] };
 
   const sessions = {
     artifacts: {
@@ -118,7 +121,7 @@ const pretend = (session: Pretend) => {
   };
 
   const maker = createMaker({
-    client: { beta: { agents: { sessions } } } as unknown as OpenAI,
+    client: clientWith(sessions),
     effort: "low",
     log: () => {
       // Nothing in these tests goes wrong in a way worth a line.

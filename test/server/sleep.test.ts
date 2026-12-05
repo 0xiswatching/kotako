@@ -12,12 +12,12 @@ import {
 } from "../../src/server/jobs/sleep.ts";
 import type { MemoryState } from "../../src/server/memory/memory.ts";
 import { emptyMemory } from "../../src/server/memory/memory.ts";
-import { TurnError } from "../../src/server/mind/mind.ts";
 import { DAY_MS, MINUTE, dayStartAt } from "../../src/world/clock.ts";
 import { describeMood } from "../../src/world/describe.ts";
 import type { WorldEvent } from "../../src/world/world.ts";
 import type { Answer } from "../fake-agents-api.ts";
 import { createFakeApi } from "../fake-agents-api.ts";
+import { failureOf } from "./failure.ts";
 
 /** A morning, as Pikku wakes. */
 const START = dayStartAt(200 * DAY_MS);
@@ -284,13 +284,10 @@ describe("going over a night with a model", () => {
 
   it("fails, and still removes the session, if the answer cannot be read", async () => {
     const { api, sleeper } = setUp(() => ({ text: "Sweet dreams." }));
-    const failure = await sleeper(night).catch((error: unknown) => error);
+    const failure = await failureOf(sleeper(night));
 
-    expect(failure).toBeInstanceOf(TurnError);
-    expect((failure as TurnError).message).toBe(
-      "The answer was not a JSON object."
-    );
-    expect((failure as TurnError).spend?.dollars).toBeGreaterThan(0);
+    expect(failure.message).toBe("The answer was not a JSON object.");
+    expect(failure.spend?.dollars).toBeGreaterThan(0);
     expect(api.open()).toStrictEqual([]);
   });
 

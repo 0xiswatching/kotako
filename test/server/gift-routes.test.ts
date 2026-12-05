@@ -25,9 +25,10 @@ const ID = "0b5c1f0e-6a59-4d6c-9f0a-3b1d2c4e5f60";
 type Offer = Parameters<GiftWorld["leaveGift"]>[0];
 
 /** Stands in for Cloudflare, which says yes or no to every token. */
-const cloudflare = (success: boolean): typeof fetch =>
-  (() =>
-    Promise.resolve(Response.json({ success }))) as unknown as typeof fetch;
+const cloudflare =
+  (success: boolean): typeof fetch =>
+  () =>
+    Promise.resolve(Response.json({ success }));
 
 const setUp = (overrides: Partial<GiftDoor> = {}) => {
   const offers: Offer[] = [];
@@ -109,6 +110,8 @@ const post = (
 };
 
 const whyOf = async (response: Response): Promise<string> => {
+  // SAFETY: the door under test gives every answer about a gift as a
+  // `GiftAnswer`, whether it took the gift or not.
   const answer = (await response.json()) as GiftAnswer;
 
   return answer.ok ? "ok" : answer.why;

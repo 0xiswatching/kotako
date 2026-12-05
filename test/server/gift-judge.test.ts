@@ -8,13 +8,14 @@ import {
   fitJudged,
   parseJudged,
 } from "../../src/server/jobs/gifts.ts";
-import { TurnError } from "../../src/server/mind/mind.ts";
+import type { JsonObject } from "../../src/server/json.ts";
 import type { Answer, Asked } from "../fake-agents-api.ts";
 import { createFakeApi } from "../fake-agents-api.ts";
+import { failureOf } from "./failure.ts";
 
 const PRICE = { cached: 0.01, input: 0.1, output: 0.5 };
 
-const answer = (fields: Record<string, unknown>): string =>
+const answer = (fields: JsonObject): string =>
   JSON.stringify({
     caption: "",
     fit: true,
@@ -175,10 +176,9 @@ describe("judging a gift with a model", () => {
 
   it("fails, with what it cost, if the answer cannot be read", async () => {
     const { api, judge } = setUp(() => ({ text: "I would keep it." }));
-    const failed = await judge(note).catch((error: unknown) => error);
+    const failed = await failureOf(judge(note));
 
-    expect(failed).toBeInstanceOf(TurnError);
-    expect((failed as TurnError).spend?.dollars).toBeGreaterThan(0);
+    expect(failed.spend?.dollars).toBeGreaterThan(0);
     expect(api.open()).toHaveLength(0);
   });
 });

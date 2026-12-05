@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Shape } from "../../scripts/spike/brief.ts";
 import { createBudget } from "../../scripts/spike/budget.ts";
 import { rehearse } from "../../scripts/spike/rehearsal.ts";
-import type { Answer, Asked, FakeOptions } from "../fake-agents-api.ts";
+import type { Answer, Asked, Call, FakeOptions } from "../fake-agents-api.ts";
 import { createFakeApi } from "../fake-agents-api.ts";
 
 const PRICE = { cached: 0.05, input: 1, output: 5 };
@@ -13,9 +13,7 @@ const placeIn = (text: string): string =>
   /You are at (?<place>[a-z-]+),/u.exec(text)?.groups?.place ?? "";
 
 /** A pretend Pikku who eats, then goes home, then eats again. */
-const wanderer = (
-  asked: Asked
-): { name: string; args: Record<string, unknown> } => {
+const wanderer = (asked: Asked): Call => {
   const here = placeIn(asked.text);
 
   if (here === "patch" && asked.text.includes("(eat, for belly): ready now")) {

@@ -1,10 +1,15 @@
 import type OpenAI from "openai";
 import { APIError, APIUserAbortError } from "openai";
 import type {
+  AgentSession,
   AgentSessionEvent,
   AgentSessionInputParam,
+  SessionTurnError,
 } from "openai/resources/beta/agents/agents";
+import type { EventStreamParams } from "openai/resources/beta/agents/sessions/events";
 import type { SessionCreateParams } from "openai/resources/beta/agents/sessions/sessions";
+
+import type { JsonObject } from "../src/server/json.ts";
 
 /**
  * A pretend Agents API, good enough to run the mind and the paid test
@@ -27,16 +32,22 @@ export interface Asked {
   tools: string[];
 }
 
+/** A tool the pretend model calls, and what it calls it with. */
+export interface Call {
+  name: string;
+  args: JsonObject;
+}
+
 /** What the pretend model does with it. */
 export interface Answer {
   /** A tool to call before answering. */
-  call?: { name: string; args: Record<string, unknown> };
+  call?: Call;
   /** The closing answer. */
   text: string;
   /** Search the web first. */
   search?: boolean;
   /** Fail the turn with this error code instead of answering. */
-  fail?: string;
+  fail?: SessionTurnError["code"];
 }
 
 export interface FakeOptions {
@@ -79,7 +90,7 @@ interface Waiting {
   turnId: string;
   callId: string;
   name: string;
-  args: Record<string, unknown>;
+  args: JsonObject;
   answer: Answer;
 }
 
@@ -118,9 +129,18 @@ export interface FakeApi {
 const OUTPUT_TOKENS = 40;
 const CACHED_SHARE = 0.9;
 
+/** Some of a thing, and some of each thing inside it. */
+type Part<Whole> = Whole extends readonly (infer Item)[]
+  ? Part<Item>[]
+  : Whole extends object
+    ? { [Key in keyof Whole]?: Part<Whole[Key]> }
+    : Whole;
+
 /** Events are built from just the fields our code reads. */
-export const event = (fields: Record<string, unknown>): AgentSessionEvent =>
-  fields as unknown as AgentSessionEvent;
+export const event = (fields: Part<AgentSessionEvent>): AgentSessionEvent =>
+  // SAFETY: a pretend event has only the fields our code reads, each of the
+  // type the real one has, and our code touches no other.
+  fields as AgentSessionEvent;
 
 // Hands events over one at a time, as a stream from the network would.
 export const toAsync = async function* toAsync(
@@ -150,10 +170,31 @@ const notFound = (what: string): APIError =>
     new Headers()
   );
 
+/** A session may be opened with plain words in place of a message. */
+const isWords = (input: SessionCreateParams["input"]): input is string =>
+  typeof input === "string";
+
 const toInput = (input: SessionCreateParams["input"]): InputMessage =>
-  typeof input === "string"
+  isWords(input)
     ? [{ content: [{ text: input, type: "input_text" }], role: "user" }]
     : (input ?? []);
+
+/**
+ * Passes a pretend set of sessions off as OpenAI's client, which is what the
+ * code under test asks for. It is the one place a pretend thing is called the
+ * real one: the client is a class with far more to it, and its calls give a
+ * promise of its own kind, so nothing short of the real client has its type.
+ */
+export const clientWith = <Sessions extends object>(
+  sessions: Sessions
+): OpenAI => {
+  const pretend = { beta: { agents: { sessions } } };
+
+  // SAFETY: the code under test reaches the client only through
+  // `beta.agents.sessions`, and only awaits what those calls give.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- a pretend client has no type in common with the real class, so one assertion cannot say this.
+  return pretend as unknown as OpenAI;
+};
 
 export const createFakeApi = (options: FakeOptions): FakeApi => {
   const base = options.baseTokens ?? 3000;
@@ -188,7 +229,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
     return session;
   };
 
-  const view = (session: FakeSession): Record<string, unknown> => ({
+  const view = (session: FakeSession): Part<AgentSession> => ({
     created_at: session.createdAt,
     error: null,
     id: session.id,
@@ -437,126 +478,113 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
     }
   };
 
-  const client = {
-    beta: {
-      agents: {
-        sessions: {
-          create: async (
-            params: SessionCreateParams,
-            request?: RequestOptions
-          ) => {
-            await Promise.resolve();
-            checkGoing(request);
-            const key = request?.headers?.["Idempotency-Key"] ?? "";
-            const before = options.honoursKeys ? keyed.get(key) : undefined;
+  const client = clientWith({
+    create: async (params: SessionCreateParams, request?: RequestOptions) => {
+      await Promise.resolve();
+      checkGoing(request);
+      const key = request?.headers?.["Idempotency-Key"] ?? "";
+      const before = options.honoursKeys ? keyed.get(key) : undefined;
 
-            if (before !== undefined) {
-              return view(find(before));
-            }
+      if (before !== undefined) {
+        return view(find(before));
+      }
 
-            const model = params.agent?.model ?? "";
+      const model = params.agent?.model ?? "";
 
-            if (options.rejects?.includes(model)) {
-              throw APIError.generate(
-                404,
-                {
-                  error: {
-                    code: "model_not_found",
-                    message: `The model ${model} does not exist.`,
-                  },
-                },
-                undefined,
-                new Headers()
-              );
-            }
-
-            if (params.stream) {
-              return toAsync(open(params));
-            }
-
-            // Without a stream, the turn runs on its own and the session is
-            // handed back at once.
-            const events = [...open(params)];
-            const id = `sess_${opened}`;
-            keyed.set(key, id);
-
-            return events.length > 0 ? view(find(id)) : null;
-          },
-          delete: async (id: string) => {
-            await Promise.resolve();
-            find(id);
-            sessions.delete(id);
-            api.deleted.push(id);
-          },
-          events: {
-            create: async (
-              id: string,
-              params: { events: AgentSessionInputParam[] },
-              request?: RequestOptions
-            ) => {
-              await Promise.resolve();
-              checkGoing(request);
-              const session = find(id);
-
-              for (const input of params.events) {
-                take(session, input);
-              }
-            },
-            stream: async (
-              id: string,
-              _params?: unknown,
-              request?: RequestOptions
-            ) => {
-              await Promise.resolve();
-              checkGoing(request);
-
-              return toAsync(listen(find(id)));
+      if (options.rejects?.includes(model)) {
+        throw APIError.generate(
+          404,
+          {
+            error: {
+              code: "model_not_found",
+              message: `The model ${model} does not exist.`,
             },
           },
-          // Every session whose metadata has all the pairs asked for.
-          list: async function* list(params?: {
-            metadata?: Record<string, string>;
-          }) {
-            await Promise.resolve();
-            const wanted = Object.entries(params?.metadata ?? {});
+          undefined,
+          new Headers()
+        );
+      }
 
-            for (const session of sessions.values()) {
-              if (
-                wanted.every(([key, value]) => session.metadata[key] === value)
-              ) {
-                yield view(session);
-              }
-            }
-          },
-          retrieve: async (id: string) => {
-            await Promise.resolve();
+      if (params.stream) {
+        return toAsync(open(params));
+      }
 
-            return view(find(id));
-          },
-          turns: {
-            retrieve: async (turnId: string) => {
-              await Promise.resolve();
+      // Without a stream, the turn runs on its own and the session is
+      // handed back at once.
+      const events = [...open(params)];
+      const id = `sess_${opened}`;
+      keyed.set(key, id);
 
-              // A turn goes when its session does.
-              if (!sessions.has(turnsOf.get(turnId) ?? "")) {
-                throw notFound(`turn ${turnId}`);
-              }
+      return events.length > 0 ? view(find(id)) : null;
+    },
+    delete: async (id: string) => {
+      await Promise.resolve();
+      find(id);
+      sessions.delete(id);
+      api.deleted.push(id);
+    },
+    events: {
+      create: async (
+        id: string,
+        params: { events: AgentSessionInputParam[] },
+        request?: RequestOptions
+      ) => {
+        await Promise.resolve();
+        checkGoing(request);
+        const session = find(id);
 
-              const waiting = late.get(turnId);
+        for (const input of params.events) {
+          take(session, input);
+        }
+      },
+      stream: async (
+        id: string,
+        _params?: EventStreamParams,
+        request?: RequestOptions
+      ) => {
+        await Promise.resolve();
+        checkGoing(request);
 
-              if (!waiting) {
-                return { usage: null };
-              }
-
-              waiting.reads -= 1;
-
-              return { usage: waiting.reads <= 0 ? waiting.usage : null };
-            },
-          },
-        },
+        return toAsync(listen(find(id)));
       },
     },
-  } as unknown as OpenAI;
+    // Every session whose metadata has all the pairs asked for.
+    list: async function* list(params?: { metadata?: Record<string, string> }) {
+      await Promise.resolve();
+      const wanted = Object.entries(params?.metadata ?? {});
+
+      for (const session of sessions.values()) {
+        if (wanted.every(([key, value]) => session.metadata[key] === value)) {
+          yield view(session);
+        }
+      }
+    },
+    retrieve: async (id: string) => {
+      await Promise.resolve();
+
+      return view(find(id));
+    },
+    turns: {
+      retrieve: async (turnId: string) => {
+        await Promise.resolve();
+
+        // A turn goes when its session does.
+        if (!sessions.has(turnsOf.get(turnId) ?? "")) {
+          throw notFound(`turn ${turnId}`);
+        }
+
+        const waiting = late.get(turnId);
+
+        if (!waiting) {
+          return { usage: null };
+        }
+
+        waiting.reads -= 1;
+
+        return { usage: waiting.reads <= 0 ? waiting.usage : null };
+      },
+    },
+  });
 
   return { ...api, client };
 };

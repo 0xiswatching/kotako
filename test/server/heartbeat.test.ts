@@ -87,7 +87,12 @@ const remembering = () => {
   return { progress, steps };
 };
 
-const fresh = (at = START): { world: World; loop: LoopState } => ({
+interface Fresh {
+  world: World;
+  loop: LoopState;
+}
+
+const fresh = (at = START): Fresh => ({
   loop: createLoop(at),
   world: createWorld(SEED, at),
 });
@@ -666,11 +671,15 @@ describe("a restart part-way through a turn", () => {
   it("gives up on a turn that keeps being interrupted", async () => {
     const { acted, progress } = await interrupted();
     const { mind, seen } = scripted([toPatch]);
-    const stuck = { ...acted.loop.pending, attempts: 3 };
+    const { pending } = acted.loop;
+
+    if (pending === null) {
+      throw new Error("No turn was left unfinished.");
+    }
 
     const next = await beat(
       acted.world,
-      { ...acted.loop, pending: stuck } as LoopState,
+      { ...acted.loop, pending: { ...pending, attempts: 3 } },
       mind,
       START + 2 * SECOND,
       { progress }

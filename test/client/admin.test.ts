@@ -22,6 +22,7 @@ const pageWith = (part: {
   spent?: boolean;
   standIn?: boolean;
 }): AdminPage =>
+  // SAFETY: the words under test read these parts of a page and no others.
   ({
     loop: { standIn: part.standIn ?? false },
     money: { spent: part.spent ?? false },
@@ -38,6 +39,7 @@ describe("money on the admin page", () => {
   });
 
   it("is set against the day's limit, if there is one", () => {
+    // SAFETY: `describeSpent` reads the limit and what is spent, and no more.
     const money = { budget: 10, spentToday: 0.12 } as AdminPage["money"];
 
     expect(describeSpent(money)).toBe("$0.12 of $10.00");

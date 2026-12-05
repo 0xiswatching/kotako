@@ -16,6 +16,7 @@ import { createLoop } from "../../src/server/heartbeat.ts";
 import type { PendingTurn } from "../../src/server/heartbeat.ts";
 import type { Read } from "../../src/server/jobs/reader.ts";
 import type { Night, Slept } from "../../src/server/jobs/sleep.ts";
+import type { JsonObject } from "../../src/server/json.ts";
 import type { Mind } from "../../src/server/mind/mind.ts";
 import { TurnError } from "../../src/server/mind/mind.ts";
 import { trustWords } from "../../src/server/mind/moderation.ts";
@@ -51,6 +52,8 @@ const connect = async () => {
 
   const frames: Frame[] = [];
   socket.addEventListener("message", (event) => {
+    // SAFETY: the agent is all that sends on this socket, and it sends
+    // nothing but JSON objects that say their type.
     frames.push(JSON.parse(String(event.data)) as Frame);
   });
   socket.accept();
@@ -58,11 +61,17 @@ const connect = async () => {
   return { frames, socket };
 };
 
-const frameOfType = (frames: Frame[], type: string): Promise<Frame> =>
-  expect
-    .poll(() => frames.find((frame) => frame.type === type), { timeout: 2000 })
-    .toBeDefined()
-    .then(() => frames.find((frame) => frame.type === type) as Frame);
+const frameOfType = async (frames: Frame[], type: string): Promise<Frame> => {
+  const find = () => frames.find((frame) => frame.type === type);
+  await expect.poll(find, { timeout: 2000 }).toBeDefined();
+  const found = find();
+
+  if (!found) {
+    throw new Error(`No frame of type ${type} came.`);
+  }
+
+  return found;
+};
 
 const pikku = () => env.CreatureAgent.getByName(CREATURE_NAME);
 
@@ -86,12 +95,10 @@ const read = async (path: string, method = "GET") => {
     new Request(`${ORIGIN}${path}`, { method })
   );
 
-  return {
-    body: response.ok
-      ? ((await response.json()) as Record<string, unknown>)
-      : null,
-    status: response.status,
-  };
+  // SAFETY: every page the Worker answers with is a JSON object.
+  const body = response.ok ? ((await response.json()) as JsonObject) : null;
+
+  return { body, status: response.status };
 };
 
 describe("the pages beside the map", () => {
@@ -342,6 +349,8 @@ describe("memory", () => {
         );
         await agent.beatAt(nextWakeAt(Date.now()));
 
+        // SAFETY: the agent saved this row itself, from its `MemoryState`,
+        // and each memory in one has a count of its recalls.
         return JSON.parse(
           String(sql.exec("SELECT state FROM memory").one().state)
         ) as { memories: { recalls: number }[] };
@@ -437,11 +446,15 @@ describe("a night's sleep", () => {
       (_agent: CreatureAgent, state) => {
         const { sql } = state.storage;
 
+        // SAFETY: the agent saved this row itself, from its `MemoryState`,
+        // which holds a list of memories and a list of traits.
+        const memory = JSON.parse(
+          String(sql.exec("SELECT state FROM memory").one().state)
+        ) as { memories: object[]; traits: object[] };
+
         return {
           before: sql.exec("SELECT state FROM memory_snapshots").toArray(),
-          memory: JSON.parse(
-            String(sql.exec("SELECT state FROM memory").one().state)
-          ) as { memories: object[]; traits: object[] },
+          memory,
         };
       }
     );
@@ -881,7 +894,11 @@ const pendingIn = (sql: SqlStorage): PendingTurn | null => {
     .exec<{ state: string }>("SELECT state FROM loop WHERE id = 1")
     .one();
 
-  return (JSON.parse(state) as { pending: PendingTurn | null }).pending;
+  // SAFETY: the agent saved this row itself, from its `LoopState`, whose
+  // `pending` is the turn under way or null.
+  const loop = JSON.parse(state) as { pending: PendingTurn | null };
+
+  return loop.pending;
 };
 
 describe("a mind that takes its time", () => {

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import type { ActionCall, Turn } from "../../src/server/mind/mind.ts";
-import { TurnError } from "../../src/server/mind/mind.ts";
 import { observe } from "../../src/server/mind/observation.ts";
 import type { SessionState } from "../../src/server/mind/session-mind.ts";
 import {
@@ -13,6 +12,7 @@ import { DAY_MS, SECOND } from "../../src/world/clock.ts";
 import { createWorld } from "../../src/world/world.ts";
 import type { Answer, Asked, FakeOptions } from "../fake-agents-api.ts";
 import { createFakeApi } from "../fake-agents-api.ts";
+import { failureOf } from "./failure.ts";
 
 const START = 200 * DAY_MS;
 const PRICE = { cached: 0.01, input: 0.1, output: 0.5 };
@@ -341,12 +341,11 @@ describe("a turn that fails", () => {
     });
 
     await turn();
-    const failure = await turn().catch((error: unknown) => error);
+    const failure = await failureOf(turn());
 
-    expect(failure).toBeInstanceOf(TurnError);
-    expect(
-      (failure as TurnError).settled.map((settled) => settled.heartbeat)
-    ).toStrictEqual([1]);
+    expect(failure.settled.map((settled) => settled.heartbeat)).toStrictEqual([
+      1,
+    ]);
   });
 
   it("leaves the news of the last move for the turn after", async () => {

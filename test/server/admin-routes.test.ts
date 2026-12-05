@@ -9,6 +9,7 @@ const ORIGIN = "http://pikku.test";
 
 /** A page with only what these tests look at in it. */
 const pageWith = (paused: boolean): AdminPage =>
+  // SAFETY: the routes hand a page on as it is, and read nothing in it.
   ({ paused: paused ? { since: 1 } : null }) as AdminPage;
 
 /** A pretend world that keeps a note of what it was asked. */

@@ -101,10 +101,10 @@ describe("going somewhere", () => {
   });
 
   it("refuses a place that doesn't exist", () => {
-    const action = {
-      place: "the moon",
-      type: "go_to",
-    } as unknown as Parameters<typeof act>[1];
+    // Read from JSON, as an action from outside is: nothing has checked it.
+    const action: Parameters<typeof act>[1] = JSON.parse(
+      '{"place":"the moon","type":"go_to"}'
+    );
 
     const { result } = act(worldAt("soak"), action, START);
     expect(result.ok).toBeFalsy();
@@ -251,7 +251,7 @@ describe("sitting with the animals", () => {
 
     expect(again.result).toMatchObject({
       ok: false,
-      reason: expect.stringContaining("The birds have gone shy") as string,
+      reason: expect.stringContaining("The birds have gone shy"),
     });
     expect(act(done.world, { type: "watch" }, later).result.ok).toBeTruthy();
     expect(

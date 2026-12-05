@@ -58,7 +58,10 @@ const actionRequired = event({
   type: "agent.session.requires_action",
 });
 
-const message = (text: string, phase: string | null): AgentSessionEvent =>
+const message = (
+  text: string,
+  phase: "commentary" | "final_answer" | null
+): AgentSessionEvent =>
   event({
     item: {
       content: [{ text, type: "output_text" }],

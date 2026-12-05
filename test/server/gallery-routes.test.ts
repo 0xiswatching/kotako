@@ -8,7 +8,7 @@ const pictures: PictureStore = {
     Promise.resolve(
       key === "made/3.png"
         ? {
-            body: new Response("picture").body as ReadableStream,
+            body: new Blob(["picture"]).stream(),
             httpEtag: '"e"',
           }
         : null

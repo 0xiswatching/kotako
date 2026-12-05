@@ -45,8 +45,13 @@ const judging =
 
 const KEEPS: Judged = { caption: null, outcome: "kept" };
 
+/** Where a seeker is pointed. A test moves it by changing the place. */
+interface Target {
+  place: PlaceId;
+}
+
 /** A mind that walks to wherever it is pointed, and stays there. */
-const seeker = (seen: Observation[], target: { place: PlaceId }): Mind => ({
+const seeker = (seen: Observation[], target: Target): Mind => ({
   moderate: trustWords,
   takeTurn: async (observation, act) => {
     seen.push(observation);
@@ -118,7 +123,7 @@ describe("a note left for Pikku", () => {
       env.CreatureAgent.getByName("gifted"),
       async (agent: CreatureAgent, state) => {
         await agent.onStart();
-        const target = { place: "hollow" as PlaceId };
+        const target: Target = { place: "hollow" };
         agent.useMind(seeker(seen, target));
         agent.useGiftChecks(TRUSTING);
         agent.useJudge(judging(KEEPS, shown));
@@ -364,7 +369,7 @@ describe("a picture left for Pikku", () => {
       env.CreatureAgent.getByName(CREATURE_NAME),
       async (agent: CreatureAgent) => {
         await agent.onStart();
-        const target = { place: "hollow" as PlaceId };
+        const target: Target = { place: "hollow" };
         agent.useMind(seeker([], target));
         agent.useGiftChecks({
           picture: (url) => {
@@ -453,7 +458,7 @@ describe("a picture left for Pikku", () => {
       env.CreatureAgent.getByName("picky"),
       async (agent: CreatureAgent) => {
         await agent.onStart();
-        const target = { place: "hollow" as PlaceId };
+        const target: Target = { place: "hollow" };
         const seen: Observation[] = [];
         agent.useMind(seeker(seen, target));
         agent.useGiftChecks(TRUSTING);
@@ -489,7 +494,7 @@ describe("a gift that cannot be looked at", () => {
       env.CreatureAgent.getByName("unlucky"),
       async (agent: CreatureAgent, state) => {
         await agent.onStart();
-        const target = { place: "hollow" as PlaceId };
+        const target: Target = { place: "hollow" };
         const seen: Observation[] = [];
         agent.useMind(seeker(seen, target));
         agent.useGiftChecks(TRUSTING);

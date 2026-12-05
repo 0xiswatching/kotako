@@ -9,7 +9,11 @@ const worldAnswering = (answer: Response) => {
   const sent: { request: Request; init?: RequestInit }[] = [];
 
   const send = vi.fn<typeof fetch>((input, init) => {
-    sent.push({ init, request: input as Request });
+    if (!(input instanceof Request)) {
+      throw new TypeError("The world was sent an address, not a request.");
+    }
+
+    sent.push({ init, request: input });
 
     return Promise.resolve(answer);
   });

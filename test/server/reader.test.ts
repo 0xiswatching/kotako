@@ -229,9 +229,7 @@ describe("looking something up with a model", () => {
 
   it("fails, and still removes the session, if the turn does", async () => {
     const { api, reader } = setUp(() => ({ fail: "server_error", text: "" }));
-    const failure = await reader("tide pools").catch((error: unknown) => error);
-
-    expect(failure).toBeInstanceOf(TurnError);
+    await expect(reader("tide pools")).rejects.toBeInstanceOf(TurnError);
     expect(api.open()).toStrictEqual([]);
   });
 });

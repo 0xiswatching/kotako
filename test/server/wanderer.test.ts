@@ -34,9 +34,7 @@ const live = async (seed: number) => {
   const watched = new Set<string>();
   const thoughts: string[] = [];
 
-  const needTotals = Object.fromEntries(
-    NEED_IDS.map((id) => [id, 0])
-  ) as Record<NeedId, number>;
+  const needTotals = new Map<NeedId, number>();
 
   let moodTotal = 0;
   let samples = 0;
@@ -48,8 +46,10 @@ const live = async (seed: number) => {
       ({ world, loop } = next);
       events.push(...next.events);
 
-      if (typeof next.turn?.thought === "string") {
-        thoughts.push(next.turn.thought);
+      const thought = next.turn?.thought ?? null;
+
+      if (thought !== null) {
+        thoughts.push(thought);
       }
 
       if (isUse(world.creature.activity.kind)) {
@@ -67,14 +67,14 @@ const live = async (seed: number) => {
       moodTotal += moodOf(creature);
 
       for (const id of NEED_IDS) {
-        needTotals[id] += creature.needs[id];
+        needTotals.set(id, (needTotals.get(id) ?? 0) + creature.needs[id]);
       }
     }
   }
 
   return {
     averageMood: moodTotal / samples,
-    averageNeeds: NEED_IDS.map((id) => needTotals[id] / samples),
+    averageNeeds: NEED_IDS.map((id) => (needTotals.get(id) ?? 0) / samples),
     events,
     thoughts,
     turns: loop.turns,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { Schema } from "../../src/server/json.ts";
 import {
   ACTION_NAMES,
   ANSWER_SCHEMA,
@@ -19,14 +20,8 @@ import { createWorld } from "../../src/world/world.ts";
 /** A morning, as Pikku wakes. */
 const START = dayStartAt(200 * DAY_MS);
 
-interface Move {
-  properties: { action: { enum: string[] } };
-  required: string[];
-}
-
-/** The shape the answer format gives each action. */
-const moves = (): Move[] =>
-  (ANSWER_SCHEMA.properties as { do: { anyOf: Move[] } }).do.anyOf;
+/** The form the answer format gives each action. */
+const moves = (): Schema[] => ANSWER_SCHEMA.properties?.do?.anyOf ?? [];
 
 describe("what the model is told", () => {
   it("names every place in the instructions", () => {
@@ -333,7 +328,7 @@ describe("the workbench", () => {
 
 describe("the form an answer must take", () => {
   it("has a shape for each thing the world can do", () => {
-    expect(moves().map((move) => move.properties.action.enum)).toStrictEqual(
+    expect(moves().map((move) => move.properties?.action?.enum)).toStrictEqual(
       ACTION_NAMES.map((action) => [action])
     );
   });
