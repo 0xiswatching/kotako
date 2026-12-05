@@ -1,9 +1,13 @@
+import { Hammer, MessageCircle, Search } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 
 import { formatClock } from "../../world/clock.ts";
 import { describeMood } from "../../world/describe.ts";
 import { PLACES, isPlaceId } from "../../world/map.ts";
-import type { DiaryEntry, DiaryPage } from "../../world/pages.ts";
+import type { DiaryEntry, DiaryPage, Errand } from "../../world/pages.ts";
+import { PARTS, PART_LABELS, partOf } from "../diary/parts.ts";
+import type { Part } from "../diary/parts.ts";
 import { describeDay } from "../diary/words.ts";
 import { usePage } from "../live/use-page.ts";
 import { Note } from "../shell.tsx";
@@ -16,6 +20,70 @@ const REFRESH_MS = 15_000;
 
 const nameOf = (place: string): string =>
   isPlaceId(place) ? PLACES[place].name : place;
+
+/** What came of an idea is marked, so that it is found among the rest. */
+const MARKS: ReadonlyMap<DiaryEntry["kind"], LucideIcon> = new Map([
+  ["made", Hammer],
+  ["read", Search],
+  ["said", MessageCircle],
+]);
+
+interface MarkProps {
+  icon: LucideIcon;
+}
+
+/** A small mark at the start of a line, in the margin's green. */
+const Mark = ({ icon: Icon }: MarkProps) => (
+  <Icon
+    aria-hidden="true"
+    className="text-forest mr-1.5 inline size-3.5 -translate-y-px stroke-[2.25]"
+  />
+);
+
+/** What a thought led to, said as anyone watching would say it. */
+const ERRANDS: Readonly<Record<Errand["kind"], string>> = {
+  browse: "Sat down to look up",
+  make: "Set to work on",
+};
+
+const ERRAND_MARKS: Readonly<Record<Errand["kind"], LucideIcon>> = {
+  browse: Search,
+  make: Hammer,
+};
+
+interface LedToProps {
+  errand: Errand;
+}
+
+/** What a thought had Pikku look up or make, under the thought itself. */
+const LedTo = ({ errand }: LedToProps) => (
+  <p className="text-ink/85 text-pretty">
+    <Mark icon={ERRAND_MARKS[errand.kind]} />
+    {ERRANDS[errand.kind]} &ldquo;{errand.words}&rdquo;
+  </p>
+);
+
+interface HappenedProps {
+  entry: DiaryEntry;
+}
+
+/** Something that happened, with a mark on it if it came of an idea. */
+const Happened = ({ entry }: HappenedProps) => {
+  const mark = MARKS.get(entry.kind);
+
+  return (
+    <p className="text-ink/85 min-w-0 text-pretty">
+      {mark === undefined ? null : <Mark icon={mark} />}
+      {entry.text}
+      {entry.link === null ? null : (
+        <>
+          {" "}
+          <Source link={entry.link} />
+        </>
+      )}
+    </p>
+  );
+};
 
 interface EntryProps {
   entry: DiaryEntry;
@@ -42,20 +110,69 @@ const Entry = ({ entry }: EntryProps) => (
             {describeMood(entry.mood)}, at {nameOf(entry.place)}
           </p>
         )}
+        {entry.errand === null ? null : <LedTo errand={entry.errand} />}
       </div>
     ) : (
-      <p className="text-ink/85 min-w-0 text-pretty">
-        {entry.text}
-        {entry.link === null ? null : (
-          <>
-            {" "}
-            <Source link={entry.link} />
-          </>
-        )}
-      </p>
+      <Happened entry={entry} />
     )}
   </li>
 );
+
+interface PartsProps {
+  /** The part that is showing. */
+  part: Part;
+  onPart: (part: Part) => void;
+}
+
+/**
+ * The two parts of a day, as tabs along the top of its page: what was on
+ * Pikku's mind, and everything that happened.
+ */
+const Parts = ({ part, onPart }: PartsProps) => (
+  <div className="border-rule flex gap-5 border-b">
+    {PARTS.map((each) => (
+      <button
+        aria-pressed={each === part}
+        className="font-hand text-ink/60 hover:text-ink aria-pressed:border-forest aria-pressed:text-forest -mb-px border-b-2 border-transparent pb-1 text-lg/[1.2] font-bold sm:text-base/[1.2]"
+        key={each}
+        onClick={() => {
+          onPart(each);
+        }}
+        type="button"
+      >
+        {PART_LABELS[each]}
+      </button>
+    ))}
+  </div>
+);
+
+/** What to say of a part of a day that has nothing in it. */
+const NOTHING: Readonly<Record<Part, string>> = {
+  events: "Nothing was written down on this day.",
+  thoughts: "No thoughts were written down on this day.",
+};
+
+interface DayProps {
+  entries: readonly DiaryEntry[];
+  part: Part;
+}
+
+/** One part of a day, newest first. */
+const Day = ({ entries, part }: DayProps) => {
+  const lines = partOf(entries, part).toReversed();
+
+  if (lines.length === 0) {
+    return <p className={`${SMALL} text-ink/70 pt-2`}>{NOTHING[part]}</p>;
+  }
+
+  return (
+    <ol className="flex flex-col">
+      {lines.map((entry) => (
+        <Entry entry={entry} key={`${entry.at}:${entry.kind}:${entry.text}`} />
+      ))}
+    </ol>
+  );
+};
 
 interface DaysProps {
   page: DiaryPage;
@@ -102,9 +219,13 @@ const Days = ({ page, onDay }: DaysProps) => (
   </nav>
 );
 
-/** What Pikku thought and what happened, a day at a time. */
+/**
+ * What Pikku thought and what happened, a day at a time, and kept apart:
+ * the thoughts show first, and the events are a tab away.
+ */
 export const Diary = () => {
   const [asked, setAsked] = useState<number | null>(null);
+  const [part, setPart] = useState<Part>("thoughts");
 
   const loaded = usePage<DiaryPage>(
     asked === null ? "/api/diary" : `/api/diary?day=${asked}`,
@@ -114,8 +235,9 @@ export const Diary = () => {
   return (
     <>
       <Intro stamp={lookout}>
-        What Pikku thought, in Pikku&rsquo;s own words, and what happened around
-        it. The newest is at the top.
+        What Pikku thought, in Pikku&rsquo;s own words, with what it looked up
+        and made. What happened around it is kept apart. The newest is at the
+        top.
       </Intro>
       {loaded.status === "loading" ? (
         <Note>Opening the diary&hellip;</Note>
@@ -140,20 +262,8 @@ export const Diary = () => {
       {loaded.status === "ready" ? (
         <div className="flex flex-col gap-2">
           <Days onDay={setAsked} page={loaded.data} />
-          {loaded.data.entries.length === 0 ? (
-            <p className={`${SMALL} text-ink/70 pt-2`}>
-              Nothing was written down on this day.
-            </p>
-          ) : (
-            <ol className="flex flex-col">
-              {loaded.data.entries.toReversed().map((entry) => (
-                <Entry
-                  entry={entry}
-                  key={`${entry.at}:${entry.kind}:${entry.text}`}
-                />
-              ))}
-            </ol>
-          )}
+          <Parts onPart={setPart} part={part} />
+          <Day entries={loaded.data.entries} part={part} />
         </div>
       ) : null}
     </>

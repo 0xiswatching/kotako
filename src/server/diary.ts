@@ -1,4 +1,4 @@
-import type { DiaryEntry } from "../world/pages.ts";
+import type { DiaryEntry, Errand } from "../world/pages.ts";
 import type { WorldEvent } from "../world/world.ts";
 
 /**
@@ -23,6 +23,32 @@ export type Thought = {
 };
 
 /**
+ * What Pikku did is kept with a thought as a few words, the way
+ * `labelAction` writes them: these are the two that carry words of Pikku's.
+ */
+const ERRAND = /^(?<kind>browse|make) "(?<words>.*)"$/su;
+
+/**
+ * What a thought had Pikku look up or make. It is only ever something the
+ * world let Pikku start: words that fail the check are refused before
+ * anything is started, and they are never shown.
+ */
+export const errandOf = (thought: Thought): Errand | null => {
+  if (thought.accepted !== 1 || thought.action === null) {
+    return null;
+  }
+
+  const found = ERRAND.exec(thought.action)?.groups;
+  const words = found?.words ?? "";
+
+  if (words.length === 0) {
+    return null;
+  }
+
+  return { kind: found?.kind === "make" ? "make" : "browse", words };
+};
+
+/**
  * A day as the diary page shows it: what happened and what Pikku thought, in
  * order. Where the times are the same, what happened comes first.
  */
@@ -33,6 +59,7 @@ export const diaryOf = (
   [
     ...events.map((event): DiaryEntry => ({
       at: event.at,
+      errand: null,
       kind: event.kind,
       link: event.link ?? null,
       mood: null,
@@ -41,6 +68,7 @@ export const diaryOf = (
     })),
     ...thoughts.map((thought): DiaryEntry => ({
       at: thought.at,
+      errand: errandOf(thought),
       kind: "thought",
       link: null,
       mood: thought.mood,

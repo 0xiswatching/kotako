@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { Thought } from "../../src/server/diary.ts";
-import { diaryOf } from "../../src/server/diary.ts";
+import { diaryOf, errandOf } from "../../src/server/diary.ts";
+import { labelAction } from "../../src/world/actions.ts";
 
 const thought = (at: number, text: string): Thought => ({
   accepted: 1,
@@ -13,6 +14,59 @@ const thought = (at: number, text: string): Thought => ({
   mood: 0.4,
   place: "patch",
   text,
+});
+
+/** What a thought is said to have led to, given what Pikku did about it. */
+const led = (action: string | null, accepted: number | null = 1) =>
+  errandOf({ ...thought(10, "I wonder."), accepted, action });
+
+describe("what a thought led to", () => {
+  it("is what Pikku sat down to look up, in Pikku's own words", () => {
+    const topic = 'why the tide goes "out" at all';
+
+    expect(led(labelAction({ topic, type: "browse" }))).toStrictEqual({
+      kind: "browse",
+      words: topic,
+    });
+  });
+
+  it("is what Pikku set to work on at the workbench", () => {
+    expect(
+      led(labelAction({ type: "make", what: "a boat of shells" }))
+    ).toStrictEqual({ kind: "make", words: "a boat of shells" });
+  });
+
+  it("is nothing for anything else Pikku did, or for doing nothing", () => {
+    expect(led(labelAction({ place: "cove", type: "go_to" }))).toBeNull();
+    expect(led(labelAction({ text: "Hello, frogs.", type: "say" }))).toBeNull();
+    expect(led(labelAction({ type: "use_place" }))).toBeNull();
+    expect(led(null, null)).toBeNull();
+  });
+
+  it("is never shown for what the world did not let Pikku start", () => {
+    // Words that fail the check are refused, and so are kept from the page.
+    const refused = labelAction({ topic: "something unkind", type: "browse" });
+
+    expect(led(refused, 0)).toBeNull();
+    expect(led(refused, null)).toBeNull();
+  });
+
+  it("goes in the diary with the thought, and with nothing that happened", () => {
+    const entries = diaryOf(
+      [
+        {
+          ...thought(20, "I'd like to know what it washes in."),
+          action: labelAction({ topic: "tides", type: "browse" }),
+        },
+      ],
+      [{ at: 10, kind: "arrived", text: "Pikku reached the Cafe." }]
+    );
+
+    expect(entries.map((entry) => entry.errand)).toStrictEqual([
+      null,
+      { kind: "browse", words: "tides" },
+    ]);
+  });
 });
 
 describe("a day in the diary", () => {

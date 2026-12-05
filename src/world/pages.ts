@@ -8,6 +8,16 @@ import type { WorldEventKind } from "./world.ts";
  * is opened.
  */
 
+/**
+ * Something a thought had Pikku start on: a thing to look up on the old
+ * computer, or a thing to make at the workbench.
+ */
+export interface Errand {
+  kind: "browse" | "make";
+  /** What it was, in Pikku's own words. */
+  words: string;
+}
+
 /** One line of a day: a thought of Pikku's, or something that happened. */
 export interface DiaryEntry {
   at: number;
@@ -19,6 +29,11 @@ export interface DiaryEntry {
   mood: number | null;
   /** The page it is about, for something Pikku read on the web. */
   link: string | null;
+  /**
+   * What the thought had Pikku sit down to look up, or set to work on. Null
+   * for a thought that led to neither, and for something that happened.
+   */
+  errand: Errand | null;
 }
 
 export interface DiaryPage {
