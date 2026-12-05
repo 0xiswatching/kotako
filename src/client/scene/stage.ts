@@ -41,6 +41,7 @@ import type { Moment } from "./picture.ts";
 import { createPikku } from "./pikku.ts";
 import { QUALITIES } from "./quality.ts";
 import type { Tier } from "./quality.ts";
+import { createRain } from "./rain.ts";
 import { buildScenery } from "./scenery.ts";
 import { createSky } from "./sky.ts";
 import type { Staged } from "./staging.ts";
@@ -267,6 +268,9 @@ export const createStage = (
 
   const life = createLife(ground, matte);
   scene.add(life.group);
+
+  const rain = createRain(ground);
+  scene.add(rain.lines);
 
   const mirror = createMirror();
   const water = createWater(ground, mirror);
@@ -516,6 +520,7 @@ export const createStage = (
     dispose: () => {
       clouds.dispose();
       critters.dispose();
+      rain.dispose();
       mirror.dispose();
       picture.dispose();
       renderer.dispose();
@@ -581,11 +586,12 @@ export const createStage = (
         seconds,
       });
       wind.update(view.weather, seconds, elapsed);
-      life.update(view, seconds, [
-        looking.target[0] ?? 0,
-        looking.target[1] ?? 0,
-        looking.target[2] ?? 0,
-      ]);
+      life.update(view, seconds);
+      rain.update({
+        distance: looking.distance,
+        seconds,
+        weather: view.weather,
+      });
       last = {
         moment: {
           heat: view.weather === "hot" ? heatAt(view.hour) : 0,

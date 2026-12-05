@@ -1,11 +1,8 @@
 import {
-  BufferAttribute,
   BufferGeometry,
   CanvasTexture,
   Color,
   Group,
-  LineBasicMaterial,
-  LineSegments,
   Mesh,
   MeshBasicMaterial,
   RingGeometry,
@@ -17,7 +14,6 @@ import type { Material } from "three";
 import type { GiftOnMap } from "../../world/gifts.ts";
 import { PLACES } from "../../world/map.ts";
 import { hashUnit } from "../../world/random.ts";
-import type { Weather } from "../../world/weather.ts";
 import { buildFerry } from "./ferry.ts";
 import type { Ferry } from "./ferry.ts";
 import type { Ground } from "./ground.ts";
@@ -40,12 +36,10 @@ import type { Staged } from "./staging.ts";
 /**
  * The things on the island that come and go: the ferry, a paper boat on the
  * water, what visitors have left, the z's of a sleeper, the notes from the
- * radio, the rings round a paddler's feet, and the rain.
+ * radio and the rings round a paddler's feet.
  */
 
 export interface Living {
-  /** The hour's weather. */
-  weather: Weather;
   pikku: Staged;
   /** Where the ferry is and which way it points, or null when there is none. */
   ferry: Ferry | null;
@@ -55,11 +49,8 @@ export interface Living {
 
 export interface Life {
   group: Group;
-  /**
-   * Moves everything on. `around` is the spot the camera is looking at,
-   * which the rain falls round.
-   */
-  update: (living: Living, seconds: number, around: Vec) => void;
+  /** Moves everything on. */
+  update: (living: Living, seconds: number) => void;
 }
 
 const both = (into: Form, a: Vec, b: Vec, c: Vec, colour: Rgb): void => {
@@ -219,13 +210,6 @@ const FLOAT_SECONDS = 2.6;
 const RIPPLES = 2;
 const RIPPLE_SECONDS = 1.8;
 
-/** How many streaks of rain there are, and the box they fall in, in metres. */
-const STREAKS = 640;
-const RAIN_REACH = 16;
-const RAIN_HEIGHT = 11;
-const RAIN_SPEED = 13;
-const STREAK = 0.55;
-
 const NAPPING: ReadonlySet<string> = new Set(["nap", "sleeping"]);
 
 export const createLife = (ground: Ground, matte: Material): Life => {
@@ -275,22 +259,7 @@ export const createLife = (ground: Ground, matte: Material): Life => {
     return ring;
   });
 
-  const drops = new Float32Array(STREAKS * 6);
-  const rainGeometry = new BufferGeometry();
-  rainGeometry.setAttribute("position", new BufferAttribute(drops, 3));
-
-  const rain = new LineSegments(
-    rainGeometry,
-    new LineBasicMaterial({
-      color: new Color(0.82, 0.88, 0.95),
-      opacity: 0.55,
-      transparent: true,
-    })
-  );
-
-  rain.frustumCulled = false;
-
-  group.add(ferry, boat, gifts, ...floating, ...ripples, rain);
+  group.add(ferry, boat, gifts, ...floating, ...ripples);
 
   const moveFerry = (at: Ferry | null, seconds: number): void => {
     ferry.visible = at !== null;
@@ -389,39 +358,17 @@ export const createLife = (ground: Ground, matte: Material): Life => {
     }
   };
 
-  const fall = (weather: Weather, seconds: number, around: Vec): void => {
-    rain.visible = weather === "rain";
-
-    if (!rain.visible) {
-      return;
-    }
-
-    for (let index = 0; index < STREAKS; index += 1) {
-      const x = around[0] + (hashUnit(index, 1) - 0.5) * 2 * RAIN_REACH;
-      const z = around[2] + (hashUnit(index, 2) - 0.5) * 2 * RAIN_REACH;
-
-      const drop =
-        (hashUnit(index, 3) + (seconds * RAIN_SPEED) / RAIN_HEIGHT) % 1;
-
-      const y = around[1] - 2 + (1 - drop) * RAIN_HEIGHT;
-      drops.set([x, y, z, x + 0.06, y + STREAK, z], index * 6);
-    }
-
-    rainGeometry.getAttribute("position").needsUpdate = true;
-  };
-
   // Stand everything where it starts.
   moveBoat(0);
 
   return {
     group,
-    update: (living, seconds, around) => {
+    update: (living, seconds) => {
       moveFerry(living.ferry, seconds);
       moveBoat(seconds);
       layGifts(living.gifts);
       floatGlyphs(living.pikku, seconds);
       spreadRipples(living.pikku, seconds);
-      fall(living.weather, seconds, around);
     },
   };
 };

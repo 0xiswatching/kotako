@@ -89,6 +89,30 @@ export interface Stand {
 /** The radio on the Cafe's counter. */
 export const RADIO_AT: Point = fromBuilding(CAFE, CAFE.depth / 2 + 1, -10);
 
+/** A part of a building's roof that reaches out past its walls. */
+const reaching = (
+  building: Building,
+  [back, fore]: readonly [number, number],
+  [left, right]: readonly [number, number]
+): Building => ({
+  at: fromBuilding(building, (back + fore) / 2, (left + right) / 2),
+  depth: fore - back,
+  front: building.front,
+  width: right - left,
+});
+
+/**
+ * Everything with a roof over it, as the ground it covers: the Shed, the
+ * Cafe, the awning over the Cafe's counter and the lean-to at its side.
+ * The rain stays off what is under them.
+ */
+export const ROOFS: readonly Building[] = [
+  SHED,
+  CAFE,
+  reaching(CAFE, [CAFE.depth / 2, CAFE.depth / 2 + 6.5], [-18, -2]),
+  reaching(CAFE, [-4.5, 10.5], [CAFE.width / 2, CAFE.width / 2 + 16.5]),
+];
+
 /** The old computer under the lean-to at the side of the Cafe. */
 export const COMPUTER_AT: Point = fromBuilding(CAFE, 3, CAFE.width / 2 + 5);
 
