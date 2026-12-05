@@ -77,13 +77,10 @@ const Added = ({ id, title, none, notes }: AddedProps) => (
       <ul className="flex flex-col gap-3">
         {notes.map((note) => (
           <li
-            className="flex flex-col text-base/7 sm:text-sm/6"
+            className="text-base/7 text-pretty text-stone-950 sm:text-sm/6"
             key={`${note.madeOn}:${note.text}`}
           >
-            <span className="text-pretty text-stone-950">{note.text}</span>
-            <span className="text-stone-500 tabular-nums">
-              Day {note.madeOn}
-            </span>
+            {note.text}
           </li>
         ))}
       </ul>

@@ -33,9 +33,9 @@ export const describeOwn = (gift: OwnGift): string => {
   return `Waiting at ${PLACES[gift.place].name} for Pikku to come by.`;
 };
 
-/** Who left something Pikku kept, and where and when Pikku found it. */
+/** Who left something Pikku kept, and where Pikku found it. */
 export const describeKept = (gift: KeptGift): string =>
-  `From ${gift.from}, found at ${PLACES[gift.place].name} on day ${gift.day}`;
+  `From ${gift.from}, found at ${PLACES[gift.place].name}`;
 
 /** How many gifts are waiting to be found, in a sentence. */
 export const describeWaiting = (waiting: number): string => {

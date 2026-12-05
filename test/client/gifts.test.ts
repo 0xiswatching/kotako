@@ -67,7 +67,7 @@ describe("what anyone is told about the gifts", () => {
       place: "jetty" as const,
     };
 
-    expect(describeKept(kept)).toBe("From Sam, found at the Jetty on day 3");
+    expect(describeKept(kept)).toBe("From Sam, found at the Jetty");
     expect([nameOfKind("note"), nameOfKind("picture")]).toStrictEqual([
       "A note",
       "A picture",

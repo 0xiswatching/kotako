@@ -25,11 +25,11 @@ const TIERS = [
 
 const timesText = (recalls: number): string => {
   if (recalls === 0) {
-    return "has not come to mind since";
+    return "Has not come to mind since";
   }
   return recalls === 1
-    ? "came to mind on 1 day since"
-    : `came to mind on ${recalls} days since`;
+    ? "Came to mind on 1 day since"
+    : `Came to mind on ${recalls} days since`;
 };
 
 interface SlotsProps {
@@ -97,7 +97,7 @@ const Memory = ({ memory }: MemoryProps) => {
       </div>
       <p className="text-base/7 text-stone-500 tabular-nums sm:text-sm/6">
         {faint ? "Nearly gone. " : ""}
-        From day {memory.madeOn}, {timesText(memory.recalls)}
+        {timesText(memory.recalls)}
       </p>
     </li>
   );

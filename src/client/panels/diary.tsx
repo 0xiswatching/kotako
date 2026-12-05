@@ -5,6 +5,7 @@ import { describeMood } from "../../world/describe.ts";
 import { PLACES } from "../../world/map.ts";
 import type { Place } from "../../world/map.ts";
 import type { DiaryEntry, DiaryPage } from "../../world/pages.ts";
+import { describeDay } from "../diary/words.ts";
 import { usePage } from "../live/use-page.ts";
 import { Intro, Note } from "../shell.tsx";
 import { Source } from "../source.tsx";
@@ -64,8 +65,7 @@ const Days = ({ page, onDay }: DaysProps) => (
     className="flex items-baseline gap-6 text-base/7 sm:text-sm/6"
   >
     <span className="font-medium text-stone-950 tabular-nums">
-      Day {page.day}
-      {page.day === page.today ? ", today" : ""}
+      {describeDay(page.today - page.day)}
     </span>
     {page.day > 1 ? (
       <button

@@ -15,9 +15,9 @@ const KITE: MadeThing = {
 };
 
 describe("the words beside something Pikku made", () => {
-  it("say when it was made and what Pikku set out to make", () => {
+  it("say what Pikku set out to make, and not which day it was", () => {
     expect(describeMade(KITE)).toBe(
-      "Day 3. Pikku set out to make “a kite out of leaves”."
+      "Pikku set out to make “a kite out of leaves”."
     );
   });
 
