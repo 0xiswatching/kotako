@@ -464,8 +464,8 @@ interface Sign {
 
 /** Where the signposts stand, and where each points. */
 export const SIGNS: readonly Sign[] = [
-  { at: { x: 510, y: 355 }, to: ["lookout", "shed", "cove"] },
-  { at: { x: 384, y: 229 }, to: ["hollow", "lookout", "soak"] },
+  { at: { x: 515, y: 350 }, to: ["lookout", "shed", "cove"] },
+  { at: { x: 421, y: 216 }, to: ["hollow", "lookout", "soak"] },
   { at: { x: 863, y: 547 }, to: ["milk-bar", "cove"] },
   { at: { x: 682, y: 257 }, to: ["lookout", "milk-bar", "soak"] },
 ];
@@ -516,7 +516,7 @@ const HIVES: readonly Point[] = [
   { x: 574, y: 366 },
   { x: 579, y: 375 },
 ];
-const CAIRN: Point = { x: 602, y: 94 };
+const CAIRN: Point = { x: 640, y: 112 };
 const WOODPILE: Point = fromBuilding(SHED, -3, -21);
 const STORES: readonly Point[] = [
   fromBuilding(SHOP, 3, -24),

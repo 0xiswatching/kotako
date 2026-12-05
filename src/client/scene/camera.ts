@@ -91,6 +91,13 @@ const EYE_LEVEL = 0.52;
  */
 const LEAD = 0.2;
 const LONGEST_LEAD = 2.4;
+
+/** How far ahead of Pikku the camera looks from so far back, in metres. */
+export const leadFrom = (distance: number): number =>
+  Math.min(LONGEST_LEAD, distance * LEAD);
+
+/** How far back along the ground the camera is, left alone, in metres. */
+export const USUAL_REACH = USUAL * Math.cos(TILT_NEAR);
 /** How far back the camera is before it looks at the island, not at Pikku. */
 const WHOLE_ISLAND_FROM = 45;
 /** How far above the ground or the sea the camera keeps. */
@@ -166,10 +173,7 @@ export const createRig = (): Rig => {
       const far = smoothstep(
         (distance - WHOLE_ISLAND_FROM) / (FURTHEST - WHOLE_ISLAND_FROM)
       );
-      const lead =
-        subject.heading === undefined
-          ? 0
-          : Math.min(LONGEST_LEAD, distance * LEAD);
+      const lead = subject.heading === undefined ? 0 : leadFrom(distance);
       const facing = subject.heading ?? 0;
       const aim: [number, number, number] = [
         mix(subject.x + Math.cos(facing) * lead, 0, far),

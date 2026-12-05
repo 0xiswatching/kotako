@@ -8,7 +8,12 @@ import {
 import { SHED, SHOP } from "../../../src/client/scene/layout.ts";
 import { TREES } from "../../../src/client/scene/planting.ts";
 import { buildScenery } from "../../../src/client/scene/scenery.ts";
-import { STOPS, cameraFor, offLine } from "../../../src/client/scene/sight.ts";
+import {
+  STOPS,
+  cameraFor,
+  focusFor,
+  offSight,
+} from "../../../src/client/scene/sight.ts";
 import { TRACK_LINES } from "../../../src/world/map.ts";
 import type { Point } from "../../../src/world/map.ts";
 
@@ -49,11 +54,7 @@ describe("what grows on the island", () => {
   });
 
   it("leaves the camera a clear sight of Pikku wherever Pikku stops", () => {
-    const blocked = STOPS.flatMap((stop) =>
-      TREES.filter(
-        (tree) => offLine(tree, stop.at, cameraFor(stop)) < CLEAR_OF_SIGHT
-      )
-    );
+    const blocked = TREES.filter((tree) => offSight(tree) < CLEAR_OF_SIGHT);
 
     expect(blocked).toStrictEqual([]);
   });
@@ -68,6 +69,32 @@ describe("what grows on the island", () => {
       "pine",
       "tea-tree",
     ]);
+  });
+});
+
+describe("where the camera looks", () => {
+  it("looks a little ahead of Pikku, from off to one side", () => {
+    const [stop] = STOPS;
+    const focus = stop && focusFor(stop);
+    const camera = stop && cameraFor(stop);
+    const lead =
+      stop && focus && Math.hypot(focus.x - stop.at.x, focus.y - stop.at.y);
+    const back =
+      camera && focus && Math.hypot(camera.x - focus.x, camera.y - focus.y);
+
+    expect(lead).toBeCloseTo(6.5, 1);
+    expect(back).toBeGreaterThan(30);
+  });
+
+  it("counts what stands between it and Pikku as in the way", () => {
+    const [stop] = STOPS;
+    const camera = stop && cameraFor(stop);
+    const focus = stop && focusFor(stop);
+    const between = camera &&
+      focus && { x: (camera.x + focus.x) / 2, y: (camera.y + focus.y) / 2 };
+
+    expect(between && offSight(between)).toBeLessThan(0);
+    expect(offSight({ x: 20, y: 20 })).toBeGreaterThan(50);
   });
 });
 
