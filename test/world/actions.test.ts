@@ -331,14 +331,14 @@ describe("looking something up", () => {
   const browse = { topic: "why the tide goes out", type: "browse" } as const;
 
   it("sits Pikku at the old computer for a while, which feeds curiosity", () => {
-    const hungry = worldAt("milk-bar");
+    const hungry = worldAt("cafe");
     hungry.creature.needs.curiosity = 0.2;
     const { result, world } = act(hungry, browse, START);
     const after = complete(world, START);
 
     expect(result).toStrictEqual({
       ok: true,
-      summary: "Looking something up on the old computer at the Milk Bar.",
+      summary: "Looking something up on the old computer at the Cafe.",
     });
     expect(world.creature.activity).toMatchObject({
       endsAt: START + BROWSE_SECONDS * SECOND,
@@ -353,17 +353,17 @@ describe("looking something up", () => {
     expect(result).toStrictEqual({
       ok: false,
       reason:
-        "There is nothing to look things up on here. The old computer is at the Milk Bar.",
+        "There is nothing to look things up on here. The old computer is at the Cafe.",
     });
     expect(events.map((event) => event.kind)).toStrictEqual(["refused"]);
     expect(world.creature.activity.kind).toBe("idle");
   });
 
   it("needs something to look up, and not too much of it", () => {
-    const nothing = act(worldAt("milk-bar"), { ...browse, topic: "  " }, START);
+    const nothing = act(worldAt("cafe"), { ...browse, topic: "  " }, START);
 
     const tooMuch = act(
-      worldAt("milk-bar"),
+      worldAt("cafe"),
       { ...browse, topic: "tides ".repeat(20) },
       START
     );
@@ -377,10 +377,7 @@ describe("looking something up", () => {
   });
 
   it("gives the old computer a long rest between goes", () => {
-    const first = complete(
-      act(worldAt("milk-bar"), browse, START).world,
-      START
-    );
+    const first = complete(act(worldAt("cafe"), browse, START).world, START);
 
     const soon = act(first.world, browse, first.at + 15 * MINUTE);
     const later = act(first.world, browse, first.at + 60 * MINUTE);
@@ -523,7 +520,7 @@ describe("making something", () => {
   });
 
   it("can only be done where the workbench is", () => {
-    const { events, result, world } = act(worldAt("milk-bar"), make, START);
+    const { events, result, world } = act(worldAt("cafe"), make, START);
 
     expect(result).toStrictEqual({
       ok: false,

@@ -27,7 +27,7 @@ const towards = (from: Point, to: Point): Point => {
 };
 
 const SHED_AT: Point = { x: 733, y: 258 };
-const SHOP_AT: Point = { x: 800, y: 398 };
+const CAFE_AT: Point = { x: 800, y: 398 };
 
 /** The workshop at the Shed, open at the front, which looks at the place. */
 export const SHED: Building = {
@@ -37,11 +37,11 @@ export const SHED: Building = {
   width: 32,
 };
 
-/** The Milk Bar, whose door and awning look at the place. */
-export const SHOP: Building = {
-  at: SHOP_AT,
+/** The Cafe, whose door and awning look at the place. */
+export const CAFE: Building = {
+  at: CAFE_AT,
   depth: 25,
-  front: towards(SHOP_AT, PLACES["milk-bar"]),
+  front: towards(CAFE_AT, PLACES.cafe),
   width: 38,
 };
 
@@ -86,11 +86,11 @@ export interface Stand {
   facing: Point;
 }
 
-/** The radio on the Milk Bar's counter. */
-export const RADIO_AT: Point = fromBuilding(SHOP, SHOP.depth / 2 + 1, -10);
+/** The radio on the Cafe's counter. */
+export const RADIO_AT: Point = fromBuilding(CAFE, CAFE.depth / 2 + 1, -10);
 
-/** The old computer under the lean-to at the side of the Milk Bar. */
-export const COMPUTER_AT: Point = fromBuilding(SHOP, 3, SHOP.width / 2 + 5);
+/** The old computer under the lean-to at the side of the Cafe. */
+export const COMPUTER_AT: Point = fromBuilding(CAFE, 3, CAFE.width / 2 + 5);
 
 /**
  * The fire at the Leafy Patch, with a pot hung over it. It is straight
@@ -119,7 +119,7 @@ const BED_SPOT: Stand = {
 /** The spot each thing Pikku does happens at, where it is not the place. */
 export const SPOTS: Readonly<Partial<Record<ActivityKind, Stand>>> = {
   browsing: {
-    at: fromBuilding(SHOP, 3, SHOP.width / 2 + 12),
+    at: fromBuilding(CAFE, 3, CAFE.width / 2 + 12),
     facing: COMPUTER_AT,
   },
   drink: { at: { x: 508, y: 405 }, facing: POOL },
@@ -127,7 +127,7 @@ export const SPOTS: Readonly<Partial<Record<ActivityKind, Stand>>> = {
   gaze: { at: { x: 594, y: 114 }, facing: { x: 720, y: 96 } },
   greet: { at: onJetty(72, 0), facing: onJetty(72, -17) },
   listen: {
-    at: fromBuilding(SHOP, SHOP.depth / 2 + 9, -10),
+    at: fromBuilding(CAFE, CAFE.depth / 2 + 9, -10),
     facing: RADIO_AT,
   },
   making: SHED_SPOT,
@@ -243,7 +243,7 @@ export const OUTLOOK: Readonly<Record<PlaceId, Point>> = {
   hollow: BED,
   jetty: { x: 800, y: 647 },
   lookout: FLAG_AT,
-  "milk-bar": SHOP_AT,
+  cafe: CAFE_AT,
   patch: PATCH,
   shed: SHED_AT,
   soak: POOL,
@@ -261,9 +261,9 @@ export const GIFTS_AT: Readonly<Record<PlaceId, Point>> = {
   },
   jetty: { x: PLACES.jetty.x - 12, y: PLACES.jetty.y - 4 },
   lookout: { x: PLACES.lookout.x + 2, y: PLACES.lookout.y + 9 },
-  "milk-bar": {
-    x: PLACES["milk-bar"].x + GIFT_STEP.x,
-    y: PLACES["milk-bar"].y + GIFT_STEP.y,
+  cafe: {
+    x: PLACES.cafe.x + GIFT_STEP.x,
+    y: PLACES.cafe.y + GIFT_STEP.y,
   },
   patch: { x: PLACES.patch.x + GIFT_STEP.x, y: PLACES.patch.y + GIFT_STEP.y },
   shed: { x: PLACES.shed.x + 2, y: PLACES.shed.y + 11 },

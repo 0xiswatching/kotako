@@ -92,7 +92,7 @@ describe("how firmly a memory is held", () => {
 
 describe("what comes to mind", () => {
   const state = holding([
-    memory("m1", "The radio at the Milk Bar played a song about rain."),
+    memory("m1", "The radio at the Cafe played a song about rain."),
     memory("m2", "Rain makes the leaves at the Leafy Patch taste better."),
     memory("m3", "The ferry was late."),
   ]);

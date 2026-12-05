@@ -9,7 +9,7 @@ import {
 import {
   HAUNTS,
   SHED,
-  SHOP,
+  CAFE,
   outsideHaunts,
 } from "../../../src/client/scene/layout.ts";
 import { clearOf } from "../../../src/client/scene/meadow.ts";
@@ -100,7 +100,7 @@ describe("where the animals live", () => {
 
       return (
         nearestOnTracks(middle).distance <= reach + TRACK_HALF_WIDTH ||
-        Math.min(clearOf(SHED, middle), clearOf(SHOP, middle)) <= reach
+        Math.min(clearOf(SHED, middle), clearOf(CAFE, middle)) <= reach
       );
     });
 

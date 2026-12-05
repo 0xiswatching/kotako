@@ -206,17 +206,17 @@ describe("the animals", () => {
 describe("the old computer", () => {
   const world = createWorld(1, START);
 
-  const atMilkBar = {
+  const atCafe = {
     ...world,
     creature: {
       ...world.creature,
-      activity: { ...world.creature.activity, placeId: "milk-bar" as const },
+      activity: { ...world.creature.activity, placeId: "cafe" as const },
     },
   };
 
   it("is only mentioned where it is", () => {
     const home = observe(world, START, 1, []);
-    const there = observe(atMilkBar, START, 1, []);
+    const there = observe(atCafe, START, 1, []);
 
     expect(home.computer).toBeNull();
     expect(describeObservation(home)).not.toContain("old computer");
@@ -227,7 +227,7 @@ describe("the old computer", () => {
 
   it("says when it will be ready, and what Pikku has been curious about", () => {
     const resting = {
-      ...atMilkBar,
+      ...atCafe,
       cooldowns: { browse: START + 25 * MINUTE },
     };
 

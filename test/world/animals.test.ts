@@ -19,7 +19,7 @@ describe("the animals on the island", () => {
 
   it("leaves the places that already have company to themselves", () => {
     expect(animalsAt("jetty")).toBeNull();
-    expect(animalsAt("milk-bar")).toBeNull();
+    expect(animalsAt("cafe")).toBeNull();
     expect(animalsAt("soak")).toBe("frogs");
   });
 

@@ -17,7 +17,7 @@ import {
   triangle,
 } from "./kit.ts";
 import type { Form, Vec } from "./kit.ts";
-import { SHED, SHOP, fromBuilding } from "./layout.ts";
+import { SHED, CAFE, fromBuilding } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import { lushAt, wetAt } from "./meadow.ts";
 import type { Rgb } from "./palette.ts";
@@ -512,8 +512,8 @@ interface Sign {
 export const SIGNS: readonly Sign[] = [
   { at: { x: 515, y: 350 }, to: ["lookout", "shed", "cove"] },
   { at: { x: 421, y: 216 }, to: ["hollow", "lookout", "soak"] },
-  { at: { x: 863, y: 547 }, to: ["milk-bar", "cove"] },
-  { at: { x: 682, y: 257 }, to: ["lookout", "milk-bar", "soak"] },
+  { at: { x: 863, y: 547 }, to: ["cafe", "cove"] },
+  { at: { x: 682, y: 257 }, to: ["lookout", "cafe", "soak"] },
 ];
 
 /** The runs of old wall, each from one point to another. */
@@ -569,9 +569,9 @@ const CAIRN: Point = { x: 640, y: 112 };
 const WOODPILE: Point = fromBuilding(SHED, -3, -21);
 
 const STORES: readonly Point[] = [
-  fromBuilding(SHOP, 3, -24),
-  fromBuilding(SHOP, -2, -25),
-  fromBuilding(SHOP, 1, -28),
+  fromBuilding(CAFE, 3, -24),
+  fromBuilding(CAFE, -2, -25),
+  fromBuilding(CAFE, 1, -28),
   onJetty(-7, 15),
   onJetty(-11, 18),
 ];

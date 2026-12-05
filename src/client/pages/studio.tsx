@@ -118,7 +118,7 @@ const readSetting = (search: string): Setting => {
     speed: numberOr(asked.get("speed"), 1),
     swing: numberOr(asked.get("swing"), 0),
     tip: numberOr(asked.get("tip"), 0),
-    to: oneOf(PLACE_IDS, asked.get("to"), "milk-bar"),
+    to: oneOf(PLACE_IDS, asked.get("to"), "cafe"),
     weather: oneOf(WEATHERS, asked.get("weather"), "clear"),
     zoom: numberOr(asked.get("zoom"), 1),
   };

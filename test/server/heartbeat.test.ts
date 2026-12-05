@@ -459,7 +459,7 @@ describe("checking Pikku's words", () => {
         ...start.world.creature,
         activity: {
           ...start.world.creature.activity,
-          placeId: "milk-bar" as const,
+          placeId: "cafe" as const,
         },
       },
     };

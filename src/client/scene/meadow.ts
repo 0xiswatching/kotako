@@ -8,7 +8,7 @@ import {
 } from "./ground.ts";
 import { HILL, BED, PATCH, POOL, reachIn } from "./island.ts";
 import type { Oval } from "./island.ts";
-import { HEARTH_AT, SHED, SHOP, STANDS, outsideHaunts } from "./layout.ts";
+import { HEARTH_AT, SHED, CAFE, STANDS, outsideHaunts } from "./layout.ts";
 import type { Building } from "./layout.ts";
 import { clamp, mix, smoothstep } from "./maths.ts";
 import { patchy } from "./noise.ts";
@@ -124,7 +124,7 @@ const grownAt = (point: Point): number => {
   }
 
   const track = nearestOnTracks(point).distance;
-  const built = Math.min(clearOf(SHED, point), clearOf(SHOP, point));
+  const built = Math.min(clearOf(SHED, point), clearOf(CAFE, point));
   const rocky = mix(0.4, 1, clamp(reachIn(HILL, point), 0, 1));
 
   return (

@@ -199,6 +199,49 @@ describe("a world stored before a need was renamed", () => {
   });
 });
 
+describe("a world stored before the Milk Bar became the Cafe", () => {
+  /** The change to the store that renamed it. */
+  const RENAMED = 16;
+
+  it("has Pikku, a thought and a memory at the Cafe", async () => {
+    const stored = await runInDurableObject(
+      env.CreatureAgent.getByName("cafe"),
+      (_agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        migrate(sql, RENAMED - 1);
+        saveWorld(sql, createWorld(1, Date.now()));
+        sql.exec(
+          `UPDATE world SET state = replace(state, 'hollow', 'milk-bar')`
+        );
+        sql.exec(
+          `INSERT INTO thoughts (heartbeat, day, at, place, text, mood, energy)
+           VALUES (1, 1, 0, 'milk-bar', 'A thought.', 0.5, 0.5)`
+        );
+        sql.exec(
+          `INSERT INTO memory (id, state)
+           VALUES (1, '{"note":"The radio at the Milk Bar played a song."}')`
+        );
+        migrate(sql);
+
+        return {
+          at: loadWorld(sql)?.creature.activity.placeId,
+          memory: sql.exec<{ state: string }>("SELECT state FROM memory").one()
+            .state,
+          thought: sql
+            .exec<{ place: string }>("SELECT place FROM thoughts")
+            .one().place,
+        };
+      }
+    );
+
+    expect(stored.at).toBe("cafe");
+    expect(stored.thought).toBe("cafe");
+    expect(stored.memory).toBe(
+      '{"note":"The radio at the Cafe played a song."}'
+    );
+  });
+});
+
 describe("the loop", () => {
   it("gives Pikku a turn when a heartbeat is due", async () => {
     const { frames, socket } = await connect();
@@ -601,16 +644,16 @@ describe("sitting with the animals", () => {
   });
 });
 
-/** A mind that walks to the Milk Bar and looks something up there. */
+/** A mind that walks to the Cafe and looks something up there. */
 const bookish = (seen: Observation[]): Mind => ({
   moderate: trustWords,
   takeTurn: async (observation, act) => {
     seen.push(observation);
     await act({
       action:
-        observation.place === "milk-bar"
+        observation.place === "cafe"
           ? { topic: "why the tide goes out", type: "browse" }
-          : { place: "milk-bar", type: "go_to" },
+          : { place: "cafe", type: "go_to" },
       id: `bookish-${observation.heartbeat}`,
     });
 
@@ -634,7 +677,7 @@ const found: Read = {
   },
 };
 
-/** Longer than the walk from anywhere to the Milk Bar. */
+/** Longer than the walk from anywhere to the Cafe. */
 const WALK_MS = 5 * 60_000;
 
 /** A little longer than Pikku sits at the old computer for. */

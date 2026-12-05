@@ -94,7 +94,7 @@ export const USES: Readonly<Record<UseKind, Use>> = {
   listen: {
     cooldownSeconds: 45 * MINUTES,
     gains: { social: 0.3, curiosity: 0.15 },
-    place: "milk-bar",
+    place: "cafe",
     seconds: 10 * MINUTES,
     serves: "social",
   },
@@ -122,10 +122,10 @@ export const USES: Readonly<Record<UseKind, Use>> = {
 };
 
 /**
- * The Milk Bar has a second thing to do, beside the one it is for: looking
- * something up on the old computer out the back.
+ * The Cafe has a second thing to do, beside the one it is for: looking
+ * something up on the old computer round the side.
  */
-export const BROWSE_PLACE: PlaceId = "milk-bar";
+export const BROWSE_PLACE: PlaceId = "cafe";
 export const BROWSE_SECONDS = 5 * MINUTES;
 
 /** The old computer needs a long rest between goes. */

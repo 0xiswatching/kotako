@@ -19,7 +19,7 @@ export const PLACE_IDS = [
   "lookout",
   "soak",
   "shed",
-  "milk-bar",
+  "cafe",
   "jetty",
   "cove",
 ] as const;
@@ -79,10 +79,11 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
     x: 590,
     y: 120,
   },
-  "milk-bar": {
-    blurb: "The corner shop, with a radio on and an old computer out the back.",
-    id: "milk-bar",
-    name: "the Milk Bar",
+  cafe: {
+    blurb:
+      "Tables out the front, a radio on the counter and an old computer round the side.",
+    id: "cafe",
+    name: "the Cafe",
     sheltered: true,
     x: 760,
     y: 420,
@@ -128,10 +129,10 @@ const TRACKS: readonly Track[] = [
   { from: "patch", to: "soak", via: [{ x: 465, y: 290 }] },
   { from: "soak", to: "cove", via: [{ x: 400, y: 460 }] },
   { from: "soak", to: "shed", via: [{ x: 610, y: 330 }] },
-  { from: "soak", to: "milk-bar", via: [{ x: 640, y: 410 }] },
+  { from: "soak", to: "cafe", via: [{ x: 640, y: 410 }] },
   { from: "shed", to: "lookout", via: [{ x: 665, y: 180 }] },
-  { from: "shed", to: "milk-bar", via: [{ x: 745, y: 345 }] },
-  { from: "milk-bar", to: "jetty", via: [{ x: 815, y: 490 }] },
+  { from: "shed", to: "cafe", via: [{ x: 745, y: 345 }] },
+  { from: "cafe", to: "jetty", via: [{ x: 815, y: 490 }] },
   {
     from: "cove",
     to: "jetty",

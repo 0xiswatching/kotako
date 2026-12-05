@@ -3,7 +3,7 @@ import { MAP_HEIGHT, MAP_WIDTH } from "../../world/map.ts";
 import { hashUnit } from "../../world/random.ts";
 import { coveShare, inlandOf, nearestOnTracks } from "./ground.ts";
 import { HILL, BED, PATCH, POOL, reachIn } from "./island.ts";
-import { FLAG_AT, SHED, SHOP, outsideHaunts } from "./layout.ts";
+import { FLAG_AT, SHED, CAFE, outsideHaunts } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import { clearOf, lushAt, wetAt } from "./meadow.ts";
 import { noise, patchy } from "./noise.ts";
@@ -74,7 +74,7 @@ const SET: readonly Omit<Planted, "kind">[] = [
   // The Shed.
   { height: 5.6, lean: 0.3, towards: SEA_NORTH, x: 772, y: 238 },
   { height: 4.4, lean: 0.26, towards: SEA_EAST, x: 746, y: 214 },
-  // The Milk Bar.
+  // The Cafe.
   { height: 5.4, lean: 0.26, towards: SEA_EAST, x: 846, y: 374 },
   { height: 4.6, lean: 0.3, towards: SEA_SOUTH, x: 806, y: 452 },
   // The Jetty.
@@ -136,7 +136,7 @@ const roomFor = (point: Point): boolean =>
   reachIn(PATCH, point) > 1.35 &&
   reachIn(BED, point) > 1.7 &&
   clearOf(SHED, point) > TREE_OFF_WALLS &&
-  clearOf(SHOP, point) > TREE_OFF_WALLS &&
+  clearOf(CAFE, point) > TREE_OFF_WALLS &&
   clearOfThings(point) > TREE_OFF_THINGS &&
   outsideHaunts(point) > TREE_OFF_HAUNTS &&
   Math.hypot(point.x - FLAG_AT.x, point.y - FLAG_AT.y) > FLAG_CLEAR;
@@ -319,7 +319,7 @@ const roomForShrub = (point: Point): boolean =>
   reachIn(PATCH, point) > 1.2 &&
   reachIn(BED, point) > 1.6 &&
   clearOf(SHED, point) > SHRUB_OFF_WALLS &&
-  clearOf(SHOP, point) > SHRUB_OFF_WALLS &&
+  clearOf(CAFE, point) > SHRUB_OFF_WALLS &&
   clearOfThings(point) > SHRUB_OFF_THINGS &&
   outsideHaunts(point) > SHRUB_OFF_HAUNTS &&
   Math.hypot(point.x - FLAG_AT.x, point.y - FLAG_AT.y) > 12;

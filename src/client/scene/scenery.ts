@@ -1,5 +1,6 @@
 import type { BufferGeometry } from "three";
 
+import { buildCafe } from "./cafe.ts";
 import { furnish } from "./furnishings.ts";
 import type { Ground } from "./ground.ts";
 import { growingGeometry } from "./growth.ts";
@@ -7,7 +8,6 @@ import { buildJetty } from "./jetty.ts";
 import { toGeometry } from "./kit.ts";
 import type { Vec } from "./kit.ts";
 import { tendPatch } from "./leafy-patch.ts";
-import { buildMilkBar } from "./milk-bar.ts";
 import { fillIn, plant } from "./planting.ts";
 import { layStone } from "./shoreline.ts";
 import { createSite } from "./site.ts";
@@ -38,7 +38,7 @@ export const buildScenery = (ground: Ground): Scenery => {
   tendPatch(site);
   buildJetty(site);
   buildWorkshop(site);
-  buildMilkBar(site);
+  buildCafe(site);
   furnish(site);
   setOut(site);
   const rooted = site.growing.sways.length;

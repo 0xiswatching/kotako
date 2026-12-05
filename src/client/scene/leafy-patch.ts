@@ -10,6 +10,7 @@ import {
   facingOut,
   levelRing,
   loft,
+  roundOutline,
   slab,
 } from "./kit.ts";
 import type { Form, Vec } from "./kit.ts";
@@ -281,21 +282,9 @@ const POT_RINGS: readonly (readonly [number, number])[] = [
 const POT_RIM = 0.32;
 const POT_SIDES = 8;
 
-/** A flat ring of points on the ground, for a slab to stand on. */
-const outlineOf = (
-  reach: number,
-  sides: number,
-  [x, z]: readonly [number, number] = [0, 0]
-): (readonly [number, number])[] =>
-  Array.from({ length: sides }, (_, index) => {
-    const round = (index / sides) * TAU;
-
-    return [x + Math.cos(round) * reach, z + Math.sin(round) * reach] as const;
-  });
-
 /** The stones the fire is laid in, and the fire. */
 const layFire = (piece: Piece): void => {
-  slab(piece.solid, outlineOf(0.66, 7), [-0.04, 0.025], {
+  slab(piece.solid, roundOutline([0, 0], 0.66, 7), [-0.04, 0.025], {
     bevel: 0.03,
     side: STONE_FACE,
     top: shade(STONE, 0.93),
@@ -375,10 +364,15 @@ const hangPot = (piece: Piece): void => {
   add(piece.solid, facingOut(body));
 
   // What is cooking, and the ladle standing in it.
-  slab(piece.solid, outlineOf(0.2, POT_SIDES), [rim - 0.1, rim - 0.035], {
-    side: STEW,
-    top: STEW,
-  });
+  slab(
+    piece.solid,
+    roundOutline([0, 0], 0.2, POT_SIDES),
+    [rim - 0.1, rim - 0.035],
+    {
+      side: STEW,
+      top: STEW,
+    }
+  );
   beam(
     piece.solid,
     [0.04, rim - 0.06, 0.05],
@@ -399,10 +393,15 @@ const setBeside = (piece: Piece): void => {
     [0.6, 1],
     [0.72, 1.04],
   ]);
-  slab(piece.solid, outlineOf(0.21, 6, [basket[0], basket[2]]), [0.05, 0.15], {
-    side: BERRY,
-    top: BERRY,
-  });
+  slab(
+    piece.solid,
+    roundOutline([basket[0], basket[2]], 0.21, 6),
+    [0.05, 0.15],
+    {
+      side: BERRY,
+      top: BERRY,
+    }
+  );
 
   for (let berry = 0; berry < 7; berry += 1) {
     const round = hashUnit(berry, 51) * TAU;

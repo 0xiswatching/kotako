@@ -118,6 +118,7 @@ export const CABBAGE = hex("#C3DC8E");
 export const GOURD = hex("#EE9A3C");
 export const GOURD_PALE = hex("#F2CF6A");
 export const IRON = hex("#4D4A4A");
+export const STEEL = hex("#C4CCCB");
 export const CHARRED = hex("#3D332E");
 export const EMBER = hex("#FF8A3C");
 export const STEW = hex("#E3B45A");

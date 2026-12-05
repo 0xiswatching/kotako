@@ -16,8 +16,8 @@ describe("the subjects of some text", () => {
 
   it("count a place's whole name as one subject", () => {
     expect(
-      subjectsOf("Leaves at the Leafy Patch, a song at the Milk Bar.")
-    ).toStrictEqual(["leave", "patch", "song", "milk-bar"]);
+      subjectsOf("Leaves at the Leafy Patch, a song at the Cafe.")
+    ).toStrictEqual(["leave", "patch", "song", "cafe"]);
   });
 
   it("are none when nothing in it says anything", () => {

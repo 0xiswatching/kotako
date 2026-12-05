@@ -6,7 +6,7 @@ import {
   HAUNTS,
   OUTLOOK,
   SHED,
-  SHOP,
+  CAFE,
   SPOTS,
 } from "../../../src/client/scene/layout.ts";
 import type { Building } from "../../../src/client/scene/layout.ts";
@@ -56,7 +56,7 @@ describe("staging Pikku in the scene", () => {
       endsAt: 60_000,
       kind: "walking",
       placeId: "soak",
-      route: ["soak", "milk-bar"],
+      route: ["soak", "cafe"],
       startedAt: 0,
     });
 
@@ -64,7 +64,7 @@ describe("staging Pikku in the scene", () => {
 
     expect(staged.stance).toBe("walking");
     expect(staged.at.x).toBeGreaterThan(PLACES.soak.x);
-    expect(staged.at.x).toBeLessThan(PLACES["milk-bar"].x);
+    expect(staged.at.x).toBeLessThan(PLACES.cafe.x);
     expect(Math.cos(staged.heading)).toBeGreaterThan(0.8);
   });
 
@@ -187,9 +187,9 @@ describe("the spots Pikku steps over to", () => {
     expect(heightAt(paddle)).toBeGreaterThan(-0.7);
   });
 
-  it("are all outside the walls of the Milk Bar", () => {
+  it("are all outside the walls of the Cafe", () => {
     const inside = Object.entries(SPOTS)
-      .filter(([, spot]) => isIn(SHOP, spot.at))
+      .filter(([, spot]) => isIn(CAFE, spot.at))
       .map(([kind]) => kind);
 
     expect(inside).toStrictEqual([]);

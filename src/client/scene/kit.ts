@@ -299,6 +299,18 @@ export const uprightRing = (
     ];
   });
 
+/** A round outline on the ground about a spot, for a slab to stand on. */
+export const roundOutline = (
+  [x, z]: readonly [number, number],
+  reach: number,
+  sides: number
+): (readonly [number, number])[] =>
+  Array.from({ length: sides }, (_, index) => {
+    const round = (index / sides) * TAU;
+
+    return [x + Math.cos(round) * reach, z + Math.sin(round) * reach] as const;
+  });
+
 export interface SlabLook {
   top: Rgb;
   side: Rgb;
@@ -339,6 +351,28 @@ export const slab = (
       : [at(bottom, 0), at(top, 0)];
 
   loft(part, rings, { end: topColour, side: () => side });
+  add(into, facingOut(part));
+};
+
+/**
+ * A round, flat thing closed all over, so that it can be seen from below: a
+ * table top, a plate, the seat of a stool. `at` is the middle of its foot.
+ */
+export const disc = (
+  into: Form,
+  [x, y, z]: Vec,
+  [reach, thick]: readonly [number, number],
+  { top, side }: SlabLook,
+  sides = 8
+): void => {
+  const part = createForm();
+  loft(
+    part,
+    [y, y + thick].map((height) =>
+      levelRing([x, height, z], reach, reach, { sides })
+    ),
+    { end: top, side: () => side, start: side }
+  );
   add(into, facingOut(part));
 };
 

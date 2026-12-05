@@ -22,7 +22,7 @@ import {
   toGround,
   toMap,
 } from "./island.ts";
-import { SHED, SHOP } from "./layout.ts";
+import { SHED, CAFE } from "./layout.ts";
 import { mix, smoothstep } from "./maths.ts";
 import { distanceToLine, isInside } from "./shapes.ts";
 
@@ -165,7 +165,7 @@ const PADS: readonly Pad[] = [
     y: PLACES[id].y,
   })),
   { ease: 14, radius: 24, x: SHED.at.x, y: SHED.at.y },
-  { ease: 14, radius: 28, x: SHOP.at.x, y: SHOP.at.y },
+  { ease: 14, radius: 28, x: CAFE.at.x, y: CAFE.at.y },
   { ease: 18, radius: 40, x: POOL.x, y: POOL.y },
   { ease: 12, radius: 24, x: BED.x, y: BED.y },
   { ease: 12, radius: 38, x: PATCH.x, y: PATCH.y },

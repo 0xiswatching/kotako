@@ -259,6 +259,26 @@ const MIGRATIONS: readonly string[] = [
   ALTER TABLE events ADD COLUMN gift TEXT;
   CREATE INDEX events_gift ON events (gift) WHERE gift IS NOT NULL;
   `,
+  // The Milk Bar became the Cafe. Its ID is changed wherever one is kept, and
+  // its name in what Pikku remembers, which is matched to places by name. The
+  // diary keeps the name it had: what was written then is left as written.
+  `
+  UPDATE world SET state = replace(state, 'milk-bar', 'cafe');
+  UPDATE loop SET state = replace(state, 'milk-bar', 'cafe');
+  UPDATE mind SET state = replace(state, 'milk-bar', 'cafe');
+  UPDATE thoughts SET place = 'cafe' WHERE place = 'milk-bar';
+  UPDATE thoughts SET action = replace(action, 'milk-bar', 'cafe')
+  WHERE action LIKE '%milk-bar%';
+  UPDATE turns SET action = replace(action, 'milk-bar', 'cafe')
+  WHERE action LIKE '%milk-bar%';
+  UPDATE actions
+  SET action = replace(action, 'milk-bar', 'cafe'),
+      result = replace(result, 'milk-bar', 'cafe')
+  WHERE action LIKE '%milk-bar%' OR result LIKE '%milk-bar%';
+  UPDATE gifts SET place = 'cafe' WHERE place = 'milk-bar';
+  UPDATE memory
+  SET state = replace(replace(state, 'Milk Bar', 'Cafe'), 'milk bar', 'cafe');
+  `,
 ];
 
 /**

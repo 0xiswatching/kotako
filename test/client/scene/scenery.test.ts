@@ -5,7 +5,7 @@ import {
   inlandOf,
   nearestOnTracks,
 } from "../../../src/client/scene/ground.ts";
-import { SHED, SHOP } from "../../../src/client/scene/layout.ts";
+import { SHED, CAFE } from "../../../src/client/scene/layout.ts";
 import { TREES } from "../../../src/client/scene/planting.ts";
 import { buildScenery } from "../../../src/client/scene/scenery.ts";
 import {
@@ -107,14 +107,14 @@ describe("where the camera looks", () => {
 describe("what is built on the island", () => {
   it("leaves the camera outside, wherever Pikku stops", () => {
     const indoors = STOPS.map((stop) => cameraFor(stop)).filter(
-      (camera) => isInside(SHED, camera) || isInside(SHOP, camera)
+      (camera) => isInside(SHED, camera) || isInside(CAFE, camera)
     );
 
     expect(indoors).toStrictEqual([]);
   });
 
   it("keeps the tracks out of the buildings", () => {
-    const inside = [SHED, SHOP].flatMap((building) =>
+    const inside = [SHED, CAFE].flatMap((building) =>
       TRACK_LINES.flatMap((track) =>
         track.points.filter((point) => {
           const dx = point.x - building.at.x;
