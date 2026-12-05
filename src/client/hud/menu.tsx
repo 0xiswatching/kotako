@@ -1,8 +1,16 @@
-import { BookOpen, Brain, FileText, Gift, History, Images } from "lucide-react";
+import {
+  BookOpen,
+  Brain,
+  FileText,
+  Gift,
+  Heart,
+  History,
+  Images,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 
-import { DOCS, PANELS } from "../routes.ts";
+import { DOCS, PANELS, SUPPORT } from "../routes.ts";
 import type { PanelId } from "../routes.ts";
 import { FOCUS, ICON, PAPER, PRESSED } from "./surface.ts";
 import { Tip } from "./tip.tsx";
@@ -16,7 +24,7 @@ const ICONS: Readonly<Record<PanelId, LucideIcon>> = {
 };
 
 /** How far each button's paper is turned, in degrees, along the row. */
-const TURNS = [-9, 17, 4, -22, 11, -15];
+const TURNS = [-9, 17, 4, -22, 11, -15, 7];
 
 const turned = (place: number): CSSProperties => ({
   "--paper-turn": `${TURNS[place] ?? 0}deg`,
@@ -51,8 +59,9 @@ interface MenuProps {
 
 /**
  * The way to everything else there is to see about Pikku. Each is a link to
- * its own address, which opens it over the island. The last is the docs,
- * which are apart from the island and open in a tab of their own.
+ * its own address, which opens it over the island. The last two are apart
+ * from the island and open in a tab of their own: the docs, and the way to
+ * help pay for Pikku's keep.
  */
 export const Menu = ({ open, onOpen }: MenuProps) => (
   <nav aria-label="More about Pikku" className="flex gap-2.5 max-sm:flex-col">
@@ -100,8 +109,23 @@ export const Menu = ({ open, onOpen }: MenuProps) => (
         <Face icon={FileText} />
       </a>
       <div className="max-sm:hidden">
-        <Tip edge="end" side="below">
-          {DOCS.label}
+        <Tip side="below">{DOCS.label}</Tip>
+      </div>
+    </div>
+    <div className="group relative">
+      <a
+        aria-label={`${SUPPORT.label}, in a new tab`}
+        className={DISC}
+        href={SUPPORT.href}
+        rel="noopener noreferrer"
+        style={turned(PANELS.length + 1)}
+        target="_blank"
+      >
+        <Face icon={Heart} />
+      </a>
+      <div className="max-sm:hidden">
+        <Tip edge="page-end" side="below">
+          {SUPPORT.label}
         </Tip>
       </div>
     </div>

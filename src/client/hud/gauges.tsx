@@ -1,10 +1,10 @@
 import {
   Frown,
-  Heart,
   Laugh,
   Leaf,
   Lightbulb,
   Meh,
+  MessageCircle,
   Moon,
   Smile,
   Waves,
@@ -22,7 +22,7 @@ import { Tip } from "./tip.tsx";
 const NEED_ICONS: Readonly<Record<NeedId, LucideIcon>> = {
   belly: Leaf,
   comfort: Waves,
-  social: Heart,
+  social: MessageCircle,
   curiosity: Lightbulb,
   rest: Moon,
 };

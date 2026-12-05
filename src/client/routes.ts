@@ -20,6 +20,15 @@ export const PAGES = [
  */
 export const DOCS = { href: "/docs", label: "Docs" } as const;
 
+/**
+ * Where to help pay for Pikku's keep. It is somewhere else altogether, and
+ * the button after the docs opens it in a tab of its own.
+ */
+export const SUPPORT = {
+  href: "https://github.com/sponsors/haydenbleasel",
+  label: "Support Pikku",
+} as const;
+
 /** Pages that have an address and no place in the menu. */
 const UNLISTED = [{ href: "/admin", id: "admin" }] as const;
 

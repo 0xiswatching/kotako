@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   DOCS,
+  SUPPORT,
   PAGES,
   PANELS,
   hrefFor,
@@ -89,6 +90,14 @@ describe("the docs", () => {
     expect(pageFor(DOCS.href)).toBeNull();
     expect(panelFor(DOCS.href)).toBeNull();
     expect(PAGES.map((page) => page.href)).not.toContain(DOCS.href);
+  });
+});
+
+describe("the way to support Pikku", () => {
+  it("is somewhere else, and no page or panel of the viewer", () => {
+    expect(SUPPORT.href).toBe("https://github.com/sponsors/haydenbleasel");
+    expect(SUPPORT.label).toBe("Support Pikku");
+    expect(pageFor(new URL(SUPPORT.href).pathname)).toBeNull();
   });
 });
 
