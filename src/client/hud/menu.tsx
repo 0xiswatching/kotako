@@ -62,12 +62,7 @@ export const Menu = ({ open, onOpen }: MenuProps) => (
           </a>
           {panel.id === open ? null : (
             <div className="max-sm:hidden">
-              <Tip
-                align={panel.id === PANELS.at(-1)?.id ? "end" : "middle"}
-                side="below"
-              >
-                {panel.label}
-              </Tip>
+              <Tip side="below">{panel.label}</Tip>
             </div>
           )}
         </div>

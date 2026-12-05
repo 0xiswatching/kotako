@@ -3,8 +3,12 @@ import type { ReactNode } from "react";
 interface TipProps {
   /** Which side of the thing it names it shows on. */
   side: "above" | "below";
-  /** Which part of that thing it lines up with. */
-  align?: "start" | "middle" | "end";
+  /**
+   * The end of that thing it lines up with on a narrow screen, where one
+   * near the edge has no room to sit in the middle. Everywhere else, and
+   * left out, it sits in the middle.
+   */
+  edge?: "start" | "end";
   children: ReactNode;
 }
 
@@ -14,11 +18,11 @@ interface TipProps {
  * in an element with the classes `group relative`, and carry its own label
  * for anyone who cannot see this.
  */
-export const Tip = ({ side, align = "middle", children }: TipProps) => (
+export const Tip = ({ side, edge, children }: TipProps) => (
   <p
     aria-hidden="true"
-    className="pointer-events-none absolute z-10 rounded-full bg-stone-900 px-2.5 py-1 text-sm/5 font-medium whitespace-nowrap text-white tabular-nums not-group-hover:not-group-has-focus-visible:hidden data-[align=end]:right-0 data-[align=middle]:left-1/2 data-[align=middle]:-translate-x-1/2 data-[align=start]:left-0 data-[side=above]:bottom-full data-[side=above]:-translate-y-2 data-[side=below]:top-full data-[side=below]:translate-y-2"
-    data-align={align}
+    className="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 rounded-full bg-stone-900 px-2.5 py-1 text-sm/5 font-medium whitespace-nowrap text-white tabular-nums not-group-hover:not-group-has-focus-visible:hidden data-[side=above]:bottom-full data-[side=above]:-translate-y-2 data-[side=below]:top-full data-[side=below]:translate-y-2 max-sm:data-[edge=end]:right-0 max-sm:data-[edge=end]:left-auto max-sm:data-[edge=end]:translate-x-0 max-sm:data-[edge=start]:left-0 max-sm:data-[edge=start]:translate-x-0"
+    data-edge={edge}
     data-side={side}
   >
     {children}

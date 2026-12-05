@@ -45,12 +45,12 @@ interface GaugeProps {
   /** The same in words, such as "72%" or "Cheerful". */
   value: string;
   icon: LucideIcon;
-  /** Which part of the ring its name lines up with. */
-  align: "start" | "middle" | "end";
+  /** The end of the ring its name lines up with where there is little room. */
+  edge?: "start" | "end";
 }
 
 /** One thing about Pikku as an icon in a ring, fuller the better it is. */
-const Gauge = ({ label, level, value, icon: Icon, align }: GaugeProps) => {
+const Gauge = ({ label, level, value, icon: Icon, edge }: GaugeProps) => {
   const tone = toneOf(level);
   const percent = percentOf(level);
 
@@ -94,7 +94,7 @@ const Gauge = ({ label, level, value, icon: Icon, align }: GaugeProps) => {
         </svg>
         <Icon className={ICON} />
       </div>
-      <Tip align={align} side="above">
+      <Tip edge={edge} side="above">
         {label} &middot; {value}
       </Tip>
     </li>
@@ -114,7 +114,7 @@ export const Gauges = ({ needs, mood, energy }: GaugesProps) => (
     <ul aria-label="Needs" className="flex gap-1.5 sm:gap-2">
       {NEED_IDS.map((id, index) => (
         <Gauge
-          align={index < 2 ? "start" : "middle"}
+          edge={index < 2 ? "start" : undefined}
           icon={NEED_ICONS[id]}
           key={id}
           label={NEED_LABELS[id]}
@@ -125,14 +125,14 @@ export const Gauges = ({ needs, mood, energy }: GaugesProps) => (
     </ul>
     <ul aria-label="Feelings" className="flex gap-1.5 sm:gap-2">
       <Gauge
-        align="end"
+        edge="end"
         icon={faceFor(mood)}
         label="Mood"
         level={levelOf(mood)}
         value={describeMood(mood)}
       />
       <Gauge
-        align="end"
+        edge="end"
         icon={Zap}
         label="Energy"
         level={levelOf(energy)}
