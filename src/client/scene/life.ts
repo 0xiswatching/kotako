@@ -153,19 +153,37 @@ const giftsShape = (ground: Ground, gifts: readonly GiftOnMap[]): Shape => {
 
 const GLYPH_PX = 96;
 
+/** The letters are the page's own, in its heaviest cut. */
+const GLYPH_FONT = `800 ${GLYPH_PX * 0.8}px "Allo", sans-serif`;
+
 /** A letter or a sign as a picture that always faces the camera. */
 const glyphMaterial = (glyph: string): SpriteMaterial => {
   const canvas = document.createElement("canvas");
   canvas.width = GLYPH_PX;
   canvas.height = GLYPH_PX;
-  const context = canvas.getContext("2d");
-  if (context) {
-    context.font = `700 ${GLYPH_PX * 0.8}px "Figtree Variable", sans-serif`;
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillStyle = "#ffffff";
-    context.fillText(glyph, GLYPH_PX / 2, GLYPH_PX / 2);
-  }
+  const texture = new CanvasTexture(canvas);
+  const draw = (): void => {
+    const context = canvas.getContext("2d");
+    if (context) {
+      context.clearRect(0, 0, GLYPH_PX, GLYPH_PX);
+      context.font = GLYPH_FONT;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillStyle = "#ffffff";
+      context.fillText(glyph, GLYPH_PX / 2, GLYPH_PX / 2);
+      texture.needsUpdate = true;
+    }
+  };
+  draw();
+  // The page's letters may not have arrived yet, and until they have it is
+  // drawn in whatever the browser has to hand. It is drawn again once they do.
+  const arrived = async (): Promise<void> => {
+    await document.fonts.load(GLYPH_FONT);
+    draw();
+  };
+  arrived().catch(() => {
+    // Without them the letter stays as it was first drawn.
+  });
   return new SpriteMaterial({
     // Drawn over everything: a letter half hidden behind a tree trunk reads
     // as a mistake, and these are a sign to the visitor more than a thing
@@ -173,7 +191,7 @@ const glyphMaterial = (glyph: string): SpriteMaterial => {
     depthTest: false,
     depthWrite: false,
     fog: false,
-    map: new CanvasTexture(canvas),
+    map: texture,
     transparent: true,
   });
 };
