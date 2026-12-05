@@ -1,0 +1,207 @@
+import type { PlaceId, Point } from "../../world/map.ts";
+import { PLACES, PLACE_IDS } from "../../world/map.ts";
+import { approach, clamp, mix, smoothstep, turnBetween } from "./maths.ts";
+
+/**
+ * Where the camera stands. It keeps close to Pikku and near Pikku's eye
+ * level, and at each place it stands where that place looks its best. A
+ * visitor can swing it round and pull it back to see the whole island.
+ */
+
+const DEGREES = Math.PI / 180;
+
+/**
+ * Which side of Pikku the camera likes to stand on at each place, as an
+ * angle on the map from Pikku to the camera: 0 is east of Pikku, 90 is
+ * south. Each is picked so that what the place is for shows behind Pikku.
+ */
+const SIDE: Readonly<Record<PlaceId, number>> = {
+  cove: 165 * DEGREES,
+  hollow: 105 * DEGREES,
+  jetty: 120 * DEGREES,
+  lookout: -165 * DEGREES,
+  "milk-bar": 46 * DEGREES,
+  patch: 149 * DEGREES,
+  shed: 55 * DEGREES,
+  soak: 2 * DEGREES,
+};
+
+/**
+ * Which side the camera stands on anywhere on the map: each place pulls it
+ * towards its own side, the nearer the stronger, so it swings round
+ * smoothly as Pikku walks from one place to the next.
+ */
+const likedSideAt = (point: Point): number => {
+  let x = 0;
+  let y = 0;
+  for (const id of PLACE_IDS) {
+    const place = PLACES[id];
+    const distance = Math.hypot(point.x - place.x, point.y - place.y);
+    const pull = 1 / (distance * distance + 1);
+    x += Math.cos(SIDE[id]) * pull;
+    y += Math.sin(SIDE[id]) * pull;
+  }
+  return Math.atan2(y, x);
+};
+
+/** How far round from the way Pikku faces the camera stands. */
+const BESIDE_STANDING = 72 * DEGREES;
+const BESIDE_WALKING = 98 * DEGREES;
+
+/**
+ * Which side of Pikku the camera stands on: a little ahead of side-on when
+ * Pikku is standing, so that Pikku's face shows, and a little behind when
+ * Pikku is walking. Of the two sides that leaves, it takes the one nearer
+ * to the side the place likes.
+ */
+export const sideAt = (
+  point: Point,
+  heading: number,
+  walking: boolean
+): number => {
+  const liked = likedSideAt(point);
+  const beside = walking ? BESIDE_WALKING : BESIDE_STANDING;
+  const left = heading - beside;
+  const right = heading + beside;
+  return Math.abs(turnBetween(liked, left)) <
+    Math.abs(turnBetween(liked, right))
+    ? left
+    : right;
+};
+
+/** How near and how far the camera can be from Pikku, in metres. */
+export const NEAREST = 3.2;
+export const FURTHEST = 170;
+const USUAL = 6.5;
+
+/** How high the camera looks down from, close in and far out. */
+const TILT_NEAR = 6 * DEGREES;
+const TILT_FAR = 36 * DEGREES;
+/** How far a visitor can tip it either way from there. */
+const TILT_DOWN = -4 * DEGREES;
+const TILT_UP = 40 * DEGREES;
+
+/** How far above the ground Pikku is looked at, in metres. */
+const EYE_LEVEL = 0.52;
+/** How far back the camera is before it looks at the island, not at Pikku. */
+const WHOLE_ISLAND_FROM = 45;
+/** How far above the ground or the sea the camera keeps. */
+const CLEARANCE = 0.4;
+
+/** How long a visitor's swing of the camera holds before it drifts back. */
+const HOLD_SECONDS = 6;
+
+export interface Framing {
+  /** Where the camera is, and what it looks at, in metres. */
+  position: readonly [number, number, number];
+  target: readonly [number, number, number];
+  /** How far the camera is from what it looks at. */
+  distance: number;
+}
+
+export interface Subject {
+  /** Where Pikku stands, in metres. */
+  x: number;
+  y: number;
+  z: number;
+  /** Which side the camera should stand on, from `sideAt`. */
+  side: number;
+}
+
+export interface Rig {
+  /** A visitor swings the camera: radians round, and radians up. */
+  swing: (round: number, up: number) => void;
+  /** A visitor pulls the camera back (above 1) or in (below 1). */
+  zoom: (by: number) => void;
+  /** Puts the camera back where it would be if nobody had touched it. */
+  reset: () => void;
+  /** Keeps the camera where a visitor swung it, for good. */
+  hold: () => void;
+  /**
+   * Where the camera is now. `heightAt` is how high the ground is at a spot,
+   * so the camera never dips under it.
+   */
+  frame: (
+    subject: Subject,
+    elapsed: number,
+    heightAt: (x: number, z: number) => number
+  ) => Framing;
+}
+
+export const createRig = (): Rig => {
+  let swung = 0;
+  let tipped = 0;
+  let wanted = USUAL;
+  let idle = HOLD_SECONDS;
+  let held = false;
+
+  let side: number | null = null;
+  let distance = USUAL;
+  let focus: [number, number, number] | null = null;
+
+  return {
+    frame: (subject, elapsed, heightAt) => {
+      idle += elapsed;
+      if (idle > HOLD_SECONDS && !held) {
+        const drift = approach(0.7, elapsed);
+        swung = mix(swung, 0, drift);
+        tipped = mix(tipped, 0, drift);
+      }
+
+      const far = smoothstep(
+        (distance - WHOLE_ISLAND_FROM) / (FURTHEST - WHOLE_ISLAND_FROM)
+      );
+      const aim: [number, number, number] = [
+        mix(subject.x, 0, far),
+        mix(subject.y + EYE_LEVEL, 2, far),
+        mix(subject.z, 0, far),
+      ];
+      const settle = focus === null ? 1 : approach(5, elapsed);
+      focus ??= aim;
+      focus = [
+        mix(focus[0], aim[0], settle),
+        mix(focus[1], aim[1], settle),
+        mix(focus[2], aim[2], settle),
+      ];
+
+      side =
+        side === null
+          ? subject.side
+          : side + turnBetween(side, subject.side) * approach(1.1, elapsed);
+      distance = mix(distance, wanted, approach(6, elapsed));
+
+      const round = side + swung;
+      const tilt = clamp(
+        mix(TILT_NEAR, TILT_FAR, smoothstep((distance - 5) / 110)) + tipped,
+        TILT_DOWN,
+        TILT_UP + TILT_FAR
+      );
+      const x = focus[0] + Math.cos(tilt) * Math.cos(round) * distance;
+      const z = focus[2] + Math.cos(tilt) * Math.sin(round) * distance;
+      const y = Math.max(
+        focus[1] + Math.sin(tilt) * distance,
+        Math.max(heightAt(x, z), 0) + CLEARANCE
+      );
+      return { distance, position: [x, y, z], target: focus };
+    },
+    hold: () => {
+      held = true;
+    },
+    reset: () => {
+      held = false;
+      swung = 0;
+      tipped = 0;
+      wanted = USUAL;
+      idle = HOLD_SECONDS;
+    },
+    swing: (round, up) => {
+      swung += round;
+      tipped = clamp(tipped + up, TILT_DOWN - TILT_NEAR, TILT_UP);
+      idle = 0;
+    },
+    zoom: (by) => {
+      wanted = clamp(wanted * by, NEAREST, FURTHEST);
+      idle = 0;
+    },
+  };
+};

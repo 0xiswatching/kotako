@@ -6,8 +6,8 @@ import {
   SHORE,
   WAVES,
 } from "../../src/client/map/scenery.ts";
-import { distanceToLine, isInside } from "../../src/client/map/shapes.ts";
 import { SPOTS } from "../../src/client/map/staging.ts";
+import { distanceToLine, isInside } from "../../src/client/scene/shapes.ts";
 import {
   MAP_HEIGHT,
   MAP_WIDTH,

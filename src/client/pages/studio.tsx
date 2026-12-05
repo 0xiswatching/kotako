@@ -1,0 +1,258 @@
+import { useCallback, useMemo } from "react";
+
+import type { Activity, ActivityKind } from "../../world/activities.ts";
+import {
+  DAY_MS,
+  HOUR,
+  MINUTE,
+  WAKE_HOUR,
+  dayStartAt,
+} from "../../world/clock.ts";
+import type { PlaceId } from "../../world/map.ts";
+import { PLACE_IDS, findRoute, routeDuration } from "../../world/map.ts";
+import type { ViewerState } from "../../world/viewer.ts";
+import type { Weather } from "../../world/weather.ts";
+import { weatherAt } from "../../world/weather.ts";
+import { IslandScene } from "../scene/island-scene.tsx";
+import { PageHeading } from "../shell.tsx";
+
+/**
+ * A page for looking at the island while building it. It is only there in
+ * development. It shows the scene with Pikku doing any one thing, at any
+ * hour and in any weather, with no world behind it.
+ */
+
+const KINDS: readonly ActivityKind[] = [
+  "idle",
+  "walking",
+  "waiting",
+  "inspecting",
+  "browsing",
+  "making",
+  "sleeping",
+  "nap",
+  "eat",
+  "drink",
+  "tinker",
+  "listen",
+  "gaze",
+  "greet",
+  "paddle",
+];
+
+const WEATHERS: readonly Weather[] = ["clear", "breezy", "rain", "hot"];
+
+/** Some day long after the island's clock began, so no time is negative. */
+const SOME_DAY = dayStartAt(DAY_MS * 20_000);
+const HOURS_PER_DAY = 24;
+const SEEDS_TRIED = 2000;
+const MS_PER_SECOND = 1000;
+/** When the page was opened. Each look at the studio loads it afresh. */
+const OPENED = Date.now();
+
+const oneOf = <T extends string>(
+  options: readonly T[],
+  value: string | null,
+  otherwise: T
+): T => options.find((option) => option === value) ?? otherwise;
+
+const numberOr = (value: string | null, otherwise: number): number => {
+  const parsed = value === null || value === "" ? Number.NaN : Number(value);
+  return Number.isFinite(parsed) ? parsed : otherwise;
+};
+
+/** The moment on the island's clock when it is a given hour. */
+const momentAt = (hour: number): number => {
+  const sinceWaking = (hour - WAKE_HOUR + HOURS_PER_DAY) % HOURS_PER_DAY;
+  return SOME_DAY + sinceWaking * HOUR;
+};
+
+/** A world whose weather at a moment is the one asked for. */
+const seedFor = (weather: Weather, at: number): number => {
+  for (let seed = 1; seed < SEEDS_TRIED; seed += 1) {
+    if (weatherAt(at, seed) === weather) {
+      return seed;
+    }
+  }
+  return 1;
+};
+
+interface Setting {
+  doing: ActivityKind;
+  place: PlaceId;
+  to: PlaceId;
+  hour: number;
+  weather: Weather;
+  /** How far into what Pikku is doing to begin, in seconds. */
+  since: number;
+  /** How many times faster than life time passes. */
+  speed: number;
+  swing: number;
+  tip: number;
+  zoom: number;
+}
+
+const readSetting = (search: string): Setting => {
+  const asked = new URLSearchParams(search);
+  return {
+    doing: oneOf(KINDS, asked.get("doing"), "idle"),
+    hour: numberOr(asked.get("hour"), 10),
+    place: oneOf(PLACE_IDS, asked.get("place"), "jetty"),
+    since: numberOr(asked.get("since"), 60),
+    speed: numberOr(asked.get("speed"), 1),
+    swing: numberOr(asked.get("swing"), 0),
+    tip: numberOr(asked.get("tip"), 0),
+    to: oneOf(PLACE_IDS, asked.get("to"), "milk-bar"),
+    weather: oneOf(WEATHERS, asked.get("weather"), "clear"),
+    zoom: numberOr(asked.get("zoom"), 1),
+  };
+};
+
+const activityFor = (setting: Setting, start: number): Activity => {
+  if (setting.doing === "walking") {
+    const route = findRoute(setting.place, setting.to);
+    return {
+      endsAt: start + routeDuration(route),
+      kind: "walking",
+      placeId: setting.place,
+      route,
+      startedAt: start,
+    };
+  }
+  return {
+    endsAt: setting.doing === "idle" ? null : start + 20 * MINUTE,
+    kind: setting.doing,
+    placeId: setting.place,
+    startedAt: start,
+  };
+};
+
+const FIELD = "flex flex-col gap-1 text-sm/6 font-medium text-stone-700";
+const INPUT =
+  "rounded-lg bg-white px-2 py-1 text-sm/6 font-normal text-stone-950 outline -outline-offset-1 outline-stone-950/15";
+
+interface ChoiceProps {
+  label: string;
+  name: string;
+  options: readonly string[];
+  value: string;
+}
+
+const Choice = ({ label, name, options, value }: ChoiceProps) => (
+  <label className={FIELD}>
+    {label}
+    <select className={INPUT} defaultValue={value} name={name}>
+      {options.map((option) => (
+        <option key={option}>{option}</option>
+      ))}
+    </select>
+  </label>
+);
+
+interface AmountProps {
+  label: string;
+  name: string;
+  value: number;
+}
+
+const Amount = ({ label, name, value }: AmountProps) => (
+  <label className={FIELD}>
+    {label}
+    <input
+      className={`${INPUT} w-24`}
+      defaultValue={value}
+      name={name}
+      step="any"
+      type="number"
+    />
+  </label>
+);
+
+export const Studio = () => {
+  const setting = useMemo(() => readSetting(window.location.search), []);
+  const start = momentAt(setting.hour);
+
+  const state = useMemo((): ViewerState => {
+    const seed = seedFor(setting.weather, start);
+    return {
+      clockScale: setting.speed,
+      creature: {
+        activity: activityFor(setting, start),
+        at: start,
+        bornAt: start - DAY_MS,
+        moodBump: 0,
+        needs: {
+          belly: 0.8,
+          comfort: 0.8,
+          company: 0.8,
+          curiosity: 0.8,
+          rest: 0.8,
+        },
+      },
+      events: [],
+      said: null,
+      seed,
+      thought: null,
+    };
+  }, [setting, start]);
+
+  const getNow = useCallback(
+    () =>
+      start +
+      setting.since * MS_PER_SECOND +
+      (Date.now() - OPENED) * setting.speed,
+    [setting, start]
+  );
+
+  return (
+    <>
+      <PageHeading title="Studio">
+        The island with Pikku doing one thing, for looking at while building it.
+        This page is not part of the site.
+      </PageHeading>
+      <form className="flex flex-wrap items-end gap-4" method="get">
+        <Choice
+          label="Doing"
+          name="doing"
+          options={KINDS}
+          value={setting.doing}
+        />
+        <Choice
+          label="At"
+          name="place"
+          options={PLACE_IDS}
+          value={setting.place}
+        />
+        <Choice
+          label="Walking to"
+          name="to"
+          options={PLACE_IDS}
+          value={setting.to}
+        />
+        <Choice
+          label="Weather"
+          name="weather"
+          options={WEATHERS}
+          value={setting.weather}
+        />
+        <Amount label="Hour" name="hour" value={setting.hour} />
+        <Amount label="Seconds in" name="since" value={setting.since} />
+        <Amount label="Speed" name="speed" value={setting.speed} />
+        <Amount label="Swing" name="swing" value={setting.swing} />
+        <Amount label="Tip" name="tip" value={setting.tip} />
+        <Amount label="Zoom" name="zoom" value={setting.zoom} />
+        <button
+          className="rounded-full bg-stone-950 px-4 py-1.5 text-sm/6 font-medium text-white"
+          type="submit"
+        >
+          Show
+        </button>
+      </form>
+      <IslandScene
+        getNow={getNow}
+        shot={{ swing: setting.swing, tip: setting.tip, zoom: setting.zoom }}
+        state={state}
+      />
+    </>
+  );
+};

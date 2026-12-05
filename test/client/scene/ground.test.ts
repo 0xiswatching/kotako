@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  POOL_LEVEL,
+  createGround,
+  heightAt,
+  inlandOf,
+} from "../../../src/client/scene/ground.ts";
+import {
+  JETTY,
+  METRES_PER_UNIT,
+  POOL,
+  onJetty,
+  toGround,
+  toMap,
+} from "../../../src/client/scene/island.ts";
+import { PLACES, PLACE_IDS, TRACK_LINES } from "../../../src/world/map.ts";
+
+/** A track is never steeper than this, as rise over run. */
+const STEEPEST_TRACK = 0.4;
+/** How far above the sea a track has to keep, in metres. */
+const DRY = 0.4;
+
+const ground = createGround();
+
+describe("the lie of the land", () => {
+  it("puts the map's middle at the middle of the ground", () => {
+    expect(toGround({ x: 500, y: 340 })).toStrictEqual({ x: 0, z: 0 });
+    expect(toMap(20, -10)).toStrictEqual({ x: 600, y: 290 });
+  });
+
+  it("has every place on dry land", () => {
+    const dry = PLACE_IDS.filter((id) => heightAt(PLACES[id]) > DRY);
+
+    expect(dry).toStrictEqual([...PLACE_IDS]);
+  });
+
+  it("keeps every track out of the water", () => {
+    const wet = TRACK_LINES.flatMap((track) =>
+      track.points.filter((point) => heightAt(point) < DRY)
+    );
+
+    expect(wet).toStrictEqual([]);
+  });
+
+  it("has no track too steep to amble up", () => {
+    const slopes = TRACK_LINES.flatMap((track) =>
+      track.points.slice(1).map((point, index) => {
+        const before = track.points[index] ?? point;
+        const run =
+          Math.hypot(point.x - before.x, point.y - before.y) * METRES_PER_UNIT;
+        return Math.abs(heightAt(point) - heightAt(before)) / run;
+      })
+    );
+
+    expect(Math.max(...slopes)).toBeLessThan(STEEPEST_TRACK);
+  });
+
+  it("puts the Lookout at the top of the island", () => {
+    const heights = PLACE_IDS.map((id) => heightAt(PLACES[id]));
+
+    expect(heightAt(PLACES.lookout)).toBe(Math.max(...heights));
+    expect(heightAt(PLACES.lookout)).toBeGreaterThan(6);
+  });
+});
+
+describe("the water's edge", () => {
+  it("goes under the sea just past the shore, and deeper further out", () => {
+    const near = heightAt({ x: 915, y: 400 });
+    const far = heightAt({ x: 960, y: 400 });
+
+    expect(inlandOf({ x: 915, y: 400 })).toBeLessThan(0);
+    expect(near).toBeLessThan(0);
+    expect(far).toBeLessThan(near);
+  });
+
+  it("lets the Cove's sand run into the water with no step", () => {
+    const beach = heightAt({ x: 300, y: 560 });
+    const wading = heightAt({ x: 300, y: 590 });
+
+    expect(beach).toBeGreaterThan(0);
+    expect(beach).toBeLessThan(0.5);
+    expect(wading).toBeLessThan(-0.15);
+    expect(wading).toBeGreaterThan(-0.7);
+  });
+
+  it("holds the pool's water in its bed", () => {
+    const rim = heightAt({ x: POOL.x, y: POOL.y - POOL.radiusY * 1.2 });
+
+    expect(heightAt(POOL)).toBeLessThan(POOL_LEVEL - 0.3);
+    expect(rim).toBeGreaterThan(POOL_LEVEL);
+  });
+});
+
+describe("the ground as it is drawn", () => {
+  it("is as high as the land it is made from", () => {
+    const off = PLACE_IDS.map((id) => {
+      const spot = toGround(PLACES[id]);
+      return Math.abs(ground.heightAt(spot.x, spot.z) - heightAt(PLACES[id]));
+    });
+
+    expect(Math.max(...off)).toBeLessThan(0.08);
+  });
+
+  it("stands Pikku on the jetty's planks, over the water", () => {
+    const end = toGround(onJetty(JETTY.length - 10, 0));
+    const beside = toGround(onJetty(JETTY.length - 10, JETTY.halfWidth + 6));
+
+    expect(ground.standingAt(end.x, end.z)).toBe(JETTY.deck);
+    expect(ground.heightAt(end.x, end.z)).toBeLessThan(-1);
+    expect(ground.standingAt(beside.x, beside.z)).toBeLessThan(-1);
+  });
+
+  it("is the open seabed far past the edge of the map", () => {
+    expect(ground.heightAt(5000, 5000)).toBeLessThan(-4);
+  });
+});

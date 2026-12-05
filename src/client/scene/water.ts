@@ -1,0 +1,166 @@
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Mesh,
+  MeshLambertMaterial,
+} from "three";
+
+import type { Ground } from "./ground.ts";
+import { POOL_LEVEL } from "./ground.ts";
+import { METRES_PER_UNIT, POOL, toGround } from "./island.ts";
+import { TAU, smoothstep } from "./maths.ts";
+import type { Rgb } from "./palette.ts";
+import { POOL_WATER, SEA, SEA_DEEP, SEA_SHALLOW, blend } from "./palette.ts";
+
+/**
+ * The sea, and the pool at the Soak. The water is a thin sheet of colour
+ * that lets the seabed show through in the shallows and hides it out deep,
+ * with a slow swell to break its surface into facets.
+ */
+
+/** How many squares the sea is across. */
+const SQUARES = 150;
+/** Half the width of the part with fine squares, in metres. */
+const NEAR = 130;
+/** How far the sea runs past that, to the horizon. */
+const FAR = 2600;
+
+/** Stretches a row of even steps so they are fine near the island. */
+const spread = (step: number): number =>
+  step * (NEAR + FAR * Math.abs(step) ** 5);
+
+/** How deep the water is before it is its mid colour, and its deep one. */
+const MID_DEPTH = 1.4;
+const DEEP_DEPTH = 4.5;
+
+const colourAt = (depth: number): readonly [...Rgb, number] => {
+  const mid = smoothstep(depth / MID_DEPTH);
+  const deep = smoothstep((depth - MID_DEPTH) / (DEEP_DEPTH - MID_DEPTH));
+  const colour = blend(blend(SEA_SHALLOW, SEA, mid), SEA_DEEP, deep);
+  return [...colour, 0.34 + 0.38 * mid + 0.22 * deep];
+};
+
+const seaGeometry = (ground: Ground): BufferGeometry => {
+  const across = SQUARES + 1;
+  const positions = new Float32Array(across * across * 3);
+  const colours = new Float32Array(across * across * 4);
+  for (let row = 0; row < across; row += 1) {
+    for (let column = 0; column < across; column += 1) {
+      const x = spread((column / SQUARES) * 2 - 1);
+      const z = spread((row / SQUARES) * 2 - 1);
+      const index = row * across + column;
+      positions.set([x, 0, z], index * 3);
+      colours.set(colourAt(-ground.heightAt(x, z)), index * 4);
+    }
+  }
+  const corners: number[] = [];
+  for (let row = 0; row < SQUARES; row += 1) {
+    for (let column = 0; column < SQUARES; column += 1) {
+      const a = row * across + column;
+      const b = a + 1;
+      const c = a + across + 1;
+      const d = a + across;
+      corners.push(a, d, b, b, d, c);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new BufferAttribute(colours, 4));
+  geometry.setIndex(corners);
+  geometry.computeVertexNormals();
+  return geometry;
+};
+
+const POOL_SIDES = 14;
+const POOL_ALPHA = 0.62;
+
+const poolGeometry = (): BufferGeometry => {
+  const middle = toGround(POOL);
+  const positions: number[] = [];
+  const colours: number[] = [];
+  const rim = (index: number): readonly [number, number, number] => {
+    const angle = (index / POOL_SIDES) * TAU;
+    return [
+      middle.x + Math.cos(angle) * POOL.radiusX * METRES_PER_UNIT * 1.05,
+      POOL_LEVEL,
+      middle.z + Math.sin(angle) * POOL.radiusY * METRES_PER_UNIT * 1.05,
+    ];
+  };
+  for (let index = 0; index < POOL_SIDES; index += 1) {
+    positions.push(
+      middle.x,
+      POOL_LEVEL,
+      middle.z,
+      ...rim(index + 1),
+      ...rim(index)
+    );
+    for (let corner = 0; corner < 3; corner += 1) {
+      colours.push(...POOL_WATER, POOL_ALPHA);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new BufferAttribute(new Float32Array(positions), 3)
+  );
+  geometry.setAttribute(
+    "color",
+    new BufferAttribute(new Float32Array(colours), 4)
+  );
+  geometry.computeVertexNormals();
+  return geometry;
+};
+
+/** The swell, written for the graphics card. Heights are in metres. */
+const SWELL = `
+  uniform float uTime;
+  float swell(vec2 at) {
+    float near = 1.0 - smoothstep(160.0, 520.0, length(at));
+    return near * 0.028 * (
+      sin(at.x * 0.61 + uTime * 0.9) +
+      sin(at.y * 0.47 - uTime * 0.7) +
+      sin((at.x + at.y) * 0.29 + uTime * 0.55)
+    );
+  }
+`;
+
+export interface Water {
+  sea: Mesh;
+  pool: Mesh;
+  /** Moves the swell on. `seconds` only ever needs to keep going up. */
+  update: (seconds: number) => void;
+}
+
+export const createWater = (ground: Ground): Water => {
+  const time = { value: 0 };
+  const material = new MeshLambertMaterial({
+    depthWrite: false,
+    flatShading: true,
+    transparent: true,
+    vertexColors: true,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = time;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", `#include <common>\n${SWELL}`)
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\ntransformed.y += swell(position.xz);"
+      );
+  };
+
+  const sea = new Mesh(seaGeometry(ground), material);
+  sea.receiveShadow = true;
+  sea.renderOrder = 1;
+  const pool = new Mesh(poolGeometry(), material);
+  pool.receiveShadow = true;
+  pool.renderOrder = 1;
+
+  return {
+    pool,
+    sea,
+    update: (seconds) => {
+      time.value = seconds;
+    },
+  };
+};

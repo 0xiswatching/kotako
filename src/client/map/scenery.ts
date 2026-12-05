@@ -7,7 +7,12 @@ import {
   TRACK_LINES,
 } from "../../world/map.ts";
 import { createRandom } from "../../world/random.ts";
-import { distanceToLine, isInOval, isInside, roundedLoop } from "./shapes.ts";
+import {
+  distanceToLine,
+  isInOval,
+  isInside,
+  roundedLoop,
+} from "../scene/shapes.ts";
 
 /**
  * The island as it looks in daylight, with nothing moving. It is painted once

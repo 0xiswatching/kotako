@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  FURTHEST,
+  NEAREST,
+  createRig,
+  sideAt,
+} from "../../../src/client/scene/camera.ts";
+import { turnBetween } from "../../../src/client/scene/maths.ts";
+import { PLACES } from "../../../src/world/map.ts";
+
+const DEGREES = Math.PI / 180;
+const FLAT = (): number => 1;
+const HILL = (): number => 9;
+const SEA = (): number => -5;
+const SUBJECT = { side: 0, x: 10, y: 1, z: -4 };
+
+const distanceBetween = (
+  a: readonly [number, number, number],
+  b: readonly [number, number, number]
+): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+describe("which side the camera stands on", () => {
+  it("stands a little ahead of side-on when Pikku is standing still", () => {
+    const heading = 40 * DEGREES;
+
+    const side = sideAt(PLACES.jetty, heading, false);
+
+    expect(Math.abs(turnBetween(heading, side)) / DEGREES).toBeCloseTo(72);
+  });
+
+  it("drops a little behind when Pikku is walking", () => {
+    const heading = -100 * DEGREES;
+
+    const side = sideAt(PLACES.soak, heading, true);
+
+    expect(Math.abs(turnBetween(heading, side)) / DEGREES).toBeCloseTo(98);
+  });
+
+  it("takes the side of Pikku that the place likes", () => {
+    const facingSouth = 90 * DEGREES;
+
+    // At the Cove the camera likes the west, so the sea is on its right.
+    const side = sideAt(PLACES.cove, facingSouth, false);
+
+    expect(Math.cos(side)).toBeLessThan(0);
+  });
+});
+
+describe("the camera", () => {
+  it("looks at Pikku from close by, about level with Pikku's eye", () => {
+    const framing = createRig().frame(SUBJECT, 0, FLAT);
+
+    expect(framing.target[0]).toBeCloseTo(SUBJECT.x);
+    expect(framing.target[2]).toBeCloseTo(SUBJECT.z);
+    expect(distanceBetween(framing.position, framing.target)).toBeCloseTo(6.5);
+    expect(framing.position[1] - SUBJECT.y).toBeGreaterThan(0.6);
+    expect(framing.position[1] - SUBJECT.y).toBeLessThan(1.8);
+  });
+
+  it("never goes under the ground or the sea", () => {
+    const onHill = createRig().frame(SUBJECT, 0, HILL);
+    const atSea = createRig().frame({ ...SUBJECT, y: -0.4 }, 0, SEA);
+
+    expect(onHill.position[1]).toBeGreaterThan(9);
+    expect(atSea.position[1]).toBeGreaterThan(0);
+  });
+
+  it("can be pulled back to see the whole island, and no further", () => {
+    const rig = createRig();
+    rig.zoom(1000);
+
+    let framing = rig.frame(SUBJECT, 0, FLAT);
+    for (let step = 0; step < 200; step += 1) {
+      framing = rig.frame(SUBJECT, 0.1, FLAT);
+    }
+
+    expect(framing.distance).toBeCloseTo(FURTHEST, 0);
+    expect(framing.target[0]).toBeCloseTo(0, 0);
+    expect(framing.position[1]).toBeGreaterThan(60);
+  });
+
+  it("can be brought in close, and no closer", () => {
+    const rig = createRig();
+    rig.zoom(0.001);
+
+    let framing = rig.frame(SUBJECT, 0, FLAT);
+    for (let step = 0; step < 100; step += 1) {
+      framing = rig.frame(SUBJECT, 0.1, FLAT);
+    }
+
+    expect(framing.distance).toBeCloseTo(NEAREST, 1);
+  });
+
+  it("drifts back after a visitor swings it and lets go", () => {
+    const rig = createRig();
+    const untouched = rig.frame(SUBJECT, 0, FLAT);
+    rig.swing(90 * DEGREES, 0);
+
+    const swung = rig.frame(SUBJECT, 0.1, FLAT);
+    let later = swung;
+    for (let step = 0; step < 300; step += 1) {
+      later = rig.frame(SUBJECT, 0.1, FLAT);
+    }
+
+    expect(distanceBetween(swung.position, untouched.position)).toBeGreaterThan(
+      5
+    );
+    expect(distanceBetween(later.position, untouched.position)).toBeLessThan(
+      0.2
+    );
+  });
+});

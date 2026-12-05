@@ -1,3 +1,5 @@
+import { Suspense, lazy } from "react";
+
 import { Admin } from "./pages/admin.tsx";
 import { Brain } from "./pages/brain.tsx";
 import { Diary } from "./pages/diary.tsx";
@@ -29,12 +31,30 @@ const PAGE: Readonly<Record<PageId, () => React.JSX.Element>> = {
   memories: Memories,
 };
 
+/** The page for looking at the island while building it. Development only. */
+const STUDIO = "/studio";
+const Studio = import.meta.env.DEV
+  ? lazy(async () => {
+      const page = await import("./pages/studio.tsx");
+      return { default: page.Studio };
+    })
+  : null;
+
 /**
  * Each page is its own address and is loaded afresh, so which one to show is
  * settled once, from the address.
  */
 export const App = () => {
   const current = pageFor(window.location.pathname);
+  if (Studio && window.location.pathname === STUDIO) {
+    return (
+      <Shell current={null} title="Studio">
+        <Suspense>
+          <Studio />
+        </Suspense>
+      </Shell>
+    );
+  }
   if (current === null) {
     return (
       <Shell current={null} title="Not found">

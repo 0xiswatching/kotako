@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  SUNRISE,
+  SUNSET,
+  lampGlowAt,
+  lightAt,
+} from "../../../src/client/scene/light.ts";
+import type { Rgb } from "../../../src/client/scene/palette.ts";
+
+const brightness = (colour: Rgb): number => colour[0] + colour[1] + colour[2];
+
+describe("the light over the island", () => {
+  it("has the sun rise in the east, cross the south and set in the west", () => {
+    const morning = lightAt(SUNRISE + 1, "clear").towardsSun;
+    const noon = lightAt((SUNRISE + SUNSET) / 2, "clear").towardsSun;
+    const evening = lightAt(SUNSET - 1, "clear").towardsSun;
+
+    expect(morning[0]).toBeGreaterThan(0.8);
+    expect(evening[0]).toBeLessThan(-0.8);
+    expect(noon[2]).toBeGreaterThan(0.4);
+    expect(noon[1]).toBeGreaterThan(morning[1]);
+  });
+
+  it("always comes from above, by day and by night", () => {
+    const heights = Array.from(
+      { length: 48 },
+      (_, half) => lightAt(half / 2, "clear").towardsSun[1]
+    );
+
+    expect(Math.min(...heights)).toBeGreaterThan(0.1);
+  });
+
+  it("is brightest in the middle of the day and dim at night", () => {
+    const noon = lightAt(12, "clear");
+    const midnight = lightAt(0, "clear");
+
+    expect(brightness(noon.sun)).toBeGreaterThan(brightness(midnight.sun) * 2);
+    expect(brightness(noon.sky)).toBeGreaterThan(brightness(midnight.sky) * 3);
+  });
+
+  it("goes out altogether for a moment as the sun and the moon change over", () => {
+    expect(brightness(lightAt(SUNRISE, "clear").sun)).toBeCloseTo(0);
+    expect(brightness(lightAt(SUNSET, "clear").sun)).toBeCloseTo(0);
+  });
+
+  it("dims the sun in the rain and hides the stars", () => {
+    const clear = lightAt(13, "clear");
+    const rain = lightAt(13, "rain");
+
+    expect(brightness(rain.sun)).toBeLessThan(brightness(clear.sun) / 2);
+    expect(lightAt(23, "clear").stars).toBe(1);
+    expect(lightAt(23, "rain").stars).toBe(0);
+  });
+
+  it("lights the lamps from dusk until dawn", () => {
+    expect(lampGlowAt(12)).toBe(0);
+    expect(lampGlowAt(21)).toBe(1);
+    expect(lampGlowAt(2)).toBe(1);
+    expect(lightAt(12, "clear").stars).toBe(0);
+  });
+});
