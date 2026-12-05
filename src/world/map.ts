@@ -26,6 +26,12 @@ export const PLACE_IDS = [
 
 export type PlaceId = (typeof PLACE_IDS)[number];
 
+const KNOWN_PLACES = new Set<string>(PLACE_IDS);
+
+/** Whether a word is the id of a place on the island. */
+export const isPlaceId = (value: string): value is PlaceId =>
+  KNOWN_PLACES.has(value);
+
 export interface Point {
   x: number;
   y: number;

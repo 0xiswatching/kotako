@@ -274,6 +274,9 @@ interface Tidy {
 }
 
 /** Tidies what was offered, or says why it cannot be taken. */
+const isRefusal = (tidy: Tidy | GiftRefusal): tidy is GiftRefusal =>
+  typeof tidy === "string";
+
 const tidyOffer = (offer: Offer): Tidy | GiftRefusal => {
   const name = tidyName(offer.name);
 
@@ -917,7 +920,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     // The cheap reasons to say no come before anything is sent anywhere.
     const tidy = this.#turnedAway(visitor, Date.now()) ?? tidyOffer(offer);
 
-    if (typeof tidy === "string") {
+    if (isRefusal(tidy)) {
       return refuse(tidy);
     }
 
@@ -1140,8 +1143,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     if (this.#judge === undefined) {
       const client = this.#openai();
       const model: string = this.env.JUDGE_MODEL;
-      const price = PRICES[model];
-      const awake = PRICES[this.env.MIND_MODEL as string] !== undefined;
+      const price = PRICES.get(model);
+      const awake = PRICES.has(this.env.MIND_MODEL);
       this.#judge =
         client && price && awake
           ? createJudge({
@@ -1382,8 +1385,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     if (this.#sleeper === undefined) {
       const client = this.#openai();
       const model: string = this.env.SLEEP_MODEL;
-      const price = PRICES[model];
-      const awake = PRICES[this.env.MIND_MODEL as string] !== undefined;
+      const price = PRICES.get(model);
+      const awake = PRICES.has(this.env.MIND_MODEL);
       this.#sleeper =
         client && price && awake
           ? createSleeper({
@@ -1410,8 +1413,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     if (this.#reader === undefined) {
       const client = this.#openai();
       const model: string = this.env.READER_MODEL;
-      const price = PRICES[model];
-      const awake = PRICES[this.env.MIND_MODEL as string] !== undefined;
+      const price = PRICES.get(model);
+      const awake = PRICES.has(this.env.MIND_MODEL);
       this.#reader =
         client && price && awake
           ? createReader({
@@ -1444,8 +1447,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     if (this.#maker === undefined) {
       const client = this.#openai();
       const model: string = this.env.MAKER_MODEL;
-      const price = PRICES[model];
-      const awake = PRICES[this.env.MIND_MODEL as string] !== undefined;
+      const price = PRICES.get(model);
+      const awake = PRICES.has(this.env.MIND_MODEL);
       this.#maker =
         client && price && awake
           ? createMaker({
@@ -1511,7 +1514,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   #createMind(seed: number): Mind {
     const client = this.#openai();
     const model: string = this.env.MIND_MODEL;
-    const price = PRICES[model];
+    const price = PRICES.get(model);
 
     if (!client || !price) {
       const why = client
@@ -1908,8 +1911,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
               attempts: loop.pending.attempts,
               heartbeat: loop.pending.heartbeat,
             },
-      standIn:
-        this.#openai() === null || PRICES[this.env.MIND_MODEL] === undefined,
+      standIn: this.#openai() === null || !PRICES.has(this.env.MIND_MODEL),
       tickedAt: this.#tickedAt,
       turns: loop.turns,
     };

@@ -1,9 +1,10 @@
 import type OpenAI from "openai";
 
 import type { GiftFate, GiftKind } from "../../world/gifts.ts";
+import type { Schema } from "../json.ts";
+import { isText, readRecord } from "../json.ts";
 import { askOnce } from "../mind/ask-once.ts";
-import type { Parsed, Schema } from "../mind/brief.ts";
-import { readRecord } from "../mind/brief.ts";
+import type { Parsed } from "../mind/brief.ts";
 import type { Price } from "../mind/cost.ts";
 import { costOf } from "../mind/cost.ts";
 import type { Spend } from "../mind/mind.ts";
@@ -104,7 +105,7 @@ export const parseJudged = (text: string, kind: GiftKind): Parsed<Judged> => {
   );
 
   const said =
-    kind === "picture" && typeof fields.caption === "string"
+    kind === "picture" && isText(fields.caption)
       ? clip(fields.caption.replaceAll(ADDRESS_IN_TEXT, ""), CAPTION_MAX)
       : "";
 

@@ -1,10 +1,11 @@
+import { isText, readRecord } from "../../src/server/json.ts";
+import type { Schema, SchemaFields } from "../../src/server/json.ts";
 import {
   INSTRUCTIONS,
   PERSONA,
   PLACE_LIST,
-  readRecord,
 } from "../../src/server/mind/brief.ts";
-import type { Schema, ACTION_NAMES } from "../../src/server/mind/brief.ts";
+import type { ACTION_NAMES } from "../../src/server/mind/brief.ts";
 import { SAY_MAX_LENGTH, WAIT_MAX_MINUTES } from "../../src/world/actions.ts";
 import { PLACE_IDS } from "../../src/world/map.ts";
 
@@ -40,7 +41,7 @@ export interface FunctionTool {
 const tool = (
   name: (typeof ACTION_NAMES)[number],
   description: string,
-  properties: Schema = {}
+  properties: SchemaFields = {}
 ): FunctionTool => ({
   description,
   name,
@@ -89,5 +90,5 @@ export const THOUGHT_SCHEMA: Schema = {
 export const parseThought = (text: string): string | null => {
   const fields = readRecord(text);
 
-  return typeof fields?.thought === "string" ? fields.thought : null;
+  return isText(fields?.thought) ? fields.thought : null;
 };

@@ -20,6 +20,8 @@ const ask = async <T>(url: string, signal: AbortSignal): Promise<T | null> => {
     throw new Error(`The server answered ${response.status}.`);
   }
 
+  // SAFETY: this is our own server's answer. Each caller names the type the
+  // server builds for the address it asks, from `src/world/pages.ts`.
   return (await response.json()) as T;
 };
 

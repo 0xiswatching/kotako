@@ -18,7 +18,7 @@ export { CreatureAgent } from "./creature-agent.ts";
 const notFound = (): Response => new Response("Not found", { status: 404 });
 
 /** A page's worth of data, which changes too slowly to need asking for often. */
-const page = (data: unknown): Response =>
+const page = <Page>(data: Page | null): Response =>
   data === null
     ? notFound()
     : Response.json(data, {

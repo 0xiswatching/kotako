@@ -22,6 +22,8 @@ const WORLD = `http://localhost:${WORLD_PORT}`;
  * this file, because Blume reads this file again each time it starts its
  * server over, and the Worker is to be started once.
  */
+// SAFETY: anything may be kept on `globalThis`. This one field is ours, and
+// only this file reads it or sets it.
 const running = globalThis as { pikkuWorld?: boolean };
 
 const startWorld = (): void => {

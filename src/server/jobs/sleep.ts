@@ -2,10 +2,11 @@ import type OpenAI from "openai";
 
 import { formatClock } from "../../world/clock.ts";
 import { describeMood } from "../../world/describe.ts";
-import type { PlaceId } from "../../world/map.ts";
-import { PLACES } from "../../world/map.ts";
+import { PLACES, isPlaceId } from "../../world/map.ts";
 import type { WorldEvent } from "../../world/world.ts";
 import type { Thought } from "../diary.ts";
+import type { Json, Schema } from "../json.ts";
+import { isList, isText, readRecord } from "../json.ts";
 import type {
   MemoryState,
   Proposal,
@@ -14,8 +15,8 @@ import type {
 } from "../memory/memory.ts";
 import { MAX_LENGTH, MEMORIES_PER_SLEEP } from "../memory/memory.ts";
 import { askOnce } from "../mind/ask-once.ts";
-import type { Parsed, Schema } from "../mind/brief.ts";
-import { PERSONA, readRecord } from "../mind/brief.ts";
+import type { Parsed } from "../mind/brief.ts";
+import { PERSONA } from "../mind/brief.ts";
 import type { Price } from "../mind/cost.ts";
 import { costOf } from "../mind/cost.ts";
 import type { Spend } from "../mind/mind.ts";
@@ -86,7 +87,7 @@ interface Line {
 }
 
 const placeName = (place: string): string =>
-  PLACES[place as PlaceId]?.name ?? place;
+  isPlaceId(place) ? PLACES[place].name : place;
 
 /** What Pikku did about a thought, as the diary puts it. */
 const deed = (thought: Thought): string => {
@@ -167,8 +168,8 @@ export const describeNight = (night: Night): string =>
     `The diary of day ${night.day}:\n${night.diary}`,
   ].join("\n\n");
 
-const readLines = (value: unknown): Proposed[] => {
-  if (!Array.isArray(value)) {
+const readLines = (value: Json | undefined): Proposed[] => {
+  if (!isList(value)) {
     return [];
   }
 
@@ -177,9 +178,9 @@ const readLines = (value: unknown): Proposed[] => {
   for (const item of value) {
     const fields = readRecord(item);
 
-    if (typeof fields?.text === "string") {
+    if (isText(fields?.text)) {
       lines.push({
-        revises: typeof fields.revises === "string" ? fields.revises : null,
+        revises: isText(fields.revises) ? fields.revises : null,
         text: fields.text,
       });
     }
@@ -201,7 +202,7 @@ export const parseProposal = (text: string): Parsed<Proposal> => {
     value: {
       memories: readLines(fields.memories),
       skills: readLines(fields.skills),
-      trait: typeof fields.trait === "string" ? fields.trait : null,
+      trait: isText(fields.trait) ? fields.trait : null,
     },
   };
 };

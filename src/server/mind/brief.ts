@@ -18,9 +18,11 @@ import { animalsAt } from "../../world/animals.ts";
 import { SECOND, describeSpan } from "../../world/clock.ts";
 import { describeEnergy, describeMood } from "../../world/describe.ts";
 import type { PlaceId } from "../../world/map.ts";
-import { PLACES, PLACE_IDS } from "../../world/map.ts";
+import { PLACES, PLACE_IDS, isPlaceId } from "../../world/map.ts";
 import { NEED_IDS } from "../../world/needs.ts";
 import { tellPikku } from "../../world/world.ts";
+import { isNumber, isText, readRecord } from "../json.ts";
+import type { Json, Schema, SchemaFields } from "../json.ts";
 import { clip } from "../text.ts";
 import type { Observation } from "./observation.ts";
 
@@ -190,8 +192,6 @@ export const describeObservation = (observation: Observation): string => {
   return lines.join("\n");
 };
 
-export type Schema = Record<string, unknown>;
-
 export const ACTION_NAMES = [
   "go_to",
   "use_place",
@@ -206,7 +206,7 @@ export const ACTION_NAMES = [
 /** One thing Pikku can do, with only the details that thing needs. */
 const move = (
   action: (typeof ACTION_NAMES)[number],
-  details: Schema = {}
+  details: SchemaFields = {}
 ): Schema => ({
   additionalProperties: false,
   properties: { action: { enum: [action], type: "string" }, ...details },
@@ -248,51 +248,31 @@ export const ANSWER_SCHEMA: Schema = {
   type: "object",
 };
 
-export type Parsed<T> = { ok: true; value: T } | { ok: false; reason: string };
+/** What a reading comes to when it could not be made sense of. */
+export interface Unread {
+  ok: false;
+  reason: string;
+}
 
-const fail = (reason: string): { ok: false; reason: string } => ({
-  ok: false,
-  reason,
-});
+export type Parsed<T> = { ok: true; value: T } | Unread;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** Reads a JSON object from text, or from a value that already is one. */
-export const readRecord = (value: unknown): Record<string, unknown> | null => {
-  if (isRecord(value)) {
-    return value;
-  }
-
-  if (typeof value !== "string") {
-    return null;
-  }
-
-  try {
-    const parsed: unknown = JSON.parse(value);
-
-    return isRecord(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
-};
-
-const isPlaceId = (value: unknown): value is PlaceId =>
-  typeof value === "string" && PLACE_IDS.includes(value as PlaceId);
+const fail = (reason: string): Unread => ({ ok: false, reason });
 
 /**
  * Turns what the model asked for into an action the world understands. It
  * only checks that the request is well formed. Whether Pikku can actually do
  * it is for the world to say.
  */
-export const parseAction = (name: string, details: unknown): Parsed<Action> => {
+export const parseAction = (name: string, details: Json): Parsed<Action> => {
   const fields = readRecord(details) ?? {};
 
   switch (name) {
     case "go_to": {
-      return isPlaceId(fields.place)
-        ? { ok: true, value: { place: fields.place, type: "go_to" } }
-        : fail(`There is no place called "${String(fields.place)}".`);
+      const { place } = fields;
+
+      return isText(place) && isPlaceId(place)
+        ? { ok: true, value: { place, type: "go_to" } }
+        : fail(`There is no place called "${String(place)}".`);
     }
 
     case "use_place": {
@@ -309,7 +289,7 @@ export const parseAction = (name: string, details: unknown): Parsed<Action> => {
 
     case "browse": {
       // A topic that runs long is cut short here, not turned down later.
-      return typeof fields.topic === "string" && fields.topic.trim() !== ""
+      return isText(fields.topic) && fields.topic.trim() !== ""
         ? {
             ok: true,
             value: {
@@ -322,7 +302,7 @@ export const parseAction = (name: string, details: unknown): Parsed<Action> => {
 
     case "make": {
       // Like a topic, it is cut short here and not turned down later.
-      return typeof fields.what === "string" && fields.what.trim() !== ""
+      return isText(fields.what) && fields.what.trim() !== ""
         ? {
             ok: true,
             value: { type: "make", what: clip(fields.what, WHAT_MAX_LENGTH) },
@@ -331,14 +311,13 @@ export const parseAction = (name: string, details: unknown): Parsed<Action> => {
     }
 
     case "say": {
-      return typeof fields.text === "string" && fields.text.trim() !== ""
+      return isText(fields.text) && fields.text.trim() !== ""
         ? { ok: true, value: { text: fields.text, type: "say" } }
         : fail("There was nothing to say.");
     }
 
     case "wait": {
-      return typeof fields.minutes === "number" &&
-        Number.isFinite(fields.minutes)
+      return isNumber(fields.minutes) && Number.isFinite(fields.minutes)
         ? { ok: true, value: { minutes: fields.minutes, type: "wait" } }
         : fail("Waiting needs a number of minutes.");
     }
@@ -369,7 +348,7 @@ export const parseAnswer = (text: string): Parsed<Decision> => {
   const { thought } = fields;
   const chosen = readRecord(fields.do);
 
-  if (typeof thought !== "string" || typeof chosen?.action !== "string") {
+  if (!isText(thought) || chosen === null || !isText(chosen.action)) {
     return fail("The answer was missing a thought or an action.");
   }
 

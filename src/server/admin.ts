@@ -54,8 +54,8 @@ export const accessFor = async (
 };
 
 /** What an admin asked to happen, as one line, or null if it is nothing. */
-export const tidyHappening = (text: unknown): string | null => {
-  const line = typeof text === "string" ? clip(text, HAPPENING_MAX_LENGTH) : "";
+export const tidyHappening = (text: string): string | null => {
+  const line = clip(text, HAPPENING_MAX_LENGTH);
 
   return line === "" ? null : line;
 };

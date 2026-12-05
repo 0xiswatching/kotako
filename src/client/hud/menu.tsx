@@ -18,8 +18,9 @@ const ICONS: Readonly<Record<PanelId, LucideIcon>> = {
 /** How far each button's paper is turned, in degrees, along the row. */
 const TURNS = [-9, 17, 4, -22, 11, -15];
 
-const turned = (place: number): CSSProperties =>
-  ({ "--paper-turn": `${TURNS[place] ?? 0}deg` }) as CSSProperties;
+const turned = (place: number): CSSProperties => ({
+  "--paper-turn": `${TURNS[place] ?? 0}deg`,
+});
 
 const DISC = `group/link paper-disc grid size-11 place-items-center aria-[current=page]:[--paper-colour:var(--color-ink)] sm:size-12 ${PAPER} ${PRESSED} ${FOCUS}`;
 

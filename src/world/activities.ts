@@ -164,8 +164,10 @@ export const offeredAt = (place: PlaceId): UseKind => {
   return kind;
 };
 
+const USE_NAMES = new Set<string>(USE_KINDS);
+
 export const isUse = (kind: ActivityKind): kind is UseKind =>
-  USE_KINDS.includes(kind as UseKind);
+  USE_NAMES.has(kind);
 
 /** Walking is tiring. */
 const WALKING_REST_FACTOR = 2;

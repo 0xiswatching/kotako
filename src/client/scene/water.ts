@@ -250,8 +250,8 @@ export interface Tide {
 }
 
 export interface Water {
-  sea: Mesh;
-  pool: Mesh;
+  sea: Mesh<BufferGeometry, MeshLambertMaterial>;
+  pool: Mesh<BufferGeometry, MeshLambertMaterial>;
   update: (tide: Tide) => void;
 }
 

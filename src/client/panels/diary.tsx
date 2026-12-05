@@ -2,8 +2,7 @@ import { useState } from "react";
 
 import { formatClock } from "../../world/clock.ts";
 import { describeMood } from "../../world/describe.ts";
-import { PLACES } from "../../world/map.ts";
-import type { Place } from "../../world/map.ts";
+import { PLACES, isPlaceId } from "../../world/map.ts";
 import type { DiaryEntry, DiaryPage } from "../../world/pages.ts";
 import { describeDay } from "../diary/words.ts";
 import { usePage } from "../live/use-page.ts";
@@ -16,7 +15,7 @@ import lookout from "./stamps/lookout.webp?url";
 const REFRESH_MS = 15_000;
 
 const nameOf = (place: string): string =>
-  (PLACES as Readonly<Record<string, Place | undefined>>)[place]?.name ?? place;
+  isPlaceId(place) ? PLACES[place].name : place;
 
 interface EntryProps {
   entry: DiaryEntry;

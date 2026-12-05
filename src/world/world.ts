@@ -89,7 +89,8 @@ const eventKindFor = (activity: Activity): WorldEventKind => {
   return activity.kind === "sleeping" ? "woke" : "finished";
 };
 
-interface AdvancedWorld {
+/** The world a moment later, and what happened in getting there. */
+export interface AdvancedWorld {
   world: World;
   events: WorldEvent[];
 }

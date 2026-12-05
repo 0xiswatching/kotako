@@ -14,13 +14,14 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import type { BufferGeometry } from "three";
 
 import type { GiftOnMap } from "../../world/gifts.ts";
 import type { Point } from "../../world/map.ts";
 import type { Weather } from "../../world/weather.ts";
 import { createAnimals } from "./animals.ts";
 import { createRig, fieldFor, sideAt } from "./camera.ts";
-import type { Rig } from "./camera.ts";
+import type { Framing, Rig } from "./camera.ts";
 import { createClouds } from "./clouds.ts";
 import { createCritters } from "./critters.ts";
 import type { Ferry } from "./ferry.ts";
@@ -271,7 +272,7 @@ export const createStage = (
   const water = createWater(ground, mirror);
 
   for (const sheet of [water.sea, water.pool]) {
-    clouds.shade(sheet.material as MeshLambertMaterial);
+    clouds.shade(sheet.material);
   }
 
   scene.add(water.sea, water.pool);
@@ -305,7 +306,11 @@ export const createStage = (
   // What the last frame was drawn with, to draw it again.
   let last: { shine: number; moment: Moment } | null = null;
   let heading: number | null = null;
-  let looking = { distance: 0, target: [0, 0, 0] as readonly number[] };
+
+  let looking: Pick<Framing, "distance" | "target"> = {
+    distance: 0,
+    target: [0, 0, 0],
+  };
 
   /** Where the point held in `seen` shows in the picture. */
   const inPicture = (): Seen => {
@@ -516,7 +521,8 @@ export const createStage = (
       renderer.dispose();
       scene.traverse((thing) => {
         if (thing instanceof Mesh) {
-          (thing.geometry as { dispose: () => void }).dispose();
+          const geometry: BufferGeometry = thing.geometry;
+          geometry.dispose();
         }
       });
     },

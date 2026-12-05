@@ -273,28 +273,45 @@ export const migrate = (sql: SqlStorage): void => {
   }
 };
 
-/** Tables that hold a single row of JSON. */
-type StateTable =
-  | "world"
-  | "loop"
-  | "clock"
-  | "mind"
-  | "memory"
-  | "interests"
-  | "seal";
+/**
+ * The tables that hold a single row of JSON, and what each one's row holds.
+ * A row is only ever written from the type given here, which is what lets it
+ * be read back as that type.
+ */
+interface Saved {
+  clock: ClockAnchor;
+  interests: readonly Interest[];
+  loop: LoopState;
+  memory: MemoryState;
+  mind: SessionState;
+  seal: string;
+  world: World;
+}
 
-const loadState = <T>(sql: SqlStorage, table: StateTable): T | null => {
+type StateTable = keyof Saved;
+
+const loadState = <Table extends StateTable>(
+  sql: SqlStorage,
+  table: Table
+): Saved[Table] | null => {
   const [row] = sql
     .exec<{ state: string }>(`SELECT state FROM ${table} WHERE id = 1`)
     .toArray();
 
-  return row ? (JSON.parse(row.state) as T) : null;
+  if (!row) {
+    return null;
+  }
+
+  // SAFETY: saveState is all that writes this row, and it takes only what the
+  // table is declared to hold. A row written before a field was added lacks
+  // that field, so loadMemory and loadLoop lay theirs over the defaults.
+  return JSON.parse(row.state) as Saved[Table];
 };
 
-const saveState = (
+const saveState = <Table extends StateTable>(
   sql: SqlStorage,
-  table: StateTable,
-  state: unknown
+  table: Table,
+  state: Saved[Table]
 ): void => {
   sql.exec(
     `INSERT INTO ${table} (id, state) VALUES (1, ?)
@@ -304,14 +321,14 @@ const saveState = (
 };
 
 export const loadWorld = (sql: SqlStorage): World | null =>
-  loadState<World>(sql, "world");
+  loadState(sql, "world");
 
 export const saveWorld = (sql: SqlStorage, world: World): void => {
   saveState(sql, "world", world);
 };
 
 export const loadClock = (sql: SqlStorage): ClockAnchor | null =>
-  loadState<ClockAnchor>(sql, "clock");
+  loadState(sql, "clock");
 
 export const saveClock = (sql: SqlStorage, anchor: ClockAnchor): void => {
   saveState(sql, "clock", anchor);
@@ -322,7 +339,7 @@ export const saveClock = (sql: SqlStorage, anchor: ClockAnchor): void => {
  * the first time one is needed, and it never leaves this database.
  */
 export const loadSeal = (sql: SqlStorage): string | null =>
-  loadState<string>(sql, "seal");
+  loadState(sql, "seal");
 
 export const saveSeal = (sql: SqlStorage, secret: string): void => {
   saveState(sql, "seal", secret);
@@ -330,17 +347,19 @@ export const saveSeal = (sql: SqlStorage, secret: string): void => {
 
 /** What the mind itself needs to keep across a restart, if it keeps anything. */
 export const loadMind = (sql: SqlStorage): SessionState | null =>
-  loadState<SessionState>(sql, "mind");
+  loadState(sql, "mind");
 
 export const saveMind = (sql: SqlStorage, state: SessionState): void => {
   saveState(sql, "mind", state);
 };
 
 /** What Pikku remembers. Before the first sleep, that is nothing. */
-export const loadMemory = (sql: SqlStorage): MemoryState => ({
-  ...emptyMemory(),
-  ...loadState<Partial<MemoryState>>(sql, "memory"),
-});
+export const loadMemory = (sql: SqlStorage): MemoryState => {
+  // A memory saved before a field was added is given that field's default.
+  const stored: Partial<MemoryState> | null = loadState(sql, "memory");
+
+  return { ...emptyMemory(), ...stored };
+};
 
 export const saveMemory = (sql: SqlStorage, state: MemoryState): void => {
   saveState(sql, "memory", state);
@@ -393,7 +412,7 @@ export const restoreMemory = (sql: SqlStorage): boolean => {
 
 /** A loop saved before a field was added is given that field's default. */
 export const loadLoop = (sql: SqlStorage): LoopState | null => {
-  const stored = loadState<Partial<LoopState>>(sql, "loop");
+  const stored: Partial<LoopState> | null = loadState(sql, "loop");
 
   return stored === null ? null : { ...createLoop(0), ...stored };
 };
@@ -822,6 +841,8 @@ export const untoldReads = (sql: SqlStorage): Looked[] =>
           ? null
           : {
               site: row.site,
+              // SAFETY: endRead is all that fills this column, and it writes
+              // a reading's subjects, which are a list of strings.
               subjects: JSON.parse(row.subjects ?? "[]") as string[],
               summary: row.summary,
               title: row.title,
@@ -834,8 +855,9 @@ export const markTold = (sql: SqlStorage, id: number, at: number): void => {
   sql.exec("UPDATE reads SET told_at = ? WHERE id = ?", at, id);
 };
 
-export const loadInterests = (sql: SqlStorage): Interest[] =>
-  loadState<Interest[]>(sql, "interests") ?? [];
+export const loadInterests = (sql: SqlStorage): Interest[] => [
+  ...(loadState(sql, "interests") ?? []),
+];
 
 export const saveInterests = (
   sql: SqlStorage,
@@ -872,5 +894,6 @@ export const findAction = (
     )
     .toArray();
 
+  // SAFETY: recordAction is all that writes this column, from a result.
   return row ? (JSON.parse(row.result) as ActionResult) : null;
 };

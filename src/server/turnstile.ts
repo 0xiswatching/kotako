@@ -1,4 +1,4 @@
-import { readRecord } from "./mind/brief.ts";
+import { readRecord } from "./json.ts";
 
 /**
  * The check that a gift comes from a person and not a script, made with

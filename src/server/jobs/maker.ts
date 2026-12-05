@@ -6,8 +6,9 @@ import {
   SHOWS_MAX_LENGTH,
   TITLE_MAX_LENGTH,
 } from "../../world/made.ts";
-import type { Parsed, Schema } from "../mind/brief.ts";
-import { readRecord } from "../mind/brief.ts";
+import type { Schema } from "../json.ts";
+import { isText, readRecord } from "../json.ts";
+import type { Parsed } from "../mind/brief.ts";
 import type { Price, Usage } from "../mind/cost.ts";
 import { costOf } from "../mind/cost.ts";
 import type { Spend } from "../mind/mind.ts";
@@ -98,15 +99,13 @@ export const parseMade = (text: string): Parsed<Made | null> => {
     return { ok: false, reason: "The answer was not a JSON object." };
   }
 
-  const title =
-    typeof fields.title === "string"
-      ? plain(fields.title, TITLE_MAX_LENGTH)
-      : "";
+  const title = isText(fields.title)
+    ? plain(fields.title, TITLE_MAX_LENGTH)
+    : "";
 
-  const shows =
-    typeof fields.shows === "string"
-      ? plain(fields.shows, SHOWS_MAX_LENGTH)
-      : "";
+  const shows = isText(fields.shows)
+    ? plain(fields.shows, SHOWS_MAX_LENGTH)
+    : "";
 
   return {
     ok: true,

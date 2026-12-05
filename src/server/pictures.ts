@@ -111,6 +111,10 @@ interface Walk {
 }
 
 /** Reads the segments of a JPEG in order, keeping only what is needed. */
+/** A reading of a picture's bytes comes to what was found, or to what is wrong. */
+const isFault = (found: Walk | Parts | string): found is string =>
+  typeof found === "string";
+
 const walk = (bytes: Uint8Array): Walk | string => {
   const found: Walk = { ended: false, height: 0, kept: [], width: 0 };
   let at = 2;
@@ -185,7 +189,7 @@ export const cleanPicture = (bytes: Uint8Array): Cleaned => {
 
   const found = walk(bytes);
 
-  if (typeof found === "string") {
+  if (isFault(found)) {
     return bad(found);
   }
 
@@ -308,7 +312,7 @@ export const cleanDrawing = (bytes: Uint8Array): Cleaned => {
 
   const found = readParts(bytes);
 
-  if (typeof found === "string") {
+  if (isFault(found)) {
     return bad(found);
   }
 

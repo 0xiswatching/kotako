@@ -148,15 +148,28 @@ describe("what the admin page can ask for", () => {
     });
 
     const unsaid = ask(path, { body: "not json", method: "POST" });
+
+    const unworded = ask(path, {
+      body: JSON.stringify({ text: 12 }),
+      method: "POST",
+    });
+
     const done = await answerAdmin(said, path, SECRET, find);
     const refused = await answerAdmin(unsaid, path, SECRET, find);
+    const wordless = await answerAdmin(unworded, path, SECRET, find);
 
-    expect([done.status, refused.status]).toStrictEqual([200, 422]);
+    expect([done.status, refused.status, wordless.status]).toStrictEqual([
+      200, 422, 422,
+    ]);
     await expect(done.json()).resolves.toStrictEqual({
       ok: true,
       text: "A crate washed up.",
     });
-    expect(asked).toStrictEqual(["event: A crate washed up.", "event: "]);
+    expect(asked).toStrictEqual([
+      "event: A crate washed up.",
+      "event: ",
+      "event: ",
+    ]);
   });
 
   it("is nothing else", async () => {

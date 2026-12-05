@@ -1,5 +1,6 @@
 import type { AdminPage, HappeningAnswer } from "../world/admin.ts";
 import { accessFor } from "./admin.ts";
+import { isText, readRecord } from "./json.ts";
 
 /**
  * The requests the admin page makes. Every one of them has to carry the
@@ -31,9 +32,9 @@ const shown = (page: AdminPage | null): Response =>
 /** The words a request asks to happen, if it is a request that has any. */
 const textOf = async (request: Request): Promise<string> => {
   try {
-    const { text } = (await request.json()) as { text?: unknown };
+    const fields = readRecord(await request.text());
 
-    return typeof text === "string" ? text : "";
+    return isText(fields?.text) ? fields.text : "";
   } catch {
     return "";
   }

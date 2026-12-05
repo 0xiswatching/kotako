@@ -26,11 +26,9 @@ const isClockMessage = (value: unknown): value is ClockMessage =>
   "now" in value &&
   typeof value.now === "number";
 
-const readClock = (data: unknown): ClockMessage | null => {
-  if (typeof data !== "string") {
-    return null;
-  }
+const isText = (data: unknown): data is string => typeof data === "string";
 
+const readClock = (data: string): ClockMessage | null => {
   try {
     const parsed: unknown = JSON.parse(data);
 
@@ -57,7 +55,7 @@ export const usePikku = (): Live => {
       setConnected(false);
     },
     onMessage: (message) => {
-      const clock = readClock(message.data);
+      const clock = isText(message.data) ? readClock(message.data) : null;
 
       if (clock) {
         sync.current = { heardAt: Date.now(), serverNow: clock.now };

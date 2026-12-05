@@ -389,7 +389,7 @@ export const createLife = (ground: Ground, matte: Material): Life => {
         const size = 0.5 + spread * 1.1;
         ring.position.set(spot.x, 0.02, spot.z);
         ring.scale.set(size, size, size);
-        (ring.material as MeshBasicMaterial).opacity = (1 - spread) * 0.6;
+        ring.material.opacity = (1 - spread) * 0.6;
       }
     }
   };

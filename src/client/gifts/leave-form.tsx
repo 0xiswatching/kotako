@@ -33,6 +33,8 @@ const send = async (data: FormData): Promise<GiftAnswer | null> => {
   try {
     const response = await fetch("/api/gifts", { body: data, method: "POST" });
 
+    // SAFETY: this is our own server's answer. Whatever its status, it is
+    // built as the same `GiftAnswer`, from `src/world/pages.ts`.
     return (await response.json()) as GiftAnswer;
   } catch {
     return null;

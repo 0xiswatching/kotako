@@ -263,8 +263,8 @@ const shownThought = async (
     ? thought
     : null;
 
-const describe = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+const describe = (cause: unknown): string =>
+  cause instanceof Error ? cause.message : String(cause);
 
 /** Rejects once the signal aborts, and never does anything else. */
 const whenAborted = (signal: AbortSignal): Promise<never> =>

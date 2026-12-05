@@ -152,24 +152,24 @@ const NOT_FOUND = 404;
 /** How much of an answer that could not be read to quote in the log. */
 const QUOTED_CHARACTERS = 200;
 
-export const describeError = (error: unknown): string => {
+export const describeError = (cause: unknown): string => {
   // The only thing that aborts a request here is a turn running out of time.
-  if (error instanceof APIUserAbortError) {
+  if (cause instanceof APIUserAbortError) {
     return "Timed out.";
   }
 
   // The message of an API error already begins with its status.
-  if (error instanceof APIError) {
-    return `${error.code ?? error.type ?? "error"}: ${error.message}`;
+  if (cause instanceof APIError) {
+    return `${cause.code ?? cause.type ?? "error"}: ${cause.message}`;
   }
 
-  if (error instanceof Error) {
-    return error.name === "TimeoutError"
+  if (cause instanceof Error) {
+    return cause.name === "TimeoutError"
       ? "Timed out."
-      : `${error.name}: ${error.message}`;
+      : `${cause.name}: ${cause.message}`;
   }
 
-  return String(error);
+  return String(cause);
 };
 
 /** The setting that stops a session writing programs to call tools with. */
@@ -259,7 +259,7 @@ const HEX = 16;
  * change. A session keeps the instructions it was started with, so a change
  * to Pikku's persona only takes hold in a new one.
  */
-export const nameSettings = (settings: unknown): string => {
+export const nameSettings = (settings: SessionCreateParams.Agent): string => {
   let hash = HASH_START;
 
   for (const character of JSON.stringify(settings)) {

@@ -7,12 +7,18 @@ export const SENT_SIDE = 1024;
 const QUALITY = 0.82;
 const LOWER_QUALITY = 0.5;
 
+/** How big a picture is, in pixels. */
+export interface Size {
+  width: number;
+  height: number;
+}
+
 /** The size to draw a picture at so that neither side is longer than allowed. */
 export const fitWithin = (
   width: number,
   height: number,
   side: number
-): { width: number; height: number } => {
+): Size => {
   const scale = Math.min(1, side / Math.max(width, height, 1));
 
   return {

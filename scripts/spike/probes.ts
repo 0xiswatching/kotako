@@ -44,7 +44,13 @@ const lean = (model: string): SessionCreateParams.Agent => ({
   tools: [{ enabled: false, type: "programmatic_tool_calling" }],
 });
 
-const refuseCalls = (): { ok: false; error: string } => ({
+/** What a tool that is not there says to a call. */
+interface Refusal {
+  ok: false;
+  error: string;
+}
+
+const refuseCalls = (): Refusal => ({
   error: "That tool is not available.",
   ok: false,
 });
@@ -115,7 +121,7 @@ const ask = async (
   }
 
   const { usage } = asked.outcome ?? {};
-  const price = PRICES[agent.model ?? ""];
+  const price = PRICES.get(agent.model ?? "");
 
   if (usage && price) {
     budget.spend(costOf(usage, price));
@@ -392,7 +398,7 @@ export const answerHeldCall = async (
     probe.error = outcome.error;
     probe.text = outcome.text;
 
-    const price = PRICES[held.model];
+    const price = PRICES.get(held.model);
 
     if (outcome.usage && price) {
       context.budget.spend(costOf(outcome.usage, price));
@@ -445,7 +451,7 @@ const settle = async (
     }
 
     const usage = toUsage(found.usage);
-    const price = PRICES[model];
+    const price = PRICES.get(model);
 
     if (usage && price) {
       context.budget.spend(costOf(usage, price));

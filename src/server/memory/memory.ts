@@ -234,6 +234,12 @@ export interface Report {
   lasting: string[];
 }
 
+/** Memory as a sleep leaves it, and what the sleep did. */
+export interface Consolidated {
+  state: MemoryState;
+  report: Report;
+}
+
 /** Memory part-way through a sleep, with a note of everything done to it. */
 interface Night {
   day: number;
@@ -451,7 +457,7 @@ export const consolidate = (
   state: MemoryState,
   proposal: Proposal,
   day: number
-): { state: MemoryState; report: Report } => {
+): Consolidated => {
   const night: Night = {
     day,
     forgotten: [],

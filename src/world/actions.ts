@@ -23,8 +23,8 @@ import {
 import { REFUSAL_HIT, clampMoodBump } from "./creature.ts";
 import { describeDoing } from "./describe.ts";
 import type { PlaceId } from "./map.ts";
-import { PLACES, PLACE_IDS, findRoute, routeDuration } from "./map.ts";
-import type { World, WorldEvent } from "./world.ts";
+import { PLACES, findRoute, isPlaceId, routeDuration } from "./map.ts";
+import type { AdvancedWorld, World, WorldEvent } from "./world.ts";
 import { advanceWorld } from "./world.ts";
 
 /**
@@ -113,9 +113,6 @@ export const inspectKeyFor = (place: PlaceId): string => `inspect:${place}`;
 
 /** The key that sitting with a place's animals goes by in the cooldowns. */
 export const watchKeyFor = (place: PlaceId): string => `watch:${place}`;
-
-const isPlaceId = (value: string): value is PlaceId =>
-  PLACE_IDS.includes(value as PlaceId);
 
 /** Whether Pikku is in the middle of something that can't be dropped. */
 const isBusy = (activity: Activity, at: number): boolean =>
@@ -541,7 +538,7 @@ export const putToBed = (
   world: World,
   at: number,
   until = at
-): { world: World; events: WorldEvent[] } => {
+): AdvancedWorld => {
   const advanced = advanceWorld(world, at);
   const current = advanced.world;
   const { activity } = current.creature;
@@ -590,10 +587,7 @@ export const putToBed = (
  * until the morning, as on any other night. It changes nothing if Pikku is
  * not asleep.
  */
-export const rouse = (
-  world: World,
-  at: number
-): { world: World; events: WorldEvent[] } => {
+export const rouse = (world: World, at: number): AdvancedWorld => {
   const advanced = advanceWorld(world, at);
   const current = advanced.world;
   const { activity } = current.creature;

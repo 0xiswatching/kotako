@@ -54,8 +54,9 @@ const MS_PER_SECOND = 1000;
 /** How many fades-out to wait before letting go. */
 const LET_GO_AFTER = 5;
 
-const isBed = (name: Rendered["name"]): name is Bed =>
-  BEDS.includes(name as Bed);
+const BED_NAMES = new Set<string>(BEDS);
+
+const isBed = (name: Rendered["name"]): name is Bed => BED_NAMES.has(name);
 
 export const startEngine = (context: AudioContext): Engine => {
   const master = context.createGain();

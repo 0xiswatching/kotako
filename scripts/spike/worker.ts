@@ -33,8 +33,9 @@ const TURNS_PER_DAY = 5000;
 const refuse = (message: string, status = 400): Response =>
   Response.json({ error: message }, { status });
 
-const isShape = (value: string): value is Shape =>
-  SHAPES.includes(value as Shape);
+const SHAPE_NAMES = new Set<string>(SHAPES);
+
+const isShape = (value: string): value is Shape => SHAPE_NAMES.has(value);
 
 export default {
   fetch: async (request: Request, env: Env): Promise<Response> => {
@@ -54,7 +55,7 @@ export default {
     const shape = url.searchParams.get("shape") ?? "tool";
     const dollars = Number(url.searchParams.get("budget"));
     const turns = Number(url.searchParams.get("turns") ?? DEFAULT_TURNS);
-    const price = PRICES[model];
+    const price = PRICES.get(model);
 
     if (!price) {
       return refuse(`No price is known for "${model}".`);

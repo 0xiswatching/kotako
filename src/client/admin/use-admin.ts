@@ -67,7 +67,14 @@ const ask = async (asking: Asking): Promise<Response | null> => {
   }
 };
 
-const REFUSALS: Readonly<Record<number, Locked>> = { 401: "wrong", 404: "off" };
+/** Why the server would not show the page, by the status it answered with. */
+const REFUSALS: ReadonlyMap<number, Locked> = new Map([
+  [401, "wrong"],
+  [404, "off"],
+]);
+
+const isLocked = (answer: AdminPage | Locked): answer is Locked =>
+  typeof answer === "string";
 
 /** Reads the page, or says why it cannot be read. */
 const read = async (secret: string): Promise<AdminPage | Locked> => {
@@ -78,9 +85,11 @@ const read = async (secret: string): Promise<AdminPage | Locked> => {
   }
 
   if (!response.ok) {
-    return REFUSALS[response.status] ?? "failed";
+    return REFUSALS.get(response.status) ?? "failed";
   }
 
+  // SAFETY: this is our own server's answer, and it builds the page as the
+  // same `AdminPage`, from `src/world/admin.ts`.
   return (await response.json()) as AdminPage;
 };
 
@@ -124,7 +133,7 @@ export const useAdmin = (): AdminTools => {
         return;
       }
 
-      if (typeof answer !== "string") {
+      if (!isLocked(answer)) {
         setDoor({ page: answer, status: "open" });
       } else if (answer === "failed") {
         // What was last heard stays on the page until the server is back.
@@ -170,7 +179,9 @@ export const useAdmin = (): AdminTools => {
         secret === null ? null : await ask({ path, post: true, secret });
 
       if (response?.ok) {
-        setDoor({ page: (await response.json()) as AdminPage, status: "open" });
+        // SAFETY: as in `read`. The server answers a change with the page.
+        const page = (await response.json()) as AdminPage;
+        setDoor({ page, status: "open" });
       }
     },
     [secret]
@@ -188,6 +199,8 @@ export const useAdmin = (): AdminTools => {
 
       const answered = response?.status === 200 || response?.status === 422;
 
+      // SAFETY: the server answers with these two statuses only from
+      // `placeEvent`, which gives a `HappeningAnswer` from the same file.
       return response && answered
         ? ((await response.json()) as HappeningAnswer)
         : null;

@@ -100,11 +100,12 @@ const positive = (name: string, value: string): number => {
     : fail(`--${name} must be a number above zero, not "${value}".`);
 };
 
-const isShape = (value: string): value is Shape =>
-  SHAPES.includes(value as Shape);
+const SHAPE_NAMES = new Set<string>(SHAPES);
+const EFFORT_NAMES = new Set<string>(EFFORTS);
 
-const isEffort = (value: string): value is Effort =>
-  EFFORTS.includes(value as Effort);
+const isShape = (value: string): value is Shape => SHAPE_NAMES.has(value);
+
+const isEffort = (value: string): value is Effort => EFFORT_NAMES.has(value);
 
 const SECOND = 1000;
 const PARTS = new Set(["models", "rehearsals", "extras"]);
@@ -126,7 +127,7 @@ const readOptions = () => {
   const checkModels = list(flags["check-models"]);
 
   for (const model of [...models, ...checkModels]) {
-    if (!PRICES[model]) {
+    if (!PRICES.has(model)) {
       fail(
         `No price is known for "${model}". Add it to src/server/mind/cost.ts.`
       );
@@ -184,7 +185,7 @@ const log = (line: string): void => {
 /** The accepted model that costs least, for the questions any model answers. */
 const cheapest = (models: string[]): string | null =>
   models.toSorted(
-    (a, b) => (PRICES[a]?.input ?? 0) - (PRICES[b]?.input ?? 0)
+    (a, b) => (PRICES.get(a)?.input ?? 0) - (PRICES.get(b)?.input ?? 0)
   )[0] ?? null;
 
 const runRehearsals = async (
@@ -200,7 +201,7 @@ const runRehearsals = async (
   );
 
   for (const [index, { model, shape }] of runs.entries()) {
-    const price = PRICES[model];
+    const price = PRICES.get(model);
 
     if (!price || budget.isSpent()) {
       continue;

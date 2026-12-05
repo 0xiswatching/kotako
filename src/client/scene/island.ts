@@ -105,8 +105,14 @@ export const onJetty = (along: number, across: number): Point => ({
     across * Math.cos(JETTY_ANGLE),
 });
 
+/** A place on the jetty: how far out from the shore, and how far to one side. */
+export interface JettySpot {
+  along: number;
+  across: number;
+}
+
 /** How far along and across the jetty a point on the map is. */
-export const alongJetty = (point: Point): { along: number; across: number } => {
+export const alongJetty = (point: Point): JettySpot => {
   const dx = point.x - JETTY_FROM.x;
   const dy = point.y - JETTY_FROM.y;
 

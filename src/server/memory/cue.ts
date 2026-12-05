@@ -23,10 +23,15 @@ export const cueOf = (observation: Observation): string =>
   ].join(". ");
 
 /** What an observation brings to mind, and memory as it is once it has. */
+export interface Recollection {
+  state: MemoryState;
+  remembered: Remembered;
+}
+
 export const remember = (
   state: MemoryState,
   observation: Observation
-): { state: MemoryState; remembered: Remembered } => {
+): Recollection => {
   const found = recall(
     state,
     cueOf(observation),

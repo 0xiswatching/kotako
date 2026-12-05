@@ -67,7 +67,7 @@ const STATUS: Record<GiftRefusal, number> = {
 };
 
 /** Something about one visitor, which nothing in between may keep a copy of. */
-const personal = (data: unknown, init: ResponseInit = {}): Response => {
+const personal = <Answer>(data: Answer, init: ResponseInit = {}): Response => {
   const headers = new Headers(init.headers);
   headers.set("Cache-Control", "no-store");
 
@@ -148,17 +148,21 @@ export const showPicture = async (
     PICTURE_TYPE
   );
 
+/** A field of a form holds words or a file. */
+const isWords = (value: File | string | null): value is string =>
+  typeof value === "string";
+
 const textOf = (form: FormData, field: string): string => {
   const value = form.get(field);
 
-  return typeof value === "string" ? value : "";
+  return isWords(value) ? value : "";
 };
 
 /** The picture in a form, or null if there is none or it is too big. */
 const pictureOf = async (form: FormData): Promise<Uint8Array | null> => {
   const file = form.get("picture");
 
-  if (file === null || typeof file === "string") {
+  if (file === null || isWords(file)) {
     return null;
   }
 

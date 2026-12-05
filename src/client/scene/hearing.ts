@@ -1,6 +1,7 @@
 import { animalsAt } from "../../world/animals.ts";
 import type { AnimalKind } from "../../world/animals.ts";
-import type { PlaceId, Point } from "../../world/map.ts";
+import { PLACE_IDS } from "../../world/map.ts";
+import type { Point } from "../../world/map.ts";
 import type { Weather } from "../../world/weather.ts";
 import type { Mix } from "../sound/mix.ts";
 import { METRES_PER_UNIT, SHORE } from "./island.ts";
@@ -69,8 +70,10 @@ const ANIMAL_REACH = 28;
 const nearTo = (kind: AnimalKind, point: Point): number => {
   let nearest = 0;
 
-  for (const [place, haunt] of Object.entries(HAUNTS)) {
-    if (animalsAt(place as PlaceId) === kind) {
+  for (const place of PLACE_IDS) {
+    const haunt = HAUNTS[place];
+
+    if (haunt !== undefined && animalsAt(place) === kind) {
       const away =
         Math.hypot(haunt.at.x - point.x, haunt.at.y - point.y) *
         METRES_PER_UNIT;

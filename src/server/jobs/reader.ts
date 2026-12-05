@@ -1,10 +1,11 @@
 import type OpenAI from "openai";
 
 import { TOPIC_MAX_LENGTH } from "../../world/actions.ts";
+import type { Json, Schema } from "../json.ts";
+import { isList, isText, readRecord } from "../json.ts";
 import { tidySubject } from "../memory/interests.ts";
 import { askOnce } from "../mind/ask-once.ts";
-import type { Parsed, Schema } from "../mind/brief.ts";
-import { readRecord } from "../mind/brief.ts";
+import type { Parsed } from "../mind/brief.ts";
 import type { Price } from "../mind/cost.ts";
 import { WEB_SEARCH_DOLLARS, costOf } from "../mind/cost.ts";
 import type { Spend } from "../mind/mind.ts";
@@ -111,15 +112,15 @@ export const tidyAddress = (
 
 const ADDRESS_IN_TEXT = /\b(?:https?:\/\/|www\.)\S+/giu;
 
-const readSubjects = (value: unknown): string[] => {
-  if (!Array.isArray(value)) {
+const readSubjects = (value: Json | undefined): string[] => {
+  if (!isList(value)) {
     return [];
   }
 
   const subjects = new Set<string>();
 
   for (const item of value) {
-    const subject = typeof item === "string" ? tidySubject(item) : null;
+    const subject = isText(item) ? tidySubject(item) : null;
 
     if (subject !== null) {
       subjects.add(subject);
@@ -140,11 +141,10 @@ export const parseReading = (text: string): Parsed<Reading | null> => {
     return { ok: false, reason: "The answer was not a JSON object." };
   }
 
-  const title = typeof fields.title === "string" ? fields.title : "";
-  const summary = typeof fields.summary === "string" ? fields.summary : "";
+  const title = isText(fields.title) ? fields.title : "";
+  const summary = isText(fields.summary) ? fields.summary : "";
 
-  const address =
-    typeof fields.url === "string" ? tidyAddress(fields.url) : null;
+  const address = isText(fields.url) ? tidyAddress(fields.url) : null;
 
   const reading =
     address === null

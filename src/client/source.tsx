@@ -7,9 +7,9 @@ const LINK =
   "text-ink underline decoration-ink/35 underline-offset-2 hover:decoration-ink";
 
 /** The pages of this site that an event can point to, and what to call them. */
-const OWN: Readonly<Record<string, string>> = {
-  "/gallery": "See it in the gallery",
-};
+const OWN: ReadonlyMap<string, string> = new Map([
+  ["/gallery", "See it in the gallery"],
+]);
 
 const siteOf = (link: string): string =>
   URL.canParse(link) ? new URL(link).hostname.replace(/^www\./u, "") : link;
@@ -21,7 +21,7 @@ const siteOf = (link: string): string =>
  * on about where it came from.
  */
 export const Source = ({ link }: SourceProps) => {
-  const own = OWN[link];
+  const own = OWN.get(link);
 
   if (own !== undefined) {
     return (

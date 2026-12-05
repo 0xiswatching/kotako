@@ -7,7 +7,7 @@ import {
   costOf,
 } from "../../src/server/mind/cost.ts";
 
-const terra = PRICES["gpt-6.1-terra"] ?? { cached: 0, input: 0, output: 0 };
+const terra = PRICES.get("gpt-6.1-terra") ?? { cached: 0, input: 0, output: 0 };
 
 describe("the cost of a turn", () => {
   it("charges cached input at the cached rate and the rest in full", () => {

@@ -1,5 +1,3 @@
-import type { CSSProperties } from "react";
-
 import type { MemoriesPage, MemoryView } from "../../world/pages.ts";
 import { usePage } from "../live/use-page.ts";
 import { Note } from "../shell.tsx";
@@ -57,11 +55,9 @@ const Slots = ({ memories, room }: SlotsProps) => (
         <div
           className={`${SLOT} border-forest bg-forest opacity-(--held)`}
           key={memory.id}
-          style={
-            {
-              "--held": `${Math.round(Math.max(memory.strength, FAINT) * PERCENT)}%`,
-            } as CSSProperties
-          }
+          style={{
+            "--held": `${Math.round(Math.max(memory.strength, FAINT) * PERCENT)}%`,
+          }}
         />
       ) : (
         <div
@@ -100,7 +96,7 @@ const Memory = ({ memory }: MemoryProps) => {
         <div
           className="bg-forest data-faint:bg-coral h-full w-(--level) rounded-full"
           data-faint={faint ? "" : undefined}
-          style={{ "--level": `${percent}%` } as CSSProperties}
+          style={{ "--level": `${percent}%` }}
         />
       </div>
       <p className={`${SMALL} text-ink/70 tabular-nums`}>

@@ -373,6 +373,11 @@ export const box = (
   slab(into, outline, [y, y + height], look);
 };
 
+/** Whether a thickness is one width all the way along, and not one for each end. */
+const isEven = (
+  thickness: number | readonly [number, number]
+): thickness is number => typeof thickness === "number";
+
 /**
  * A straight length of something square between two points: a post, a
  * rail, a branch. `thickness` is its width at each end.
@@ -385,8 +390,9 @@ export const beam = (
   colour: Rgb,
   sides = 4
 ): void => {
-  const [thickFrom, thickTo] =
-    typeof thickness === "number" ? [thickness, thickness] : thickness;
+  const [thickFrom, thickTo] = isEven(thickness)
+    ? [thickness, thickness]
+    : thickness;
 
   const start = new Vector3(...from);
   const end = new Vector3(...to);

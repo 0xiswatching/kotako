@@ -6,6 +6,7 @@ import type {
   TokenUsage,
 } from "openai/resources/beta/agents/agents";
 
+import type { Json } from "../json.ts";
 import type { Usage } from "./cost.ts";
 
 /**
@@ -23,7 +24,7 @@ export interface ToolCall {
   turnId: string;
   callId: string;
   name: string;
-  args: unknown;
+  args: Json;
 }
 
 export type ToolReply =
@@ -296,7 +297,9 @@ const callsIn = (event: CallSource): ToolCall[] => {
     return item.type === "function_call"
       ? [
           {
-            args: item.arguments,
+            // SAFETY: the client read this event from JSON, and types what it
+            // found only as unknown. Whatever is here is something JSON holds.
+            args: item.arguments as Json,
             callId: item.call_id,
             name: item.name,
             turnId: item.turn_id,
@@ -308,7 +311,8 @@ const callsIn = (event: CallSource): ToolCall[] => {
   return event.session.required_actions
     .filter((action) => action.type === "function_call")
     .map((action) => ({
-      args: action.arguments,
+      // SAFETY: as above. The client read it from JSON and calls it unknown.
+      args: action.arguments as Json,
       callId: action.call_id,
       name: action.name,
       turnId: action.turn_id,

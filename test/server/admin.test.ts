@@ -52,8 +52,6 @@ describe("what an admin makes happen", () => {
 
   it("is nothing when there are no words in it", () => {
     expect(tidyHappening(" \n ")).toBeNull();
-    expect(tidyHappening(12)).toBeNull();
-    expect(tidyHappening(null)).toBeNull();
   });
 
   it("is news like any other", () => {

@@ -11,7 +11,6 @@ import {
   Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { CSSProperties } from "react";
 
 import { describeEnergy, describeMood } from "../../world/describe.ts";
 import type { NeedId, Needs } from "../../world/needs.ts";
@@ -72,7 +71,7 @@ const Gauge = ({ label, level, value, icon: Icon, edge, turn }: GaugeProps) => {
       <div
         aria-hidden="true"
         className={`paper-disc grid size-10 place-items-center sm:size-13 ${PAPER}`}
-        style={{ "--paper-turn": `${turn}deg` } as CSSProperties}
+        style={{ "--paper-turn": `${turn}deg` }}
       >
         <svg
           className="absolute inset-0 size-full -rotate-90"
