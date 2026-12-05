@@ -35,6 +35,7 @@ import { approach, clamp, mix, smoothstep, turnBetween } from "./maths.ts";
 import { createMirror } from "./mirror.ts";
 import { LAMP_GLASS } from "./palette.ts";
 import { createPicture } from "./picture.ts";
+import type { Moment } from "./picture.ts";
 import { createPikku } from "./pikku.ts";
 import { QUALITIES } from "./quality.ts";
 import type { Tier } from "./quality.ts";
@@ -79,6 +80,17 @@ export interface Seen {
 export interface Stage {
   /** Matches the picture to its size on screen. Call when that changes. */
   resize: () => void;
+  /**
+   * Draws so many pixels for each one a page is measured in, or as many as
+   * the screen and the tier allow if that is fewer.
+   */
+  sharpen: (sharpness: number) => void;
+  /**
+   * Finds what the frame last drawn costs to draw, in seconds, by drawing
+   * it a few times over and waiting for the graphics card to finish. The
+   * picture stops for as long as that takes, so it is not for every frame.
+   */
+  time: () => number;
   /**
    * Draws one frame. `seconds` drives everything that moves on its own, so
    * holding it still holds the sea, the walk and the rest still. `elapsed`
@@ -126,6 +138,15 @@ const SHINE = 0.5;
 /** How far back the camera is as that fades, and where it is gone. */
 const SHINE_FROM = 50;
 const SHINE_GONE = 120;
+
+/**
+ * How many times a frame is drawn to find what it costs. A card left idle
+ * runs slowly to save power, so the first few only wake it, and the rest
+ * are the ones timed.
+ */
+const WAKING = 3;
+const TIMED = 5;
+const MS_PER_SECOND = 1000;
 
 /** How far the sun stands off from what it lights, in metres. */
 const SUN_DISTANCE = 300;
@@ -253,6 +274,12 @@ export const createStage = (
   scene.add(pikku.group);
 
   const picture = createPicture(renderer, scene, camera, quality);
+  // How many pixels are asked for to each of the page's. To begin with, all
+  // there are.
+  let sharpest = Number.POSITIVE_INFINITY;
+  const pixel = new Uint8Array(4);
+  // What the last frame was drawn with, to draw it again.
+  let last: { shine: number; moment: Moment } | null = null;
   let heading: number | null = null;
   let looking = { distance: 0, target: [0, 0, 0] as readonly number[] };
 
@@ -275,12 +302,15 @@ export const createStage = (
     if (width === 0 || height === 0) {
       return;
     }
-    renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, quality.sharpness)
+    const sharpness = Math.min(
+      window.devicePixelRatio || 1,
+      quality.sharpness,
+      sharpest
     );
+    renderer.setPixelRatio(sharpness);
     renderer.setSize(width, height, false);
     mirror.resize(canvas.width, canvas.height);
-    picture.resize(canvas.width, canvas.height);
+    picture.resize(canvas.width, canvas.height, sharpness);
     camera.aspect = width / height;
     camera.fov = fieldFor(camera.aspect);
     camera.updateProjectionMatrix();
@@ -419,6 +449,22 @@ export const createStage = (
     grass.flowers.visible = true;
   };
 
+  /** Puts the world, as it has been set out, on the screen. */
+  const draw = (shine: number, moment: Moment): void => {
+    renderer.shadowMap.needsUpdate = true;
+    if (shine > 0) {
+      reflect();
+    }
+    picture.draw(moment);
+  };
+
+  /** Waits for the card. Reading a pixel back is the one thing that does. */
+  const settle = (): void => {
+    const gl = renderer.getContext();
+    renderer.setRenderTarget(null);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+  };
+
   return {
     dispose: () => {
       clouds.dispose();
@@ -490,17 +536,17 @@ export const createStage = (
         looking.target[1] ?? 0,
         looking.target[2] ?? 0,
       ]);
-      renderer.shadowMap.needsUpdate = true;
-      if (shine > 0) {
-        reflect();
-      }
-      picture.draw({
-        heat: view.weather === "hot" ? heatAt(view.hour) : 0,
-        seconds,
-        shafts: shaftsAt(view.hour, view.weather),
-        sun: now.sun,
-        towardsSun: now.towardsSun,
-      });
+      last = {
+        moment: {
+          heat: view.weather === "hot" ? heatAt(view.hour) : 0,
+          seconds,
+          shafts: shaftsAt(view.hour, view.weather),
+          sun: now.sun,
+          towardsSun: now.towardsSun,
+        },
+        shine,
+      };
+      draw(last.shine, last.moment);
     },
     overhead: () => {
       pikku.group.localToWorld(seen.set(HEAD_AHEAD, HEAD_CLEAR, 0));
@@ -508,10 +554,31 @@ export const createStage = (
     },
     resize,
     rig,
+    sharpen: (sharpness) => {
+      if (sharpness !== sharpest) {
+        sharpest = sharpness;
+        resize();
+      }
+    },
     see: (point, lift = 0) => {
       const spot = toGround(point);
       seen.set(spot.x, ground.heightAt(spot.x, spot.z) + lift, spot.z);
       return inPicture();
+    },
+    time: () => {
+      if (!last) {
+        return 0;
+      }
+      for (let turn = 0; turn < WAKING; turn += 1) {
+        draw(last.shine, last.moment);
+      }
+      settle();
+      const began = performance.now();
+      for (let turn = 0; turn < TIMED; turn += 1) {
+        draw(last.shine, last.moment);
+      }
+      settle();
+      return (performance.now() - began) / TIMED / MS_PER_SECOND;
     },
   };
 };

@@ -11,8 +11,10 @@ import { ferryAt } from "./ferry.ts";
 import { describeGifts } from "./gifts.ts";
 import { smoothstep } from "./maths.ts";
 import { hang } from "./overhead.ts";
-import { below, createPace, tierFor } from "./quality.ts";
+import { QUALITIES, below, createPace, tierFor } from "./quality.ts";
 import type { Tier } from "./quality.ts";
+import { createTuner, rangeFor, startingSharpness } from "./sharpness.ts";
+import type { Tuner } from "./sharpness.ts";
 import { createStage } from "./stage.ts";
 import type { Stage } from "./stage.ts";
 import { stage as stagePikku } from "./staging.ts";
@@ -60,6 +62,18 @@ const labelFor = (name: string): string => name.replace(/^the /u, "");
 
 const LABELS = PLACE_IDS.map((id) => ({ id, name: labelFor(PLACES[id].name) }));
 
+/** Starts a picture off at a sharpness its size suggests it can afford. */
+const tunerFor = (element: HTMLCanvasElement, tier: Tier): Tuner => {
+  const range = rangeFor(
+    window.devicePixelRatio || 1,
+    QUALITIES[tier].sharpness
+  );
+  return createTuner(
+    range,
+    startingSharpness(element.clientWidth, element.clientHeight, range)
+  );
+};
+
 /** How far back the camera is as the names of the places come into view. */
 const NAMES_FROM = 28;
 const NAMES_BY = 52;
@@ -76,9 +90,14 @@ const hangNames = (list: HTMLUListElement, built: Stage): void => {
       const clear = seen.inView
         ? smoothstep((seen.distance - NAMES_FROM) / (NAMES_BY - NAMES_FROM))
         : 0;
-      item.style.opacity = String(clear);
-      item.style.left = `${seen.x * PERCENT}%`;
-      item.style.top = `${seen.y * PERCENT}%`;
+      const shown = String(clear);
+      // A name that stays hidden is left where it is: moving it would have
+      // the page laid out again every frame for nothing.
+      if (clear > 0 || item.style.opacity !== shown) {
+        item.style.opacity = shown;
+        item.style.left = `${seen.x * PERCENT}%`;
+        item.style.top = `${seen.y * PERCENT}%`;
+      }
     }
   }
 };
@@ -241,6 +260,8 @@ export const IslandScene = ({
     }
     const built = createStage(element, tier);
     const pace = createPace();
+    const tuner = tunerFor(element, tier);
+    built.sharpen(tuner.sharpness());
     stage.current = built;
     built.makeRoom(room.current);
     if (shot) {
@@ -249,9 +270,16 @@ export const IslandScene = ({
       built.rig.hold();
     }
     const stillness = window.matchMedia("(prefers-reduced-motion: reduce)");
+    // A picture of a new size costs something new, and so may one on a
+    // tab that has been away, so both have it timed again.
+    const timeAgain = (): void => {
+      tuner.again(performance.now() / MS_PER_SECOND);
+    };
     const resizes = new ResizeObserver(() => {
       built.resize();
+      timeAgain();
     });
+    document.addEventListener("visibilitychange", timeAgain);
     resizes.observe(element);
     built.resize();
     const stopFollowing = followDrags(element, built, whole);
@@ -269,6 +297,7 @@ export const IslandScene = ({
       if (lower && pace.tooSlow(took)) {
         setTier(lower);
       }
+      tuner.frame(took, time / MS_PER_SECOND);
       const now = getNow();
       const { creature, gifts, seed } = latest.current;
       const current = advanceCreature(creature, now, seed).creature;
@@ -285,6 +314,15 @@ export const IslandScene = ({
         stillness.matches ? 0 : time / MS_PER_SECOND,
         elapsed
       );
+      if (tuner.due(time / MS_PER_SECOND)) {
+        const change = tuner.timed(built.time(), time / MS_PER_SECOND);
+        if (change && "sharpness" in change) {
+          built.sharpen(change.sharpness);
+        }
+        if (change && "lower" in change && lower) {
+          setTier(lower);
+        }
+      }
       if (names.current) {
         hangNames(names.current, built);
       }
@@ -297,6 +335,7 @@ export const IslandScene = ({
     return () => {
       cancelAnimationFrame(frame);
       resizes.disconnect();
+      document.removeEventListener("visibilitychange", timeAgain);
       stopFollowing();
       built.dispose();
       stage.current = null;
