@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { levelOf, percentOf, toneOf } from "../../src/client/hud/levels.ts";
-import { SHOWN_FOR_MS, keyOf } from "../../src/client/hud/use-thought.ts";
+import { keyOf, thinkingOf } from "../../src/client/hud/use-thought.ts";
 
 describe("how a ring is drawn", () => {
   it("is green while all is well", () => {
@@ -41,8 +41,39 @@ describe("telling one thought from the next", () => {
     expect(keyOf("No rush.", 1000)).not.toBe(keyOf("No rush.", 2000));
     expect(keyOf("No rush.", 1000)).not.toBe(keyOf("Home time.", 1000));
   });
+});
 
-  it("keeps a thought up for ten seconds", () => {
-    expect(SHOWN_FOR_MS).toBe(10_000);
+describe("a thought over Pikku's head", () => {
+  const key = keyOf("No rush.", 1000);
+
+  it("is up for as long as Pikku goes on doing what it came with", () => {
+    expect(thinkingOf("No rush.", 1000, true, null)).toStrictEqual({
+      key,
+      open: true,
+      text: "No rush.",
+    });
+  });
+
+  it("fades where it is once that is over, and then is gone", () => {
+    expect(thinkingOf("No rush.", 1000, false, null)).toStrictEqual({
+      key,
+      open: false,
+      text: "No rush.",
+    });
+    expect(thinkingOf("No rush.", 1000, false, key).text).toBeNull();
+  });
+
+  it("is not kept down by an earlier thought that faded", () => {
+    const earlier = keyOf("Home time.", 500);
+
+    expect(thinkingOf("No rush.", 1000, true, earlier).open).toBeTruthy();
+  });
+
+  it("shows nothing when Pikku has nothing in mind", () => {
+    expect(thinkingOf(null, 1000, true, null)).toStrictEqual({
+      key: null,
+      open: false,
+      text: null,
+    });
   });
 });

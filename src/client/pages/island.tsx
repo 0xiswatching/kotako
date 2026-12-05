@@ -83,8 +83,9 @@ const World = ({ state, connected, getNow, covered }: WorldProps) => {
     creature.activity.startedAt === state.creature.activity.startedAt;
 
   const thinking = useThought(
-    stillDoingIt ? state.thought : null,
-    state.creature.activity.startedAt
+    state.thought,
+    state.creature.activity.startedAt,
+    stillDoingIt
   );
 
   return (

@@ -25,7 +25,11 @@ export interface LoopState {
   nextBeatAt: number;
   /** Things that have happened since the mind last looked, oldest first. */
   inbox: WorldEvent[];
-  /** Pikku's latest thought, for the "right now" line. */
+  /**
+   * What Pikku thought on the latest turn, if it was a turn with a thought
+   * fit to show. It is shown for as long as Pikku goes on doing what it came
+   * with, so it goes when a new turn begins or the world moves Pikku on.
+   */
   thought: string | null;
   /** How many turns in a row have gone wrong. */
   failures: number;
@@ -325,13 +329,19 @@ const settle = (
     const all = [...events, ...bed.events];
     const { activity } = bed.world.creature;
 
+    // The walk home and the sleep are the world's doing, and no thought of
+    // Pikku's was about them.
+    const sameAsBefore =
+      activity.kind !== "sleeping" &&
+      activity.startedAt === world.creature.activity.startedAt;
+
     return {
       events: all,
       loop: {
         ...loop,
         inbox: [...loop.inbox, ...all].slice(-INBOX_LIMIT),
         nextBeatAt: activity.endsAt ?? at + QUICKEST_BEAT_MS,
-        thought: activity.kind === "sleeping" ? null : loop.thought,
+        thought: sameAsBefore ? loop.thought : null,
       },
       turn: null,
       world: bed.world,
@@ -373,7 +383,16 @@ const takeTurn = async (
       : { ...loop.pending, attempts: loop.pending.attempts + 1 };
 
   const { heartbeat } = pending;
-  const begun: LoopState = { ...loop, inbox, pending, turns: heartbeat };
+
+  // The last turn's thought goes as this one begins. A turn that ends with
+  // nothing to say, or goes wrong, then leaves nothing up.
+  const begun: LoopState = {
+    ...loop,
+    inbox,
+    pending,
+    thought: null,
+    turns: heartbeat,
+  };
 
   let saved = 0;
 
@@ -514,7 +533,7 @@ const takeTurn = async (
         nextBeatAt:
           (isUnderWay(next, at) ? (next.endsAt ?? at) : at + delay) + extra,
         pending: null,
-        thought: thought ?? loop.thought,
+        thought,
         turns: heartbeat,
       },
       { ...record(), ok: true, spend, thought },

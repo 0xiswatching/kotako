@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-/** How long a thought stays up once Pikku has had it, in real milliseconds. */
-export const SHOWN_FOR_MS = 10_000;
+/** How long a thought stays on the page, fading, once it is no longer up. */
+const FADES_FOR_MS = 300;
 
 export interface Thinking {
   /** What Pikku thought, or null if there is nothing to show. */
@@ -20,26 +20,48 @@ export const keyOf = (thought: string | null, since: number): string | null =>
   thought === null ? null : `${since}:${thought}`;
 
 /**
- * Pikku's latest thought, up for a little while from when it arrives. The
- * thought Pikku is in the middle of is shown to someone who has just come.
+ * What to show of a thought. It is up for as long as Pikku goes on doing
+ * what it came with. `faded` is the key of the last thought to have gone
+ * and finished fading, which is then off the page.
  */
-export const useThought = (thought: string | null, since: number): Thinking => {
+export const thinkingOf = (
+  thought: string | null,
+  since: number,
+  doing: boolean,
+  faded: string | null
+): Thinking => {
   const key = keyOf(thought, since);
-  const [over, setOver] = useState<string | null>(null);
+  const open = key !== null && doing;
+
+  return { key, open, text: open || faded !== key ? thought : null };
+};
+
+/**
+ * Pikku's latest thought, up while Pikku is still doing what it was about:
+ * the walk, the paddle, the look round. Someone who has just come sees the
+ * thought Pikku is in the middle of.
+ */
+export const useThought = (
+  thought: string | null,
+  since: number,
+  doing: boolean
+): Thinking => {
+  const key = keyOf(thought, since);
+  const [faded, setFaded] = useState<string | null>(null);
 
   useEffect(() => {
-    if (key === null) {
+    if (key === null || doing) {
       return;
     }
 
     const timer = setTimeout(() => {
-      setOver(key);
-    }, SHOWN_FOR_MS);
+      setFaded(key);
+    }, FADES_FOR_MS);
 
     return () => {
       clearTimeout(timer);
     };
-  }, [key]);
+  }, [key, doing]);
 
-  return { key, open: key !== null && over !== key, text: thought };
+  return thinkingOf(thought, since, doing, faded);
 };

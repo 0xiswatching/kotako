@@ -12,7 +12,10 @@ export interface ViewerState {
   clockScale: number;
   seed: number;
   creature: Creature;
-  /** Why Pikku is doing what Pikku is doing, in Pikku's own words. */
+  /**
+   * Why Pikku is doing what Pikku is doing, in Pikku's own words. Null when
+   * the turn that began it had nothing to say.
+   */
   thought: string | null;
   said: Said | null;
   /** The most recent things that happened, newest first. */

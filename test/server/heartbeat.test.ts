@@ -64,6 +64,12 @@ const costing = (spend: Spend): Mind => ({
   takeTurn: () => Promise.resolve({ spend, thought: null }),
 });
 
+/** A mind with nothing to do and nothing to say. */
+const quiet: Mind = {
+  moderate: trustWords,
+  takeTurn: () => Promise.resolve({ thought: null }),
+};
+
 /** A check that fails everything, and one that cannot be made at all. */
 const unfit: Moderate = () => Promise.resolve(false);
 const down: Moderate = () => Promise.reject(new Error("No answer."));
@@ -507,7 +513,21 @@ describe("checking Pikku's words", () => {
       START
     );
 
-    expect(next.loop.thought).toBe("Before.");
+    expect(next.loop.thought).toBeNull();
+  });
+
+  it("takes the last thought down on a turn with nothing to say", async () => {
+    const { world, loop } = fresh();
+
+    const next = await beat(
+      world,
+      { ...loop, thought: "Before." },
+      quiet,
+      START
+    );
+
+    expect(next.turn).toMatchObject({ ok: true, thought: null });
+    expect(next.loop.thought).toBeNull();
   });
 
   it("treats a check that cannot be made as one that failed", async () => {
