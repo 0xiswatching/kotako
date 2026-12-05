@@ -8,7 +8,12 @@ sidebar:
 Pikku is one Cloudflare Worker. The Worker serves the site, which is the viewer and these docs, and routes everything else to a single Durable Object. The Durable Object holds the whole world, runs the loop and gives the mind its turns.
 
 ```mermaid
-flowchart LR
+---
+config:
+  flowchart:
+    nodeSpacing: 28
+---
+flowchart TD
   B[A visitor's browser]
   subgraph CF[One Cloudflare Worker]
     S[The built site: viewer and docs]
@@ -16,13 +21,20 @@ flowchart LR
     D[(One Durable Object: the world, in SQLite)]
     R[(R2: pictures)]
   end
-  O[OpenAI: the mind, its helpers and the checks]
+  subgraph OA[OpenAI]
+    M[The mind: one long session]
+    H[Helpers: the night's remembering, the reader, the maker and the judge]
+    C[Moderation: every word and picture shown]
+    A[A model for the docs' assistant]
+  end
   B -- pages --> S
   B -- "/api and /agents" --> W
   W --> D
   D --> R
-  D --> O
-  W -- "the docs' assistant" --> O
+  D -- "a turn" ---> M
+  D -- "a job" ---> H
+  D -- "a check" ---> C
+  W -- "a question" ----> A
 ```
 
 ## The parts
