@@ -167,12 +167,19 @@ const glyphMaterial = (glyph: string): SpriteMaterial => {
     context.fillText(glyph, GLYPH_PX / 2, GLYPH_PX / 2);
   }
   return new SpriteMaterial({
+    // Drawn over everything: a letter half hidden behind a tree trunk reads
+    // as a mistake, and these are a sign to the visitor more than a thing
+    // in the world.
+    depthTest: false,
     depthWrite: false,
     fog: false,
     map: new CanvasTexture(canvas),
     transparent: true,
   });
 };
+
+/** A place in the drawing order after everything else in the scene. */
+const OVER_ALL = 1000;
 
 /** How many letters drift up at once, and how long each takes. */
 const FLOATING = 3;
@@ -214,7 +221,12 @@ export const createLife = (ground: Ground, matte: Material): Life => {
 
   const sleep = glyphMaterial("z");
   const tune = glyphMaterial("♪");
-  const floating = Array.from({ length: FLOATING }, () => new Sprite(sleep));
+  const floating = Array.from({ length: FLOATING }, () => {
+    const sprite = new Sprite(sleep);
+    // After everything else, which is what lets it be seen through a tree.
+    sprite.renderOrder = OVER_ALL;
+    return sprite;
+  });
 
   const ripples = Array.from({ length: RIPPLES }, () => {
     const ring = new Mesh(
