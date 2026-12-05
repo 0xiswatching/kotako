@@ -8,7 +8,14 @@ import {
 } from "./ground.ts";
 import { HILL, BED, PATCH, POOL, reachIn } from "./island.ts";
 import type { Oval } from "./island.ts";
-import { HEARTH_AT, SHED, CAFE, STANDS, outsideHaunts } from "./layout.ts";
+import {
+  COVERS,
+  HEARTH_AT,
+  SHED,
+  CAFE,
+  STANDS,
+  outsideHaunts,
+} from "./layout.ts";
 import type { Building } from "./layout.ts";
 import { clamp, mix, smoothstep } from "./maths.ts";
 import { patchy } from "./noise.ts";
@@ -54,6 +61,21 @@ export const clearOf = (building: Building, point: Point): number => {
     Math.max(0, across - building.width / 2)
   );
 };
+
+/** How far a point is outside the nearest cover, or 0 under one. */
+export const clearOfCovers = (point: Point): number => {
+  let least = Number.POSITIVE_INFINITY;
+
+  for (const cover of COVERS) {
+    least = Math.min(least, clearOf(cover, point));
+  }
+
+  return least;
+};
+
+/** How far out from a cover the ground is bare, and how it eases in. */
+const COVER_BARE = 2;
+const COVER_EASE = 7;
 
 /** How far from each place, and each spot, the ground is kept bare. */
 const PLACE_BARE = 8;
@@ -134,6 +156,7 @@ const grownAt = (point: Point): number => {
     smoothstep((track - TRACK_HALF_WIDTH - TRACK_WORN) / TRACK_EASE) *
     (1 - coveShare(point)) *
     smoothstep((built - 3) / 8) *
+    smoothstep((clearOfCovers(point) - COVER_BARE) / COVER_EASE) *
     smoothstep((reachIn(POOL, point) - 1.22) / 0.3) *
     smoothstep((reachIn(BED, point) - 1.3) / 0.6) *
     trodden(point) *

@@ -1,9 +1,10 @@
 import { hashUnit } from "../../world/random.ts";
 import { BED_AT, BED_MIDDLE, BED_RADIUS, BED_RINGS, BED_SEAM } from "./bed.ts";
 import type { BedRing } from "./bed.ts";
+import { pitchCamp } from "./camp.ts";
 import { POOL_LEVEL } from "./ground.ts";
 import { hung } from "./growth.ts";
-import { BED, POOL, toGround } from "./island.ts";
+import { POOL, toGround } from "./island.ts";
 import {
   add,
   beam,
@@ -26,21 +27,20 @@ import {
   CUSHION_UNDER,
   TERRACOTTA,
   TIMBER,
-  TIMBER_DARK,
   TIMBER_PALE,
   shade,
   vary,
 } from "./palette.ts";
 import type { Rgb } from "./palette.ts";
 import { growReeds } from "./plants.ts";
-import { boulder, lantern, ledge } from "./props.ts";
-import { createPiece, onGround, setDown } from "./site.ts";
+import { boulder, ledge } from "./props.ts";
+import { onGround } from "./site.ts";
 import type { Site } from "./site.ts";
 
 /**
  * The smaller things that make each place what it is: the bed in the
- * Hollow, the stones round the pool at the Soak, the flag at the Lookout
- * and what the tide left at the Cove.
+ * Hollow and the camp round it, the stones round the pool at the Soak, the
+ * flag at the Lookout and what the tide left at the Cove.
  */
 
 /** How many sides the cushion has, and how far its cloth is rumpled. */
@@ -161,13 +161,6 @@ const buildBed = (site: Site): void => {
     CANVAS,
     Math.PI / 2 - LABEL_ROUND
   );
-
-  // A lantern on a post, to come home to.
-  const piece = createPiece();
-  beam(piece.solid, [0, -0.3, 0], [0, 1.5, 0], [0.13, 0.1], TIMBER);
-  beam(piece.solid, [0, 1.42, 0], [0.42, 1.42, 0], 0.07, TIMBER_DARK);
-  lantern(piece, [0.36, 1.4, 0]);
-  setDown(site, piece, onGround(site, { x: BED.x + 13, y: BED.y - 11 }), 0.6);
 };
 
 /** How many stones ring the pool, and which way round is left open. */
@@ -310,6 +303,7 @@ const strewCove = (site: Site): void => {
 /** Furnishes each place. */
 export const furnish = (site: Site): void => {
   buildBed(site);
+  pitchCamp(site);
   ringPool(site);
   raiseFlag(site);
   strewCove(site);

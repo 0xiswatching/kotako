@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { BED_AT } from "../../../src/client/scene/bed.ts";
 import { FURTHEST, USUAL } from "../../../src/client/scene/camera.ts";
 import { createGround } from "../../../src/client/scene/ground.ts";
 import {
@@ -94,6 +95,12 @@ describe("where the rain falls", () => {
     expect(isUnderRoof(RADIO_AT)).toBeTruthy();
     expect(SPOTS.browsing && isUnderRoof(SPOTS.browsing.at)).toBeTruthy();
     expect(SPOTS.making && isUnderRoof(SPOTS.making.at)).toBeTruthy();
+  });
+
+  it("counts the bed in the Hollow as under the tarp, and the track as not", () => {
+    expect(isUnderRoof(BED_AT)).toBeTruthy();
+    expect(SPOTS.sleeping && isUnderRoof(SPOTS.sleeping.at)).toBeTruthy();
+    expect(isUnderRoof(PLACES.hollow)).toBeFalsy();
   });
 });
 

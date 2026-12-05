@@ -5,7 +5,7 @@ import { coveShare, inlandOf, nearestOnTracks } from "./ground.ts";
 import { HILL, BED, PATCH, POOL, reachIn } from "./island.ts";
 import { FLAG_AT, SHED, CAFE, outsideHaunts } from "./layout.ts";
 import { TAU } from "./maths.ts";
-import { clearOf, lushAt, wetAt } from "./meadow.ts";
+import { clearOf, clearOfCovers, lushAt, wetAt } from "./meadow.ts";
 import { noise, patchy } from "./noise.ts";
 import type { Rgb } from "./palette.ts";
 import {
@@ -137,6 +137,7 @@ const roomFor = (point: Point): boolean =>
   reachIn(BED, point) > 1.7 &&
   clearOf(SHED, point) > TREE_OFF_WALLS &&
   clearOf(CAFE, point) > TREE_OFF_WALLS &&
+  clearOfCovers(point) > TREE_OFF_WALLS &&
   clearOfThings(point) > TREE_OFF_THINGS &&
   outsideHaunts(point) > TREE_OFF_HAUNTS &&
   Math.hypot(point.x - FLAG_AT.x, point.y - FLAG_AT.y) > FLAG_CLEAR;
@@ -320,6 +321,7 @@ const roomForShrub = (point: Point): boolean =>
   reachIn(BED, point) > 1.6 &&
   clearOf(SHED, point) > SHRUB_OFF_WALLS &&
   clearOf(CAFE, point) > SHRUB_OFF_WALLS &&
+  clearOfCovers(point) > SHRUB_OFF_WALLS &&
   clearOfThings(point) > SHRUB_OFF_THINGS &&
   outsideHaunts(point) > SHRUB_OFF_HAUNTS &&
   Math.hypot(point.x - FLAG_AT.x, point.y - FLAG_AT.y) > 12;

@@ -102,15 +102,32 @@ const reaching = (
 });
 
 /**
+ * The tarp pitched over Pikku's bed in the Hollow, as the ground it covers.
+ * Its high side, the front, looks south, and it reaches further that way
+ * than the bed does: there is dry ground to sit on in front of the cushion.
+ * It stops short of the track on its east side.
+ */
+export const TARP: Building = {
+  at: { x: BED_AT.x - 2, y: BED_AT.y + 3.5 },
+  depth: 21,
+  front: { x: 0, y: 1 },
+  width: 22,
+};
+
+/** What stands in the open to keep the rain off, with no walls to it. */
+export const COVERS: readonly Building[] = [TARP];
+
+/**
  * Everything with a roof over it, as the ground it covers: the Shed, the
- * Cafe, the awning over the Cafe's counter and the lean-to at its side.
- * The rain stays off what is under them.
+ * Cafe, the awning over the Cafe's counter, the lean-to at its side and
+ * each cover. The rain stays off what is under them.
  */
 export const ROOFS: readonly Building[] = [
   SHED,
   CAFE,
   reaching(CAFE, [CAFE.depth / 2, CAFE.depth / 2 + 6.5], [-18, -2]),
   reaching(CAFE, [-4.5, 10.5], [CAFE.width / 2, CAFE.width / 2 + 16.5]),
+  ...COVERS,
 ];
 
 /** The old computer under the lean-to at the side of the Cafe. */
