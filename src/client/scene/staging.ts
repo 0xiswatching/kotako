@@ -8,7 +8,7 @@ import {
   pointAlong,
   routeLine,
 } from "../../world/map.ts";
-import { OUTLOOK, SPOTS } from "./layout.ts";
+import { OUTLOOK, standFor } from "./layout.ts";
 import type { Stance } from "./pikku.ts";
 
 /**
@@ -80,7 +80,7 @@ export const stage = (creature: Creature, at: number): Staged => {
   const { kind } = activity;
   const place = placeOf(creature);
   const home = PLACES[place];
-  const spot = SPOTS[kind];
+  const spot = standFor(kind, place);
   if (!spot) {
     return {
       at: home,

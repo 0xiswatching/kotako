@@ -2,7 +2,7 @@ import type { Point } from "../../world/map.ts";
 import { PLACES, PLACE_IDS } from "../../world/map.ts";
 import { USUAL, USUAL_REACH, leadFrom, sideAt } from "./camera.ts";
 import { METRES_PER_UNIT } from "./island.ts";
-import { OUTLOOK, SPOTS } from "./layout.ts";
+import { OUTLOOK, STANDS } from "./layout.ts";
 import type { Stand } from "./layout.ts";
 
 /**
@@ -15,7 +15,7 @@ import type { Stand } from "./layout.ts";
 /** Everywhere Pikku stops: at each place, and at the spot for each thing. */
 export const STOPS: readonly Stand[] = [
   ...PLACE_IDS.map((id) => ({ at: PLACES[id], facing: OUTLOOK[id] })),
-  ...Object.values(SPOTS),
+  ...STANDS,
 ];
 
 /** The way Pikku faces at a stop, as an angle on the map. */

@@ -1,6 +1,6 @@
 import type { ActivityKind } from "../../world/activities.ts";
 import type { PlaceId, Point } from "../../world/map.ts";
-import { PLACES } from "../../world/map.ts";
+import { PLACES, PLACE_IDS } from "../../world/map.ts";
 import { NEST, PATCH, POOL, onJetty } from "./island.ts";
 
 /**
@@ -113,6 +113,95 @@ export const SPOTS: Readonly<Partial<Record<ActivityKind, Stand>>> = {
   paddle: { at: { x: 300, y: 590 }, facing: { x: 300, y: 700 } },
   sleeping: { at: { x: NEST.x, y: NEST.y + 2 }, facing: PLACES.hollow },
   tinker: SHED_SPOT,
+};
+
+/**
+ * Somewhere the animals that live beside a place keep to. The world only
+ * says which animals live beside which place; this is where they are.
+ */
+export interface Haunt {
+  /** The middle of the ground they keep to, on the map. */
+  at: Point;
+  /** How far from the middle they stray, in map units. */
+  reach: number;
+  /** Where Pikku sits to watch them. */
+  from: Point;
+}
+
+export const HAUNTS: Readonly<Partial<Record<PlaceId, Haunt>>> = {
+  // On the sand, a little above where the water comes to.
+  cove: { at: { x: 272, y: 558 }, from: { x: 278, y: 543 }, reach: 11 },
+  // In the damp ground under the tea-trees.
+  hollow: { at: { x: 244, y: 316 }, from: { x: 233, y: 307 }, reach: 9 },
+  // On the level top of the hill, with the island laid out beyond.
+  lookout: { at: { x: 582, y: 146 }, from: { x: 585, y: 131 }, reach: 10 },
+  // In the meadow, a hop from the leaves.
+  patch: { at: { x: 372, y: 250 }, from: { x: 386, y: 238 }, reach: 13 },
+  // In the long grass between the two tracks.
+  shed: { at: { x: 690, y: 310 }, from: { x: 695, y: 294 }, reach: 12 },
+  // On the bank at the near end of the pool.
+  soak: { at: { x: 479, y: 409 }, from: { x: 487, y: 401 }, reach: 7 },
+};
+
+/**
+ * How far a point is outside the nearest haunt, in map units. Nothing or
+ * less means it is inside one.
+ */
+export const outsideHaunts = (point: Point): number => {
+  let least = Number.POSITIVE_INFINITY;
+  for (const haunt of Object.values(HAUNTS)) {
+    least = Math.min(
+      least,
+      Math.hypot(point.x - haunt.at.x, point.y - haunt.at.y) - haunt.reach
+    );
+  }
+  return least;
+};
+
+/** How near to the spot it is watched from counts as being sat there. */
+const SAT_WITHIN = 3;
+
+/** The haunt Pikku is sat watching from a point on the map, if any. */
+export const hauntWatchedFrom = (
+  point: Point
+): { place: PlaceId; haunt: Haunt } | null => {
+  for (const place of PLACE_IDS) {
+    const haunt = HAUNTS[place];
+    if (
+      haunt &&
+      Math.hypot(point.x - haunt.from.x, point.y - haunt.from.y) < SAT_WITHIN
+    ) {
+      return { haunt, place };
+    }
+  }
+  return null;
+};
+
+/**
+ * The spot Pikku steps over to for a thing done at a place, or null where
+ * it is done at the place itself.
+ */
+export const standFor = (kind: ActivityKind, place: PlaceId): Stand | null => {
+  if (kind !== "watching") {
+    return SPOTS[kind] ?? null;
+  }
+  const haunt = HAUNTS[place];
+  return haunt ? { at: haunt.from, facing: haunt.at } : null;
+};
+
+/** Every spot Pikku steps over to, for whatever it is. */
+export const STANDS: readonly Stand[] = [
+  ...Object.values(SPOTS),
+  ...PLACE_IDS.flatMap((place) => standFor("watching", place) ?? []),
+];
+
+/** How far a point is from the nearest spot Pikku steps over to. */
+export const offStands = (point: Point): number => {
+  let least = Number.POSITIVE_INFINITY;
+  for (const { at } of STANDS) {
+    least = Math.min(least, Math.hypot(point.x - at.x, point.y - at.y));
+  }
+  return least;
 };
 
 /**

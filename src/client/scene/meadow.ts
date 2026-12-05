@@ -8,7 +8,7 @@ import {
 } from "./ground.ts";
 import { HILL, NEST, PATCH, POOL, reachIn } from "./island.ts";
 import type { Oval } from "./island.ts";
-import { SHED, SHOP, SPOTS } from "./layout.ts";
+import { SHED, SHOP, STANDS, outsideHaunts } from "./layout.ts";
 import type { Building } from "./layout.ts";
 import { clamp, mix, smoothstep } from "./maths.ts";
 import { patchy } from "./noise.ts";
@@ -57,7 +57,13 @@ const PLACE_EASE = 12;
 const SPOT_BARE = 4;
 const SPOT_EASE = 8;
 
-const STANDS: readonly Point[] = Object.values(SPOTS).map((spot) => spot.at);
+/** How much of the grass is left where animals live, and how it eases in. */
+const GRAZED = 0.3;
+const GRAZED_EASE = 9;
+
+/** How much the animals have left of the grass at a point: 1 is all of it. */
+const grazed = (point: Point): number =>
+  mix(GRAZED, 1, smoothstep(outsideHaunts(point) / GRAZED_EASE));
 
 /** How bare the ground is kept for Pikku to stand on: 0 is bare. */
 const trodden = (point: Point): number => {
@@ -67,8 +73,8 @@ const trodden = (point: Point): number => {
     const distance = Math.hypot(point.x - place.x, point.y - place.y);
     share = Math.min(share, smoothstep((distance - PLACE_BARE) / PLACE_EASE));
   }
-  for (const stand of STANDS) {
-    const distance = Math.hypot(point.x - stand.x, point.y - stand.y);
+  for (const { at } of STANDS) {
+    const distance = Math.hypot(point.x - at.x, point.y - at.y);
     share = Math.min(share, smoothstep((distance - SPOT_BARE) / SPOT_EASE));
   }
   return share;
@@ -109,7 +115,8 @@ const grownAt = (point: Point): number => {
     smoothstep((built - 3) / 8) *
     smoothstep((reachIn(POOL, point) - 1.22) / 0.3) *
     smoothstep((reachIn(NEST, point) - 1.3) / 0.6) *
-    trodden(point)
+    trodden(point) *
+    grazed(point)
   );
 };
 

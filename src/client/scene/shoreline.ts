@@ -13,7 +13,7 @@ import {
   toGround,
 } from "./island.ts";
 import { add, createShape } from "./kit.ts";
-import { SHED, SHOP } from "./layout.ts";
+import { SHED, SHOP, offStands, outsideHaunts } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import { lushAt, wetAt } from "./meadow.ts";
 import { growAgave, growPine } from "./plants.ts";
@@ -141,9 +141,15 @@ const layShelves = (site: Site): void => {
   }
 };
 
+/** How far a boulder and its stones keep from where Pikku and others sit. */
+const OFF_STANDS = 13;
+const OFF_HAUNTS = 9;
+
 const isClear = (point: Point): boolean =>
   inlandOf(point) > 9 &&
   nearestOnTracks(point).distance > 12 &&
+  offStands(point) > OFF_STANDS &&
+  outsideHaunts(point) > OFF_HAUNTS &&
   coveShare(point) < 0.2 &&
   reachIn(POOL, point) > 1.5 &&
   reachIn(PATCH, point) > 1.3 &&

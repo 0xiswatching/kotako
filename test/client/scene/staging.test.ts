@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { heightAt, inlandOf } from "../../../src/client/scene/ground.ts";
 import { isOnJetty } from "../../../src/client/scene/island.ts";
 import {
+  HAUNTS,
   OUTLOOK,
   SHED,
   SHOP,
@@ -105,6 +106,37 @@ describe("staging Pikku in the scene", () => {
     expect(leaving.stance).toBe("walking");
     expect(leaving.at.y).toBeLessThan(spot.y);
     expect(Math.sin(leaving.heading)).toBeLessThan(-0.8);
+  });
+
+  it("goes over to the animals and sits facing them", () => {
+    const watching = creatureDoing({
+      endsAt: 5 * MINUTES,
+      kind: "watching",
+      placeId: "soak",
+      startedAt: 0,
+    });
+    const haunt = HAUNTS.soak ?? { at: PLACES.soak, from: PLACES.soak };
+    const sat = stage(watching, 2 * MINUTES);
+    const towards = Math.atan2(
+      haunt.at.y - haunt.from.y,
+      haunt.at.x - haunt.from.x
+    );
+
+    expect(stage(watching, 1000).stance).toBe("walking");
+    expect(sat).toMatchObject({ at: haunt.from, stance: "standing" });
+    expect(Math.cos(sat.heading - towards)).toBeCloseTo(1);
+    expect(stage(watching, 5 * MINUTES - 1000).stance).toBe("walking");
+  });
+
+  it("stays put to watch where there is nothing to go over to", () => {
+    const watching = creatureDoing({
+      endsAt: 5 * MINUTES,
+      kind: "watching",
+      placeId: "jetty",
+      startedAt: 0,
+    });
+
+    expect(stage(watching, 2 * MINUTES).at).toStrictEqual(PLACES.jetty);
   });
 
   it("curls up in the nest to sleep", () => {
