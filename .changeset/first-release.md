@@ -1,5 +1,5 @@
 ---
-"pikku": minor
+"pikku": major
 ---
 
 The first release.
