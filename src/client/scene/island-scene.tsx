@@ -7,8 +7,10 @@ import type { PlaceId } from "../../world/map.ts";
 import { PLACES, PLACE_IDS } from "../../world/map.ts";
 import type { ViewerState } from "../../world/viewer.ts";
 import { weatherAt } from "../../world/weather.ts";
+import { hear } from "../sound/sound.ts";
 import { ferryAt } from "./ferry.ts";
 import { describeGifts } from "./gifts.ts";
+import { mixFor } from "./hearing.ts";
 import { smoothstep } from "./maths.ts";
 import { hang } from "./overhead.ts";
 import { QUALITIES, below, createPace, tierFor } from "./quality.ts";
@@ -126,6 +128,9 @@ const hangOverhead = (holder: HTMLElement, built: Stage): void => {
 };
 
 const DEGREES = Math.PI / 180;
+
+/** How often what can be heard catches up with the picture, in seconds. */
+const LISTENS_EVERY = 0.2;
 
 const MS_PER_SECOND = 1000;
 /** A frame is never taken to be longer than this, however late it comes. */
@@ -286,6 +291,7 @@ export const IslandScene = ({
 
     let frame = 0;
     let before: number | null = null;
+    let listened = Number.NEGATIVE_INFINITY;
     const draw = (time: number): void => {
       frame = requestAnimationFrame(draw);
       const took = before === null ? 0 : (time - before) / MS_PER_SECOND;
@@ -301,13 +307,15 @@ export const IslandScene = ({
       const now = getNow();
       const { creature, gifts, seed } = latest.current;
       const current = advanceCreature(creature, now, seed).creature;
+      const hour = hourOfDay(now);
+      const weather = weatherAt(now, seed);
       built.render(
         {
           ferry: ferryAt(current.activity, now),
           gifts: gifts ?? [],
-          hour: hourOfDay(now),
+          hour,
           pikku: stagePikku(current, now),
-          weather: weatherAt(now, seed),
+          weather,
         },
         // Holding the scene's own clock still stops the walk, the sea and
         // the rest, while Pikku still moves from place to place.
@@ -322,6 +330,10 @@ export const IslandScene = ({
         if (change && "lower" in change && lower) {
           setTier(lower);
         }
+      }
+      if (time / MS_PER_SECOND - listened > LISTENS_EVERY) {
+        listened = time / MS_PER_SECOND;
+        hear(mixFor({ ...built.ear(), hour, weather }));
       }
       if (names.current) {
         hangNames(names.current, built);

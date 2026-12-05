@@ -89,7 +89,7 @@ Notes and pictures are sent to OpenAI to be checked and judged, and the form say
 
 There is one page, and the island fills it. What is laid over the island is kept small and to the edges, as in a game:
 
-- **Along the top:** the time on Pikku's clock, the weather, and what Pikku is doing right now, such as "Walking to the Shed".
+- **Along the top:** the weather and the time on Pikku's clock in one box, a switch for sound beside it, and what Pikku is doing right now, such as "Walking to the Shed". Point at the box for the weather's name.
 - **Over Pikku's head:** each thought as Pikku has it, in Pikku's own words, for ten seconds.
 - **Along the bottom:** a ring for each of Pikku's five needs and for mood and energy. A ring is fuller the better things are, and turns amber and then red as they get worse. Point at one for its name.
 - **In the top corner:** the diary, the memories, the gallery, the gifts and who Pikku is. Each opens in a panel beside the island, or up over it on a phone, and the picture moves over so that Pikku is not behind it. Each still has its own address, such as `/diary`, which opens the island with that panel showing.
@@ -112,6 +112,13 @@ The island page draws the world with [three.js](https://threejs.org). The server
 - **It holds still when asked.** With reduced motion turned on, the sea, the walk and the rain are held still, while Pikku still moves from place to place.
 
 In development, `/studio` shows the scene with Pikku doing any one thing, at any hour and in any weather. It is not part of the built site.
+
+## How the island sounds
+
+- **It is silent until asked.** A switch beside the clock turns the sound on, and what was chosen is remembered. A browser will not let a page make a noise before a click, a tap or a key, so sound that was left on comes back at the first of those.
+- **Everything is made in code.** There are no recordings. The sea, the wind in the leaves, the rain, the crickets, the frogs and the birds are each worked out once, sample by sample, as a few seconds that go round and round without a join. That is done in a worker, so the picture does not stop for it, and none of it is fetched until sound is first wanted.
+- **What is heard is what is near.** The sea is loud at the water's edge and faint in the meadow. Leaves are heard among trees, and more when it blows. Frogs are heard by the water they live at, most of all after dark, and birds where they roost, most of all just after sunrise. Crickets come out at night and the rain hushes them. Pull the camera back to take in the whole island and it is mostly the sea.
+- **A panel pops.** Opening one makes a soft note that slides up, and shutting one a note that slides down. No two are quite the same pitch.
 
 ## Development
 
@@ -218,7 +225,7 @@ A few things the test turned up that the documentation does not say:
 
 - `src/world/`: the simulation. Plain TypeScript with no dependencies, shared by the Worker and the viewer so that both work out the same thing.
 - `src/server/`: the Worker and the Durable Object. It keeps the world in SQLite, runs the heartbeat and gives the mind its turns. `mind/` holds the mind itself, `memory/` the rules for what is remembered and `jobs/` the work done beside the mind: going over the day while Pikku sleeps, judging what visitors leave, making things, and reading the web.
-- `src/client/`: the viewer. `scene/` draws the island in three dimensions, `hud/` holds what is laid over it, `panels/` what opens beside it, `pages/` the island's page and the two that are apart from it, `gifts/` the form a visitor leaves something with, `gallery/` the words beside what Pikku has made, `admin/` what the admin page needs, and `live/` follows the server.
+- `src/client/`: the viewer. `scene/` draws the island in three dimensions, `sound/` makes what is heard and plays it, `hud/` holds what is laid over it, `panels/` what opens beside it, `pages/` the island's page and the two that are apart from it, `gifts/` the form a visitor leaves something with, `gallery/` the words beside what Pikku has made, `admin/` what the admin page needs, and `live/` follows the server.
 - `scripts/`: the Agents API test. `scripts/spike/` holds its parts, including a version of the mind that can take either shape of turn.
 - `test/`: tests for each of these, in matching folders. `test/agent/` runs inside the Workers runtime. Anything that talks to the Agents API is tested against a pretend one, so the tests cost nothing.
 

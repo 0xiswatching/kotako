@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useCallback } from "react";
 
 import { dayPhase } from "../../world/clock.ts";
 import { advanceCreature } from "../../world/creature.ts";
@@ -9,6 +9,7 @@ import { weatherAt } from "../../world/weather.ts";
 import { Gauges } from "../hud/gauges.tsx";
 import { Menu } from "../hud/menu.tsx";
 import { Panel } from "../hud/panel.tsx";
+import { SoundSwitch } from "../hud/sound-switch.tsx";
 import { Doing, Time } from "../hud/status.tsx";
 import { SURFACE } from "../hud/surface.ts";
 import { Thought } from "../hud/thought.tsx";
@@ -24,6 +25,7 @@ import { Gifts } from "../panels/gifts.tsx";
 import { Memories } from "../panels/memories.tsx";
 import type { PanelId } from "../routes.ts";
 import { useTitle } from "../shell.tsx";
+import { pop } from "../sound/sound.ts";
 
 /**
  * The island is drawn with a library big enough to be worth fetching apart
@@ -98,12 +100,13 @@ const World = ({ state, connected, getNow, covered }: WorldProps) => {
           />
         </Suspense>
       </div>
-      <div className="pointer-events-none fixed top-(--edge-top) left-(--edge-left) z-10 *:pointer-events-auto">
+      <div className="pointer-events-none fixed top-(--edge-top) left-(--edge-left) z-10 flex gap-2 *:pointer-events-auto">
         <Time
           now={now}
           phase={dayPhase(now)}
           weather={weatherAt(now, state.seed)}
         />
+        <SoundSwitch />
       </div>
       <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--edge-top)+--spacing(13))] z-10 flex justify-center px-16 *:pointer-events-auto sm:px-4 lg:top-(--edge-top) lg:px-64">
         <Doing activity={creature.activity} />
@@ -136,6 +139,14 @@ interface IslandProps {
 export const Island = ({ opened }: IslandProps) => {
   const { connected, getNow, state } = usePikku();
   const [panel, show] = usePanel(opened);
+  // Opening a panel and shutting one each make their own little pop.
+  const open = useCallback(
+    (next: PanelId | null): void => {
+      pop(next !== null);
+      show(next);
+    },
+    [show]
+  );
   const beside = useBeside();
   const Contents = panel === null ? null : CONTENTS[panel];
   useTitle(panel === null ? null : TITLES[panel]);
@@ -160,12 +171,12 @@ export const Island = ({ opened }: IslandProps) => {
         className="fixed top-(--edge-top) right-(--edge-right) z-10 data-open:max-sm:hidden"
         data-open={panel === null ? undefined : ""}
       >
-        <Menu onOpen={show} open={panel} />
+        <Menu onOpen={open} open={panel} />
       </div>
       {panel === null || Contents === null ? null : (
         <Panel
           onClose={() => {
-            show(null);
+            open(null);
           }}
           title={TITLES[panel]}
         >

@@ -13,6 +13,7 @@ import { PLACE_IDS, findRoute, routeDuration } from "../../world/map.ts";
 import type { ViewerState } from "../../world/viewer.ts";
 import type { Weather } from "../../world/weather.ts";
 import { weatherAt } from "../../world/weather.ts";
+import { SoundSwitch } from "../hud/sound-switch.tsx";
 import { IslandScene } from "../scene/island-scene.tsx";
 import type { Tier } from "../scene/quality.ts";
 import { PageHeading } from "../shell.tsx";
@@ -283,6 +284,7 @@ export const Studio = () => {
         >
           Show
         </button>
+        <SoundSwitch />
       </form>
     </>
   );

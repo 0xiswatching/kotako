@@ -26,7 +26,8 @@ import { createCritters } from "./critters.ts";
 import type { Ferry } from "./ferry.ts";
 import { grassMaterial, growGrass } from "./grass.ts";
 import { createGround } from "./ground.ts";
-import { METRES_PER_UNIT, toGround } from "./island.ts";
+import type { Ear } from "./hearing.ts";
+import { METRES_PER_UNIT, toGround, toMap } from "./island.ts";
 import { hauntWatchedFrom } from "./layout.ts";
 import { createLife } from "./life.ts";
 import { heatAt, lightAt, shaftsAt } from "./light.ts";
@@ -103,6 +104,8 @@ export interface Stage {
   see: (point: Point, lift?: number) => Seen;
   /** Where the air just over Pikku's head showed in the last frame drawn. */
   overhead: () => Seen;
+  /** What the camera was trained on in the last frame drawn, and from how far. */
+  ear: () => Ear;
   /**
    * Keeps so many pixels down the right of the picture clear of Pikku, for
    * something laid over it there, by moving the whole picture over.
@@ -560,6 +563,10 @@ export const createStage = (
         resize();
       }
     },
+    ear: () => ({
+      at: toMap(looking.target[0] ?? 0, looking.target[2] ?? 0),
+      back: looking.distance,
+    }),
     see: (point, lift = 0) => {
       const spot = toGround(point);
       seen.set(spot.x, ground.heightAt(spot.x, spot.z) + lift, spot.z);
