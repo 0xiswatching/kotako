@@ -204,13 +204,16 @@ export const Island = ({ opened }: IslandProps) => {
   const beside = useBeside();
   const [unmet, meet] = useWelcome();
 
-  // An open page brings back what is laid over the island, to be read by.
-  const [hidden, setHidden] = useState(false);
+  // A narrow screen has room for the island or for what is laid over it,
+  // and not for both, so it begins with only the island. An open page brings
+  // the rest back, to be read by.
+  const [hidden, setHidden] = useState(!beside);
   const bare = hidden && panel === null;
 
   // The note for a first visit lies where the switch goes, so the switch
-  // waits for it to be put away.
-  const noted = unmet && panel === null && !bare;
+  // waits for it to be put away. A narrow screen has no note: there it
+  // covered Pikku, whom the visitor had come to see.
+  const noted = unmet && beside && panel === null && !bare;
   const Contents = panel === null ? null : CONTENTS[panel];
   useTitle(panel === null ? null : TITLES[panel]);
 
@@ -248,13 +251,13 @@ export const Island = ({ opened }: IslandProps) => {
         </div>
       )}
       {/*
-        In the bottom corner, level with the rings. Where there is no room
-        beside them it is just above them, and under an open panel. It does
-        not move when it is pressed, so it can be pressed again.
+        In the bottom corner, level with the rings, which keep clear of it.
+        It does not move when it is pressed, so it can be pressed again. On
+        a narrow screen an open panel covers it.
       */}
       {noted ? null : (
         <div
-          className={`fixed bottom-[calc(var(--edge-bottom)+--spacing(13))] left-(--edge-left) data-open:max-sm:hidden sm:bottom-[calc(var(--edge-bottom)+--spacing(1.5))] ${TIPPED}`}
+          className={`fixed bottom-(--edge-bottom) left-(--edge-left) data-open:max-sm:hidden sm:bottom-[calc(var(--edge-bottom)+--spacing(1.5))] ${TIPPED}`}
           data-open={panel === null ? undefined : ""}
         >
           <InterfaceSwitch

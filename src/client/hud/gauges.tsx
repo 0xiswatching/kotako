@@ -70,7 +70,7 @@ const Gauge = ({ label, level, value, icon: Icon, edge, turn }: GaugeProps) => {
       />
       <div
         aria-hidden="true"
-        className={`paper-disc grid size-10 place-items-center sm:size-13 ${PAPER}`}
+        className={`paper-disc grid size-(--ring) place-items-center sm:size-13 ${PAPER}`}
         style={{ "--paper-turn": `${turn}deg` }}
       >
         <svg
@@ -116,10 +116,24 @@ interface GaugesProps {
 /** How far each ring's paper is turned, in degrees, along the row. */
 const TURNS = [-14, 22, 6, -31, 13, -8, 27];
 
-/** Pikku's needs and feelings, each as a ring, along the bottom. */
+/**
+ * How big a ring is on a narrow screen, where the seven share the foot of
+ * the page with the switch in its corner. They are as big as will fit beside
+ * it, and no bigger than a finger needs: the screen less the switch, the
+ * gaps and the edges, which come to six and a half rem, between the seven.
+ */
+const RING = "[--ring:min(2.5rem,calc((100vw-6.5rem)/7))]";
+
+/**
+ * Pikku's needs and feelings, each as a ring, along the bottom. On a narrow
+ * screen they keep to the right of the switch in the corner, and are as
+ * tall as it is so that they line up with it.
+ */
 export const Gauges = ({ needs, mood, energy }: GaugesProps) => (
-  <div className="flex items-center gap-4 sm:gap-7">
-    <ul aria-label="Needs" className="flex gap-1.5 sm:gap-3">
+  <div
+    className={`flex items-center gap-3 max-sm:ml-12 max-sm:min-h-10 sm:gap-7 ${RING}`}
+  >
+    <ul aria-label="Needs" className="flex gap-1 sm:gap-3">
       {NEED_IDS.map((id, index) => (
         <Gauge
           edge={index < 2 ? "start" : undefined}
@@ -132,7 +146,7 @@ export const Gauges = ({ needs, mood, energy }: GaugesProps) => (
         />
       ))}
     </ul>
-    <ul aria-label="Feelings" className="flex gap-1.5 sm:gap-3">
+    <ul aria-label="Feelings" className="flex gap-1 sm:gap-3">
       <Gauge
         edge="end"
         icon={faceFor(mood)}

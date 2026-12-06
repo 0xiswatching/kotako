@@ -37,7 +37,8 @@ interface WelcomeProps {
 /**
  * The note itself: a piece of paper laid over the foot of the island. On a
  * wide screen it is in the bottom corner, clear of Pikku. Where there is
- * no room beside the rings it lies over them, across the foot of the page.
+ * no room beside the rings it lies above them, across the foot of the page.
+ * A narrow screen is not shown it at all: it would cover Pikku there.
  */
 export const Welcome = ({ onClose }: WelcomeProps) => (
   <section
