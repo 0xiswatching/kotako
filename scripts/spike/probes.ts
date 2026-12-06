@@ -55,6 +55,15 @@ const refuseCalls = (): Refusal => ({
   ok: false,
 });
 
+type Sessions = OpenAI["beta"]["agents"]["sessions"];
+
+/** Sends a tool's result back to the session that asked for it. */
+const sendTo =
+  (api: Sessions) =>
+  async (id: string, result: ToolResult): Promise<void> => {
+    await api.events.create(id, { events: [result] });
+  };
+
 /** Where a session's ID is put once its first event has named it. */
 interface Opened {
   sessionId: string | null;
@@ -104,9 +113,7 @@ const ask = async (
       onSession: (id) => {
         opened.sessionId = id;
       },
-      reply: async (id: string, result: ToolResult) => {
-        await api.events.create(id, { events: [result] });
-      },
+      reply: sendTo(api),
       sessionId: null,
     });
     asked.error = asked.outcome.error;
@@ -316,7 +323,8 @@ export const holdToolCall = async (
       onSession: (id) => {
         opened.sessionId = id;
       },
-      reply: () => Promise.resolve(),
+      // Never used: the call is held before there is a result to send.
+      reply: sendTo(api),
       sessionId: null,
     });
 
@@ -386,9 +394,7 @@ export const answerHeldCall = async (
       elapsed: () => 0,
       events,
       onCall: refuseCalls,
-      reply: async (id: string, result: ToolResult) => {
-        await api.events.create(id, { events: [result] });
-      },
+      reply: sendTo(api),
       sessionId,
       turnId: call.turnId,
     });

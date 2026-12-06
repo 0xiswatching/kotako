@@ -183,24 +183,18 @@ const spline = (a: number, b: number, c: number, d: number, t: number) => {
 
 /** A smooth line that passes through every one of the given points. */
 const smooth = (points: readonly Point[]): Point[] => {
-  const [first] = points;
+  const line: Point[] = points.slice(0, 1);
 
-  if (!first) {
-    return [];
-  }
+  for (const [index, c] of points.entries()) {
+    const b = points[index - 1];
 
-  const line: Point[] = [first];
-
-  for (let index = 0; index < points.length - 1; index += 1) {
-    const b = points[index];
-    const c = points[index + 1];
-
-    if (!(b && c)) {
+    // The first point has no bend leading up to it.
+    if (!b) {
       continue;
     }
 
-    const a = points[index - 1] ?? b;
-    const d = points[index + 2] ?? c;
+    const a = points[index - 2] ?? b;
+    const d = points[index + 1] ?? c;
 
     for (let step = 1; step <= SAMPLES_PER_BEND; step += 1) {
       const t = step / SAMPLES_PER_BEND;

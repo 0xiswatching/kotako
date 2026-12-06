@@ -81,4 +81,25 @@ describe("map", () => {
     expect(pointAlong(line, 0.75)).toStrictEqual({ x: 10, y: 5 });
     expect(pointAlong(line, 2)).toStrictEqual({ x: 10, y: 10 });
   });
+
+  it("has a point for a line that goes nowhere, and for no line at all", () => {
+    const spot = { x: 3, y: 4 };
+
+    expect(pointAlong([spot, spot], 0.5)).toStrictEqual(spot);
+    expect(pointAlong([spot], 1)).toStrictEqual(spot);
+    expect(pointAlong([], 0.5)).toStrictEqual({ x: 0, y: 0 });
+  });
+
+  it("draws nothing between two places that no track joins", () => {
+    // The Hollow and the Jetty are at opposite ends of the island.
+    const apart = routeLine(["hollow", "jetty"]);
+    const onward = routeLine(["hollow", "jetty", "cafe"]);
+
+    expect(apart).toStrictEqual([PLACES.hollow]);
+    expect(routeDuration(["hollow", "jetty"])).toBe(0);
+    // The walk goes on from wherever a track next leads.
+    expect(onward.slice(1)).toStrictEqual(
+      routeLine(["jetty", "cafe"]).slice(1)
+    );
+  });
 });

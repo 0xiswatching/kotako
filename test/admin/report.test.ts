@@ -68,6 +68,16 @@ describe("a gift that has been removed", () => {
       ].join("\n")
     );
   });
+
+  it("is told with how many lines went, when more than one did", () => {
+    expect(reportRemoval(A_PICTURE, 3, LAYOUT)).toBe(
+      [
+        "Removed from https://pikku.example: a picture from Kim at the Cove. It was kept.",
+        "  It shows: A capybara asleep in the sun.",
+        "The 3 lines that told of it went from the diary.",
+      ].join("\n")
+    );
+  });
 });
 
 describe("how Pikku is doing, as the admin commands say it", () => {

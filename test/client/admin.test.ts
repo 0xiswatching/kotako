@@ -6,6 +6,7 @@ import {
   describeBusy,
   describeSpent,
   describeState,
+  describeTick,
   describeTurn,
   dollars,
   share,
@@ -21,10 +22,11 @@ const pageWith = (part: {
   paused?: AdminPage["paused"];
   spent?: boolean;
   standIn?: boolean;
+  tickedAt?: number;
 }): AdminPage =>
   // SAFETY: the words under test read these parts of a page and no others.
   ({
-    loop: { standIn: part.standIn ?? false },
+    loop: { standIn: part.standIn ?? false, tickedAt: part.tickedAt ?? null },
     money: { spent: part.spent ?? false },
     now: NOW,
     paused: part.paused ?? null,
@@ -94,6 +96,11 @@ describe("the loop on the admin page", () => {
     );
     expect(share(0.968)).toBe("97%");
     expect(share(null)).toBe("Not known yet");
+  });
+
+  it("says when it last ticked, if it has since the restart", () => {
+    expect(describeTick(pageWith({ tickedAt: NOW - 3000 }))).toBe("3 s ago");
+    expect(describeTick(pageWith({}))).toBe("Not since the last restart");
   });
 
   it("says whether Pikku is running, and why not if not", () => {

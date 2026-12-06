@@ -278,6 +278,39 @@ describe("a Pikku that will not answer the admin commands", () => {
     expect(said.join("\n")).not.toContain(SECRET);
   });
 
+  it("is said to have refused the commands that change things, too", async () => {
+    const removal = await asking(
+      "remove-gift",
+      { body: "Unauthorized", status: 401 },
+      [A_NOTE.id]
+    );
+
+    const happening = await asking(
+      "happen",
+      { body: "Not found", status: 404 },
+      ["A boat went past."]
+    );
+
+    const alert = await asking("test-alert", { body: "Oops", status: 500 });
+
+    expect([removal.outcome, happening.outcome, alert.outcome]).toStrictEqual([
+      {
+        ok: false,
+        said: "https://pikku.example did not take the admin secret. Check that it is that Pikku's own.",
+      },
+      {
+        ok: false,
+        said: "https://pikku.example has no admin requests: no admin secret is set there, or it is not a Pikku.",
+      },
+      { ok: false, said: "https://pikku.example answered 500." },
+    ]);
+    expect([
+      removal.sent.length,
+      happening.sent.length,
+      alert.sent.length,
+    ]).toStrictEqual([1, 1, 1]);
+  });
+
   it("is said to be out of reach when nothing answers at all", async () => {
     const context: Context = {
       send: () => Promise.reject(new Error("fetch failed")),

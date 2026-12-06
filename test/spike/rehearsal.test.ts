@@ -126,6 +126,30 @@ describe("a rehearsal of the tool kind", () => {
     expect(samples).toHaveLength(2);
   });
 
+  it("tells the model when it asks for something that cannot be done", async () => {
+    const { api, rehearsal } = run("tool", 1, {
+      respond: () => ({
+        call: { args: {}, name: "dance" },
+        text: JSON.stringify({ thought: "A little dance." }),
+      }),
+    });
+
+    const { samples } = await rehearsal;
+
+    expect(api.results[0]).toMatchObject({
+      error: '"dance" is not something you can do.',
+      success: false,
+    });
+    // The world was asked for nothing, so there is nothing it let or refused.
+    expect(samples[0]).toMatchObject({
+      accepted: null,
+      action: null,
+      calls: 1,
+      ok: true,
+      thought: "A little dance.",
+    });
+  });
+
   it("gives the session the mind's settings and a spending limit", async () => {
     const { api, rehearsal } = run("tool", 1, {}, 2);
     await rehearsal;
@@ -217,6 +241,25 @@ describe("a rehearsal's sessions", () => {
     );
   });
 
+  it("starts a new one once Pikku has slept", async () => {
+    // Pikku sits for a quarter of an hour at a time, and the first sleep of
+    // a rehearsal is half an hour in.
+    const { api, rehearsal } = run("tool", 3, {
+      respond: (asked) => ({
+        call: { args: { minutes: 15 }, name: "wait" },
+        text: JSON.stringify({ thought: `Thought ${asked.turn + 1}.` }),
+      }),
+    });
+
+    const { samples, sessions } = await rehearsal;
+
+    expect(samples.map((sample) => sample.session)).toStrictEqual([1, 1, 2]);
+    expect(sessions.map((session) => session.turns)).toStrictEqual([2, 1]);
+    expect(api.messages[2]).toContain(
+      "Earlier, you were thinking: Thought 1. Thought 2."
+    );
+  });
+
   it("compares its own count of tokens with the API's", async () => {
     const { rehearsal } = run("tool", 3);
     const { sessions } = await rehearsal;
@@ -278,6 +321,61 @@ describe("a rehearsal of the structured kind", () => {
     expect(api.messages[1]).toContain(
       "Your last move worked: Walking to the Leafy Patch."
     );
+  });
+
+  it("says so when the last move did not work, as well", async () => {
+    const { api, rehearsal } = run("structured", 2, {
+      respond: () => ({
+        text: JSON.stringify({
+          do: { action: "go_to", place: "hollow" },
+          thought: "Home.",
+        }),
+      }),
+    });
+
+    await rehearsal;
+
+    expect(api.messages[1]).toContain(
+      "Your last move did not work: You are already at the Hollow."
+    );
+  });
+
+  it("turns down a tool call, and still takes the action from the answer", async () => {
+    const { api, rehearsal } = run("structured", 1, {
+      respond: (asked) => ({
+        ...asStructured(asked),
+        call: { args: { place: "cove" }, name: "go_to" },
+      }),
+    });
+
+    const { samples } = await rehearsal;
+
+    expect(api.results[0]).toMatchObject({
+      error: "There are no tools here.",
+      success: false,
+    });
+    expect(samples[0]).toMatchObject({
+      accepted: true,
+      action: "go_to patch",
+      calls: 1,
+      ok: true,
+    });
+  });
+
+  it("counts a turn the API fails as a failed turn, with nothing done", async () => {
+    const { rehearsal } = run("structured", 1, {
+      respond: () => ({ fail: "server_error", text: "" }),
+    });
+
+    const { samples } = await rehearsal;
+
+    expect(samples[0]).toMatchObject({
+      accepted: null,
+      action: null,
+      error: "server_error: It went wrong.",
+      ok: false,
+      thought: null,
+    });
   });
 
   it("counts an answer it cannot read as a failed turn", async () => {

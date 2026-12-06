@@ -12,7 +12,7 @@ import {
   probeWebSearch,
 } from "../../scripts/spike/probes.ts";
 import type { Answer, Asked, FakeOptions } from "../fake-agents-api.ts";
-import { createFakeApi } from "../fake-agents-api.ts";
+import { clientWith, createFakeApi } from "../fake-agents-api.ts";
 
 /** A pretend model that does whatever each probe asks of it. */
 const obliging = (asked: Asked): Answer => {
@@ -39,6 +39,25 @@ const setUp = (fake: Partial<FakeOptions> = {}) => {
   };
 
   return { api, context };
+};
+
+/** The same, but on an API that will not let a session be removed. */
+const setUpStuck = (fake: Partial<FakeOptions> = {}) => {
+  const { api, context } = setUp(fake);
+  const lines: string[] = [];
+
+  const stuck: ProbeContext = {
+    ...context,
+    client: clientWith({
+      ...api.client.beta.agents.sessions,
+      delete: () => Promise.reject(new Error("It would not go.")),
+    }),
+    log: (line) => {
+      lines.push(line);
+    },
+  };
+
+  return { api, context: stuck, lines };
 };
 
 /** Leaves a call unanswered, and fails the test if that did not work. */
@@ -96,6 +115,33 @@ describe("asking which models are accepted", () => {
 
     // 2,500 input tokens at $1 and 40 output tokens at $5, per million.
     expect(context.budget.spent()).toBeCloseTo(0.0027, 10);
+  });
+
+  it("turns down a tool the model reaches for, and hears it out", async () => {
+    const { api, context } = setUp({
+      respond: () => ({ call: { args: {}, name: "read_note" }, text: "ok" }),
+    });
+
+    const probe = await probeModel(context, "gpt-6-luna");
+
+    expect(api.results).toMatchObject([
+      { error: "That tool is not available.", success: false },
+    ]);
+    expect(probe).toMatchObject({ accepted: true, error: null, text: "ok" });
+  });
+
+  it("says so when the session cannot be removed, and still answers", async () => {
+    const { api, context, lines } = setUpStuck();
+    const probe = await probeModel(context, "gpt-6-luna");
+
+    expect(probe).toMatchObject({
+      accepted: true,
+      spend: { consumed: 0, limit: 500 },
+    });
+    expect(lines).toStrictEqual([
+      "  could not tidy session: Error: It would not go.",
+    ]);
+    expect(api.open()).toStrictEqual(["sess_1"]);
   });
 });
 
@@ -161,6 +207,41 @@ describe("creating a session twice with one key", () => {
     expect(probe.sameSession).toBeNull();
     expect(probe.error).toContain("model_not_found");
   });
+
+  it("waits for a turn that is still running before counting its cost", async () => {
+    const { api, context } = setUp({ honoursKeys: true });
+    const { sessions } = api.client.beta.agents;
+    let reads = 0;
+
+    // The first look finds the turn under way, as the real API would.
+    const client = clientWith({
+      ...sessions,
+      retrieve: async (id: string) => {
+        reads += 1;
+        const found = await sessions.retrieve(id);
+
+        return reads === 1 ? { ...found, status: "in_progress" } : found;
+      },
+    });
+
+    await probeRepeatCreate({ ...context, client }, "gpt-6-luna");
+
+    expect(reads).toBe(2);
+    // 2,500 input tokens at 10 cents and 40 output tokens at 50, per million.
+    expect(context.budget.spent()).toBeCloseTo(0.00027, 10);
+    expect(api.deleted).toStrictEqual(["sess_1"]);
+  });
+
+  it("says so when a session it made cannot be removed", async () => {
+    const { context, lines } = setUpStuck({ honoursKeys: true });
+
+    await expect(
+      probeRepeatCreate(context, "gpt-6-luna")
+    ).resolves.toStrictEqual({ error: null, sameSession: true });
+    expect(lines).toStrictEqual([
+      "  could not tidy session: Error: It would not go.",
+    ]);
+  });
 });
 
 describe("leaving a tool call unanswered", () => {
@@ -190,6 +271,14 @@ describe("leaving a tool call unanswered", () => {
 
     await expect(holdToolCall(context, "gpt-6-luna")).resolves.toStrictEqual({
       error: "The model answered without calling the tool.",
+    });
+  });
+
+  it("says why if the session could not be opened at all", async () => {
+    const { context } = setUp({ rejects: ["gpt-6-luna"] });
+
+    await expect(holdToolCall(context, "gpt-6-luna")).resolves.toStrictEqual({
+      error: "model_not_found: 404 The model gpt-6-luna does not exist.",
     });
   });
 

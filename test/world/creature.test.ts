@@ -18,6 +18,7 @@ import {
   dayNumber,
   poseAt,
 } from "../../src/world/creature.ts";
+import { LANDMARKS } from "../../src/world/landmarks.ts";
 import { PLACES, findRoute, routeDuration } from "../../src/world/map.ts";
 import { NEED_IDS } from "../../src/world/needs.ts";
 
@@ -133,6 +134,31 @@ describe("creature", () => {
     const there = poseAt(start, arrival);
     expect(there).toMatchObject({
       moving: false,
+      x: PLACES.lookout.x,
+      y: PLACES.lookout.y,
+    });
+  });
+
+  it("stands out at a landmark, off the track, while Pikku is there", () => {
+    const out = idleAt({
+      activity: {
+        endsAt: null,
+        kind: "idle",
+        landmark: "cairn",
+        placeId: "lookout",
+        startedAt: START,
+      },
+    });
+
+    const there = poseAt(out, START);
+
+    expect(there).toStrictEqual({
+      facing: 1,
+      moving: false,
+      x: LANDMARKS.cairn.x,
+      y: LANDMARKS.cairn.y,
+    });
+    expect(there).not.toMatchObject({
       x: PLACES.lookout.x,
       y: PLACES.lookout.y,
     });

@@ -10,6 +10,7 @@ import {
   describeMood,
   describeSky,
   describeWaking,
+  describeWeather,
   placeOf,
 } from "../../src/world/describe.ts";
 import { RESTING_MOOD } from "../../src/world/feelings.ts";
@@ -121,6 +122,15 @@ describe("describing what Pikku is doing", () => {
 
     expect(describeDone(idle)).toBeNull();
   });
+
+  it("says when Pikku is at a loose end, and when Pikku is asleep", () => {
+    const idle: Activity = { ...nap, endsAt: null, kind: "idle" };
+    const asleep: Activity = { ...nap, kind: "sleeping" };
+
+    expect(describeDoing(idle)).toBe("Pottering about at the Hollow");
+    expect(describeDoing(asleep)).toBe("Fast asleep in the Hollow");
+    expect(describeDone(asleep)).toBe("Pikku woke up.");
+  });
 });
 
 describe("describing when Pikku will wake", () => {
@@ -203,5 +213,13 @@ describe("describing the sky", () => {
   it("puts the weather and the time of day together", () => {
     expect(describeSky("breezy", "afternoon")).toBe("Breezy afternoon");
     expect(describeSky("rain", "night")).toBe("Rainy night");
+  });
+
+  it("has a word for each kind of weather", () => {
+    const words = (["breezy", "clear", "hot", "rain"] as const).map((weather) =>
+      describeWeather(weather)
+    );
+
+    expect(words).toStrictEqual(["Breezy", "Clear", "Hot", "Rainy"]);
   });
 });

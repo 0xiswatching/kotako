@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import type { ActionResult } from "../../src/world/actions.ts";
+import type { Action, ActionResult } from "../../src/world/actions.ts";
 import {
   HOME,
   SAY_MAX_LENGTH,
@@ -22,6 +22,7 @@ import {
   WATCH_COOLDOWN_SECONDS,
   WATCH_SECONDS,
   isUnderCover,
+  offeredAt,
 } from "../../src/world/activities.ts";
 import {
   AWAKE_MS,
@@ -44,7 +45,7 @@ import {
   walkDuration,
 } from "../../src/world/landmarks.ts";
 import type { PlaceId } from "../../src/world/map.ts";
-import { findRoute, routeDuration } from "../../src/world/map.ts";
+import { PLACE_IDS, findRoute, routeDuration } from "../../src/world/map.ts";
 import type { World } from "../../src/world/world.ts";
 import { advanceWorld, createWorld } from "../../src/world/world.ts";
 
@@ -84,6 +85,28 @@ const complete = (world: World, at: number) => {
   const endsAt = world.creature.activity.endsAt ?? at;
 
   return { at: endsAt, world: advanceWorld(world, endsAt).world };
+};
+
+/** Does one thing time after time, each as soon as Pikku may do it again. */
+const keepDoing = (
+  from: World,
+  action: Action,
+  times: number,
+  restMs: number
+) => {
+  let world = from;
+  let at = START;
+  const outcomes: boolean[] = [];
+
+  for (let round = 0; round < times; round += 1) {
+    const attempt = act(world, action, at);
+    outcomes.push(attempt.result.ok);
+    const done = complete(attempt.world, at);
+    ({ world } = done);
+    at = done.at + restMs;
+  }
+
+  return { at, outcomes, world };
 };
 
 describe("going somewhere", () => {
@@ -142,6 +165,44 @@ describe("going somewhere", () => {
 
     const { result } = act(worldAt("soak"), action, START);
     expect(result.ok).toBeFalsy();
+  });
+
+  it("stops Pikku going back and forth to the same place", () => {
+    let world = worldAt("soak");
+    let at = START;
+    const outcomes: boolean[] = [];
+
+    // Up to the Patch and back down to the Soak, three times over.
+    const trips: PlaceId[] = [
+      "patch",
+      "soak",
+      "patch",
+      "soak",
+      "patch",
+      "soak",
+    ];
+
+    for (const place of trips) {
+      const attempt = act(world, { place, type: "go_to" }, at);
+      outcomes.push(attempt.result.ok);
+      ({ at, world } = complete(attempt.world, at));
+    }
+
+    const again = act(world, { place: "patch", type: "go_to" }, at);
+
+    expect(outcomes).toStrictEqual([true, true, true, true, true, true]);
+    expect(again.result).toStrictEqual({
+      ok: false,
+      reason: "You keep going back to the Leafy Patch. Try somewhere else.",
+    });
+    expect(again.events.at(-1)).toMatchObject({
+      kind: "refused",
+      text: "Pikku nearly went back to the Leafy Patch again, then stopped.",
+    });
+    expect(again.world.creature.activity).toMatchObject({
+      kind: "idle",
+      placeId: "soak",
+    });
   });
 
   it("refuses anything new while Pikku is busy, except talking", () => {
@@ -230,6 +291,25 @@ describe("using a place", () => {
 
     expect(outcomes).toStrictEqual([true, true, true, false]);
   });
+
+  it("has one thing to do at each place, and none anywhere else", () => {
+    // Read from JSON, as a place an older world kept is: nothing has checked it.
+    const elsewhere: PlaceId = JSON.parse('"the moon"');
+
+    expect(PLACE_IDS.map((place) => offeredAt(place))).toStrictEqual([
+      "nap",
+      "eat",
+      "gaze",
+      "drink",
+      "tinker",
+      "listen",
+      "greet",
+      "paddle",
+    ]);
+    expect(() => offeredAt(elsewhere)).toThrow(
+      "No use is defined for the moon."
+    );
+  });
 });
 
 describe("sitting with the animals", () => {
@@ -295,6 +375,28 @@ describe("sitting with the animals", () => {
         done.at + MINUTE
       ).result.ok
     ).toBeTruthy();
+  });
+
+  it("stops Pikku sitting with the same animals over and over", () => {
+    const { at, outcomes, world } = keepDoing(
+      worldAt("soak"),
+      { type: "watch" },
+      3,
+      WATCH_COOLDOWN_SECONDS * SECOND
+    );
+
+    const again = act(world, { type: "watch" }, at);
+
+    expect(outcomes).toStrictEqual([true, true, true]);
+    expect(again.result).toStrictEqual({
+      ok: false,
+      reason:
+        "You have spent a lot of time with the frogs lately. Try something different.",
+    });
+    expect(again.events.at(-1)).toMatchObject({
+      kind: "refused",
+      text: "Pikku has sat with the frogs a lot lately and left them to it.",
+    });
   });
 });
 
@@ -524,6 +626,28 @@ describe("wandering off the track", () => {
       reason: expect.stringContaining("Give it another"),
     });
     expect(later.result.ok).toBeTruthy();
+  });
+
+  it("stops Pikku wandering off from the same place over and over", () => {
+    const { at, outcomes, world } = keepDoing(
+      worldAt("shed"),
+      { type: "wander" },
+      3,
+      WANDER_COOLDOWN_SECONDS * SECOND
+    );
+
+    const again = act(world, { type: "wander" }, at);
+
+    expect(outcomes).toStrictEqual([true, true, true]);
+    expect(again.result).toStrictEqual({
+      ok: false,
+      reason:
+        "You have wandered off from the Shed a lot lately. Try something different.",
+    });
+    expect(again.events.at(-1)).toMatchObject({
+      kind: "refused",
+      text: "Pikku has wandered off from the Shed a lot lately and stayed put.",
+    });
   });
 });
 
