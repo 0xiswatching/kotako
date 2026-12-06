@@ -114,6 +114,36 @@ describe("the watch kept over Pikku", () => {
     expect(lines).toStrictEqual([told, WELL]);
   });
 
+  it("sends word once when it is asked to look twice at the same time", async () => {
+    const { lines, teller } = listener();
+
+    const seen = await runInDurableObject(
+      env.CreatureAgent.getByName("looked-at-twice"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        const { sql } = state.storage;
+        agent.useTeller(teller);
+        const real = Date.now();
+        const loop = loadLoop(sql);
+
+        if (loop !== null) {
+          saveLoop(sql, { ...loop, nextBeatAt: real - 12 * MINUTE });
+        }
+
+        // The cron and an admin's page may both ask before word has gone.
+        await Promise.all([agent.watch(real), agent.watch(real)]);
+        // The first look is over, so the next one is a look of its own.
+        await agent.watch(real);
+
+        return agent.readAdmin()?.watch;
+      }
+    );
+
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("heartbeat");
+    expect(seen).toStrictEqual({ tells: true, trouble: lines[0] });
+  });
+
   it("sends word of a heartbeat that has stopped, again if it did not get through", async () => {
     const { lines, taking, teller } = listener();
 

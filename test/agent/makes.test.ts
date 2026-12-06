@@ -1,6 +1,6 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type {
   CreatureAgent,
@@ -141,6 +141,34 @@ const tend = async (agent: CreatureAgent, realAt: number): Promise<boolean> => {
 };
 
 const newAsked = (): Asked => ({ begun: [], checked: [], stopped: [] });
+
+/** A maker that cannot get a session started. */
+const stalling = (asked: Asked): Maker => ({
+  ...pretendMaker([], asked),
+  begin: () => Promise.reject(new Error("No computer could be had.")),
+});
+
+/** A maker whose first look in fails, and whose next finds the thing made. */
+const flaky = (asked: Asked): Maker => {
+  const steady = pretendMaker([over()], asked);
+  const looks = { failed: false };
+
+  return {
+    ...steady,
+    check: (session) => {
+      if (looks.failed) {
+        return steady.check(session);
+      }
+
+      looks.failed = true;
+
+      return Promise.reject(new Error("No route."));
+    },
+  };
+};
+
+const NOT_MADE =
+  "Pikku tried to make a kite out of leaves at the workbench in the Shed, but it would not come together.";
 
 describe("something Pikku makes", () => {
   it("is started, looked in on until it is over, and told as news", async () => {
@@ -329,11 +357,116 @@ describe("something that does not come together", () => {
         title: null,
       },
     ]);
-    expect(result.news).toContain(
-      "Pikku tried to make a kite out of leaves at the workbench in the Shed, but it would not come together."
-    );
+    expect(result.news).toContain(NOT_MADE);
     expect(result.gallery).toStrictEqual({ things: [] });
     expect(result.stored).toBeNull();
+  });
+
+  it("is told to Pikku as that when it could not even be started", async () => {
+    const seen: Observation[] = [];
+    const asked = newAsked();
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("stalled"),
+      async (agent: CreatureAgent, state) => {
+        const at = await setToWork(agent, seen, stalling(asked));
+        const tended = await tend(agent, REAL);
+        // There is no session to look in on, so there is nothing more to do.
+        const again = await tend(agent, REAL + LATER);
+        agent.tellMakes(at + MAKING_MS);
+        await agent.beatAt(at + MAKING_MS + MINUTE);
+
+        return {
+          again,
+          makes: state.storage.sql
+            .exec("SELECT status, session, error, dollars FROM makes")
+            .toArray(),
+          news: seen.at(-1)?.news.map((event) => event.text),
+          tended,
+        };
+      }
+    );
+
+    expect(result).toMatchObject({ again: false, tended: true });
+    expect(asked.checked).toStrictEqual([]);
+    expect(result.makes).toStrictEqual([
+      {
+        dollars: 0,
+        error: "No computer could be had.",
+        session: null,
+        status: "failed",
+      },
+    ]);
+    expect(result.news).toContain(NOT_MADE);
+  });
+
+  it("is looked in on again after a look that failed", async () => {
+    const asked = newAsked();
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("patient"),
+      async (agent: CreatureAgent, state) => {
+        await clearPictures();
+        await setToWork(agent, [], flaky(asked));
+        await tend(agent, REAL);
+        await tend(agent, REAL + LATER);
+
+        const during = state.storage.sql
+          .exec("SELECT status, error FROM makes")
+          .toArray();
+
+        await tend(agent, REAL + 2 * LATER);
+
+        return {
+          after: state.storage.sql
+            .exec("SELECT status, error, title FROM makes")
+            .toArray(),
+          during,
+        };
+      }
+    );
+
+    expect(result.during).toStrictEqual([{ error: null, status: "making" }]);
+    expect(asked.checked).toStrictEqual(["sess_1"]);
+    expect(result.after).toStrictEqual([
+      { error: null, status: "done", title: "Leaf Kite" },
+    ]);
+  });
+
+  it("is not kept if its picture cannot be stored, and is still paid for", async () => {
+    const put = vi
+      .spyOn(env.PICTURES, "put")
+      .mockRejectedValueOnce(new Error("The bucket is full."));
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("unstored"),
+      async (agent: CreatureAgent, state) => {
+        await clearPictures();
+        await setToWork(agent, [], pretendMaker([over()], newAsked()));
+        await tend(agent, REAL);
+        await tend(agent, REAL + LATER);
+
+        return {
+          gallery: agent.readGallery(),
+          makes: state.storage.sql
+            .exec("SELECT status, error, title, picture, dollars FROM makes")
+            .toArray(),
+        };
+      }
+    );
+
+    put.mockRestore();
+
+    expect(result.makes).toStrictEqual([
+      {
+        dollars: 0.032,
+        error: "The bucket is full.",
+        picture: null,
+        status: "failed",
+        title: null,
+      },
+    ]);
+    expect(result.gallery).toStrictEqual({ things: [] });
   });
 
   it("is given up on when it has taken too long", async () => {

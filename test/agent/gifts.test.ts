@@ -1,6 +1,6 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type {
   CreatureAgent,
@@ -10,6 +10,7 @@ import type {
 import type { Judge, Judged, Offering } from "../../src/server/jobs/gifts.ts";
 import type { Mind } from "../../src/server/mind/mind.ts";
 import { TurnError } from "../../src/server/mind/mind.ts";
+import type { Moderate } from "../../src/server/mind/moderation.ts";
 import { trustWords } from "../../src/server/mind/moderation.ts";
 import type { Observation } from "../../src/server/mind/observation.ts";
 import { VISITOR_COOKIE } from "../../src/server/visitors.ts";
@@ -74,6 +75,30 @@ const heldLook = () => {
   });
 
   return { end: (looked: Looked) => held.end(looked), promise };
+};
+
+/** A check that passes everything, but not until this many wait on it. */
+const passingTogether = (count: number): Moderate => {
+  const waiting: ((fit: boolean) => void)[] = [];
+
+  return () =>
+    // oxlint-disable-next-line promise/avoid-new -- held until the others come.
+    new Promise<boolean>((resolve) => {
+      waiting.push(resolve);
+
+      if (waiting.length >= count) {
+        for (const pass of waiting) {
+          pass(true);
+        }
+      }
+    });
+};
+
+/** How many pictures of gifts the bucket holds. */
+const picturesStored = async (): Promise<number> => {
+  const listed = await env.PICTURES.list({ prefix: "gifts/" });
+
+  return listed.objects.length;
 };
 
 /** Whether a line has the words of the note these tests remove in it. */
@@ -502,6 +527,42 @@ describe("a letterbox with several things in it", () => {
 
     expect(result).toStrictEqual({ asleep: false, waiting: 1 });
   });
+
+  it("is left as it is while Pikku is paused, and emptied once Pikku is let up", async () => {
+    const shown: Offering[] = [];
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("held-post"),
+      async (agent: CreatureAgent) => {
+        await agent.onStart();
+        agent.useMind(seeker([], { place: LETTERBOX_PLACE }));
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging(KEEPS, shown));
+        await agent.leaveGift(aNote("Later, then."));
+        const morning = nextDayAt(Date.now());
+        await agent.beatAt(morning);
+        agent.pause();
+        // Looking costs money, and a paused Pikku spends none.
+        const paused = agent.startJudging(morning + 1000);
+        const held = agent.readGifts()?.waiting;
+        const looked = shown.length;
+        await agent.resume();
+        const resumed = agent.startJudging(morning + 2000);
+        await agent.whenJudged();
+
+        return { held, looked, paused, resumed, waiting: agent.readGifts() };
+      }
+    );
+
+    expect(result).toMatchObject({
+      held: 1,
+      looked: 0,
+      paused: false,
+      resumed: true,
+      waiting: { waiting: 0 },
+    });
+    expect(shown).toHaveLength(1);
+  });
 });
 
 describe("what a visitor may leave", () => {
@@ -574,6 +635,44 @@ describe("what a visitor may leave", () => {
     // Every one of them went into the letterbox, and is still in it.
     expect(result.places).toStrictEqual(new Set([LETTERBOX_PLACE]));
     expect(result.waiting).toBe(GIFTS_WAITING);
+  });
+
+  it("is nothing more if the day's gift went in while this one was checked", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("twice-over"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useJudge(judging(KEEPS));
+        // Two things are checked at once, and neither is through first.
+        agent.useGiftChecks({ picture: trustWords, words: passingTogether(2) });
+        // Nothing is left by this, but the visitor has a cookie after it.
+        const known = await agent.leaveGift(aNote(" "));
+        const cookie = cookieOf(known.sealed);
+        const before = await picturesStored();
+
+        const both = await Promise.all([
+          agent.leaveGift({ ...aPicture(), cookie }),
+          agent.leaveGift({ ...aPicture(), cookie }),
+        ]);
+
+        return {
+          rows: state.storage.sql
+            .exec(
+              "SELECT kind, status, picture IS NOT NULL AS stored FROM gifts"
+            )
+            .toArray(),
+          stored: (await picturesStored()) - before,
+          whys: both.map((left) => whyOf(left.answer)).toSorted(),
+        };
+      }
+    );
+
+    expect(result.whys).toStrictEqual(["limit", "ok"]);
+    // The one that was turned away left no picture behind it.
+    expect(result.stored).toBe(1);
+    expect(result.rows).toStrictEqual([
+      { kind: "picture", status: "waiting", stored: 1 },
+    ]);
   });
 
   it("is not something that fails the check, of which nothing is kept", async () => {
@@ -892,6 +991,97 @@ describe("a picture left for Pikku", () => {
     expect(result.news).toContain(
       "Pikku found a picture from Sam in the letterbox, had a look and let the wind take it."
     );
+  });
+
+  it("cannot be looked at if it has gone missing from the bucket", async () => {
+    const shown: Offering[] = [];
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("mislaid"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        const target: Target = { place: "hollow" };
+        agent.useMind(seeker([], target));
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging(KEEPS, shown));
+        const left = await agent.leaveGift(aPicture());
+        target.place = placeOf(left.answer);
+        const id = left.answer.ok ? left.answer.gift.id : "";
+        await env.PICTURES.delete(`gifts/${id}.jpg`);
+        const visited = await visit(agent, nextDayAt(Date.now()));
+
+        return {
+          rows: state.storage.sql
+            .exec("SELECT status, attempts, error FROM gifts")
+            .toArray(),
+          visited,
+        };
+      }
+    );
+
+    expect(result.visited).toMatchObject({ started: true, told: false });
+    // The judge is shown nothing, and the gift is left to be tried again.
+    expect(shown).toStrictEqual([]);
+    expect(result.rows).toStrictEqual([
+      {
+        attempts: 1,
+        error: "The picture has gone missing.",
+        status: "waiting",
+      },
+    ]);
+  });
+
+  it("does not hold up the next look if it cannot be deleted when let go", async () => {
+    const shut = new Error("The bucket is shut.");
+    const deleting = vi.spyOn(env.PICTURES, "delete");
+    const noticed = vi.spyOn(console, "error");
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("stuck-fast"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(seeker([], { place: LETTERBOX_PLACE }));
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging({ caption: "A blur.", outcome: "gone" }));
+        // Two visitors: a picture, and after it a note.
+        await agent.leaveGift(aPicture());
+        await agent.leaveGift(aNote("Hello."));
+        deleting.mockRejectedValueOnce(shut);
+        const visited = await visit(agent, nextDayAt(Date.now()));
+        const busy = agent.readAdmin()?.loop.busy;
+        const next = agent.startJudging(visited.there + 3 * MINUTE);
+        await agent.whenJudged();
+
+        return {
+          busy,
+          next,
+          rows: state.storage.sql
+            .exec(
+              `SELECT kind, status, outcome, picture IS NOT NULL AS stored
+               FROM gifts ORDER BY left_at`
+            )
+            .toArray(),
+          visited,
+        };
+      }
+    );
+
+    const errors = noticed.mock.calls;
+    deleting.mockRestore();
+    noticed.mockRestore();
+
+    expect(errors).toContainEqual(["Looking at a gift failed.", shut]);
+    expect(result).toMatchObject({
+      busy: [],
+      next: true,
+      visited: { started: true, told: true },
+    });
+    // What became of the picture was written down before it was deleted,
+    // and its gift still knows where the picture is.
+    expect(result.rows).toStrictEqual([
+      { kind: "picture", outcome: "gone", status: "judged", stored: 1 },
+      { kind: "note", outcome: "gone", status: "judged", stored: 0 },
+    ]);
   });
 });
 

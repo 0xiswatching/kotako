@@ -1,15 +1,21 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { runInDurableObject } from "cloudflare:test";
+import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { REAL_DAY_MS, spendingDayStart } from "../../src/server/budget.ts";
 import type { CreatureAgent } from "../../src/server/creature-agent.ts";
 import {
+  loadMemory,
+  loadQuestions,
   loadWorld,
   migrate,
+  restoreMemory,
+  saveClock,
   saveLoop,
+  saveMemory,
+  saveQuestions,
   saveWorld,
   thoughtsOn,
 } from "../../src/server/db/store.ts";
@@ -18,6 +24,10 @@ import type { PendingTurn } from "../../src/server/heartbeat.ts";
 import type { Read } from "../../src/server/jobs/reader.ts";
 import type { Night, Slept } from "../../src/server/jobs/sleep.ts";
 import type { JsonObject } from "../../src/server/json.ts";
+import { emptyMemory } from "../../src/server/memory/memory.ts";
+import type { Memory } from "../../src/server/memory/memory.ts";
+import { emptyQuestions } from "../../src/server/memory/questions.ts";
+import type { Question } from "../../src/server/memory/questions.ts";
 import type { Mind } from "../../src/server/mind/mind.ts";
 import { TurnError } from "../../src/server/mind/mind.ts";
 import { trustWords } from "../../src/server/mind/moderation.ts";
@@ -339,6 +349,67 @@ describe("the loop", () => {
 
     expect(second).toStrictEqual(first);
   });
+
+  it("starts the turn that is due at a tick, and nothing at the next", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("ticking"),
+      async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        const real = Date.now();
+        // The island's clock is set to a morning, when Pikku is sure to be up.
+        migrate(sql);
+        saveClock(sql, {
+          realAt: real,
+          scale: 1,
+          worldAt: nextDayAt(real) + MINUTE,
+        });
+        await agent.onStart();
+        agent.useMind(thoughtful);
+        agent.tick();
+        const begun = agent.readAdmin()?.loop;
+        await agent.whenIdle();
+        // Pikku has only just set off, so no turn is due yet.
+        agent.tick();
+
+        return {
+          after: agent.readAdmin()?.loop.busy,
+          begun: begun?.busy,
+          real,
+          thought: agent.state?.thought,
+          tickedAt: begun?.tickedAt,
+          turns: agent.readAdmin()?.loop.turns,
+        };
+      }
+    );
+
+    expect(result).toMatchObject({
+      after: [],
+      begun: ["heartbeat"],
+      thought: "Off for a snack.",
+      turns: 1,
+    });
+    expect(result.tickedAt).toBeGreaterThanOrEqual(result.real);
+  });
+
+  it("keeps one tick on the schedule, at the pace of the clock as it is now", async () => {
+    const ticks = await runInDurableObject(
+      env.CreatureAgent.getByName("rescheduled"),
+      async (agent: CreatureAgent) => {
+        // A tick left over from a clock that ran faster than life.
+        await agent.scheduleEvery(1, "tick");
+        await agent.onStart();
+        await agent.onStart();
+        const schedules = await agent.listSchedules({ type: "interval" });
+
+        return schedules.map((schedule) => ({
+          callback: schedule.callback,
+          every: schedule.type === "interval" ? schedule.intervalSeconds : null,
+        }));
+      }
+    );
+
+    expect(ticks).toStrictEqual([{ callback: "tick", every: 2 }]);
+  });
 });
 
 describe("the turn log", () => {
@@ -468,6 +539,79 @@ describe("the diary", () => {
   });
 });
 
+/** A recent memory made on the world's first day, held this firmly. */
+const remembered = (id: string, text: string, strength: number): Memory => ({
+  id,
+  madeOn: 1,
+  recalls: 0,
+  strength,
+  text,
+  tier: "short",
+  touchedOn: 1,
+});
+
+/** What the memories page says of each of those, besides what differs. */
+const LISTED = { madeOn: 1, recalls: 0, tier: "short" };
+
+/** A question asked on the world's first day, and how far along it is. */
+const wondered = (
+  id: string,
+  text: string,
+  rest: Pick<Question, "lastOn" | "stage"> & Partial<Question>
+): Question => ({
+  against: 0,
+  askedOn: 1,
+  borne: 0,
+  days: 1,
+  deeds: 0,
+  id,
+  text,
+  view: null,
+  viewOn: null,
+  ...rest,
+});
+
+const STARS = wondered("q1", "Where do the stars go?", {
+  lastOn: 1,
+  stage: "passing",
+});
+
+const SNUG = wondered("q2", "Why is the Hollow so snug?", {
+  lastOn: 1,
+  stage: "leaning",
+  view: "The roots keep the wind out.",
+  viewOn: 3,
+});
+
+const RAIN = wondered("q3", "Is rain louder at night?", {
+  lastOn: 3,
+  stage: "passing",
+});
+
+const CAIRN = wondered("q4", "Who piled that cairn?", {
+  lastOn: 2,
+  stage: "carried",
+});
+
+const FROGS = wondered("q5", "Do frogs sleep?", {
+  lastOn: 4,
+  stage: "carried",
+});
+
+const SNACK = wondered("q6", "Is a snack better first thing?", {
+  lastOn: 4,
+  stage: "settled",
+  view: "It is.",
+  viewOn: 4,
+});
+
+const TIDE = wondered("q7", "Why does the tide go out?", {
+  lastOn: 2,
+  stage: "settled",
+  view: "The moon pulls it.",
+  viewOn: 2,
+});
+
 describe("memory", () => {
   it("brings to mind what Pikku remembers about where Pikku is", async () => {
     const seen: string[][] = [];
@@ -514,6 +658,143 @@ describe("memory", () => {
 
     expect(seen).toStrictEqual([["The Hollow is snug when it rains."]]);
     expect(kept.memories[0]?.recalls).toBe(1);
+  });
+
+  it("is listed with what is held most firmly first", async () => {
+    const page = await runInDurableObject(
+      env.CreatureAgent.getByName("listed"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        saveMemory(state.storage.sql, {
+          ...emptyMemory(),
+          made: 3,
+          memories: [
+            remembered("m1", "The Cove is loud at high tide.", 0.3),
+            remembered("m2", "The Hollow is snug when it rains.", 0.8),
+            remembered("m3", "The frogs go quiet before rain.", 0.5),
+          ],
+        });
+
+        return agent.readMemories();
+      }
+    );
+
+    expect(page?.memories).toStrictEqual([
+      {
+        ...LISTED,
+        id: "m2",
+        strength: 0.8,
+        text: "The Hollow is snug when it rains.",
+      },
+      {
+        ...LISTED,
+        id: "m3",
+        strength: 0.5,
+        text: "The frogs go quiet before rain.",
+      },
+      {
+        ...LISTED,
+        id: "m1",
+        strength: 0.3,
+        text: "The Cove is loud at high tide.",
+      },
+    ]);
+    expect(page).toMatchObject({ slots: { long: 32, short: 16 }, today: 1 });
+  });
+});
+
+/** A mind that notes which question each turn brings back, and waits. */
+const pondering = (seen: Observation["wondering"][]): Mind => ({
+  moderate: trustWords,
+  takeTurn: async (observation, act) => {
+    seen.push(observation.wondering);
+    await act({
+      action: { minutes: 1, type: "wait" },
+      id: `pondering-${observation.heartbeat}`,
+    });
+
+    return { thought: null };
+  },
+});
+
+describe("what Pikku wonders about", () => {
+  it("comes back to mind where it is about, once in a day", async () => {
+    const seen: Observation["wondering"][] = [];
+
+    const told = await runInDurableObject(
+      env.CreatureAgent.getByName("wonderer"),
+      async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        await agent.onStart();
+        agent.useMind(pondering(seen));
+        saveQuestions(sql, {
+          ...emptyQuestions(),
+          made: 2,
+          questions: [STARS, SNUG],
+        });
+        // Pikku wakes at the Hollow, which one of the two is about.
+        const morning = nextDayAt(Date.now());
+        await agent.beatAt(morning);
+        await agent.beatAt(morning + 2 * MINUTE);
+
+        return loadQuestions(sql).told;
+      }
+    );
+
+    expect(seen).toStrictEqual([
+      {
+        text: "Why is the Hollow so snug?",
+        view: "The roots keep the wind out.",
+      },
+      null,
+    ]);
+    expect(told).toStrictEqual({ day: 2, ids: ["q2"] });
+  });
+
+  it("is shown with what is furthest along first, and what has settled apart", async () => {
+    const brain = await runInDurableObject(
+      env.CreatureAgent.getByName("thinker"),
+      async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        await agent.onStart();
+        saveQuestions(sql, {
+          ...emptyQuestions(),
+          made: 7,
+          questions: [STARS, SNUG, RAIN, CAIRN, FROGS, SNACK, TIDE],
+        });
+        saveMemory(sql, {
+          ...emptyMemory(),
+          made: 1,
+          skills: [{ id: "s1", madeOn: 3, text: "Push the Cafe door low." }],
+        });
+
+        return agent.readBrain();
+      }
+    );
+
+    // The one with a view, then those carried, then the passing ones, each
+    // lot with the latest on Pikku's mind first.
+    expect(brain.wonders.map((wonder) => wonder.text)).toStrictEqual([
+      SNUG.text,
+      FROGS.text,
+      CAIRN.text,
+      RAIN.text,
+      STARS.text,
+    ]);
+    expect(brain.wonders[0]).toStrictEqual({
+      askedOn: 1,
+      stage: "leaning",
+      text: SNUG.text,
+      view: "The roots keep the wind out.",
+    });
+    // The view held longest comes first.
+    expect(brain.views).toStrictEqual([
+      { about: TIDE.text, heldSince: 2, text: "The moon pulls it." },
+      { about: SNACK.text, heldSince: 4, text: "It is." },
+    ]);
+    expect(brain.skills).toStrictEqual([
+      { madeOn: 3, text: "Push the Cafe door low." },
+    ]);
   });
 });
 
@@ -783,6 +1064,148 @@ describe("a night's sleep", () => {
       },
     ]);
   });
+
+  it("is not gone over with nothing to do it with, nor while Pikku is paused", async () => {
+    const nights: Night[] = [];
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("held-night"),
+      async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        await agent.onStart();
+        agent.useMind(thoughtful);
+        const bedtime = nextDayAt(Date.now()) + LAST_SLEEP_MS;
+        await agent.beatAt(bedtime - LAST_SLEEP_MS);
+        await agent.beatAt(bedtime);
+        await agent.beatAt(bedtime + WALK_HOME_MS);
+        const inBed = bedtime + WALK_HOME_MS;
+        // The tests have no key, so there is no model to go over the day.
+        const unable = agent.startSleep(inBed + 1000);
+        agent.useSleeper((night) => {
+          nights.push(night);
+
+          return Promise.resolve(dreamt);
+        });
+        // Going over a day costs money, and a paused Pikku spends none.
+        agent.pause();
+        const paused = agent.startSleep(inBed + 2000);
+        const waiting = sql.exec("SELECT day FROM sleeps").toArray();
+        const asked = nights.length;
+        await agent.resume(inBed + 3000);
+        const resumed = agent.startSleep(inBed + 4000);
+        await agent.whenRested();
+
+        return {
+          asked,
+          done: sql.exec("SELECT day, status FROM sleeps").toArray(),
+          paused,
+          resumed,
+          unable,
+          waiting,
+        };
+      }
+    );
+
+    expect(result).toMatchObject({
+      asked: 0,
+      paused: false,
+      resumed: true,
+      unable: false,
+      waiting: [],
+    });
+    expect(result.done).toStrictEqual([{ day: 2, status: "done" }]);
+    expect(nights).toHaveLength(1);
+  });
+
+  it("asks nothing of anyone after a day with no thoughts in it", async () => {
+    const nights: Night[] = [];
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("blank-day"),
+      async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        await agent.onStart();
+        agent.useMind(pondering([]));
+        agent.useSleeper((night) => {
+          nights.push(night);
+
+          return Promise.resolve(dreamt);
+        });
+        const bedtime = nextDayAt(Date.now()) + LAST_SLEEP_MS;
+        await agent.beatAt(bedtime - LAST_SLEEP_MS);
+        await agent.beatAt(bedtime);
+        await agent.beatAt(bedtime + WALK_HOME_MS);
+        const started = agent.startSleep(bedtime + WALK_HOME_MS + 1000);
+        await agent.whenRested();
+        const again = agent.startSleep(bedtime + WALK_HOME_MS + 2000);
+
+        return {
+          again,
+          memory: loadMemory(sql),
+          row: sql
+            .exec("SELECT day, status, ms, dollars, error FROM sleeps")
+            .toArray(),
+          started,
+          turns: sql.exec("SELECT heartbeat FROM turns").toArray().length,
+        };
+      }
+    );
+
+    expect(result).toMatchObject({ again: false, started: true });
+    expect(result.turns).toBeGreaterThan(0);
+    // The day is marked as gone over, so that it is not come back to.
+    expect(result.row).toStrictEqual([
+      { day: 2, dollars: 0, error: null, ms: 0, status: "done" },
+    ]);
+    expect(nights).toStrictEqual([]);
+    expect(result.memory).toStrictEqual(emptyMemory());
+  });
+
+  it("can be put back as it was before a night that rewrote it", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("undone"),
+      async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        await agent.onStart();
+        const snug = remembered("m1", "The Hollow is snug when it rains.", 0.5);
+        saveMemory(sql, { ...emptyMemory(), made: 1, memories: [snug] });
+        agent.useMind(thoughtful);
+        agent.useSleeper(() => Promise.resolve(dreamt));
+        const bedtime = nextDayAt(Date.now()) + LAST_SLEEP_MS;
+        await agent.beatAt(bedtime - LAST_SLEEP_MS);
+        await agent.beatAt(bedtime);
+        await agent.beatAt(bedtime + WALK_HOME_MS);
+        agent.startSleep(bedtime + WALK_HOME_MS + 1000);
+        await agent.whenRested();
+        const rewritten = loadMemory(sql);
+        const restored = restoreMemory(sql);
+        const back = loadMemory(sql);
+        // The copy is used up, and there is no other to go back to.
+        const again = restoreMemory(sql);
+
+        return {
+          again,
+          back: back.memories.map((memory) => memory.text),
+          copies: sql.exec("SELECT id FROM memory_snapshots").toArray(),
+          restored,
+          rewritten: rewritten.memories.map((memory) => memory.text),
+          same: loadMemory(sql),
+          traits: [rewritten.traits.length, back.traits.length],
+        };
+      }
+    );
+
+    expect(result.rewritten).toStrictEqual([
+      "The Hollow is snug when it rains.",
+      "I went for a snack first thing.",
+    ]);
+    expect(result).toMatchObject({ again: false, copies: [], restored: true });
+    expect(result.back).toStrictEqual(["The Hollow is snug when it rains."]);
+    expect(result.traits).toStrictEqual([1, 0]);
+    expect(result.same.memories.map((memory) => memory.text)).toStrictEqual(
+      result.back
+    );
+  });
 });
 
 /** A mind that sits with whatever animals live where Pikku is. */
@@ -1013,6 +1436,51 @@ describe("looking something up", () => {
     ]);
     expect(seen.at(-1)?.news.map((event) => event.kind)).toContain("read");
   });
+
+  it("counts what a look cost when it came to nothing", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("cut-off"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(bookish([]));
+        agent.useReader(() =>
+          Promise.reject(new TurnError("The page would not load.", found.spend))
+        );
+        const there = nextDayAt(Date.now()) + WALK_MS;
+        await agent.beatAt(there - WALK_MS);
+        await agent.beatAt(there);
+        const started = agent.startRead();
+        await agent.whenRead();
+        const told = agent.tellReads(there + 10_000);
+        const { sql } = state.storage;
+
+        return {
+          events: sql
+            .exec("SELECT text FROM events WHERE kind = 'read'")
+            .toArray(),
+          reads: sql
+            .exec("SELECT status, error, model, dollars, site FROM reads")
+            .toArray(),
+          started,
+          told,
+        };
+      }
+    );
+
+    expect(result).toMatchObject({ started: true, told: true });
+    expect(result.reads).toStrictEqual([
+      {
+        dollars: 0.015,
+        error: "The page would not load.",
+        model: "reader-model",
+        site: null,
+        status: "failed",
+      },
+    ]);
+    expect(result.events).toStrictEqual([
+      { text: "The old computer froze before Pikku could read anything." },
+    ]);
+  });
 });
 
 /** A mind that only finds out what a turn cost during the turn after it. */
@@ -1210,5 +1678,139 @@ describe("the daily budget", () => {
     expect(result.state?.events.map((event) => event.text)).toContain(
       "Pikku was worn out and turned in early."
     );
+  });
+});
+
+/** A mind that is asked and never answers. */
+const unanswering: Mind = {
+  moderate: trustWords,
+  // oxlint-disable-next-line promise/avoid-new -- it is the waiting that is wanted.
+  takeTurn: () => new Promise(() => {}),
+};
+
+describe("a heartbeat cut short by a restart", () => {
+  it("leaves nothing to clear up, and its turn is asked for again", async () => {
+    const stub = env.CreatureAgent.getByName("restarted");
+    const morning = nextDayAt(Date.now());
+
+    // A crash waits for nothing, but an eviction waits for every timer, and
+    // a turn's time limit is one. So this turn is given no limit.
+    const limit = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(new AbortController().signal);
+
+    const before = await runInDurableObject(
+      stub,
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(unanswering);
+        const started = agent.startBeat(morning);
+
+        return {
+          fibers: state.storage.sql
+            .exec("SELECT name FROM cf_agents_runs")
+            .toArray(),
+          started,
+        };
+      }
+    );
+
+    await evictDurableObject(stub);
+    limit.mockRestore();
+
+    const after = await runInDurableObject(
+      stub,
+      async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        await agent.onStart();
+        agent.useMind(thoughtful);
+        const fibers = sql.exec("SELECT name FROM cf_agents_runs").toArray();
+        const pending = pendingIn(sql);
+        await agent.beatAt(morning + 1000);
+
+        return {
+          busy: agent.readAdmin()?.loop.busy,
+          fibers,
+          pending,
+          thought: agent.state?.thought,
+          turns: sql.exec("SELECT heartbeat, ok FROM turns").toArray(),
+        };
+      }
+    );
+
+    expect(before).toStrictEqual({
+      fibers: [{ name: "heartbeat" }],
+      started: true,
+    });
+    // The turn that was under way is still on record, and nothing is running.
+    expect(after).toMatchObject({ busy: [], fibers: [] });
+    expect(after.pending).toMatchObject({ attempts: 1, heartbeat: 1 });
+    expect(after.turns).toStrictEqual([{ heartbeat: 1, ok: 1 }]);
+    expect(after.thought).toBe("Off for a snack.");
+  });
+});
+
+describe("a Durable Object asked before its world has begun", () => {
+  it("has no page to show but who Pikku is", async () => {
+    const pages = await runInDurableObject(
+      env.CreatureAgent.getByName("unbegun"),
+      (agent: CreatureAgent, state) => {
+        // The Worker starts the Durable Object before it asks it anything,
+        // so a running Pikku is never asked this early. Here the tables are
+        // laid out and nothing more, and a call that is not async does not
+        // start a Durable Object that has not started.
+        migrate(state.storage.sql);
+
+        return {
+          admin: agent.readAdmin(),
+          brain: agent.readBrain(),
+          diary: agent.readDiary(null),
+          gallery: agent.readGallery(),
+          gifts: agent.readGifts(),
+          memories: agent.readMemories(),
+        };
+      }
+    );
+
+    expect(pages).toMatchObject({
+      admin: null,
+      diary: null,
+      gallery: null,
+      gifts: null,
+      memories: null,
+    });
+    expect(pages.brain.persona).toContain("You are Pikku, a capybara.");
+    expect(pages.brain).toMatchObject({ curious: [], views: [], wonders: [] });
+  });
+});
+
+describe("a world stored without its loop", () => {
+  it("is shown to nobody, and nothing can be made to happen in it", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("loopless"),
+      async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        // A world and its loop are saved together, so a running Pikku has
+        // both or neither. This is the half that is guarded against.
+        migrate(sql);
+        saveWorld(sql, createWorld(1, Date.now()));
+        await agent.onStart();
+        const happened = await agent.placeEvent("A boat went by.");
+
+        return {
+          admin: agent.readAdmin(),
+          events: sql.exec("SELECT text FROM events").toArray(),
+          happened,
+          shown: agent.state,
+        };
+      }
+    );
+
+    expect(result).toStrictEqual({
+      admin: null,
+      events: [],
+      happened: { ok: false, why: "empty" },
+      shown: null,
+    });
   });
 });
