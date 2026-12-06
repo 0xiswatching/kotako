@@ -94,7 +94,9 @@ import {
   removeGift,
   shownPicture,
   toldOfGift,
+  turnAway,
   unseenCount,
+  unshownPictures,
   untoldGifts,
 } from "./db/gifts.ts";
 import type { MakeEnd } from "./db/makes.ts";
@@ -575,6 +577,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     );
     await this.scheduleEvery(seconds, "tick");
     await this.#removeCopies();
+    await this.#clearPictures();
   }
 
   /**
@@ -1079,25 +1082,18 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       return refuse("unfit");
     }
 
-    const key = tidy.bytes === null ? null : pictureKey(id);
-
-    if (tidy.bytes !== null && key !== null) {
-      await this.env.PICTURES.put(key, tidy.bytes, {
-        httpMetadata: { contentType: PICTURE_TYPE },
-      });
-    }
-
     // Others may have left things while this one was being checked.
     const late = this.#turnedAway(visitor, stamp.realAt);
 
     if (late !== null) {
-      if (key !== null) {
-        await this.env.PICTURES.delete(key);
-      }
-
       return refuse(late);
     }
 
+    // The gift is written down before its picture is put away, so that the
+    // bucket never holds a picture that nothing here knows of. Nothing is
+    // waited for between the check above and this, so of two things sent
+    // at once only one gets past it.
+    const key = tidy.bytes === null ? null : pictureKey(id);
     const place = LETTERBOX_PLACE;
     addGift(this.#sql, {
       ...stamp,
@@ -1106,6 +1102,22 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       picture: key,
       place,
     });
+
+    if (tidy.bytes !== null && key !== null) {
+      try {
+        await this.env.PICTURES.put(key, tidy.bytes, {
+          httpMetadata: { contentType: PICTURE_TYPE },
+        });
+      } catch (error) {
+        // A gift whose picture could not be put away was never left. It may
+        // have been put away all the same, so it is deleted like any other.
+        turnAway(this.#sql, id, stamp.at);
+        await this.#clearPictures();
+
+        throw error;
+      }
+    }
+
     this.#publish();
 
     return {
@@ -1232,7 +1244,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       spend = error instanceof TurnError ? error.spend : spend;
     }
 
-    const fate = endJudging(this.#sql, found.id, {
+    endJudging(this.#sql, found.id, {
       attempts: JUDGE_ATTEMPTS,
       error: why,
       judged,
@@ -1241,10 +1253,29 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       spend,
     });
 
-    if (fate !== null && fate !== "kept" && found.picture !== null) {
-      await this.env.PICTURES.delete(found.picture);
-      forgetPicture(this.#sql, found.id);
-    }
+    await this.#clearPictures();
+  }
+
+  /**
+   * Deletes the picture of every gift that will never be shown: one Pikku
+   * let go of or lost, one that was turned away, one an admin took off the
+   * island. A gift goes on knowing where its picture is until the picture
+   * has gone, so one that could not be deleted is found here the next time
+   * and tried again: whenever a gift has been looked at, and whenever the
+   * world wakes.
+   */
+  async #clearPictures(): Promise<void> {
+    await Promise.all(
+      unshownPictures(this.#sql).map(async ({ id, picture }) => {
+        try {
+          await this.env.PICTURES.delete(picture);
+          forgetPicture(this.#sql, id);
+        } catch (error) {
+          const why = error instanceof Error ? error.message : String(error);
+          warn(`A picture that is not to be kept could not be deleted: ${why}`);
+        }
+      })
+    );
   }
 
   /**

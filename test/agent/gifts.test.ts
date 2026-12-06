@@ -101,6 +101,15 @@ const picturesStored = async (): Promise<number> => {
   return listed.objects.length;
 };
 
+/** What became of each gift, and whether its picture is still known of. */
+const rowsOf = (sql: SqlStorage) =>
+  sql
+    .exec(
+      `SELECT kind, status, outcome, picture IS NOT NULL AS stored
+       FROM gifts ORDER BY left_at`
+    )
+    .toArray();
+
 /** Whether a line has the words of the note these tests remove in it. */
 const isUnkind = (line: string): boolean => line.includes("unkind");
 
@@ -1031,10 +1040,10 @@ describe("a picture left for Pikku", () => {
     ]);
   });
 
-  it("does not hold up the next look if it cannot be deleted when let go", async () => {
+  it("is deleted at the next look if it could not be when it was let go, and holds nothing up", async () => {
     const shut = new Error("The bucket is shut.");
     const deleting = vi.spyOn(env.PICTURES, "delete");
-    const noticed = vi.spyOn(console, "error");
+    const noticed = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("stuck-fast"),
@@ -1047,41 +1056,154 @@ describe("a picture left for Pikku", () => {
         await agent.leaveGift(aPicture());
         await agent.leaveGift(aNote("Hello."));
         deleting.mockRejectedValueOnce(shut);
+        const before = await picturesStored();
         const visited = await visit(agent, nextDayAt(Date.now()));
         const busy = agent.readAdmin()?.loop.busy;
+        const stuck = rowsOf(state.storage.sql);
         const next = agent.startJudging(visited.there + 3 * MINUTE);
         await agent.whenJudged();
 
         return {
           busy,
+          left: (await picturesStored()) - before,
           next,
-          rows: state.storage.sql
-            .exec(
-              `SELECT kind, status, outcome, picture IS NOT NULL AS stored
-               FROM gifts ORDER BY left_at`
-            )
-            .toArray(),
+          rows: rowsOf(state.storage.sql),
+          stuck,
           visited,
         };
       }
     );
 
-    const errors = noticed.mock.calls;
+    const warned = noticed.mock.calls.map(([line]) => String(line));
     deleting.mockRestore();
     noticed.mockRestore();
 
-    expect(errors).toContainEqual(["Looking at a gift failed.", shut]);
+    expect(warned).toContain(
+      "A picture that is not to be kept could not be deleted: The bucket is shut."
+    );
     expect(result).toMatchObject({
       busy: [],
       next: true,
       visited: { started: true, told: true },
     });
     // What became of the picture was written down before it was deleted,
-    // and its gift still knows where the picture is.
-    expect(result.rows).toStrictEqual([
+    // and its gift went on knowing where the picture was.
+    expect(result.stuck).toStrictEqual([
       { kind: "picture", outcome: "gone", status: "judged", stored: 1 },
+      { kind: "note", outcome: null, status: "waiting", stored: 0 },
+    ]);
+    // So the next look, at the note, found it and deleted it.
+    expect(result.rows).toStrictEqual([
+      { kind: "picture", outcome: "gone", status: "judged", stored: 0 },
       { kind: "note", outcome: "gone", status: "judged", stored: 0 },
     ]);
+    expect(result.left).toBe(-1);
+  });
+
+  it("is noticed in the logs if looking at it fails outright, and the look is not left under way", async () => {
+    const broken = new Error("Nothing could be begun.");
+    const noticed = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("not-begun"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(seeker([], { place: LETTERBOX_PLACE }));
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging(KEEPS));
+        await agent.leaveGift(aPicture());
+        const beginning = vi.spyOn(agent, "runFiber");
+        beginning.mockRejectedValueOnce(broken);
+        const visited = await visit(agent, nextDayAt(Date.now()));
+        beginning.mockRestore();
+        const busy = agent.readAdmin()?.loop.busy;
+        // The look was abandoned, as one is that a restart cuts short.
+        await agent.onStart();
+
+        return { busy, rows: rowsOf(state.storage.sql), visited };
+      }
+    );
+
+    const errors = noticed.mock.calls;
+    noticed.mockRestore();
+
+    expect(errors).toContainEqual(["Looking at a gift failed.", broken]);
+    expect(result).toMatchObject({ busy: [], visited: { started: true } });
+    expect(result.rows).toStrictEqual([
+      { kind: "picture", outcome: null, status: "waiting", stored: 1 },
+    ]);
+  });
+
+  it("is deleted as the world wakes, if it could not be when it was let go", async () => {
+    const deleting = vi.spyOn(env.PICTURES, "delete");
+    const noticed = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("stuck-overnight"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(seeker([], { place: LETTERBOX_PLACE }));
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging({ caption: "A blur.", outcome: "gone" }));
+        const left = await agent.leaveGift(aPicture());
+        const id = left.answer.ok ? left.answer.gift.id : "";
+        deleting.mockRejectedValueOnce(new Error("The bucket is shut."));
+        await visit(agent, nextDayAt(Date.now()));
+        const stuck = await env.PICTURES.head(`gifts/${id}.jpg`);
+        await agent.onStart();
+
+        return {
+          rows: rowsOf(state.storage.sql),
+          stuck: stuck !== null,
+          woke: await env.PICTURES.head(`gifts/${id}.jpg`),
+        };
+      }
+    );
+
+    deleting.mockRestore();
+    noticed.mockRestore();
+
+    expect(result).toStrictEqual({
+      rows: [{ kind: "picture", outcome: "gone", status: "judged", stored: 0 }],
+      stuck: true,
+      woke: null,
+    });
+  });
+
+  it("leaves nothing behind it when it cannot be put away", async () => {
+    const shut = new Error("The bucket is shut.");
+    const putting = vi.spyOn(env.PICTURES, "put");
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("no-room"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging(KEEPS));
+        const before = await picturesStored();
+        putting.mockRejectedValueOnce(shut);
+
+        const [refused] = await Promise.allSettled([
+          agent.leaveGift(aPicture()),
+        ]);
+
+        return {
+          left: (await picturesStored()) - before,
+          refused: refused.status === "rejected" ? refused.reason : null,
+          rows: rowsOf(state.storage.sql),
+          waiting: agent.readGifts()?.waiting,
+        };
+      }
+    );
+
+    putting.mockRestore();
+
+    expect(result.refused).toBe(shut);
+    // It is a try that was turned away, and its picture is nowhere.
+    expect(result.rows).toStrictEqual([
+      { kind: "picture", outcome: "unfit", status: "judged", stored: 0 },
+    ]);
+    expect(result).toMatchObject({ left: 0, waiting: 0 });
   });
 });
 

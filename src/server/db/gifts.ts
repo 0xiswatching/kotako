@@ -191,7 +191,7 @@ export interface JudgingEnd {
 }
 
 /**
- * Notes how looking at a gift went, and returns what became of it. One that
+ * Notes how looking at a gift went, and so what became of it. One that
  * could not be judged goes back to waiting, to be looked at another time,
  * until its tries run out: then it is lost. What each try cost is added to
  * what the tries before it cost.
@@ -200,7 +200,7 @@ export const endJudging = (
   sql: SqlStorage,
   id: string,
   end: JudgingEnd
-): GiftFate | null => {
+): void => {
   const [row] = sql
     .exec<{ attempts: number }>("SELECT attempts FROM gifts WHERE id = ?", id)
     .toArray();
@@ -230,8 +230,6 @@ export const endJudging = (
     dollars,
     id
   );
-
-  return fate;
 };
 
 /**
@@ -250,6 +248,40 @@ export const abandonJudging = (sql: SqlStorage): void => {
 export const forgetPicture = (sql: SqlStorage, id: string): void => {
   sql.exec("UPDATE gifts SET picture = NULL WHERE id = ?", id);
 };
+
+/**
+ * Makes a gift that has just been written down a try that was turned away
+ * at the door, as when its picture could not be put away. Nothing of what it
+ * was is kept but where its picture would be, which stays until the picture
+ * is known to have gone.
+ */
+export const turnAway = (sql: SqlStorage, id: string, at: number): void => {
+  sql.exec(
+    `UPDATE gifts
+     SET name = '', note = NULL, status = 'judged', outcome = 'unfit',
+         told_at = ?
+     WHERE id = ?`,
+    at,
+    id
+  );
+};
+
+// oxlint-disable-next-line typescript/consistent-type-definitions
+type PictureRow = { id: string; picture: string };
+
+/**
+ * The pictures still kept of gifts that will never be shown: those Pikku let
+ * go of, those that were lost, and those that were turned away or taken off
+ * the island. Each is deleted as soon as that is so, and its gift forgets it
+ * then. One that is still here could not be deleted at the time.
+ */
+export const unshownPictures = (sql: SqlStorage): PictureRow[] =>
+  sql
+    .exec<PictureRow>(
+      `SELECT id, picture FROM gifts
+       WHERE picture IS NOT NULL AND status = 'judged' AND outcome != 'kept'`
+    )
+    .toArray();
 
 /** Gifts that have been judged and not yet told, in the order found. */
 export const untoldGifts = (sql: SqlStorage): Opened[] =>
