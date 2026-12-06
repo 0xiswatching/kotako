@@ -97,7 +97,7 @@ export interface SessionRecord {
 export interface SessionMind extends Mind {
   readonly samples: TurnSample[];
   readonly sessions: SessionRecord[];
-  /** Makes the next turn begin a new session, as Pikku does on waking. */
+  /** Makes the next turn begin a new session, as a new day does for Pikku. */
   startAfresh: () => void;
   /** Closes the last session. Call once when the run is over. */
   close: () => Promise<void>;

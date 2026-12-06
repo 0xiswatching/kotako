@@ -1,7 +1,7 @@
 import type OpenAI from "openai";
 
 import { beat, createLoop } from "../../src/server/heartbeat.ts";
-import { DAY_MS } from "../../src/world/clock.ts";
+import { dayIndex, dayStartOf } from "../../src/world/clock.ts";
 import { createWorld } from "../../src/world/world.ts";
 import type { MindOptions, SessionRecord, TurnSample } from "./session-mind.ts";
 import { createSessionMind } from "./session-mind.ts";
@@ -31,7 +31,7 @@ export interface Rehearsal {
 const SEED = 20_261_203;
 
 /** The start of a day, which is when Pikku wakes. */
-const START = 200 * DAY_MS;
+const START = dayStartOf(200);
 
 /** Stop when this many turns in a row go wrong. */
 const FAILURES_ALLOWED = 3;
@@ -42,6 +42,7 @@ export const rehearse = async (
   const { budget, turns } = options;
   const mind = createSessionMind(options);
   let at = START;
+  let day = dayIndex(at);
   let world = createWorld(SEED, at);
   let loop = createLoop(at);
   let stopped: string | null = null;
@@ -57,17 +58,19 @@ export const rehearse = async (
       const next = await beat(world, loop, mind, at);
       ({ loop, world } = next);
 
-      // Each day gets a session of its own, as it will for real.
-      if (next.events.some((event) => event.kind === "slept")) {
-        mind.startAfresh();
-      }
-
       if (loop.failures >= FAILURES_ALLOWED) {
         stopped = `${FAILURES_ALLOWED} turns in a row went wrong.`;
         break;
       }
 
       at = Math.max(at + 1, loop.nextBeatAt);
+
+      // Each day gets a session of its own, as it will for real. The three
+      // shorter sleeps in a day do not end it.
+      if (dayIndex(at) !== day) {
+        day = dayIndex(at);
+        mind.startAfresh();
+      }
     }
   } finally {
     await mind.close();

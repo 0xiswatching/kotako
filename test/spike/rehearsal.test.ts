@@ -3,6 +3,8 @@ import { describe, expect, it } from "bun:test";
 import type { TurnKind } from "../../scripts/spike/brief.ts";
 import { createBudget } from "../../scripts/spike/budget.ts";
 import { rehearse } from "../../scripts/spike/rehearsal.ts";
+import { WAIT_MAX_MINUTES } from "../../src/world/actions.ts";
+import { AWAKE_MS, MINUTE, SLEEPS_A_DAY } from "../../src/world/clock.ts";
 import type { Answer, Asked, Call, FakeOptions } from "../fake-agents-api.ts";
 import { createFakeApi } from "../fake-agents-api.ts";
 
@@ -210,6 +212,38 @@ describe("a rehearsal of the tool kind", () => {
   });
 });
 
+/** How many quarters of an hour Pikku is up for between one sleep and the next. */
+const SITS_TO_A_SLEEP = AWAKE_MS / (WAIT_MAX_MINUTES * MINUTE);
+
+/**
+ * A rehearsal of a pretend Pikku who only ever sits, a quarter of an hour
+ * at a time, with sessions that are never too full to go on with.
+ */
+const sat = (turns: number) => {
+  const api = createFakeApi({
+    respond: (asked) => ({
+      call: { args: { minutes: WAIT_MAX_MINUTES }, name: "wait" },
+      text: JSON.stringify({ thought: `Thought ${asked.turn + 1}.` }),
+    }),
+  });
+
+  const rehearsal = rehearse({
+    budget: createBudget(100),
+    client: api.client,
+    effort: "low",
+    keepSessions: false,
+    log: () => null,
+    model: "gpt-6.1-terra",
+    price: PRICE,
+    rotateAtTokens: 5_000_000,
+    kind: "tool",
+    timeoutMs: 5000,
+    turns,
+  });
+
+  return { api, rehearsal };
+};
+
 describe("a rehearsal's sessions", () => {
   it("starts a new one when a model call reads too much", async () => {
     // A call reads 16k, 19k, then 22k, which is over the 20k line.
@@ -241,22 +275,35 @@ describe("a rehearsal's sessions", () => {
     );
   });
 
-  it("starts a new one once Pikku has slept", async () => {
-    // Pikku sits for a quarter of an hour at a time, and the first sleep of
-    // a rehearsal is half an hour in.
-    const { api, rehearsal } = run("tool", 3, {
-      respond: (asked) => ({
-        call: { args: { minutes: 15 }, name: "wait" },
-        text: JSON.stringify({ thought: `Thought ${asked.turn + 1}.` }),
-      }),
-    });
+  it("begins as Pikku wakes, with the first sleep of the day hours off", async () => {
+    const { api, rehearsal } = run("tool", 1);
+    await rehearsal;
 
+    expect(api.messages[0]).toContain("Day 1, 6:00 am (dawn).");
+    expect(api.messages[0]).toContain("Next sleep in 5.5 hours.");
+  });
+
+  it("goes on in the same one through the shorter sleeps of a day", async () => {
+    // Twenty-two quarters of an hour take Pikku to the first sleep.
+    const { api, rehearsal } = sat(SITS_TO_A_SLEEP + 4);
     const { samples, sessions } = await rehearsal;
 
-    expect(samples.map((sample) => sample.session)).toStrictEqual([1, 1, 2]);
-    expect(sessions.map((session) => session.turns)).toStrictEqual([2, 1]);
-    expect(api.messages[2]).toContain(
-      "Earlier, you were thinking: Thought 1. Thought 2."
+    expect(api.messages[SITS_TO_A_SLEEP]).toContain("Day 1, 12:00 pm");
+    expect(api.messages[SITS_TO_A_SLEEP]).toContain("Pikku woke up.");
+    expect(sessions).toHaveLength(1);
+    expect(samples.every((sample) => sample.session === 1)).toBeTruthy();
+  });
+
+  it("starts a new one when the next day begins", async () => {
+    const day = SITS_TO_A_SLEEP * SLEEPS_A_DAY;
+    const { api, rehearsal } = sat(day + 2);
+    const { samples, sessions } = await rehearsal;
+
+    expect(sessions.map((session) => session.turns)).toStrictEqual([day, 2]);
+    expect(samples[day]?.session).toBe(2);
+    expect(api.messages[day]).toContain("Day 2, 6:00 am (dawn).");
+    expect(api.messages[day]).toContain(
+      `Earlier, you were thinking: Thought ${day - 2}. Thought ${day - 1}. Thought ${day}.`
     );
   });
 
