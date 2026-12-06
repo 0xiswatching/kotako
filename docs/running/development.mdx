@@ -133,11 +133,11 @@ The tests are in `test/`, in folders that match `src/`.
 
 `bun test` runs the first lot alone, and `bunx vitest run` the second.
 
-`bun run test` also measures how much of the code the first lot ran, and fails unless that is all of it: every line and every function of each file they load. The table it prints names any line that was missed.
+`bun run test` also measures how much of the code each lot ran, and fails unless that is all of it: every line and every function of each file. The tables it prints name any line that was missed.
 
-Bun counts only the files its tests load, so one test, `test/measure/measured.test.ts`, loads every file of the code: a new file with no test of its own fails the run. That test also names the files left out, and why. They are the Durable Object, its storage and its Worker, which are tested inside workerd; what draws the island with the graphics card and what plays its sound, which need a real browser; the Workers that only the Workers runtime can load; and the scripts that begin work as soon as they are loaded.
+Bun counts only the files its tests load, so one test, `test/measure/measured.test.ts`, loads every file of the code: a new file with no test of its own fails the run. That test also names the files left out, and why. They are the Durable Object, its storage and its Worker, which are tested inside workerd, where Bun cannot measure them and Vitest does (`vitest.config.ts` names them); what draws the island with the graphics card and what plays its sound, which need a real browser; the Workers that only the Workers runtime can load; and the scripts that begin work as soon as they are loaded.
 
-Run by itself, `bun test` measures nothing, so the tests in one file can be run alone: `bun test test/world/map.test.ts`.
+Run by themselves, `bun test` and `bunx vitest run` measure nothing, so the tests in one file can be run alone: `bun test test/world/map.test.ts`.
 
 Tests cost nothing. Anything that talks to OpenAI's Agents API is tested against a pretend one, in `test/fake-agents-api.ts`. What a page under test asks of the server is answered by the test, and fails if the test has no answer for it. The tests of the Durable Object pin the mind to the stand-in and the clock to real time, whatever your `.dev.vars` says. A few of them, in `test/agent/keyed/`, test what the Durable Object builds to talk to OpenAI with: they give it a key that is not one, models it knows a price for, and a pretend API in place of the real one. Whatever a Worker under test asks of the network is refused, so that no test can spend money.
 

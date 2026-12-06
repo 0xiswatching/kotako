@@ -64,6 +64,9 @@ export default defineConfig({
       ],
       provider: "istanbul",
       reporter: ["text"],
+      // As for everything Bun measures: every line and every function of
+      // each file, or the run fails.
+      thresholds: { functions: 100, lines: 100, perFile: true },
     },
     projects: [
       {
