@@ -203,4 +203,21 @@ describe("tuning a picture to its graphics card", () => {
     expect(tuner.due(11)).toBeFalsy();
     expect(tuner.due(11.7)).toBeTruthy();
   });
+
+  it("is not timed while its size is still changing", () => {
+    const tuner = createTuner(RETINA, 2);
+    run(tuner, cardOf(4), 0, 10);
+
+    // Three seconds of a window's edge being dragged.
+    const asked = Array.from({ length: 180 }, (_, frame) => {
+      const seconds = 10.1 + frame / 60;
+      tuner.again(seconds);
+
+      return tuner.due(seconds);
+    });
+
+    expect(asked.some(Boolean)).toBeFalsy();
+    expect(tuner.due(13.1 + 1)).toBeFalsy();
+    expect(tuner.due(13.1 + 1.6)).toBeTruthy();
+  });
 });

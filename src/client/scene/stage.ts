@@ -47,6 +47,7 @@ import { QUALITIES } from "./quality.ts";
 import type { Tier } from "./quality.ts";
 import { createRain } from "./rain.ts";
 import { buildScenery } from "./scenery.ts";
+import { createSizing } from "./sizing.ts";
 import { createSky } from "./sky.ts";
 import type { Staged } from "./staging.ts";
 import { buildTerrain } from "./terrain.ts";
@@ -98,11 +99,16 @@ export interface Seen {
 }
 
 export interface Stage {
-  /** Matches the picture to its size on screen. Call when that changes. */
+  /**
+   * Takes it that the canvas has come to be another size on screen. The
+   * picture is matched to it as its next frame is drawn, and never in
+   * between, as that would leave the canvas empty until then.
+   */
   resize: () => void;
   /**
    * Draws so many pixels for each one a page is measured in, or as many as
-   * the screen and the tier allow if that is fewer.
+   * the screen and the tier allow if that is fewer. It is so from the next
+   * frame drawn.
    */
   sharpen: (sharpness: number) => void;
   /**
@@ -175,6 +181,9 @@ const SHINE_GONE = 120;
 const WAKING = 3;
 const TIMED = 5;
 const MS_PER_SECOND = 1000;
+
+/** The time, in seconds, as frames are given it. */
+const clock = (): number => performance.now() / MS_PER_SECOND;
 
 /** How far the sun stands off from what it lights, in metres. */
 const SUN_DISTANCE = 300;
@@ -376,14 +385,10 @@ export const createStage = (
 
   const seen = new Vector3();
 
-  const resize = (): void => {
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
+  const sizing = createSizing();
 
-    if (width === 0 || height === 0) {
-      return;
-    }
-
+  /** Makes the picture afresh for a size, which empties the canvas. */
+  const remake = (width: number, height: number): void => {
     const sharpness = Math.min(
       window.devicePixelRatio || 1,
       quality.sharpness,
@@ -394,9 +399,29 @@ export const createStage = (
     renderer.setSize(width, height, false);
     mirror.resize(canvas.width, canvas.height);
     picture.resize(canvas.width, canvas.height, sharpness);
+  };
+
+  /**
+   * Takes up the size the canvas has come to be, as a frame is about to be
+   * drawn into it. The camera always looks at the size the canvas is, so a
+   * picture that is being stretched for now still has nothing squashed.
+   */
+  const fit = (): void => {
+    const fitting = sizing.due(clock());
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+
+    if (fitting === "same" || width === 0 || height === 0) {
+      return;
+    }
+
     camera.aspect = width / height;
     camera.fov = fieldFor(camera.aspect);
     camera.updateProjectionMatrix();
+
+    if (fitting === "remake") {
+      remake(width, height);
+    }
   };
 
   const light = (view: View, seconds: number): Light => {
@@ -584,6 +609,7 @@ export const createStage = (
       room = Math.max(0, right);
     },
     render: (view, seconds, elapsed) => {
+      fit();
       moveOver(elapsed);
       placePikku(view, seconds, elapsed);
       frame(view, elapsed);
@@ -666,12 +692,14 @@ export const createStage = (
 
       return inPicture();
     },
-    resize,
+    resize: () => {
+      sizing.changed(clock());
+    },
     rig,
     sharpen: (sharpness) => {
       if (sharpness !== sharpest) {
         sharpest = sharpness;
-        resize();
+        sizing.press();
       }
     },
     ear: () => ({

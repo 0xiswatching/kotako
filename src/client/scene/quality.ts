@@ -104,6 +104,11 @@ export interface Pace {
    * have now been too slow for too long.
    */
   tooSlow: (elapsed: number) => boolean;
+  /**
+   * Starts counting afresh. Frames are slow while a window's edge is
+   * dragged, which says nothing of what the device can do.
+   */
+  again: () => void;
 }
 
 /** Watches how long frames take. */
@@ -111,6 +116,9 @@ export const createPace = (): Pace => {
   let slowFor = 0;
 
   return {
+    again: () => {
+      slowFor = 0;
+    },
     tooSlow: (elapsed) => {
       if (elapsed <= 0 || elapsed > STALL) {
         return false;

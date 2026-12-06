@@ -7,8 +7,9 @@
  * card to finish them. The time between frames cannot say: it only ever
  * comes in whole turns of the screen, so a frame that takes a little too
  * long and one that takes twice as long look the same. Timing stops the
- * picture for a moment, so it is done as it starts, when its size changes,
- * when the tab comes back, and when frames start to come late.
+ * picture for a moment, so it is done as it starts, once its size has
+ * stopped changing, when the tab comes back, and when frames start to come
+ * late.
  */
 
 /**
@@ -124,7 +125,12 @@ export interface Tuner {
   due: (seconds: number) => boolean;
   /** Takes what a frame was found to cost, in seconds, and says what to change. */
   timed: (took: number, seconds: number) => Change | null;
-  /** Has the picture timed again soon, as when its size has changed. */
+  /**
+   * Has the picture timed again a little after this, as when its size has
+   * changed. Said again before then, it waits again, so a picture is not
+   * timed while its size is still changing. Frames that came late up to
+   * now are not held against it: a window being dragged makes them late.
+   */
   again: (seconds: number) => void;
   /**
    * Takes how long it has been since the frame before, in seconds. If
@@ -178,7 +184,8 @@ export const createTuner = (range: Range, start: number): Tuner => {
 
   return {
     again: (seconds) => {
-      next = Math.min(next ?? Number.POSITIVE_INFINITY, seconds + SETTLE);
+      next = seconds + SETTLE;
+      forget();
     },
     due: (seconds) => {
       next ??= seconds + WARM_UP;

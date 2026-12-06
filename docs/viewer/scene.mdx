@@ -62,11 +62,19 @@ There are three levels of picture, and a device starts on one by what it says of
 | Grass and flowers grown | All | Six tenths | Three tenths |
 | Shadows | Finest | Finer | Coarse |
 
-Any device that cannot keep up is stepped down while it runs: two and a half seconds of frames slower than 28 a second moves it to the next level down.
+Any device that cannot keep up is stepped down while it runs: two and a half seconds of frames slower than 28 a second moves it to the next level down. Frames that come late while the window is changing size are not counted.
+
+The island is built again for the level below, which takes a second or so. The last picture stays up until the new one is ready. The same happens when the island's calendar turns over a month, as what is in flower and in fruit is built into the scenery.
 
 ## It times itself
 
-As it starts, the picture draws a few frames, waits for the graphics card to finish them, and settles on as many pixels as can be drawn sixty times a second. It does so again when the window changes size, when the tab comes back and when frames start to come late.
+As it starts, the picture draws a few frames, waits for the graphics card to finish them, and settles on as many pixels as can be drawn sixty times a second. It does so again once the window has stopped changing size, when the tab comes back and when frames start to come late.
+
+## It keeps up with its window
+
+The picture takes up a new size, or a new number of pixels, only as its next frame is drawn, so the canvas is never left empty in between.
+
+While the edge of a window is dragged, the picture is not made again for every size it passes through. It is made for the first, and then for the size the window stops at, 0.15 seconds after the last change. In between, the picture it has is stretched to fit. The camera looks at the window's real size all the while, so nothing is squashed.
 
 ## The camera stays with Pikku
 

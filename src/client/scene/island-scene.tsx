@@ -144,6 +144,32 @@ const hangNames = (list: HTMLUListElement, built: Stage): void => {
   }
 };
 
+/**
+ * Keeps the picture a canvas has just drawn on the one under it. A canvas
+ * that is made afresh, for less work or a new month, is empty for the
+ * second or so its island takes to build, and this is what is seen
+ * through it until then. It has to be asked for as soon as the frame is
+ * drawn: a canvas gives its picture up once the frame has been shown.
+ */
+const keepStill = (
+  still: HTMLCanvasElement | null,
+  drawn: HTMLCanvasElement
+): void => {
+  if (still) {
+    still.width = drawn.width;
+    still.height = drawn.height;
+    still.getContext("2d")?.drawImage(drawn, 0, 0);
+  }
+};
+
+/** Lets go of the picture kept, once there is a new one over it. */
+const dropStill = (still: HTMLCanvasElement | null): void => {
+  if (still && still.width > 0) {
+    still.width = 0;
+    still.height = 0;
+  }
+};
+
 /** How much of the top of the picture the page keeps for its own things. */
 const TAKEN = 64;
 
@@ -307,6 +333,7 @@ export const IslandScene = ({
   const [ownMonth, setOwnMonth] = useState(() => monthAt(getNow()));
   const month = heldMonth ?? ownMonth;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const still = useRef<HTMLCanvasElement>(null);
   const names = useRef<HTMLUListElement>(null);
   const over = useRef<HTMLDivElement>(null);
   const latest = useRef(state);
@@ -351,9 +378,11 @@ export const IslandScene = ({
     const stillness = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     // A picture of a new size costs something new, and so may one on a
-    // tab that has been away, so both have it timed again.
+    // tab that has been away, so both have it timed again. Neither says
+    // the device is slow, however late the frames around it come.
     const timeAgain = (): void => {
       tuner.again(performance.now() / MS_PER_SECOND);
+      pace.again();
     };
 
     const resizes = new ResizeObserver(() => {
@@ -370,6 +399,15 @@ export const IslandScene = ({
     let before: number | null = null;
     let drawn: Drawn | null = null;
     let listened = Number.NEGATIVE_INFINITY;
+    let turned: number | null = null;
+    // Whether this canvas is on its way out, with its last picture kept
+    // under it for the one that takes its place.
+    let leaving = false;
+
+    const leave = (): void => {
+      keepStill(still.current, element);
+      leaving = true;
+    };
 
     const draw = (time: number): void => {
       frame = requestAnimationFrame(draw);
@@ -379,10 +417,7 @@ export const IslandScene = ({
       // A device that cannot keep up is given less to do. The canvas is
       // made afresh for it, as how a canvas draws is settled only once.
       const lower = asked ? null : below(tier);
-
-      if (lower && pace.tooSlow(took)) {
-        setTier(lower);
-      }
+      let less = lower !== null && pace.tooSlow(took);
 
       tuner.frame(took, time / MS_PER_SECOND);
       const now = getNow();
@@ -421,15 +456,31 @@ export const IslandScene = ({
           built.sharpen(change.sharpness);
         }
 
-        if (change && "lower" in change && lower) {
-          setTier(lower);
-        }
+        less ||= change !== null && "lower" in change;
+      }
+
+      if (lower && less) {
+        leave();
+        setTier(lower);
+      }
+
+      // The picture kept from the canvas before this one has been drawn
+      // over by now.
+      if (!leaving) {
+        dropStill(still.current);
       }
 
       if (time / MS_PER_SECOND - listened > LISTENS_EVERY) {
         listened = time / MS_PER_SECOND;
         // The month is looked at as seldom, and nearly always is the same.
-        setOwnMonth(monthAt(now));
+        const thisMonth = monthAt(now);
+
+        if (turned !== null && thisMonth !== turned) {
+          leave();
+        }
+
+        turned = thisMonth;
+        setOwnMonth(thisMonth);
         hear(
           mixFor({
             ...built.ear(),
@@ -476,7 +527,14 @@ export const IslandScene = ({
   return (
     <div className="relative size-full overflow-hidden bg-sky-200">
       <canvas
-        className="block size-full cursor-grab not-data-whole:touch-pan-y active:cursor-grabbing data-whole:touch-none"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 size-full"
+        height={0}
+        ref={still}
+        width={0}
+      />
+      <canvas
+        className="relative block size-full cursor-grab not-data-whole:touch-pan-y active:cursor-grabbing data-whole:touch-none"
         data-whole={whole ? "" : undefined}
         key={`${tier} ${month}`}
         ref={canvas}

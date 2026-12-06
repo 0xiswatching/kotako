@@ -48,6 +48,20 @@ describe("how frames are timed", () => {
     expect(said.filter(Boolean)).toHaveLength(1);
   });
 
+  it("holds no slow frames against a device while its window is being dragged", () => {
+    const pace = createPace();
+
+    // Slow frames for longer than it takes to speak up, with a new size
+    // at every one.
+    const said = Array.from({ length: 120 }, () => {
+      pace.again();
+
+      return pace.tooSlow(SLOW);
+    });
+
+    expect(said.some(Boolean)).toBeFalsy();
+  });
+
   it("starts counting again whenever a frame keeps up", () => {
     const pace = createPace();
 
