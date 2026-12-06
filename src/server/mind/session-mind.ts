@@ -8,6 +8,7 @@ import {
   ANSWER_SCHEMA,
   INSTRUCTIONS,
   describeFound,
+  describeLasting,
   describeObservation,
   describeWonders,
   instructionsWith,
@@ -299,6 +300,12 @@ const messageFor = (
 
   if (found !== null) {
     lines.push(found);
+  }
+
+  const lasting = fresh ? describeLasting(observation) : null;
+
+  if (lasting !== null) {
+    lines.push(lasting);
   }
 
   const wonders = fresh ? describeWonders(observation) : null;

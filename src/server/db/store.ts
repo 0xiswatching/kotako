@@ -327,13 +327,20 @@ export const migrate = (
 };
 
 /**
+ * An interest as it was saved. One saved before the days it came up on were
+ * counted has no count of them.
+ */
+type SavedInterest = Pick<Interest, "subject" | "touchedOn" | "weight"> &
+  Partial<Interest>;
+
+/**
  * The tables that hold a single row of JSON, and what each one's row holds.
  * A row is only ever written from the type given here, which is what lets it
  * be read back as that type.
  */
 interface Saved {
   clock: ClockAnchor;
-  interests: readonly Interest[];
+  interests: readonly SavedInterest[];
   loop: LoopState;
   memory: MemoryState;
   mind: SessionState;
@@ -924,9 +931,16 @@ export const markTold = (sql: SqlStorage, id: number, at: number): void => {
   sql.exec("UPDATE reads SET told_at = ? WHERE id = ?", at, id);
 };
 
-export const loadInterests = (sql: SqlStorage): Interest[] => [
-  ...(loadState(sql, "interests") ?? []),
-];
+/**
+ * What Pikku has been curious about. An interest saved before the days it
+ * came up on were counted is taken to have come up on one.
+ */
+export const loadInterests = (sql: SqlStorage): Interest[] =>
+  (loadState(sql, "interests") ?? []).map((interest) => ({
+    days: 1,
+    fedOn: interest.touchedOn,
+    ...interest,
+  }));
 
 export const saveInterests = (
   sql: SqlStorage,

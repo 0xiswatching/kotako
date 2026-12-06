@@ -42,6 +42,8 @@ interface TurnOptions {
   found?: LandmarkId[];
   /** The questions Pikku carries, as they would be told to a new session. */
   wonders?: string[];
+  /** What Pikku keeps coming back to. */
+  lasting?: string[];
   heartbeat?: number;
   signal?: AbortSignal;
   result?: ActionResult;
@@ -94,6 +96,7 @@ const setUp = (
         ...observe(world, at, beats, []),
         found: options.found ?? [],
         known: options.known ?? [],
+        lasting: options.lasting ?? [],
         wonders: options.wonders ?? [],
       },
       (call) => {
@@ -318,6 +321,15 @@ describe("starting a new session", () => {
       "Off the tracks, you have come across: the cairn (a wander from lookout)."
     );
     expect(api.messages[1]).not.toContain("you have come across");
+  });
+
+  it("reminds a new session of what Pikku keeps coming back to", async () => {
+    const { api, turn } = setUp();
+    await turn({ lasting: ["tides", "kites"] });
+    await turn({ lasting: ["tides", "kites"] });
+
+    expect(api.messages[0]).toContain("You keep coming back to: tides, kites.");
+    expect(api.messages[1]).not.toContain("You keep coming back to");
   });
 
   it("reminds a new session of what Pikku has been wondering about", async () => {

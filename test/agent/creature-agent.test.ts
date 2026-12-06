@@ -423,6 +423,8 @@ const dreamt: Slept = {
       returned: [],
     },
     skills: [],
+    // The day's diary has a snack in it, and no stars.
+    subjects: ["Snack", "stars"],
     trait: "You have grown fond of early starts.",
   },
   spend: SLEEP_SPEND,
@@ -502,6 +504,15 @@ describe("a night's sleep", () => {
       },
     ]);
     expect(brain.views).toStrictEqual([]);
+  });
+
+  it("is curious about what the day was about, and not what it was not", async () => {
+    const brain = await runInDurableObject(
+      env.CreatureAgent.getByName("sleeper"),
+      (agent: CreatureAgent) => agent.readBrain()
+    );
+
+    expect(brain.curious).toStrictEqual([{ lasting: false, subject: "snack" }]);
   });
 
   it("keeps what the rules allow, with a copy of memory as it was", async () => {

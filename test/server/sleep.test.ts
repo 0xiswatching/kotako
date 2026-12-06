@@ -160,9 +160,21 @@ describe("the sleeping model's answer", () => {
         ],
         musing: { asked: [], returned: [] },
         skills: [{ revises: null, text: "The Soak is close to home." }],
+        subjects: [],
         trait: null,
       },
     });
+  });
+
+  it("is read for the subjects of the day, as words and nothing else", () => {
+    const read = parseProposal(
+      JSON.stringify({ memories: [], subjects: ["tide pools", 7, "kites"] })
+    );
+
+    expect(read.ok && read.value.subjects).toStrictEqual([
+      "tide pools",
+      "kites",
+    ]);
   });
 
   it("is read for what Pikku wondered about, and for nothing it does not say", () => {
@@ -200,6 +212,7 @@ describe("the sleeping model's answer", () => {
         memories: [],
         musing: { asked: [], returned: [] },
         skills: [],
+        subjects: [],
         trait: null,
       },
     });
@@ -232,6 +245,7 @@ describe("checking what was proposed", () => {
       memories: [{ revises: null, text: "It rained all morning." }],
       musing: { asked: [], returned: [] },
       skills: [],
+      subjects: [],
       trait: "You like rain.",
     });
     expect(fit.unfit.map((verdict) => verdict.kind)).toStrictEqual([
@@ -247,6 +261,7 @@ describe("checking what was proposed", () => {
       memories: [],
       musing: { asked: [], returned: [] },
       skills: [],
+      subjects: [],
       trait: null,
     });
     expect(fit.unfit.map((verdict) => verdict.text)).toStrictEqual([
@@ -284,6 +299,17 @@ describe("checking what Pikku wondered about", () => {
         { bears: null, did: false, id: "q2", view: "The tide brings it." },
       ],
     });
+  });
+});
+
+describe("checking the subjects of the day", () => {
+  it("drops one that is not fit to show", async () => {
+    const fit = await fitOnly(
+      { memories: [], skills: [], subjects: ["tides", "foul"], trait: null },
+      (text) => Promise.resolve(!text.includes("foul"))
+    );
+
+    expect(fit.proposal.subjects).toStrictEqual(["tides"]);
   });
 });
 

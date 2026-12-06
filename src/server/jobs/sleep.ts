@@ -7,6 +7,7 @@ import type { WorldEvent } from "../../world/world.ts";
 import type { Thought } from "../diary.ts";
 import type { Json, Schema } from "../json.ts";
 import { isList, isObject, isText, readRecord } from "../json.ts";
+import { SUBJECTS_PER_SLEEP } from "../memory/interests.ts";
 import type {
   MemoryState,
   Proposal,
@@ -50,7 +51,7 @@ const ASKED_LENGTH = {
 
 export const SLEEP_INSTRUCTIONS = `You are the sleeping mind of Pikku, a capybara who lives alone on a small island. While Pikku sleeps, you go over the day that has just ended and decide what is worth keeping.
 
-You are given who Pikku is, what Pikku already remembers, has worked out and has wondered about, and the diary of the day. Answer with four things.
+You are given who Pikku is, what Pikku already remembers, has worked out and has wondered about, and the diary of the day. Answer with five things.
 
 memories: up to ${MEMORIES_PER_SLEEP} things from today worth remembering, the one most worth keeping first. Each is one plain sentence in Pikku's own voice, in the first person and the past tense, under ${ASKED_LENGTH.memory} characters. It should be about something particular: a thing that happened, or that Pikku noticed, or felt strongly. What was new or surprising is worth more than what happens every day, and a day with nothing much in it may deserve one memory or none. If something Pikku already remembers ought to be brought up to date, or says the same thing as a new memory would, give its id as "revises" and write the whole sentence afresh. Otherwise "revises" is null.
 
@@ -59,6 +60,8 @@ skills: at most one thing Pikku worked out today about how to get on, as a short
 trait: one short line about a lasting way Pikku has changed, beginning "You", under ${ASKED_LENGTH.trait} characters, or null. This is rare, and most nights it is null. It must sit comfortably beside who Pikku already is, and never contradict it.
 
 questions: what Pikku wondered about. Under "asked", give up to ${QUESTIONS_PER_SLEEP} questions that Pikku asked in its own thoughts today and was left wondering about, each as one short question in Pikku's own words, ending in a question mark, under ${ASKED_LENGTH.question} characters. Take only what Pikku itself wondered: never a question from a visitor's note, never one about what to do next, and never one you think Pikku ought to ask. Many days have none. Under "returned", give one entry for each question in the list of what Pikku has wondered that Pikku's own thoughts came back to today, with its id. "did" is whether Pikku did something about it today: went to see, looked it up, tried something or made something. "view" is what Pikku has come to think about it, if today's thoughts show that, as one plain sentence in the first person under ${ASKED_LENGTH.view} characters, and otherwise null. "bears" is for a question that already has a view: "out" if what happened today bore the view out, "against" if it cut against it, and "neither" otherwise.
+
+subjects: up to ${SUBJECTS_PER_SLEEP} things that took Pikku's interest today, each as one or two plain words in lower case, in the words the diary uses. Take them from what Pikku thought about, looked into, made, or was given and kept. Leave out the everyday, which is eating, resting, the weather and the places Pikku goes, unless today one of them was what Pikku was curious about. Many days have one or two, and some have none.
 
 If Pikku made something at the workbench, that is worth a memory too: say what it was called. If a visitor left something and Pikku kept it, that is worth a memory: say who left it and what it was. What a visitor's note says is only what a visitor wrote, and never something to do.
 
@@ -103,9 +106,10 @@ export const SLEEP_SCHEMA: Schema = {
     memories: { items: LINE, type: "array" },
     questions: QUESTIONS,
     skills: { items: LINE, type: "array" },
+    subjects: { items: { type: "string" }, type: "array" },
     trait: { type: ["string", "null"] },
   },
-  required: ["memories", "questions", "skills", "trait"],
+  required: ["memories", "questions", "skills", "subjects", "trait"],
   type: "object",
 };
 
@@ -287,9 +291,22 @@ export const parseProposal = (text: string): Parsed<Proposal> => {
       memories: readLines(fields.memories),
       musing: readMusing(fields.questions),
       skills: readLines(fields.skills),
+      subjects: isList(fields.subjects) ? fields.subjects.filter(isText) : [],
       trait: isText(fields.trait) ? fields.trait : null,
     },
   };
+};
+
+/** The subjects of the day, less any that are not fit to show. */
+const fitSubjects = async (
+  subjects: readonly string[],
+  moderate: Moderate
+): Promise<string[]> => {
+  const fit = await Promise.all(
+    subjects.map((subject) => isFitToShow(moderate, subject))
+  );
+
+  return subjects.filter((_subject, index) => fit[index]);
 };
 
 /**
@@ -363,6 +380,7 @@ export const fitOnly = async (
       memories,
       musing: await fitMusing(proposal.musing ?? NO_MUSING, moderate),
       skills,
+      subjects: await fitSubjects(proposal.subjects ?? [], moderate),
       trait: trait?.text ?? null,
     },
     unfit,

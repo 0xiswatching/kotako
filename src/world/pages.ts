@@ -75,9 +75,19 @@ export interface SettledView {
   heldSince: number;
 }
 
+/** Something Pikku has been curious about. */
+export interface CuriousView {
+  /** A word or two. */
+  subject: string;
+  /** Whether it is one Pikku keeps coming back to. */
+  lasting: boolean;
+}
+
 export interface BrainPage {
   /** The persona Pikku began with, which never changes. */
   persona: string;
+  /** What Pikku has been curious about, the keenest today first. */
+  curious: CuriousView[];
   /** How Pikku has changed since. */
   traits: NoteView[];
   /** What Pikku has worked out. */

@@ -162,7 +162,13 @@ import { composeDay, createSleeper, fitOnly } from "./jobs/sleep.ts";
 import type { Making } from "./makes.ts";
 import { madeKey, madeView, newsOfMake } from "./makes.ts";
 import { remember, wonder } from "./memory/cue.ts";
-import { feed, keenest } from "./memory/interests.ts";
+import {
+  feed,
+  isLasting,
+  keenest,
+  lastingOf,
+  takenFrom,
+} from "./memory/interests.ts";
 import { SLOTS, consolidate, strengthOn } from "./memory/memory.ts";
 import {
   NO_MUSING,
@@ -218,6 +224,12 @@ const READER_EFFORT = "low";
 
 /** How many of the things Pikku has been curious about the mind is told. */
 const CURIOUS_SHOWN = 3;
+
+/** How many of the things Pikku keeps coming back to a new session is told. */
+const LASTING_SHOWN = 3;
+
+/** How many of the things Pikku is curious about the page of its mind shows. */
+const CURIOUS_LISTED = 8;
 
 /** Looking at a gift is given up on if it takes longer than this. */
 const JUDGE_LIMIT_MS = 30_000;
@@ -1431,10 +1443,12 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     let spend: Spend | null = null;
 
     try {
+      const diary = composeDay(thoughts, events);
+
       const slept = await sleeper(
         {
           day,
-          diary: composeDay(thoughts, events),
+          diary,
           memory: loadMemory(this.#sql),
           questions: loadQuestions(this.#sql),
         },
@@ -1458,6 +1472,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         );
 
         saveQuestions(this.#sql, wondered.state);
+
+        // What the day was about adds to what Pikku is curious about, if the
+        // day's own diary has the words for it.
+        const subjects = takenFrom(fit.proposal.subjects ?? [], diary);
+        saveInterests(this.#sql, feed(loadInterests(this.#sql), subjects, day));
         endSleep(this.#sql, day, {
           error: null,
           ms: Date.now() - startedAt,
@@ -1465,6 +1484,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           proposal: fit.proposal,
           report: {
             ...report,
+            subjects,
             verdicts: [...fit.unfit, ...report.verdicts],
             wondered: wondered.verdicts,
           },
@@ -1769,14 +1789,13 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           saveQuestions(this.#sql, wondering.state);
         }
 
+        const interests = loadInterests(this.#sql);
+
         return {
           ...found.remembered,
           ...wondering.remembered,
-          curious: keenest(
-            loadInterests(this.#sql),
-            observation.day,
-            CURIOUS_SHOWN
-          ),
+          curious: keenest(interests, observation.day, CURIOUS_SHOWN),
+          lasting: lastingOf(interests, observation.day, LASTING_SHOWN),
           made: madeTitles(this.#sql, MADE_RECALLED),
         };
       },
@@ -1883,7 +1902,18 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       .filter((question) => question.stage === "passing")
       .toSorted((one, other) => other.lastOn - one.lastOn);
 
+    // Before there is a world there is nothing to be curious about either.
+    const world = loadWorld(this.#sql);
+    const today = world === null ? 0 : dayNumber(world.creature, this.#now());
+    const interests = loadInterests(this.#sql);
+
     return {
+      curious: keenest(interests, today, CURIOUS_LISTED).map((subject) => ({
+        lasting: interests.some(
+          (interest) => interest.subject === subject && isLasting(interest)
+        ),
+        subject,
+      })),
       persona: PERSONA,
       skills: skills.map(({ madeOn, text }) => ({ madeOn, text })),
       traits: traits.map(({ madeOn, text }) => ({ madeOn, text })),

@@ -90,7 +90,7 @@ The things you can do:
 - think: sit down and think something through, for when a thing is on your mind and wants more room than a passing thought. It takes ${describeSpan(THINK_SECONDS * SECOND)}, and for that one turn your thought can run long, to 60 words or so.
 - watch: sit a while with the animals that live beside the place you are at, where any do. It takes ${describeSpan(WATCH_SECONDS * SECOND)} and is good for social. They go shy if you come back too soon.
 - browse: look one thing up on the old computer, which is only at ${BROWSE_PLACE}. Say what you want to know about in a few words: anything you have wondered about is worth looking up. It takes ${describeSpan(BROWSE_SECONDS * SECOND)} and is good for curiosity, and you are told what you found when you get up.
-- make: make one thing at the workbench, which is only at ${MAKE_PLACE}. Say what it is in a few words. It can be anything you can picture, out of the wood, string, shells, wire, cloth and paint lying about: a toy, a tool, a model of something you saw or read about, a picture, a present for someone. It takes ${describeSpan(MAKE_SECONDS * SECOND)} and is good for curiosity, and you are told how it came out once it is done. You make one thing a day at the very most, and on plenty of days nothing at all: the workbench is for an idea you have been turning over and cannot leave alone, not for the first one that comes along. Never the same sort of thing as last time.
+- make: make one thing at the workbench, which is only at ${MAKE_PLACE}. Say what it is in a few words. It can be anything you can picture, out of the wood, string, shells, wire, cloth and paint lying about: a toy, a tool, a model of something you saw or read about, a picture, a present for someone. It takes ${describeSpan(MAKE_SECONDS * SECOND)} and is good for curiosity, and you are told how it came out once it is done. You make one thing a day at the very most, and on plenty of days nothing at all: the workbench is for an idea you have been turning over and cannot leave alone, not for the first one that comes along. It need not be a new sort of thing each time: you can make another of a kind you have made before, or carry on with something you began, a part at a time.
 - say: say something out loud, in ${SAY_MAX_LENGTH} characters or fewer.
 - wait: stay where you are for 1 to ${WAIT_MAX_MINUTES} minutes, to rest, think or watch the world go by.
 
@@ -184,6 +184,12 @@ const describeWondering = (
     ? `Something you have wondered about before: ${wondering.text}`
     : `Something you have wondered about before: ${wondering.text} What you have thought so far: ${wondering.view}`;
 
+/** What Pikku keeps coming back to, for a session that has not heard it. */
+export const describeLasting = (observation: Observation): string | null =>
+  observation.lasting.length === 0
+    ? null
+    : `You keep coming back to: ${observation.lasting.join(", ")}.`;
+
 /** The questions Pikku carries, for a session that has not heard them. */
 export const describeWonders = (observation: Observation): string | null =>
   observation.wonders.length === 0
@@ -235,12 +241,14 @@ export const describeObservation = (observation: Observation): string => {
     );
   }
 
-  if (observation.computer !== null) {
-    const curious =
-      observation.curious.length === 0
-        ? ""
-        : ` Lately you have been curious about: ${observation.curious.join(", ")}.`;
+  // What Pikku has been taken up with is told where something can be done
+  // about it: looked up at the computer, or made at the workbench.
+  const curious =
+    observation.curious.length === 0
+      ? ""
+      : ` Lately you have been curious about: ${observation.curious.join(", ")}.`;
 
+  if (observation.computer !== null) {
     lines.push(
       `The old computer (browse): ${readiness(observation.computer.readyInSeconds)}.${curious}`
     );
@@ -258,7 +266,7 @@ export const describeObservation = (observation: Observation): string => {
         ? "free, and you have made nothing today"
         : "put away until tomorrow, as you have made today's thing";
 
-    lines.push(`The workbench (make): ${bench}.${made}`);
+    lines.push(`The workbench (make): ${bench}.${made}${curious}`);
   }
 
   if (observation.news.length > 0) {

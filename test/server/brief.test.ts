@@ -7,6 +7,7 @@ import {
   INSTRUCTIONS,
   PERSONA,
   describeFound,
+  describeLasting,
   describeObservation,
   describeWonders,
   instructionsWith,
@@ -325,8 +326,11 @@ describe("what Pikku is told about its own time", () => {
     expect(INSTRUCTIONS).not.toContain("what you are up to and why, as you");
   });
 
-  it("asks for something new each time at the workbench", () => {
-    expect(INSTRUCTIONS).toContain("Never the same sort of thing as last time");
+  it("lets a thing made be one of a kind, or the next part of something begun", () => {
+    expect(INSTRUCTIONS).not.toContain("Never the same sort of thing");
+    expect(INSTRUCTIONS).toContain(
+      "you can make another of a kind you have made before, or carry on with something you began"
+    );
   });
 
   it("says a thing is made once a day at most, and often not at all", () => {
@@ -523,6 +527,30 @@ describe("the workbench", () => {
 
     expect(describeObservation(seen)).toContain(
       "The workbench (make): put away until tomorrow, as you have made today's thing. The last things you made: Tins and Shells, Leaf Kite."
+    );
+  });
+
+  it("says there what Pikku has been curious about, as at the computer", () => {
+    const seen = {
+      ...observe(atShed, START, 1, []),
+      curious: ["tides", "kites"],
+      made: ["Leaf Kite"],
+    };
+
+    expect(describeObservation(seen)).toContain(
+      "The last things you made: Leaf Kite. Lately you have been curious about: tides, kites."
+    );
+    expect(describeObservation(observe(world, START, 1, []))).not.toContain(
+      "curious about"
+    );
+  });
+
+  it("tells a new session what Pikku keeps coming back to", () => {
+    const seen = observe(world, START, 1, []);
+
+    expect(describeLasting(seen)).toBeNull();
+    expect(describeLasting({ ...seen, lasting: ["tides", "kites"] })).toBe(
+      "You keep coming back to: tides, kites."
     );
   });
 

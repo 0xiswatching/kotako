@@ -217,6 +217,8 @@ export interface Proposal {
   trait: string | null;
   /** What Pikku wondered about. The rules for it are in `questions.ts`. */
   musing?: Musing;
+  /** What took Pikku's interest. The rules for it are in `interests.ts`. */
+  subjects?: string[];
 }
 
 /** What became of one proposed line. */
@@ -237,6 +239,8 @@ export interface Report {
   lasting: string[];
   /** What became of what the sleep said Pikku wondered about. */
   wondered?: QuestionVerdict[];
+  /** The subjects the day was found to hold, which Pikku's interests grew by. */
+  subjects?: string[];
 }
 
 /** Memory as a sleep leaves it, and what the sleep did. */

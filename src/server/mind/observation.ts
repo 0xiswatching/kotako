@@ -90,15 +90,19 @@ export interface Observation {
   recalled: string[];
   /** What Pikku remembers best, for a mind that is starting afresh. */
   known: string[];
-  /** What Pikku has been reading about lately, keenest first. */
+  /** What Pikku has been curious about lately, keenest first. */
   curious: string[];
+  /** What Pikku keeps coming back to, for a mind that is starting afresh. */
+  lasting: string[];
   /** What the last few things Pikku made are called, newest first. */
   made: string[];
 }
 
 /** What memory adds to an observation. */
 export type Remembered = Pick<Observation, "recalled" | "known"> &
-  Partial<Pick<Observation, "curious" | "made" | "wondering" | "wonders">>;
+  Partial<
+    Pick<Observation, "curious" | "lasting" | "made" | "wondering" | "wonders">
+  >;
 
 const toSeconds = (ms: number): number => Math.max(0, Math.ceil(ms / SECOND));
 
@@ -144,6 +148,7 @@ export const observe = (
         : null,
     curious: [],
     day: dayNumber(creature, at),
+    lasting: [],
     elsewhere: PLACE_IDS.filter((other) => away || other !== place).map(
       (other) => ({
         place: other,

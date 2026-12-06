@@ -1,5 +1,6 @@
 import type {
   BrainPage,
+  CuriousView,
   NoteView,
   SettledView,
   WonderView,
@@ -89,6 +90,42 @@ const Added = ({ id, title, none, notes }: AddedProps) => (
     )}
   </section>
 );
+
+interface CuriousProps {
+  curious: readonly CuriousView[];
+}
+
+/** The subjects of a list, as a run of words. */
+const listed = (curious: readonly CuriousView[]): string =>
+  curious.map((interest) => interest.subject).join(", ");
+
+const Curious = ({ curious }: CuriousProps) => {
+  const lasting = curious.filter((interest) => interest.lasting);
+  const lately = curious.filter((interest) => !interest.lasting);
+
+  return (
+    <section aria-labelledby="curious" className="flex flex-col gap-1">
+      <Subheading id="curious">What Pikku is curious about</Subheading>
+      {curious.length === 0 ? (
+        <p className={`${SMALL} text-ink/85`}>
+          Nothing has taken Pikku&rsquo;s interest yet.
+        </p>
+      ) : null}
+      {lasting.length > 0 ? (
+        <p className={`${SMALL} text-ink`}>
+          <span className="text-ink/70">Keeps coming back to: </span>
+          {listed(lasting)}
+        </p>
+      ) : null}
+      {lately.length > 0 ? (
+        <p className={`${SMALL} text-ink`}>
+          <span className="text-ink/70">Lately: </span>
+          {listed(lately)}
+        </p>
+      ) : null}
+    </section>
+  );
+};
 
 /** How far along a question is, in a word or two. */
 const STAGES: Readonly<Record<WonderView["stage"], string>> = {
@@ -182,6 +219,7 @@ const Mind = ({ page }: MindProps) => (
         notes={page.skills}
         title="What Pikku has worked out"
       />
+      <Curious curious={page.curious} />
       <Wonders wonders={page.wonders} />
       <Views views={page.views} />
     </section>
@@ -196,8 +234,8 @@ export const Brain = () => {
     <>
       <Intro stamp={null}>
         Pikku began with a few paragraphs about who Pikku is, which never
-        change. Everything else here, Pikku added while asleep, from what the
-        days were like.
+        change. Everything else here, Pikku added since, from what the days were
+        like.
       </Intro>
       {loaded.status === "loading" ? <Note>Thinking&hellip;</Note> : null}
       {loaded.status === "failed" || loaded.status === "missing" ? (
