@@ -11,14 +11,29 @@ const OWN: ReadonlyMap<string, string> = new Map([
   ["/gallery", "See it in the gallery"],
 ]);
 
-const siteOf = (link: string): string =>
-  URL.canParse(link) ? new URL(link).hostname.replace(/^www\./u, "") : link;
+/** The only kinds of address a link out of this site may have. */
+const OPEN_WEB: ReadonlySet<string> = new Set(["https:", "http:"]);
+
+/** The site a page on the open web is on, or null if it is not such a page. */
+const siteOf = (link: string): string | null => {
+  if (!URL.canParse(link)) {
+    return null;
+  }
+
+  const { hostname, protocol } = new URL(link);
+
+  return OPEN_WEB.has(protocol) ? hostname.replace(/^www\./u, "") : null;
+};
 
 /**
  * The link beside something that happened. For something Pikku made it goes
  * to the gallery. For a page Pikku read on the web it goes there, for a
  * visitor to read it too: it opens apart from this site, and passes nothing
  * on about where it came from.
+ *
+ * The world only ever sends an address on the open web, and this checks it
+ * again all the same: anything else is given no link at all, since a link
+ * can be made to do more than open a page.
  */
 export const Source = ({ link }: SourceProps) => {
   const own = OWN.get(link);
@@ -31,6 +46,12 @@ export const Source = ({ link }: SourceProps) => {
     );
   }
 
+  const site = siteOf(link);
+
+  if (site === null) {
+    return null;
+  }
+
   return (
     <a
       className={LINK}
@@ -38,7 +59,7 @@ export const Source = ({ link }: SourceProps) => {
       rel="noopener noreferrer nofollow"
       target="_blank"
     >
-      Read it on {siteOf(link)}
+      Read it on {site}
     </a>
   );
 };

@@ -42,9 +42,22 @@ describe("the link beside something that happened", () => {
     expect(wordsOf(find("a"))).toBe("Read it on news.example.org");
   });
 
-  it("gives a link that is no address as it stands", async () => {
-    await draw(<Source link="somewhere or other" />);
+  it("gives no link to anything but a page on the open web", async () => {
+    const links: (Element | null)[] = [];
 
-    expect(wordsOf(find("a"))).toBe("Read it on somewhere or other");
+    for (const link of [
+      "somewhere or other",
+      // An address that runs a script, put together here as the linter
+      // will not have one written out.
+      ["javascript", "void 0"].join(":"),
+      "data:text/html,hello",
+      "ftp://example.com/capybaras",
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one page, drawn in turn
+      const within = await draw(<Source link={link} />);
+      links.push(within.querySelector("a"));
+    }
+
+    expect(links).toStrictEqual([null, null, null, null]);
   });
 });
