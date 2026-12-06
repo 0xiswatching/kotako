@@ -113,7 +113,7 @@ describe("describing what Pikku is doing", () => {
 
     expect(describeDoing(wandering)).toBe("Having a wander round the Shed");
     expect(describeDone(wandering)).toBe("Pikku had a wander round the Shed.");
-    expect(describeSeen(wandering, 1)).toMatch(/^There is .+\.$/u);
+    expect(describeSeen(wandering, 1)).toMatch(/^The wander took in .+\.$/u);
   });
 
   it("has nothing to say about pottering", () => {

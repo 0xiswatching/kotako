@@ -149,8 +149,8 @@ const STANDING_OUT: Readonly<Record<LandmarkId, readonly string[]>> = {
   ],
 };
 
-/** How many of the things that stand at a place one look takes in. */
-const SEEN_AT_ONCE = 3;
+/** How many of the things that stand at a place a wander round it takes in. */
+const SEEN_ON_A_WANDER = 3;
 
 /** How the light is at each time of day. */
 const LIGHT: Readonly<Record<DayPhase, string>> = {
@@ -217,10 +217,7 @@ const ABOUT: Readonly<Record<AnimalKind, string>> = {
   rabbits: "The rabbits are out in the grass.",
 };
 
-/** Keeps the choice of what is seen apart from everything else that is hashed. */
-const LOOK_SALT = 9133;
-
-/** A wander takes in other things than a look from the same spot would. */
+/** Keeps the choice of what a wander takes in apart from everything else that is hashed. */
 const WANDER_SALT = 4421;
 
 /** `count` of some things, chosen by a seed, in the order they were given. */
@@ -356,18 +353,30 @@ const tideSeen = (from: Outlook, at: number, seed: number): string | null => {
  */
 const ONE = /^(?:an?|the) /u;
 
-/** A few of some things that stand somewhere, as one sentence. */
-const standingSeen = (
+/**
+ * Everything that stands somewhere, as one sentence. A look tells all of it
+ * every time: told only some, Pikku takes what is left out to have gone.
+ */
+const standingSeen = (standing: readonly string[]): string => {
+  // The sentence agrees with the first thing in it.
+  const opening = ONE.test(standing[0] ?? "") ? "There is" : "There are";
+
+  return `${opening} ${listed(standing)}.`;
+};
+
+/**
+ * A few of the things that stand at a place, as a wander round it takes
+ * them in. It is said as what the wander took in, and not as what is there,
+ * so that the next wander can take in others.
+ */
+const wanderSeen = (
   standing: readonly string[],
   at: number,
   salted: number
 ): string => {
   const moment = hash32(Math.floor(at / SECOND), salted);
-  const seen = some(standing, SEEN_AT_ONCE, moment);
-  // The sentence agrees with the first thing in it.
-  const opening = ONE.test(seen[0] ?? "") ? "There is" : "There are";
 
-  return `${opening} ${listed(seen)}.`;
+  return `The wander took in ${listed(some(standing, SEEN_ON_A_WANDER, moment))}.`;
 };
 
 const ORANGES: Readonly<Record<Oranges, string>> = {
@@ -431,19 +440,19 @@ const yearSeen = (from: Outlook, at: number, seed: number): string | null => {
 };
 
 /**
- * What Pikku sees on having a look round, at a place or out at a landmark.
- * It goes by when the look began, so the same look is always told the same
- * way, and a look at another hour or in other weather is told differently.
- * The animals keep to the places, so none are seen out at a landmark.
+ * What Pikku sees on having a look round, at a place or out at a landmark:
+ * everything that stands there, and how the sea, the year, the sky and the
+ * animals are. It goes by when the look began, so the same look is always
+ * told the same way, and a look at another hour or in other weather is told
+ * differently. The animals keep to the places, so none are seen out at a
+ * landmark.
  */
 export const lookAround = (from: Outlook, at: number, seed: number): string =>
   [
     standingSeen(
       from.landmark === undefined
         ? STANDING[from.placeId]
-        : STANDING_OUT[from.landmark],
-      at,
-      seed + LOOK_SALT
+        : STANDING_OUT[from.landmark]
     ),
     tideSeen(from, at, seed),
     yearSeen(from, at, seed),
@@ -461,7 +470,7 @@ export const lookAround = (from: Outlook, at: number, seed: number): string =>
  */
 export const lookAbout = (place: PlaceId, at: number, seed: number): string =>
   [
-    standingSeen(STANDING[place], at, seed + WANDER_SALT),
+    wanderSeen(STANDING[place], at, seed + WANDER_SALT),
     tideSeen({ placeId: place }, at, seed),
     yearSeen({ placeId: place }, at, seed),
     ...skySeen(at, seed),

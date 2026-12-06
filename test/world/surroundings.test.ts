@@ -127,14 +127,29 @@ describe("having a look round", () => {
     expect(lookAround({ placeId: "cove" }, MID_MORNING, SEED)).toBe(first);
   });
 
-  it("does not take in the same things at every look", () => {
+  it("tells everything that stands at a place at every look, so nothing seems to have gone", () => {
     const looks = new Set(
       SLOTS.slice(0, 40).map(
         (at) => lookAround({ placeId: "hollow" }, at, SEED).split(". ")[0]
       )
     );
 
-    expect(looks.size).toBeGreaterThan(5);
+    expect(looks.size).toBe(1);
+    expect([...looks][0]).toContain("the round bed under its tarp;");
+    expect([...looks][0]).toContain("a crate by the bed");
+    expect([...looks][0]).toContain(
+      "; and a run of old stone wall beside the track to the Leafy Patch"
+    );
+  });
+
+  it("does not take in the same things on every wander", () => {
+    const wanders = new Set(
+      SLOTS.slice(0, 40).map(
+        (at) => lookAbout("hollow", at, SEED).split(". ")[0]
+      )
+    );
+
+    expect(wanders.size).toBeGreaterThan(5);
   });
 
   it("says how the light is at that hour", () => {
@@ -184,7 +199,7 @@ describe("having a look round", () => {
       expect(seen).toMatch(
         /^There (?:is|are) .+\. The morning light is clear\./u
       );
-      expect(seen).not.toMatch(/frogs|rabbits|birds|fish/iu);
+      expect(seen).not.toMatch(/\b(?:frogs|rabbits|birds|fish)\b/iu);
     }
   });
 
@@ -202,7 +217,7 @@ describe("having a look round", () => {
   it("takes in some of a place on a wander round it, and how the day is", () => {
     for (const place of PLACE_IDS) {
       expect(lookAbout(place, MID_MORNING, SEED)).toMatch(
-        /^There (?:is|are) .+\. The morning light is clear\./u
+        /^The wander took in .+ and .+\. The morning light is clear\./u
       );
     }
 
