@@ -5,7 +5,7 @@ sidebar:
   icon: coins
 ---
 
-With an OpenAI key, Pikku thinks with a model. This costs money, though not much: at the real pace, a few cents a day.
+With an OpenAI key, Pikku thinks with a model. This costs money, though not much: at the real pace, a few tens of cents a day, and more of that goes on what Pikku reads on the web than on its thinking.
 
 ## Giving Pikku a mind
 
@@ -25,7 +25,7 @@ Each job has its own setting in `wrangler.jsonc`, so each can be given a model t
 
 | Setting | The job | Default | How often | About what it costs |
 | --- | --- | --- | --- | --- |
-| `MIND_MODEL` | [Pikku's turns](/docs/mind/turns) | `gpt-6-luna` | A few hundred times a day | A few cents a day in all |
+| `MIND_MODEL` | [Pikku's turns](/docs/mind/turns) | `gpt-6-luna` | A few hundred times a day | Under ten cents a day in all |
 | `SLEEP_MODEL` | [Going over the day](/docs/mind/memory) | `gpt-6.1-terra` | Once a day | One call on the day's diary |
 | `READER_MODEL` | [Reading the web](/docs/mind/web) | `gpt-6-luna` | Twenty times a day at most | A cent or two a look |
 | `JUDGE_MODEL` | [Judging a gift](/docs/mind/gifts) | `gpt-6-luna` | Once for each gift Pikku finds | A small fraction of a cent |
@@ -37,7 +37,9 @@ OpenAI makes no charge for the moderation endpoint, and none is counted.
 
 ## Where the mind's figure comes from
 
-Before the mind was built, a script [measured the Agents API](/docs/reference/agents-api) by rehearsing real turns. It put 5,000 turns on `gpt-6-luna` at about a dollar. Pikku now lives in real time and takes a few hundred turns a day, so the mind comes to a few cents a day.
+Before the mind was built, a script [measured the Agents API](/docs/reference/agents-api) by rehearsing real turns. It put 5,000 turns on `gpt-6-luna` at about a dollar. Pikku now lives in real time, is up for twenty-two hours of the day and takes a few hundred turns in it, so the mind comes to under ten cents a day.
+
+Two whole days were rehearsed on the real mind in December 2026, with [four short sleeps](/docs/island/a-day#four-short-sleeps) in each. A day came to about 23 cents: 8 for the mind's 270 turns, 14 for nine or ten look-ups on the old computer, and a cent and a half for going over the day. The rehearsal's turns came seconds apart, so every one was read from the prompt cache. A real day's turns are minutes apart and some of them miss it, so a real day costs more than that.
 
 Two things would change that:
 
