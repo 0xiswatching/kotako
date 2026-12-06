@@ -117,15 +117,19 @@ export const boulder = (
   });
 };
 
-/** An orange, about its middle: on a tree, in a basket or in the grass. */
+/**
+ * An orange, about its middle: on a tree, in a basket or in the grass. It
+ * is ripe unless it is given another colour.
+ */
 export const orange = (
   into: Form,
   at: Vec,
   size: number,
-  seed: number
+  seed: number,
+  colour: Rgb = ORANGE
 ): void => {
   blob(into, at, {
-    colour: (chance) => vary(ORANGE, chance, 0.05),
+    colour: (chance) => vary(colour, chance, 0.05),
     radius: [size, size * 0.94, size],
     roughness: 0.04,
     seed,

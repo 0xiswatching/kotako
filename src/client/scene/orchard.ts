@@ -313,8 +313,12 @@ const shirtForm = (): Form => {
 /** How many oranges have dropped under a tree, at the most. */
 const DROPPED = 3;
 
-/** The oranges lying in the grass under the trees. */
+/** The oranges lying in the grass under the trees, once they are ripe. */
 const dropFruit = (site: Site): void => {
+  if (site.year.oranges !== "ripe") {
+    return;
+  }
+
   for (const [index, tree] of ORCHARD_TREES.entries()) {
     const count = Math.floor(hashUnit(index, 341) * (DROPPED + 1));
 

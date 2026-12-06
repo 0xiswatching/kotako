@@ -1,5 +1,6 @@
 import type { Point } from "../../world/map.ts";
 import { hashUnit } from "../../world/random.ts";
+import type { Berries, Gourds } from "../../world/year.ts";
 import { PATCH } from "./island.ts";
 import {
   add,
@@ -23,8 +24,10 @@ import {
   CANVAS,
   CHARRED,
   EMBER,
+  DAISY,
   GOURD,
   GOURD_PALE,
+  GOURD_UNRIPE,
   IRON,
   LAMP_GLASS,
   LEAF,
@@ -44,6 +47,7 @@ import {
 } from "./palette.ts";
 import type { Rgb } from "./palette.ts";
 import { growLeafy, growShrub } from "./plants.ts";
+import type { ShrubLook } from "./plants.ts";
 import { boulder, pot } from "./props.ts";
 import { createPiece, onGround, setDown } from "./site.ts";
 import type { Piece, Site } from "./site.ts";
@@ -85,17 +89,31 @@ const BUSHES: readonly Bush[] = [
 /** How far out from the middle of the patch the bushes grow. */
 const BUSHES_OUT = 1.1;
 
+/** A bush as it is at the time of year: in flower, in fruit or neither. */
+const bushLook = (bush: Bush, index: number, berries: Berries): ShrubLook => {
+  const look: ShrubLook = {
+    leaves: [shade(MYRTLE, 0.86), blend(MYRTLE, LEAF, 0.35)],
+    seed: 700 + index * 13,
+    size: bush.size,
+  };
+
+  if (berries === "ripe") {
+    look.berries = bush.berries;
+  }
+
+  if (berries === "flower") {
+    look.bloom = DAISY;
+  }
+
+  return look;
+};
+
 const growBushes = (site: Site): void => {
   for (const [index, bush] of BUSHES.entries()) {
     growShrub(
       site.growing,
       onGround(site, inPatch(bush.round * Math.PI, BUSHES_OUT)),
-      {
-        berries: bush.berries,
-        leaves: [shade(MYRTLE, 0.86), blend(MYRTLE, LEAF, 0.35)],
-        seed: 700 + index * 13,
-        size: bush.size,
-      }
+      bushLook(bush, index, site.year.berries)
     );
   }
 };
@@ -179,6 +197,13 @@ const gourd = (
   );
 };
 
+/** How big the gourds are at each time of the year, as a share of full grown. */
+const GOURD_GROWN: Readonly<Record<Gourds, number>> = {
+  growing: 0.45,
+  none: 0,
+  ripe: 1,
+};
+
 /** How far a cabbage's head reaches, in metres. */
 const CABBAGE_SIZE = 0.17;
 
@@ -203,9 +228,23 @@ const growCrops = (site: Site): void => {
     );
   }
 
+  const grown = GOURD_GROWN[site.year.gourds];
+
+  // Before they are up there is nothing of them to see, vine and all.
+  if (grown === 0) {
+    return;
+  }
+
   for (const [index, at] of GOURDS.entries()) {
     const spot = onGround(site, at);
-    gourd(site.solid, spot, at.size, 600 + index, at.colour);
+
+    gourd(
+      site.solid,
+      spot,
+      at.size * grown,
+      600 + index,
+      grown < 1 ? GOURD_UNRIPE : at.colour
+    );
     // The leaves of the vine it grew on.
     growLeafy(
       site.growing,

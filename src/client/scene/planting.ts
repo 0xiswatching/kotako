@@ -266,7 +266,11 @@ const plantTrees = (site: Site): void => {
     if (planted.kind === "cypress") {
       growCypress(site.growing, at, { height, seed });
     } else if (planted.kind === "orange") {
-      growOrange(site.growing, at, { height, seed });
+      growOrange(site.growing, at, {
+        fruit: site.year.oranges,
+        height,
+        seed,
+      });
     } else if (planted.kind === "olive") {
       growOlive(site.growing, at, { height, seed, towards });
     } else if (planted.kind === "tea-tree") {

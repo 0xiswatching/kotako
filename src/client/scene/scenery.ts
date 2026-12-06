@@ -1,5 +1,6 @@
 import type { BufferGeometry } from "three";
 
+import type { Year } from "../../world/year.ts";
 import { buildCafe } from "./cafe.ts";
 import { furnish } from "./furnishings.ts";
 import type { Ground } from "./ground.ts";
@@ -38,8 +39,13 @@ export interface Scenery {
   dry: BufferGeometry;
 }
 
-export const buildScenery = (ground: Ground): Scenery => {
-  const site = createSite(ground);
+/**
+ * Builds everything that stands on the island, as it is at one time of the
+ * year: what is in flower and in fruit is built in, so the scenery is built
+ * again when the year moves on.
+ */
+export const buildScenery = (ground: Ground, year: Year): Scenery => {
+  const site = createSite(ground, year);
   layStone(site);
   plant(site);
   tendPatch(site);

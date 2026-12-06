@@ -1,0 +1,60 @@
+---
+title: The year
+description: What is in flower and in fruit on the island changes month by month, by the calendar the island keeps its clock by. Pikku is told of it only on a look round.
+sidebar:
+  icon: leaf
+---
+
+The island has a year. The orange trees blossom and bear, the berry bushes flower and fruit, the gourds come up and ripen, and the bees are about the hives or keep in. None of it is for anything, and nothing Pikku can do depends on it. It is there so that a month is not the same as the last, and so that there is something slow to notice.
+
+## How it is decided
+
+The year is a pure function of the time. It goes by the month on the calendar where [the island keeps its clock](/docs/island/a-day), and by nothing else: there is no chance in it and no seed, so every world has the same year, and the server and every viewer agree on it without asking each other.
+
+A day on the island runs from one waking to the next, so the small hours of the first of a month still belong to the month before. The year turns over while Pikku is asleep.
+
+Each of the four things keeps its own months:
+
+| Month | The orange trees | The berry bushes | The gourds | The bees |
+| --- | --- | --- | --- | --- |
+| January | Ripe | No berries | None | Keeping in |
+| February | Ripe | No berries | None | Keeping in |
+| March | In blossom | No berries | None | Busy |
+| April | In blossom | In flower | None | Busy |
+| May | Small green fruit | In flower | None | Busy |
+| June | Small green fruit | Ripe berries | Small and green | Busy |
+| July | Small green fruit | Ripe berries | Small and green | Busy |
+| August | Small green fruit | Ripe berries | Small and green | Busy |
+| September | Small green fruit | No berries | Fat and ripe | Busy |
+| October | Turning | No berries | Fat and ripe | A few |
+| November | Turning | No berries | Fat and ripe | A few |
+| December | Ripe | No berries | None | Keeping in |
+
+Something on the island changes in seven months of the twelve, and never everything at once.
+
+## What Pikku is told
+
+Nothing about the year is in [the instructions](/docs/mind/turns#what-a-session-begins-with), and a turn says nothing of it either. Pikku comes to know of it only by [having a look round](/docs/island/actions#what-pikku-sees) where something keeps the year:
+
+- **At the Leafy Patch**, a look round says how the berry bushes are, and how the gourds are once there are any. A wander that is a turn about the Patch says the same.
+- **Out at the old orchard**, it says how the orange trees are: in blossom, in small green fruit, turning, or heavy with ripe fruit, some of it dropped in the grass.
+- **Out at the beehives**, it says whether bees are coming and going, only a few are about, or none are flying. Whatever the month, the bees keep in through the night and out of the rain.
+
+Nowhere else says anything of it. These are plain statements of what is there. What Pikku makes of them, and whether Pikku ever notices that the blossom has gone, is Pikku's own.
+
+## What it does to the picture
+
+The viewer works the year out from the same rule, and draws it:
+
+- **The orange trees** are white with blossom, then hung with small green fruit that fills out, turns and ripens. Oranges lie in the grass under them only while the fruit is ripe.
+- **The berry bushes** at the Patch have white flowers on them, then berries, then neither.
+- **The gourds** are not there until June. They are small and green through the summer and full grown from September.
+- **The bees** fly about the hives by day: six to a hive while they are busy, one to a hive when only a few are about, and none through the winter. Like the butterflies, none fly after dark or in rain.
+
+What is in flower and in fruit is built into the island's scenery, so the viewer builds the island again when the month turns. It takes a moment, and an open page needs no reload.
+
+In development, [the studio](/docs/running/development#the-studio) can hold the year at any month.
+
+## Where it is written
+
+`src/world/year.ts` is the whole rule, in a little over a hundred lines. What Pikku is told of it is in `src/world/surroundings.ts`.

@@ -1,6 +1,7 @@
 import { Matrix4, Vector3 } from "three";
 
 import type { Point } from "../../world/map.ts";
+import type { Year } from "../../world/year.ts";
 import type { Ground } from "./ground.ts";
 import { createGrowing } from "./growth.ts";
 import type { Growing } from "./growth.ts";
@@ -18,6 +19,8 @@ import type { Building } from "./layout.ts";
  */
 export interface Site {
   ground: Ground;
+  /** What is in flower and in fruit, at the time of year it is built for. */
+  year: Year;
   solid: Form;
   growing: Growing;
   glass: Form;
@@ -27,7 +30,7 @@ export interface Site {
   dry: Form;
 }
 
-export const createSite = (ground: Ground): Site => ({
+export const createSite = (ground: Ground, year: Year): Site => ({
   afloat: createForm(),
   dry: createForm(),
   glass: createForm(),
@@ -35,6 +38,7 @@ export const createSite = (ground: Ground): Site => ({
   growing: createGrowing(),
   lamps: [],
   solid: createForm(),
+  year,
 });
 
 /** A point on the map as a spot on the ground, at the ground's own height. */

@@ -1,4 +1,5 @@
 import { hashUnit } from "../../world/random.ts";
+import type { Oranges } from "../../world/year.ts";
 import { rooted } from "./growth.ts";
 import type { Growing } from "./growth.ts";
 import {
@@ -19,8 +20,11 @@ import {
   CITRUS_LEAF_PALE,
   CYPRESS,
   CYPRESS_DARK,
+  DAISY,
   FERN,
   OLIVE_BARK,
+  ORANGE,
+  ORANGE_UNRIPE,
   REED,
   REED_HEAD,
   SILVER_LEAF,
@@ -245,19 +249,49 @@ export const growOlive = (
   );
 };
 
-/** How many oranges hang on a tree, and how big each is, in metres. */
-const ORANGES = 14;
-const ORANGE_SIZE = 0.1;
+/** What shows all over an orange tree's crown, at one time of the year. */
+interface Hanging {
+  /** How many there are on a tree, and how big each is, in metres. */
+  count: number;
+  size: number;
+  /** The colour of one, by a roll of its own. */
+  colour: (chance: number) => Rgb;
+}
+
+/**
+ * What hangs on an orange tree as the year goes round: blossom, then small
+ * green fruit that fills out, turns and ripens.
+ */
+const HANGING: Readonly<Record<Oranges, Hanging>> = {
+  blossom: { colour: () => DAISY, count: 44, size: 0.06 },
+  green: { colour: () => ORANGE_UNRIPE, count: 14, size: 0.065 },
+  ripe: { colour: () => ORANGE, count: 14, size: 0.1 },
+  turning: {
+    colour: (chance) => blend(ORANGE_UNRIPE, ORANGE, chance),
+    count: 14,
+    size: 0.09,
+  },
+};
+
+interface OrangeLook {
+  height: number;
+  seed: number;
+  /** How its fruit is, at the time of year. */
+  fruit: Oranges;
+}
 
 /**
  * An orange tree: a short straight trunk under a round, dark crown with a
- * smaller one grown out of its side, and the fruit showing all over it.
+ * smaller one grown out of its side, and its blossom or its fruit showing
+ * all over it.
  */
 export const growOrange = (
   into: Growing,
   [x, y, z]: Vec,
-  { height, seed }: { height: number; seed: number }
+  { height, seed, fruit: stage }: OrangeLook
 ): void => {
+  const hanging = HANGING[stage];
+
   grown(
     into,
     (part) => {
@@ -297,9 +331,11 @@ export const growOrange = (
         }
       );
 
-      for (let fruit = 0; fruit < ORANGES; fruit += 1) {
+      for (let fruit = 0; fruit < hanging.count; fruit += 1) {
         // Round the crown and from under its middle to near its top.
-        const round = ((fruit + roll(seed, 20 + fruit)) / ORANGES) * TAU * 2;
+        const round =
+          ((fruit + roll(seed, 20 + fruit)) / hanging.count) * TAU * 2;
+
         const up = between(-0.45, 0.9, roll(seed, 40 + fruit));
         const out = Math.cos(up);
 
@@ -310,8 +346,9 @@ export const growOrange = (
             crown[1] + Math.sin(up) * reach[1] * 0.93,
             crown[2] + Math.sin(round) * out * reach[2] * 0.93,
           ],
-          ORANGE_SIZE,
-          seed + 60 + fruit
+          hanging.size,
+          seed + 60 + fruit,
+          hanging.colour(roll(seed, 90 + fruit))
         );
       }
     },

@@ -28,6 +28,7 @@ import {
 } from "../../../src/client/scene/sight.ts";
 import { TRACK_LINES } from "../../../src/world/map.ts";
 import type { Point } from "../../../src/world/map.ts";
+import { yearOf } from "../../../src/world/year.ts";
 
 /** How close a tree's trunk may stand to a track, in map units. */
 const CLEAR_OF_TRACK = 9;
@@ -173,7 +174,7 @@ describe("what is built on the island", () => {
     "builds the scenery, with a lamp at each place that has one and the fire",
     { timeout: 30_000 },
     () => {
-      const scenery = buildScenery(createGround());
+      const scenery = buildScenery(createGround(), yearOf(0));
       const corners = scenery.solid.getAttribute("position").count;
 
       expect(corners % 3).toBe(0);
@@ -184,7 +185,7 @@ describe("what is built on the island", () => {
   );
 
   it("knows how far each corner of what grows may move in the wind", () => {
-    const { growing, rooted } = buildScenery(createGround());
+    const { growing, rooted } = buildScenery(createGround(), yearOf(6));
     const corners = growing.getAttribute("position").count;
 
     expect(growing.getAttribute("sway").count).toBe(corners);

@@ -21,6 +21,7 @@ import type { BufferGeometry } from "three";
 import type { GiftOnMap } from "../../world/gifts.ts";
 import type { Point } from "../../world/map.ts";
 import type { Weather } from "../../world/weather.ts";
+import type { Year } from "../../world/year.ts";
 import { createAnimals } from "./animals.ts";
 import { createRig, fieldFor, sideAt } from "./camera.ts";
 import type { Framing, Rig } from "./camera.ts";
@@ -191,7 +192,8 @@ const watchedAhead = (staged: Staged, tide: number): number => {
 
 export const createStage = (
   canvas: HTMLCanvasElement,
-  tier: Tier = "full"
+  tier: Tier,
+  year: Year
 ): Stage => {
   const quality = QUALITIES[tier];
   // A worked picture smooths its own edges, so the canvas need not.
@@ -221,7 +223,7 @@ export const createStage = (
   terrain.castShadow = true;
   scene.add(terrain);
 
-  const scenery = buildScenery(ground);
+  const scenery = buildScenery(ground, year);
   const things = new Mesh(scenery.solid, matte);
   things.receiveShadow = true;
   things.castShadow = true;
@@ -302,7 +304,7 @@ export const createStage = (
 
   scene.add(water.sea, water.pool);
 
-  const critters = createCritters(ground);
+  const critters = createCritters(ground, year.bees);
   scene.add(critters.group);
 
   const animals = createAnimals(ground, matte);

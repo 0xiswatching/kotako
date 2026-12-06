@@ -304,3 +304,94 @@ describe("having a look round", () => {
     );
   });
 });
+
+/** Mid-morning on the fifteenth of a month, on a day with no rain. */
+const inMonth = (month: number): number => {
+  const found = Array.from({ length: 12 }, (_, year) =>
+    Date.UTC(2026 + year, month, 15, 17)
+  ).find((at) => weatherAt(at, SEED) !== "rain");
+
+  if (found === undefined) {
+    throw new Error("It rains on the fifteenth every year.");
+  }
+
+  return found;
+};
+
+const JANUARY = 0;
+const APRIL = 3;
+const JULY = 6;
+const OCTOBER = 9;
+
+describe("what a look round says of the time of year", () => {
+  it("says how the orange trees are, out at the orchard", () => {
+    const orchard = { landmark: "orchard", placeId: "patch" } as const;
+
+    expect(lookAround(orchard, inMonth(APRIL), SEED)).toContain(
+      "The orange trees are in blossom, white among the leaves."
+    );
+    expect(lookAround(orchard, inMonth(JULY), SEED)).toContain(
+      "The fruit on the orange trees is small and green."
+    );
+    expect(lookAround(orchard, inMonth(OCTOBER), SEED)).toContain(
+      "The fruit on the orange trees is turning from green to orange."
+    );
+    expect(lookAround(orchard, inMonth(JANUARY), SEED)).toContain(
+      "The orange trees are heavy with ripe fruit, and some of it has dropped in the grass."
+    );
+  });
+
+  it("says what is on the bushes and in the bed, at the Leafy Patch", () => {
+    const patch = { placeId: "patch" } as const;
+
+    expect(lookAround(patch, inMonth(APRIL), SEED)).toContain(
+      "The berry bushes are in flower."
+    );
+    expect(lookAround(patch, inMonth(JULY), SEED)).toContain(
+      "The berry bushes are heavy with ripe berries. Small green gourds are growing in the bed."
+    );
+    expect(lookAround(patch, inMonth(OCTOBER), SEED)).toContain(
+      "There are no berries on the bushes. The gourds in the bed have grown fat and ripe."
+    );
+    expect(lookAround(patch, inMonth(JANUARY), SEED)).not.toMatch(/gourds/u);
+    expect(lookAbout("patch", inMonth(JULY), SEED)).toContain(
+      "The berry bushes are heavy with ripe berries."
+    );
+  });
+
+  it("says how the bees are, out at the hives", () => {
+    const hives = { landmark: "hives", placeId: "soak" } as const;
+
+    expect(lookAround(hives, inMonth(JULY), SEED)).toContain(
+      "Bees are coming and going at the hives."
+    );
+    expect(lookAround(hives, inMonth(OCTOBER), SEED)).toContain(
+      "Only a few bees are about the hives."
+    );
+    expect(lookAround(hives, inMonth(JANUARY), SEED)).toContain(
+      "No bees are flying, and the hives are quiet."
+    );
+  });
+
+  it("has the bees keep in after dark, whatever the time of year", () => {
+    const hives = { landmark: "hives", placeId: "soak" } as const;
+    const night = nightOf("full");
+
+    expect(lookAround(hives, night, SEED)).toContain(
+      "No bees are flying, and the hives are quiet."
+    );
+    expect(lookAround(hives, night, SEED)).not.toMatch(/coming and going/u);
+  });
+
+  it("says nothing of the year anywhere else", () => {
+    const told = /orange trees are|fruit on the|berr|gourds|bees/iu;
+
+    for (const placeId of PLACE_IDS.filter((place) => place !== "patch")) {
+      expect(lookAround({ placeId }, inMonth(JULY), SEED)).not.toMatch(told);
+    }
+
+    expect(
+      lookAround({ landmark: "cairn", placeId: "lookout" }, inMonth(JULY), SEED)
+    ).not.toMatch(told);
+  });
+});

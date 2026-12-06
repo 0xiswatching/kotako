@@ -21,6 +21,7 @@ import { MOON_PHASES } from "../../world/moon.ts";
 import type { ViewerState } from "../../world/viewer.ts";
 import type { Weather } from "../../world/weather.ts";
 import { weatherAt } from "../../world/weather.ts";
+import { MONTHS } from "../../world/year.ts";
 import { SoundSwitch } from "../hud/sound-switch.tsx";
 import { Thought } from "../hud/thought.tsx";
 import { IslandScene } from "../scene/island-scene.tsx";
@@ -113,6 +114,12 @@ const TIDES = {
 const TIDE_NAMES = [OWN, "lowest", "low", "middle", "high", "highest"] as const;
 const MOON_NAMES = [OWN, ...MOON_PHASES] as const;
 
+/** The months of the year by number, from 1 for January. */
+const MONTH_NAMES = [
+  OWN,
+  ...Array.from({ length: MONTHS }, (_, month) => String(month + 1)),
+];
+
 const TURN = Math.PI * 2;
 
 /** The sea and the moon to hold the scene at, where either was asked for. */
@@ -134,6 +141,13 @@ const heldFor = (
   return held;
 };
 
+/** The month asked for by its number, from 0 for January, if one was. */
+const monthAsked = (value: string | null): number | null => {
+  const month = MONTH_NAMES.indexOf(value ?? OWN);
+
+  return month > 0 ? month - 1 : null;
+};
+
 interface Setting {
   doing: ActivityKind;
   place: PlaceId;
@@ -147,6 +161,8 @@ interface Setting {
   /** The tide and the moon to hold the scene at, or the world's own. */
   tide: (typeof TIDE_NAMES)[number];
   moon: (typeof MOON_NAMES)[number];
+  /** The month to hold the year at, from 0 for January, or the world's own. */
+  month: number | null;
   /** How far into what Pikku is doing to begin, in seconds. */
   since: number;
   /** How many times faster than life time passes. */
@@ -168,6 +184,7 @@ const readSetting = (search: string): Setting => {
     hour: numberOr(asked.get("hour"), 10),
     gifts: asked.get("gifts") === "on",
     landmark: LANDMARK_IDS.find((id) => id === asked.get("landmark")) ?? null,
+    month: monthAsked(asked.get("month")),
     moon: oneOf(MOON_NAMES, asked.get("moon"), OWN),
     tide: oneOf(TIDE_NAMES, asked.get("tide"), OWN),
     tier: oneOf(TIERS, asked.get("tier"), "full"),
@@ -325,6 +342,7 @@ export const Studio = () => {
           activePlace={setting.place}
           getNow={getNow}
           held={held}
+          month={setting.month ?? undefined}
           overhead={
             setting.thought === null ? null : (
               <Thought open text={setting.thought} />
@@ -381,6 +399,12 @@ export const Studio = () => {
           name="moon"
           options={MOON_NAMES}
           value={setting.moon}
+        />
+        <Choice
+          label="Month"
+          name="month"
+          options={MONTH_NAMES}
+          value={setting.month === null ? OWN : String(setting.month + 1)}
         />
         <Amount label="Hour" name="hour" value={setting.hour} />
         <Amount label="Seconds in" name="since" value={setting.since} />

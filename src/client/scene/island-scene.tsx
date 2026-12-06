@@ -9,6 +9,7 @@ import { moonAt } from "../../world/moon.ts";
 import { tideAt } from "../../world/tide.ts";
 import type { ViewerState } from "../../world/viewer.ts";
 import { weatherAt } from "../../world/weather.ts";
+import { monthAt, yearOf } from "../../world/year.ts";
 import { hear } from "../sound/sound.ts";
 import { ferryAt } from "./ferry.ts";
 import { follow } from "./follow.ts";
@@ -63,6 +64,12 @@ interface IslandSceneProps {
   activePlace?: PlaceId;
   shot?: Shot;
   held?: SeaSky;
+  /**
+   * A month to hold the island's year at, with 0 for January. It is for
+   * looking at the island while building it: a world's own comes from its
+   * clock.
+   */
+  month?: number;
   /** How much work goes into each frame. Left out, the device decides. */
   tier?: Tier;
   /**
@@ -288,12 +295,17 @@ export const IslandScene = ({
   activePlace,
   shot,
   held,
+  month: heldMonth,
   tier: asked,
   whole = false,
   overhead,
   covered = 0,
 }: IslandSceneProps) => {
   const [tier, setTier] = useState<Tier>(() => asked ?? startingTier());
+  // What is in flower and in fruit is built into the scenery, so the stage
+  // is made afresh when the island's calendar turns over a month.
+  const [ownMonth, setOwnMonth] = useState(() => monthAt(getNow()));
+  const month = heldMonth ?? ownMonth;
   const canvas = useRef<HTMLCanvasElement>(null);
   const names = useRef<HTMLUListElement>(null);
   const over = useRef<HTMLDivElement>(null);
@@ -323,7 +335,7 @@ export const IslandScene = ({
       return;
     }
 
-    const built = createStage(element, tier);
+    const built = createStage(element, tier, yearOf(month));
     const pace = createPace();
     const tuner = tunerFor(element, tier);
     built.sharpen(tuner.sharpness());
@@ -416,6 +428,8 @@ export const IslandScene = ({
 
       if (time / MS_PER_SECOND - listened > LISTENS_EVERY) {
         listened = time / MS_PER_SECOND;
+        // The month is looked at as seldom, and nearly always is the same.
+        setOwnMonth(monthAt(now));
         hear(
           mixFor({
             ...built.ear(),
@@ -445,7 +459,7 @@ export const IslandScene = ({
       built.dispose();
       stage.current = null;
     };
-  }, [asked, getNow, shot, tier, whole]);
+  }, [asked, getNow, month, shot, tier, whole]);
 
   const gifts = describeGifts(state.gifts ?? []);
 
@@ -463,7 +477,7 @@ export const IslandScene = ({
       <canvas
         className="block size-full cursor-grab not-data-whole:touch-pan-y active:cursor-grabbing data-whole:touch-none"
         data-whole={whole ? "" : undefined}
-        key={tier}
+        key={`${tier} ${month}`}
         ref={canvas}
       >
         The island, with Pikku on it.

@@ -587,7 +587,8 @@ export const WASHING_LINE: readonly [Point, Point] = [
 
 const BEACHED: Set = { at: { x: 246, y: 548 }, towards: 2.2 };
 
-const HIVES: readonly Point[] = [
+/** Where each of the three beehives stands. */
+export const HIVES: readonly Point[] = [
   { x: 566, y: 372 },
   { x: 574, y: 366 },
   { x: 579, y: 375 },

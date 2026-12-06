@@ -12,6 +12,8 @@ import type { Tide, TideState } from "./tide.ts";
 import { tideAt } from "./tide.ts";
 import type { Weather } from "./weather.ts";
 import { WEATHER_SLOT_MS, weatherAt } from "./weather.ts";
+import type { Bees, Berries, Gourds, Oranges } from "./year.ts";
+import { yearAt } from "./year.ts";
 
 /**
  * What there is to see from where Pikku stands. The mind is told where it
@@ -19,6 +21,7 @@ import { WEATHER_SLOT_MS, weatherAt } from "./weather.ts";
  * Having a look round tells it: a few of the things that stand there, how
  * the light is, what the weather has left and what the animals are up to.
  * By the sea it tells how the tide is, and after dark how the moon is.
+ * Where something keeps the year, it tells what is in flower or in fruit.
  *
  * All of it is worked out from the place, the time and the world's seed, so
  * it is true of the island as anyone watching sees it. These are plain
@@ -73,7 +76,7 @@ const STANDING: Readonly<Record<PlaceId, readonly string[]>> = {
   patch: [
     "a bed of soft leaves inside a fence",
     "berry bushes along the fence",
-    "cabbages and gourds growing in the bed",
+    "a row of cabbages in the bed",
     "a pot hung over a small fire, in a ring of stones",
     "a signpost where the tracks meet",
     "rows of orange trees a way off to the south",
@@ -343,6 +346,66 @@ const standingSeen = (
   return `There is ${listed(some(standing, SEEN_AT_ONCE, moment))}.`;
 };
 
+const ORANGES: Readonly<Record<Oranges, string>> = {
+  blossom: "The orange trees are in blossom, white among the leaves.",
+  green: "The fruit on the orange trees is small and green.",
+  ripe: "The orange trees are heavy with ripe fruit, and some of it has dropped in the grass.",
+  turning: "The fruit on the orange trees is turning from green to orange.",
+};
+
+const BERRIES: Readonly<Record<Berries, string>> = {
+  flower: "The berry bushes are in flower.",
+  over: "There are no berries on the bushes.",
+  ripe: "The berry bushes are heavy with ripe berries.",
+};
+
+const GOURDS: Readonly<Record<Gourds, string | null>> = {
+  growing: "Small green gourds are growing in the bed.",
+  none: null,
+  ripe: "The gourds in the bed have grown fat and ripe.",
+};
+
+const BEES: Readonly<Record<Bees, string>> = {
+  busy: "Bees are coming and going at the hives.",
+  few: "Only a few bees are about the hives.",
+  quiet: "No bees are flying, and the hives are quiet.",
+};
+
+/**
+ * How the bees are at a moment. Whatever the time of year, they keep in
+ * through the night and out of the rain.
+ */
+const beesSeen = (at: number, seed: number): string => {
+  const kept = dayPhase(at) === "night" || weatherAt(at, seed) === "rain";
+
+  return BEES[kept ? "quiet" : yearAt(at).bees];
+};
+
+/**
+ * What is in flower or in fruit where Pikku is, at this time of the year:
+ * the orange trees out at the orchard, the bees out at the hives, and the
+ * bushes and the bed at the Leafy Patch. Nowhere else keeps the year.
+ */
+const yearSeen = (from: Outlook, at: number, seed: number): string | null => {
+  const year = yearAt(at);
+
+  if (from.landmark === "orchard") {
+    return ORANGES[year.oranges];
+  }
+
+  if (from.landmark === "hives") {
+    return beesSeen(at, seed);
+  }
+
+  if (from.landmark !== undefined || from.placeId !== "patch") {
+    return null;
+  }
+
+  return [BERRIES[year.berries], GOURDS[year.gourds]]
+    .flatMap((line) => line ?? [])
+    .join(" ");
+};
+
 /**
  * What Pikku sees on having a look round, at a place or out at a landmark.
  * It goes by when the look began, so the same look is always told the same
@@ -359,6 +422,7 @@ export const lookAround = (from: Outlook, at: number, seed: number): string =>
       seed + LOOK_SALT
     ),
     tideSeen(from, at, seed),
+    yearSeen(from, at, seed),
     ...skySeen(at, seed),
     from.landmark === undefined
       ? animalsSeen(from.placeId, dayPhase(at))
@@ -375,6 +439,7 @@ export const lookAbout = (place: PlaceId, at: number, seed: number): string =>
   [
     standingSeen(STANDING[place], at, seed + WANDER_SALT),
     tideSeen({ placeId: place }, at, seed),
+    yearSeen({ placeId: place }, at, seed),
     ...skySeen(at, seed),
   ]
     .flatMap((line) => line ?? [])

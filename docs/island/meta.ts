@@ -8,6 +8,7 @@ export default defineMeta({
     "actions",
     "weather",
     "moon-and-tide",
+    "the-year",
     "neighbours",
   ],
   title: "The island",

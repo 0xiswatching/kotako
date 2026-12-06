@@ -14,16 +14,19 @@ import {
 
 import { createRandom } from "../../world/random.ts";
 import type { Weather } from "../../world/weather.ts";
+import type { Bees } from "../../world/year.ts";
 import { tuftsOn } from "./grass.ts";
 import type { Ground } from "./ground.ts";
 import { toGround } from "./island.ts";
 import { TAU } from "./maths.ts";
 import type { Rgb } from "./palette.ts";
-import { BROOM, DAISY, LAVENDER, POPPY, hex } from "./palette.ts";
+import { BEE, BROOM, DAISY, LAVENDER, POPPY, hex } from "./palette.ts";
+import { HIVES } from "./things.ts";
 
 /**
- * The small things that fly: butterflies over the flowers by day, gulls
- * wheeling over the island, and fireflies after dark where it is damp.
+ * The small things that fly: butterflies over the flowers by day, bees
+ * about the hives while the year has them out, gulls wheeling over the
+ * island, and fireflies after dark where it is damp.
  * None of them is anything but a few triangles or a dot of light, moved
  * about on the graphics card along a path each keeps to.
  */
@@ -31,7 +34,7 @@ import { BROOM, DAISY, LAVENDER, POPPY, hex } from "./palette.ts";
 const SEED = 606;
 
 /** Everything about a flier that is its own. */
-interface Flier {
+export interface Flier {
   /** The middle of where it flies, in metres. */
   home: readonly [number, number, number];
   /** How wide its round is, how fast it goes, how it strays and bobs. */
@@ -48,7 +51,44 @@ const GULL: Rgb = hex("#F4F6F8");
 const BUTTERFLIES = 44;
 const GULLS = 7;
 
-const fliers = (ground: Ground): Flier[] => {
+/** How many bees are about each hive, at each time of the year. */
+export const BEES_A_HIVE: Readonly<Record<Bees, number>> = {
+  busy: 6,
+  few: 1,
+  quiet: 0,
+};
+
+/** How high above the grass the bees keep, about the hives' doors. */
+const BEES_FLY_AT = 0.5;
+
+/** The bees: small, quick, and never far from the hive they belong to. */
+export const beesAbout = (ground: Ground, out: Bees): Flier[] => {
+  const random = createRandom(SEED + 2);
+  const found: Flier[] = [];
+
+  for (const hive of HIVES) {
+    const spot = toGround(hive);
+    const foot = ground.heightAt(spot.x, spot.z);
+
+    for (let bee = 0; bee < BEES_A_HIVE[out]; bee += 1) {
+      found.push({
+        home: [
+          spot.x + (random() - 0.5) * 0.4,
+          foot + BEES_FLY_AT + random() * 0.5,
+          spot.z + (random() - 0.5) * 0.4,
+        ],
+        // Wide enough a round to come out from behind the hive.
+        round: [0.45 + random() * 0.4, 1.8 + random() * 1.6, 0.5, 0.16],
+        tint: BEE,
+        wing: [0.05 + random() * 0.015, 46 + random() * 14, 0.9],
+      });
+    }
+  }
+
+  return found;
+};
+
+const fliers = (ground: Ground, bees: Bees): Flier[] => {
   const random = createRandom(SEED);
   const meadow = tuftsOn().filter((tuft) => tuft.lush > 0.5);
   const found: Flier[] = [];
@@ -81,6 +121,8 @@ const fliers = (ground: Ground): Flier[] => {
       wing: [0.62 + random() * 0.2, 2.6 + random() * 1.2, 0.5],
     });
   }
+
+  found.push(...beesAbout(ground, bees));
 
   return found;
 };
@@ -196,8 +238,8 @@ export interface Critters {
   dispose: () => void;
 }
 
-export const createCritters = (ground: Ground): Critters => {
-  const flying = fliers(ground);
+export const createCritters = (ground: Ground, bees: Bees): Critters => {
+  const flying = fliers(ground, bees);
   const pair = new InstancedBufferGeometry();
   pair.setAttribute(
     "position",
