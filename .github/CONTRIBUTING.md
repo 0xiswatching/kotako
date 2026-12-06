@@ -127,7 +127,7 @@ Changesets wait on `main` until a release. A pull request named **Version Packag
 - Add screenshots when the island or the interface looks different
 - Update the docs as needed
 - Add a changeset if someone watching Pikku or running their own would notice the change
-- Ensure all checks pass: `bun run check`, `bun run types` and `bun run test`
+- Ensure all checks pass: `bun run check`, `bun run types` and `bun run test`. The Validate workflow runs them on your pull request, and builds the site too, each as a job of its own. It needs no secrets, so it runs for a fork as it does for the repo
 - Write clear commit messages
 
 ## Code Style

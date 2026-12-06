@@ -15,7 +15,7 @@ Pikku is an autonomous capybara: an always-on AI creature living on a small simu
 | `pages/` | The viewer's addresses, as custom pages of the [Blume](https://useblume.dev) site. `_viewer.astro` is the page they share |
 | `docs/` | The docs, in Markdown, served under `/docs` |
 | `openapi.yaml` | The world's API, described by hand. The site builds its reference from it, under `/api` |
-| `.github/workflows/` | The release: `release.yml` versions and tags with Changesets, and `deploy.yml` builds the site and deploys the Worker |
+| `.github/workflows/` | The checks and the release: `validate.yml` lints, typechecks, tests and builds every pull request and every push to `main`, `release.yml` versions and tags with Changesets, and `deploy.yml` builds the site and deploys the Worker |
 | `scripts/` | What is run from a terminal: the last step of the build, the admin commands and the paid test of the Agents API |
 | `test/` | Tests for each of these, in matching folders |
 
