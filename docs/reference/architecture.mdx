@@ -64,6 +64,19 @@ There is no database server, no queue and no second host.
 
 A request for a world by any other name is refused before it reaches a Durable Object, so there can only ever be one. So is a request whose address goes on past `pikku`, and one that carries a header the Agents SDK keeps for itself: the SDK reads either as the name of a second object to start inside the first, which would be a world with a mind and a day's money of its own. The Durable Object refuses both as well, will not start as the child of another, and takes away any child it finds as it wakes.
 
+### What goes with every answer
+
+Every answer says how a browser is to treat it.
+
+| What is answered | What goes with it |
+| --- | --- |
+| Anything the world answers: data, a picture, a refusal | It is to be taken for what it says it is (`X-Content-Type-Options: nosniff`), nothing is to be loaded or run from it, and no page may show it in a frame (`Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` and `X-Frame-Options: DENY`). A picture a visitor left is shut in further still |
+| A page or a file of the site | It is to be taken for what it says it is, and only this site may show it in a frame (`frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`), so no other site can lay a page of this one under something of its own for a visitor to press. A form may send only to this site, and the camera, the microphone and where a visitor is are asked of nobody |
+
+The world sets its own in `src/server/headers.ts`. The site's pages are plain files, so theirs are rules in the built site's `_headers` file, which the last step of a build adds to the ones Blume writes.
+
+The one thing left to Cloudflare is telling browsers to use HTTPS only (`Strict-Transport-Security`). That is a promise about the whole domain, for as long as it says, so it is set on the domain and not by this code: see [Deploying](/docs/running/deploying#what-to-set-in-cloudflare).
+
 ## Three layers of code
 
 | Layer | Where | What it may do |

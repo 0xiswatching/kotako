@@ -158,6 +158,12 @@ A Worker runs exactly one world, named `pikku`. A request for a world by any oth
 
 The Durable Object is asked to live in eastern North America, near the model it talks to. That is a hint to Cloudflare, and only counts the first time the object is created.
 
+## What to set in Cloudflare
+
+The Worker says with every answer [how a browser is to treat it](/docs/reference/architecture#what-goes-with-every-answer). One thing more is better done on the domain, in Cloudflare's dashboard. It is not set by this project.
+
+- **HTTPS only.** Turn on Always Use HTTPS for the domain. Then, once everything on the domain is served over HTTPS, turn on HSTS, which tells browsers never to try plain HTTP. HSTS is a promise about the whole domain that browsers hold it to for as long as it says, so it is yours to make.
+
 ## Starting again
 
 To begin a new world on a deployed Pikku you have to delete the Durable Object's storage, which cannot be undone: the diary, the memories and everything Pikku has made go with it. There is no command for it in this project.

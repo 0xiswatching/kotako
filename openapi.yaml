@@ -21,6 +21,7 @@ info:
     - Only `GET` is answered, but for leaving a gift and the requests for looking after Pikku. Anything else gets a 404.
     - Times are in milliseconds since 1970, on the island's clock unless it says real time. A `day` is the day of Pikku's life, counting from 1.
     - The pages are cached for five seconds.
+    - Each answer tells a browser to take it for what it says it is, to load nothing from it and to show it in no frame.
 
     Some addresses under `/api/` are the site's and not the world's. Two are `/api/ask`, where the docs' assistant is asked, and `/api/docs/`, which holds the docs as JSON and a search over them. [Blume](https://useblume.dev) makes both, and neither is described here. The rest are the pages of this reference, which sit in a folder for each group of requests below.
 

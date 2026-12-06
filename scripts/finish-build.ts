@@ -1,6 +1,6 @@
 /**
- * Finishes a build of the site, which `blume build` leaves two things short
- * of a Worker that can be run and deployed. Run by `bun run build`.
+ * Finishes a build of the site, which `blume build` leaves three things
+ * short of a Worker that can be run and deployed. Run by `bun run build`.
  *
  * The Worker's entry. Blume ends a build by writing a small Worker of its
  * own in front of this project's (dist/server/blume-worker.mjs). It answers
@@ -19,6 +19,16 @@
  * is Blume's Worker with everything this project's Worker answers that
  * Blume's does not, and the class.
  *
+ * What goes with every page. The site's pages are plain files, which
+ * Cloudflare serves with the headers a file in the built site lists
+ * (dist/client/_headers). Blume writes that file, and a file of this
+ * project's own in `public/` would take the place of Blume's rules, not be
+ * added to them. So this project's rules are added here: a browser is told
+ * to take each file for what it says it is, and no other site may show a
+ * page of this one inside a page of its own, where a visitor could be led to
+ * press what they cannot see. What the world answers is not a file, and
+ * carries its own (src/server/headers.ts).
+ *
  * The settings for this machine. A build copies `.dev.vars` beside the built
  * Worker, where `bun run preview` reads it, but copies only the secrets. The
  * rest is copied here, so that a preview keeps the clock and the mind that
@@ -32,6 +42,18 @@ const CONFIG = `${BUILT}/wrangler.json`;
 const WRAPPER = "blume-worker.mjs";
 const ENTRY = "pikku-worker.mjs";
 const CLASS = "CreatureAgent";
+const HEADERS = "dist/client/_headers";
+
+/** What goes with every page of the site, as Cloudflare reads it. */
+const WITH_EVERY_PAGE = [
+  "/*",
+  "  X-Content-Type-Options: nosniff",
+  "  X-Frame-Options: SAMEORIGIN",
+  "  Referrer-Policy: strict-origin-when-cross-origin",
+  "  Permissions-Policy: camera=(), geolocation=(), microphone=()",
+  "  Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'",
+].join("\n");
+
 const SETTINGS = ".dev.vars";
 
 /** The line the wrapper brings this project's Worker in with. */
@@ -82,6 +104,18 @@ const exportWorld = async (): Promise<string> => {
   return `Wrote ${BUILT}/${ENTRY} as the built Worker's entry: ${WRAPPER}, with the cron and ${CLASS}.`;
 };
 
+const guardPages = async (): Promise<string> => {
+  const rules = await readFile(HEADERS, "utf-8");
+
+  if (rules.includes(WITH_EVERY_PAGE)) {
+    return `${HEADERS} already says what goes with every page.`;
+  }
+
+  await writeFile(HEADERS, `${rules.trimEnd()}\n${WITH_EVERY_PAGE}\n`, "utf-8");
+
+  return `Added to ${HEADERS} what goes with every page.`;
+};
+
 const carrySettings = async (): Promise<string> => {
   try {
     await copyFile(SETTINGS, `${BUILT}/${SETTINGS}`);
@@ -96,4 +130,6 @@ const carrySettings = async (): Promise<string> => {
   return `Copied ${SETTINGS} to ${BUILT}, for a preview to read.`;
 };
 
-process.stdout.write(`${await exportWorld()}\n${await carrySettings()}\n`);
+process.stdout.write(
+  `${await exportWorld()}\n${await guardPages()}\n${await carrySettings()}\n`
+);

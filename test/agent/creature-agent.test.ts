@@ -243,6 +243,32 @@ const read = async (path: string, method = "GET") => {
   return { body, status: response.status };
 };
 
+describe("everything the Worker answers", () => {
+  it("tells a browser to take it for what it is, and to frame and run nothing", async () => {
+    const answers = await Promise.all(
+      ["/api/diary", "/api/nothing-here", "/agents/elsewhere"].map((path) =>
+        exports.default.fetch(new Request(`${ORIGIN}${path}`))
+      )
+    );
+
+    const sent = (name: string): (string | null)[] =>
+      answers.map((answer) => answer.headers.get(name));
+
+    expect(answers.map((answer) => answer.status)).toStrictEqual([
+      200, 404, 404,
+    ]);
+    expect(sent("X-Content-Type-Options")).toStrictEqual(
+      Array.from(answers, () => "nosniff")
+    );
+    expect(sent("X-Frame-Options")).toStrictEqual(
+      Array.from(answers, () => "DENY")
+    );
+    expect(sent("Content-Security-Policy")).toStrictEqual(
+      Array.from(answers, () => "default-src 'none'; frame-ancestors 'none'")
+    );
+  });
+});
+
 describe("the pages beside the map", () => {
   it("are given today's diary, or another day's", async () => {
     const today = await read("/api/diary");

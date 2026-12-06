@@ -11,6 +11,7 @@ import {
   showOwnGifts,
   showPicture,
 } from "./gift-routes.ts";
+import { guarded } from "./headers.ts";
 import { keysFor } from "./turnstile.ts";
 import { lookIn, tellerFor } from "./watch.ts";
 
@@ -123,47 +124,50 @@ const isAllowed = (request: Request, url: URL): boolean =>
   request.method === "GET" ||
   (request.method === "POST" && url.pathname === "/api/gifts");
 
+/** Answers a request, whichever part of the world it is for. */
+const respond = async (request: Request, env: Env): Promise<Response> => {
+  const url = new URL(request.url);
+
+  if (isAdminPath(url.pathname)) {
+    // Declared as always there, but in development it may not have been set.
+    const secret: string | undefined = env.ADMIN_SECRET;
+
+    return await answerAdmin(
+      request,
+      url.pathname,
+      secret,
+      async () => await findPikku(env)
+    );
+  }
+
+  if (url.pathname.startsWith("/api/")) {
+    return isAllowed(request, url)
+      ? await answer(request, url, env)
+      : notFound();
+  }
+
+  if (!isViewers(request, url)) {
+    return notFound();
+  }
+
+  const response = await routeAgentRequest(request, env, {
+    // Pikku's mind runs in the United States, so the world should too. This
+    // is a hint, and only counts the first time the object is created.
+    locationHint: "enam",
+    // There is exactly one Pikku. The address has already said so, and
+    // this says it again of the name the SDK itself read from it: a
+    // request for any other would start a second world that never stops.
+    onBeforeConnect: (_request, route) =>
+      route.name === CREATURE_NAME ? undefined : notFound(),
+    // Viewers connect over a WebSocket. Nothing else is served this way.
+    onBeforeRequest: notFound,
+  });
+
+  return response ?? notFound();
+};
+
 export default {
-  fetch: async (request, env) => {
-    const url = new URL(request.url);
-
-    if (isAdminPath(url.pathname)) {
-      // Declared as always there, but in development it may not have been set.
-      const secret: string | undefined = env.ADMIN_SECRET;
-
-      return await answerAdmin(
-        request,
-        url.pathname,
-        secret,
-        async () => await findPikku(env)
-      );
-    }
-
-    if (url.pathname.startsWith("/api/")) {
-      return isAllowed(request, url)
-        ? await answer(request, url, env)
-        : notFound();
-    }
-
-    if (!isViewers(request, url)) {
-      return notFound();
-    }
-
-    const response = await routeAgentRequest(request, env, {
-      // Pikku's mind runs in the United States, so the world should too. This
-      // is a hint, and only counts the first time the object is created.
-      locationHint: "enam",
-      // There is exactly one Pikku. The address has already said so, and
-      // this says it again of the name the SDK itself read from it: a
-      // request for any other would start a second world that never stops.
-      onBeforeConnect: (_request, route) =>
-        route.name === CREATURE_NAME ? undefined : notFound(),
-      // Viewers connect over a WebSocket. Nothing else is served this way.
-      onBeforeRequest: notFound,
-    });
-
-    return response ?? notFound();
-  },
+  fetch: async (request, env) => guarded(await respond(request, env)),
 
   /**
    * The cron, every few minutes: the world is asked to look itself over and
