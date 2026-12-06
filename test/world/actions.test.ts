@@ -496,7 +496,7 @@ describe("wandering off the track", () => {
     expect(activity.kind).toBe("wandering");
     expect((activity.endsAt ?? 0) - START).toBe(WANDER_SECONDS * SECOND);
     expect(told?.text).toBe("Pikku had a wander round the Shed.");
-    expect(told?.aside).toMatch(/^There is /u);
+    expect(told?.aside).toMatch(/^There (?:is|are) /u);
     expect(done.world.creature.activity.landmark).toBeUndefined();
   });
 
@@ -688,7 +688,7 @@ describe("out at a landmark", () => {
       summary: "Having a good look around the beehives.",
     });
     expect(told?.text).toBe("Pikku had a good look around the beehives.");
-    expect(told?.aside).toMatch(/^There is /u);
+    expect(told?.aside).toMatch(/^There (?:is|are) /u);
     expect(told?.aside).not.toMatch(/frogs|rabbits|birds|fish/iu);
     expect(done.world.creature.activity.landmark).toBe("hives");
   });

@@ -80,13 +80,45 @@ const tideWhen = (
   return found;
 };
 
+/** A look that begins with one thing, and one that begins with several. */
+const ONE_THING = /^There is (?:an?|the) /u;
+const SEVERAL_THINGS = /^There are (?!an? |the )(?:\S+ )?\S+s\b/u;
+
+const LOOKS_EACH = 40;
+
+/** Looks round every place and out at every landmark, at a good many moments. */
+const everyLook = (): string[] => {
+  const moments = Array.from(
+    { length: LOOKS_EACH },
+    (_, index) => MID_MORNING + index * 7 * MINUTE
+  );
+
+  return moments.flatMap((at) => [
+    ...PLACE_IDS.map((placeId) => lookAround({ placeId }, at, SEED)),
+    ...LANDMARK_IDS.map((landmark) =>
+      lookAround({ landmark, placeId: LANDMARKS[landmark].near }, at, SEED)
+    ),
+  ]);
+};
+
 describe("having a look round", () => {
   it("has something to tell at every place", () => {
     for (const place of PLACE_IDS) {
       expect(lookAround({ placeId: place }, MID_MORNING, SEED)).toMatch(
-        /^There is .+ and .+\.$/u
+        /^There (?:is|are) .+ and .+\.$/u
       );
     }
+  });
+
+  it("says there is one thing, and there are several", () => {
+    const wrong = everyLook().filter(
+      (seen) => !(ONE_THING.test(seen) || SEVERAL_THINGS.test(seen))
+    );
+
+    expect(
+      everyLook().some((seen) => seen.startsWith("There are "))
+    ).toBeTruthy();
+    expect(wrong).toStrictEqual([]);
   });
 
   it("tells the same look the same way every time", () => {
@@ -149,7 +181,9 @@ describe("having a look round", () => {
         SEED
       );
 
-      expect(seen).toMatch(/^There is .+\. The morning light is clear\./u);
+      expect(seen).toMatch(
+        /^There (?:is|are) .+\. The morning light is clear\./u
+      );
       expect(seen).not.toMatch(/frogs|rabbits|birds|fish/iu);
     }
   });
@@ -168,7 +202,7 @@ describe("having a look round", () => {
   it("takes in some of a place on a wander round it, and how the day is", () => {
     for (const place of PLACE_IDS) {
       expect(lookAbout(place, MID_MORNING, SEED)).toMatch(
-        /^There is .+\. The morning light is clear\./u
+        /^There (?:is|are) .+\. The morning light is clear\./u
       );
     }
 
@@ -293,6 +327,15 @@ describe("having a look round", () => {
 
     expect(told).toMatch(
       /high.+going out.+tide is (?:out|a long way out).+coming in/u
+    );
+  });
+
+  it("sets things apart with semicolons where one has a comma of its own", () => {
+    expect(
+      listed(["a parasol, with a towel under it", "a log", "a buoy"])
+    ).toBe("a parasol, with a towel under it; a log; and a buoy");
+    expect(listed(["a shelter: a roof on posts", "a flag"])).toBe(
+      "a shelter: a roof on posts; and a flag"
     );
   });
 

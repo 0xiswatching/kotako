@@ -30,7 +30,9 @@ import { yearAt } from "./year.ts";
 
 /**
  * What stands at each place, as the scene draws it. Each is said as it
- * would follow "There is": a change to what is drawn there belongs here too.
+ * would follow "There is" or "There are": one thing begins with "a", "an"
+ * or "the", and anything else is taken to be more than one. A change to
+ * what is drawn there belongs here too.
  */
 const STANDING: Readonly<Record<PlaceId, readonly string[]>> = {
   cafe: [
@@ -127,7 +129,7 @@ const STANDING_OUT: Readonly<Record<LandmarkId, readonly string[]>> = {
   pools: [
     "low rocks, dark and wet, with the sea left behind in the hollows of them",
     "a starfish in one of the pools",
-    "weed lying flat on the rock where the water left it",
+    "a strand of weed lying flat on the rock where the water left it",
     "limpets stuck fast to the rock",
     "the wet sand running down to the water's edge",
     "the parasol, back up the beach",
@@ -138,7 +140,7 @@ const STANDING_OUT: Readonly<Record<LandmarkId, readonly string[]>> = {
     "baskets left on the grass",
     "a wheelbarrow",
     "a scarecrow at the far edge",
-    "thick grass under the trees",
+    "a thick growth of grass under the trees",
   ],
   wall: [
     "a run of old stone wall",
@@ -244,13 +246,26 @@ const some = <Thing>(
     .flatMap((index) => things[index] ?? []);
 };
 
-/** A few things as one list in words: "a, b and c". */
+/** A thing with a comma or a colon of its own in the naming of it. */
+const HAS_PARTS = /[,:]/u;
+
+/**
+ * A few things as one list in words: "a, b and c". Where any of them has a
+ * comma of its own they are set apart with semicolons, so that the list
+ * cannot be read as a longer one.
+ */
 export const listed = (things: readonly string[]): string => {
   const last = things.at(-1) ?? "";
 
-  return things.length < 2
-    ? last
-    : `${things.slice(0, -1).join(", ")} and ${last}`;
+  if (things.length < 2) {
+    return last;
+  }
+
+  const rest = things.slice(0, -1);
+
+  return things.some((thing) => HAS_PARTS.test(thing))
+    ? `${rest.join("; ")}; and ${last}`
+    : `${rest.join(", ")} and ${last}`;
 };
 
 /** What the weather has left behind, if the last change was out of the rain. */
@@ -335,6 +350,12 @@ const tideSeen = (from: Outlook, at: number, seed: number): string | null => {
   ].join(" ");
 };
 
+/**
+ * Whether a thing is one thing, by how it is named: "a bench" and "the flag"
+ * are, and "boulders" and "three beehives" are more than one.
+ */
+const ONE = /^(?:an?|the) /u;
+
 /** A few of some things that stand somewhere, as one sentence. */
 const standingSeen = (
   standing: readonly string[],
@@ -342,8 +363,11 @@ const standingSeen = (
   salted: number
 ): string => {
   const moment = hash32(Math.floor(at / SECOND), salted);
+  const seen = some(standing, SEEN_AT_ONCE, moment);
+  // The sentence agrees with the first thing in it.
+  const opening = ONE.test(seen[0] ?? "") ? "There is" : "There are";
 
-  return `There is ${listed(some(standing, SEEN_AT_ONCE, moment))}.`;
+  return `${opening} ${listed(seen)}.`;
 };
 
 const ORANGES: Readonly<Record<Oranges, string>> = {
