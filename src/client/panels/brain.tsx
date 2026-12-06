@@ -7,61 +7,7 @@ import type {
 } from "../../world/pages.ts";
 import { usePage } from "../live/use-page.ts";
 import { Note } from "../shell.tsx";
-import { Heading, Intro, SMALL, Subheading } from "./page.tsx";
-
-const BULLET = "- ";
-
-/** A run of plain lines, or a run of lines that make a list. */
-interface Block {
-  list: boolean;
-  lines: string[];
-}
-
-/** Splits the persona, which is plain text, into paragraphs and lists. */
-const blocksOf = (text: string): Block[] => {
-  const blocks: Block[] = [];
-
-  for (const line of text.split("\n")) {
-    const list = line.startsWith(BULLET);
-    const words = (list ? line.slice(BULLET.length) : line).trim();
-    const last = blocks.at(-1);
-
-    if (list && last?.list) {
-      last.lines.push(words);
-    } else if (words !== "") {
-      blocks.push({ lines: [words], list });
-    }
-  }
-
-  return blocks;
-};
-
-interface WrittenProps {
-  persona: string;
-}
-
-const Written = ({ persona }: WrittenProps) => (
-  <div className={`text-ink/85 flex flex-col gap-3 ${SMALL}`}>
-    {blocksOf(persona).map((block) =>
-      block.list ? (
-        <ul
-          className="marker:text-coral flex list-disc flex-col gap-2 pl-5"
-          key={block.lines.join("\n")}
-        >
-          {block.lines.map((line) => (
-            <li className="text-pretty" key={line}>
-              {line}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-pretty" key={block.lines.join("\n")}>
-          {block.lines.join(" ")}
-        </p>
-      )
-    )}
-  </div>
-);
+import { Heading, Intro, SMALL } from "./page.tsx";
 
 interface AddedProps {
   id: string;
@@ -72,8 +18,8 @@ interface AddedProps {
 }
 
 const Added = ({ id, title, none, notes }: AddedProps) => (
-  <section aria-labelledby={id} className="flex flex-col gap-1">
-    <Subheading id={id}>{title}</Subheading>
+  <section aria-labelledby={id} className="flex flex-col gap-1.5">
+    <Heading id={id}>{title}</Heading>
     {notes.length === 0 ? (
       <p className={`${SMALL} text-ink/85`}>{none}</p>
     ) : (
@@ -104,8 +50,8 @@ const Curious = ({ curious }: CuriousProps) => {
   const lately = curious.filter((interest) => !interest.lasting);
 
   return (
-    <section aria-labelledby="curious" className="flex flex-col gap-1">
-      <Subheading id="curious">What Pikku is curious about</Subheading>
+    <section aria-labelledby="curious" className="flex flex-col gap-1.5">
+      <Heading id="curious">What Pikku is curious about</Heading>
       {curious.length === 0 ? (
         <p className={`${SMALL} text-ink/85`}>
           Nothing has taken Pikku&rsquo;s interest yet.
@@ -139,8 +85,8 @@ interface WondersProps {
 }
 
 const Wonders = ({ wonders }: WondersProps) => (
-  <section aria-labelledby="wonders" className="flex flex-col gap-1">
-    <Subheading id="wonders">What Pikku wonders about</Subheading>
+  <section aria-labelledby="wonders" className="flex flex-col gap-1.5">
+    <Heading id="wonders">What Pikku wonders about</Heading>
     {wonders.length === 0 ? (
       <p className={`${SMALL} text-ink/85`}>
         Pikku has not been left wondering about anything yet.
@@ -169,8 +115,8 @@ interface ViewsProps {
 }
 
 const Views = ({ views }: ViewsProps) => (
-  <section aria-labelledby="views" className="flex flex-col gap-1">
-    <Subheading id="views">What Pikku has come to think</Subheading>
+  <section aria-labelledby="views" className="flex flex-col gap-1.5">
+    <Heading id="views">What Pikku has come to think</Heading>
     {views.length === 0 ? (
       <p className={`${SMALL} text-ink/85`}>
         Nothing has settled yet. A view has to stand for some days first.
@@ -196,46 +142,37 @@ interface MindProps {
 }
 
 const Mind = ({ page }: MindProps) => (
-  <div className="flex flex-col gap-4">
-    <section aria-labelledby="written" className="flex flex-col gap-2">
-      <Heading id="written">As written</Heading>
-      <Written persona={page.persona} />
-    </section>
-    {/* What Pikku added is ruled off from what was written for Pikku. */}
-    <section
-      aria-labelledby="added"
-      className="flex flex-col gap-4 border-t-2 border-[#a8b590] pt-3.5"
-    >
-      <Heading id="added">Added by Pikku</Heading>
-      <Added
-        id="traits"
-        none="Pikku has not changed yet. It happens slowly, a little at a time."
-        notes={page.traits}
-        title="What Pikku has become"
-      />
-      <Added
-        id="skills"
-        none="Pikku has not worked anything out yet."
-        notes={page.skills}
-        title="What Pikku has worked out"
-      />
-      <Curious curious={page.curious} />
-      <Wonders wonders={page.wonders} />
-      <Views views={page.views} />
-    </section>
+  <div className="flex flex-col gap-5">
+    <Added
+      id="traits"
+      none="Pikku has not changed yet. It happens slowly, a little at a time."
+      notes={page.traits}
+      title="What Pikku has become"
+    />
+    <Added
+      id="skills"
+      none="Pikku has not worked anything out yet."
+      notes={page.skills}
+      title="What Pikku has worked out"
+    />
+    <Curious curious={page.curious} />
+    <Wonders wonders={page.wonders} />
+    <Views views={page.views} />
   </div>
 );
 
-/** Who Pikku is: what was written, and what Pikku has added to it. */
+/**
+ * Who Pikku is, as far as Pikku has made it so: what Pikku has added to the
+ * persona it began with. The persona itself is not shown here.
+ */
 export const Brain = () => {
   const loaded = usePage<BrainPage>("/api/brain");
 
   return (
     <>
       <Intro stamp={null}>
-        Pikku began with a few paragraphs about who Pikku is, which never
-        change. Everything else here, Pikku added since, from what the days were
-        like.
+        Nobody wrote any of this for Pikku. Pikku added it to who it began as, a
+        little at a time, from what the days were like.
       </Intro>
       {loaded.status === "loading" ? <Note>Thinking&hellip;</Note> : null}
       {loaded.status === "failed" || loaded.status === "missing" ? (

@@ -61,16 +61,6 @@ export const Heading = ({ id, children }: HeadingProps) => (
   </h3>
 );
 
-/** The name of a part of a part. */
-export const Subheading = ({ id, children }: HeadingProps) => (
-  <h4
-    className="font-hand text-forest text-base/[1.2] font-bold text-balance sm:text-[0.9375rem]/[1.2]"
-    id={id}
-  >
-    {children}
-  </h4>
-);
-
 interface CountProps {
   children: ReactNode;
 }
