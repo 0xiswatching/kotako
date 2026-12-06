@@ -57,21 +57,30 @@ export const networkOf = (address: string): string => {
 };
 
 /**
- * Whether a request is one too many from where it came. Only Cloudflare says
- * where that is: on a developer's own machine nothing does, and nothing is
- * counted.
+ * The network a request came from, or null where nothing says. Only
+ * Cloudflare says: on a developer's own machine nothing does.
+ */
+export const networkFrom = (request: Request): string | null => {
+  const from = request.headers.get(FROM);
+
+  return from === null ? null : networkOf(from);
+};
+
+/**
+ * Whether a request is one too many from where it came. Where nothing says
+ * where that is, nothing is counted.
  */
 export const isTooMany = async (
   request: Request,
   counter: Counter
 ): Promise<boolean> => {
-  const from = request.headers.get(FROM);
+  const from = networkFrom(request);
 
   if (from === null) {
     return false;
   }
 
-  const { success } = await counter.limit({ key: networkOf(from) });
+  const { success } = await counter.limit({ key: from });
 
   return !success;
 };

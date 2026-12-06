@@ -1,7 +1,12 @@
 import { describe, expect, it } from "bun:test";
 
 import type { Counter } from "../../src/server/limits.ts";
-import { isTooMany, networkOf, tooMany } from "../../src/server/limits.ts";
+import {
+  isTooMany,
+  networkFrom,
+  networkOf,
+  tooMany,
+} from "../../src/server/limits.ts";
 
 /** A count that lets so many through for each key, and says what it was asked. */
 const counting = (allowed: number) => {
@@ -36,6 +41,17 @@ describe("the network an address is on", () => {
     expect(networkOf("2001:db8::1")).toBe("2001:db8:0:0");
     expect(networkOf("::1")).toBe("0:0:0:0");
     expect(networkOf("2001:db8:12:34::")).toBe("2001:db8:12:34");
+  });
+});
+
+describe("the network a request came from", () => {
+  it("is the network of the address Cloudflare says it came from", () => {
+    expect(networkFrom(from("203.0.113.7"))).toBe("203.0.113.7");
+    expect(networkFrom(from("2001:DB8:0012:0034::8"))).toBe("2001:db8:12:34");
+  });
+
+  it("is not known where nothing says", () => {
+    expect(networkFrom(from(null))).toBeNull();
   });
 });
 

@@ -10,6 +10,7 @@ import type {
   GiftsPage,
   OwnGiftsPage,
 } from "../world/pages.ts";
+import { networkFrom } from "./limits.ts";
 import type { TurnstileKeys } from "./turnstile.ts";
 import { checkTurnstile } from "./turnstile.ts";
 import { visitorCookie } from "./visitors.ts";
@@ -25,13 +26,17 @@ import { visitorCookie } from "./visitors.ts";
 export interface GiftWorld {
   leaveGift: (offer: {
     cookie: string | null;
+    from: string | null;
     name: string;
     kind: GiftKind;
     note: string | null;
     picture: Uint8Array | null;
   }) => Promise<{ answer: GiftAnswer; sealed: string | null }>;
   readGifts: () => Promise<Omit<GiftsPage, "siteKey"> | null>;
-  readOwnGifts: (cookie: string | null) => Promise<OwnGiftsPage>;
+  readOwnGifts: (
+    cookie: string | null,
+    from: string | null
+  ) => Promise<OwnGiftsPage>;
   giftPicture: (id: string) => Promise<string | null>;
 }
 
@@ -98,12 +103,20 @@ export const showGifts = async (door: GiftDoor): Promise<Response> => {
   });
 };
 
-/** The gifts of the visitor who is asking, by their cookie. */
+/**
+ * The gifts of the visitor who is asking, by their cookie, and how many more
+ * they may leave, which goes by where they are asking from as well.
+ */
 export const showOwnGifts = async (
   request: Request,
   door: GiftDoor
 ): Promise<Response> =>
-  personal(await door.world.readOwnGifts(request.headers.get("Cookie")));
+  personal(
+    await door.world.readOwnGifts(
+      request.headers.get("Cookie"),
+      networkFrom(request)
+    )
+  );
 
 const PICTURE_PATH = /^\/api\/gifts\/(?<id>[\da-f-]{36})\.jpg$/u;
 
@@ -231,6 +244,7 @@ export const leaveGift = async (
 
   const { answer, sealed } = await door.world.leaveGift({
     cookie: request.headers.get("Cookie"),
+    from: networkFrom(request),
     kind,
     name: textOf(form, "name"),
     note: kind === "note" ? textOf(form, "note") : null,

@@ -11,12 +11,28 @@ Leaving a gift is the one thing a visitor can do that changes anything. Nothing 
 
 ## There are no accounts
 
-A visitor is a random ID in a signed cookie, and a name of their choosing, up to 24 characters. Nothing else is kept about anyone. The signature stops one visitor from passing as another.
+A visitor is a random ID in a signed cookie, and a name of their choosing, up to 24 characters. The signature stops one visitor from passing as another.
 
-It does not stop a visitor from throwing the cookie away and coming back as a new one, with a new day's gift to leave. Three other things stand in the way of that: every gift needs [proof of a person](#it-is-checked-at-the-door), the letterbox holds only twelve, and one address may only [ask so often](/docs/reference/architecture#how-often-one-address-may-ask).
+It does not stop a visitor from throwing the cookie away and coming back as a new one, with a new day's gift to leave. So what is left is counted twice over: by the visitor, and by the address it was sent from.
 
 - Each visitor may leave **one thing a day**. A try that is turned away [at the door](#it-is-checked-at-the-door) for what it says or shows is not a gift, so the visitor may try again, three times a day in all.
+- **Three things a day** may be left from one address, whoever leaves them, and nine tries made. A household or a classroom shares one address, which is why it is more than a single visitor's. The form says there is nothing more to leave today to anyone at an address the day's three have been left from.
 - The letterbox holds **twelve gifts** that Pikku has not looked at. When it is full, the form says so.
+
+Every gift needs [proof of a person](#it-is-checked-at-the-door) as well, and one address may only [ask so often](/docs/reference/architecture#how-often-one-address-may-ask).
+
+### What is kept of an address
+
+The address is never written down. A gift is kept with a mark in its place, made from the network the address is on and the day, and signed with the world's own secret (HMAC-SHA-256). The network is the whole of an IPv4 address, and the first half of an IPv6 one. One network gives the same mark all day, which is all that counting needs.
+
+- **A mark is for one day**, from midnight to midnight UTC. The next day the same address gives another, so nothing left on one day can be tied to anything left on another.
+- **It cannot be turned back into an address**, or checked against one, without the secret, which the world makes for itself and which never leaves its database.
+- **It is wiped from the gift when its day is over.** After that, nothing says where a gift came from.
+- **It is shown to nobody**: not to visitors, not on the admin page and not to Pikku.
+
+Where nothing says what address a request came from, as on a developer's own machine, nothing is counted by address. A visitor's own count runs over the last 24 hours, and an address's over the day its mark is for.
+
+Cloudflare carries every request, so it sees the address, as any host does. It counts by it for [how often one address may ask](/docs/reference/architecture#how-often-one-address-may-ask), and it is sent the address with the check for a person. What its own logs keep of a request is kept there, and not in Pikku's world.
 
 ## It is checked at the door
 
@@ -120,4 +136,4 @@ Locally, gifts work as soon as there is an OpenAI key. A deployed Pikku needs a 
 
 ## Where it is written
 
-`src/server/gift-routes.ts` is the door. `src/server/gifts.ts` and `src/server/jobs/gifts.ts` are the rules and the judge, and the first of them words the news. `src/world/gifts.ts` holds the limits that the browser and the server share, and where the letterbox is. `src/client/scene/letterbox.ts` draws it.
+`src/server/gift-routes.ts` is the door. `src/server/gifts.ts` and `src/server/jobs/gifts.ts` are the rules and the judge, and the first of them words the news. `src/world/gifts.ts` holds the limits that the browser and the server share, and where the letterbox is. `src/server/visitors.ts` seals the cookie and makes the mark for an address. `src/client/scene/letterbox.ts` draws it.

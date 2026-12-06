@@ -25,7 +25,9 @@ import { describeDoing } from "../world/describe.ts";
 import { energyOf, moodOf } from "../world/feelings.ts";
 import type { GiftKind } from "../world/gifts.ts";
 import {
+  GIFTS_PER_ADDRESS,
   GIFTS_PER_VISITOR,
+  TRIES_PER_ADDRESS,
   TRIES_PER_VISITOR,
   GIFTS_SHOWN,
   GIFTS_WAITING,
@@ -79,6 +81,7 @@ import {
   emptyLetterbox,
   endJudging,
   forgetPicture,
+  forgetSources,
   giftById,
   giftCount,
   giftsOf,
@@ -87,9 +90,11 @@ import {
   keptGifts,
   latestGifts,
   leftBy,
+  leftFrom,
   markGiftTold,
   toldBefore,
   triedBy,
+  triedFrom,
   nextToLookAt,
   removeGift,
   shownPicture,
@@ -203,7 +208,7 @@ import {
 import { createSessionMind } from "./mind/session-mind.ts";
 import { createWanderer } from "./mind/wanderer.ts";
 import { cleanDrawing, cleanPicture } from "./pictures.ts";
-import { newVisitorId, visitorOf } from "./visitors.ts";
+import { markOf, newVisitorId, visitorOf } from "./visitors.ts";
 import type { Teller, Vitals } from "./watch.ts";
 import {
   TEST_LINE,
@@ -307,11 +312,32 @@ export interface GiftChecks {
 export interface Offer {
   /** The request's `Cookie` header, which says who the visitor is. */
   cookie: string | null;
+  /**
+   * The network the request came from, or null where nothing said. It is
+   * counted by and never kept: see `#sourceOf`.
+   */
+  from: string | null;
   name: string;
   kind: GiftKind;
   note: string | null;
   picture: Uint8Array | null;
 }
+
+/** Who something is left by, as far as the counting of it goes. */
+interface Giver {
+  /** The visitor's ID from their cookie. */
+  visitor: string;
+  /** The mark for where it is sent from today, or null where nothing said. */
+  source: string | null;
+}
+
+/** How many more of a day's gifts may be left, once its tries are counted. */
+const stillToLeave = (
+  tried: number,
+  tries: number,
+  left: number,
+  gifts: number
+): number => (tried >= tries ? 0 : Math.max(0, gifts - left));
 
 /** A visitor's cookie, for a visitor who has not been given one yet. */
 interface Sealed {
@@ -990,12 +1016,10 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Who a request comes from, by its cookie. The world keeps the secret its
-   * cookies are sealed with, and makes one the first time it is needed.
+   * The secret the world seals with. It keeps its own, and makes one the
+   * first time it is needed.
    */
-  async #visitor(
-    cookie: string | null
-  ): Promise<{ id: string; sealed: string | null }> {
+  #seal(): string {
     let secret = loadSeal(this.#sql);
 
     if (secret === null) {
@@ -1003,24 +1027,60 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       saveSeal(this.#sql, secret);
     }
 
-    return await visitorOf(secret, cookie);
+    return secret;
+  }
+
+  /** Who a request comes from, by its cookie. */
+  async #visitor(
+    cookie: string | null
+  ): Promise<{ id: string; sealed: string | null }> {
+    return await visitorOf(this.#seal(), cookie);
   }
 
   /**
-   * How many more things a visitor may leave just now. It is none once the
-   * day's gift has been left, and none once the day's tries are used up.
+   * The mark for where a request came from, on the real day of a moment.
+   * The network is only ever held here, for as long as it takes to make the
+   * mark, and the mark is all that is written down.
    */
-  #mayLeave(visitor: string, realAt: number): number {
-    const since = realAt - DAY_MS;
-
-    return triedBy(this.#sql, visitor, since) >= TRIES_PER_VISITOR
-      ? 0
-      : Math.max(0, GIFTS_PER_VISITOR - leftBy(this.#sql, visitor, since));
+  async #sourceOf(from: string | null, realAt: number): Promise<string | null> {
+    return from === null
+      ? null
+      : await markOf(this.#seal(), from, spendingDayStart(realAt));
   }
 
-  /** Why a visitor may leave nothing just now, or null if they may. */
-  #turnedAway(visitor: string, realAt: number): GiftRefusal | null {
-    if (this.#mayLeave(visitor, realAt) === 0) {
+  /**
+   * How many more things may be left just now, by this visitor and from
+   * where they are. It is none once the visitor's gift for the day has been
+   * left or their tries are used up, and none once that is so of everyone
+   * at their address together.
+   */
+  #mayLeave({ source, visitor }: Giver, realAt: number): number {
+    const since = realAt - DAY_MS;
+
+    const own = stillToLeave(
+      triedBy(this.#sql, visitor, since),
+      TRIES_PER_VISITOR,
+      leftBy(this.#sql, visitor, since),
+      GIFTS_PER_VISITOR
+    );
+
+    if (source === null) {
+      return own;
+    }
+
+    const shared = stillToLeave(
+      triedFrom(this.#sql, source),
+      TRIES_PER_ADDRESS,
+      leftFrom(this.#sql, source),
+      GIFTS_PER_ADDRESS
+    );
+
+    return Math.min(own, shared);
+  }
+
+  /** Why nothing may be left just now, or null if something may. */
+  #turnedAway(giver: Giver, realAt: number): GiftRefusal | null {
+    if (this.#mayLeave(giver, realAt) === 0) {
       return "limit";
     }
 
@@ -1054,7 +1114,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     }
 
     // The cheap reasons to say no come before anything is sent anywhere.
-    const tidy = this.#turnedAway(visitor, Date.now()) ?? tidyOffer(offer);
+    const asked = Date.now();
+    const asking = { source: await this.#sourceOf(offer.from, asked), visitor };
+    const tidy = this.#turnedAway(asking, asked) ?? tidyOffer(offer);
 
     if (isRefusal(tidy)) {
       return refuse(tidy);
@@ -1068,13 +1130,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
     const id = crypto.randomUUID();
 
-    const stamp = {
-      at: this.#now(),
-      id,
-      kind: tidy.kind,
-      realAt: Date.now(),
-      visitor,
-    };
+    // The mark is made again for the moment the gift is written down at, so
+    // that the one kept is always the mark of the day the gift was left on.
+    const realAt = Date.now();
+    const giver = { source: await this.#sourceOf(offer.from, realAt), visitor };
+    const stamp = { ...giver, at: this.#now(), id, kind: tidy.kind, realAt };
 
     if (!words || !picture) {
       addRefused(this.#sql, stamp);
@@ -1083,7 +1143,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     }
 
     // Others may have left things while this one was being checked.
-    const late = this.#turnedAway(visitor, stamp.realAt);
+    const late = this.#turnedAway(giver, realAt);
 
     if (late !== null) {
       return refuse(late);
@@ -1444,15 +1504,21 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     };
   }
 
-  /** A visitor's own gifts, by their cookie, and how many more they may leave. */
-  async readOwnGifts(cookie: string | null): Promise<OwnGiftsPage> {
-    const visitor = await this.#visitor(cookie);
+  /**
+   * A visitor's own gifts, by their cookie, and how many more they may
+   * leave, which goes by where they are asking from as well.
+   */
+  async readOwnGifts(
+    cookie: string | null,
+    from: string | null
+  ): Promise<OwnGiftsPage> {
+    const { id: visitor } = await this.#visitor(cookie);
+    const realAt = Date.now();
+    const source = await this.#sourceOf(from, realAt);
 
     return {
-      gifts: giftsOf(this.#sql, visitor.id, OWN_SHOWN).map((row) =>
-        ownView(row)
-      ),
-      left: this.#mayLeave(visitor.id, Date.now()),
+      gifts: giftsOf(this.#sql, visitor, OWN_SHOWN).map((row) => ownView(row)),
+      left: this.#mayLeave({ source, visitor }, realAt),
     };
   }
 
@@ -2099,7 +2165,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /**
    * Removes turns from the log once they are a week old, the first time it
    * is asked on each real day. What they cost stays on record. It answers
-   * with how many went.
+   * with how many went. The day before's gifts forget where they were sent
+   * from then too, as nothing is counted by that any more.
    */
   prune(real: number = Date.now()): number {
     const today = spendingDayStart(real);
@@ -2109,6 +2176,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     }
 
     this.#prunedOn = today;
+    forgetSources(this.#sql, today);
 
     return pruneTurns(this.#sql, today - TURN_LOG_DAYS * REAL_DAY_MS);
   }

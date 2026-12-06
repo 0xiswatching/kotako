@@ -468,7 +468,7 @@ describe("a note the island will not take", () => {
     await leaveIt(within);
 
     expect(told(within)).toBe(
-      "That is all you can leave today. Come back tomorrow."
+      "Nothing more can be left from here today. Come back tomorrow."
     );
     expect(wordsField(within, "Your note").value).toBe(
       "A note from the tests."

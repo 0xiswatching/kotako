@@ -306,6 +306,12 @@ const MIGRATIONS: readonly string[] = [
   UPDATE gifts SET place = 'hollow', found_at = NULL
   WHERE status != 'judged' AND place IS NOT NULL;
   `,
+  // What is left is counted by where it was sent from as well as by who left
+  // it. A gift is kept with a mark that stands for that, until the day is out.
+  `
+  ALTER TABLE gifts ADD COLUMN source TEXT;
+  CREATE INDEX gifts_source ON gifts (source) WHERE source IS NOT NULL;
+  `,
 ];
 
 /**

@@ -1,12 +1,13 @@
 /**
  * Who a visitor is, as far as Pikku's world ever knows: a random ID in a
- * signed cookie. There are no accounts, and nothing else is kept about
- * anyone. The signature stops one visitor from passing as another.
+ * signed cookie. There are no accounts. The signature stops one visitor
+ * from passing as another.
  *
  * It does not stop a visitor from throwing the cookie away, and one who does
- * is a new visitor, with a new day's gift to leave. What stands in the way
- * of that is not here: every gift needs proof of a person, the letterbox
- * holds only so many, and one address may only ask so often.
+ * is a new visitor, with a new day's gift to leave. So what is left is
+ * counted by where it was sent from as well, and for that a gift is kept
+ * with a mark (`markOf`): never the address, and only until the day it was
+ * left on is over.
  */
 
 export const VISITOR_COOKIE = "pikku_visitor";
@@ -43,6 +44,20 @@ const sign = async (secret: string, id: string): Promise<string> => {
 
   return toText(new Uint8Array(signature).subarray(0, SIGNATURE_BYTES));
 };
+
+/**
+ * A mark that stands for where a request came from on one day: the network
+ * and the day, signed with the world's own secret. The same network gives
+ * the same mark all day, which is all that counting needs. It gives another
+ * the next day, so nothing left on one day can be tied to anything left on
+ * another, and without the secret no mark can be turned back into a network
+ * or checked against one.
+ */
+export const markOf = async (
+  secret: string,
+  network: string,
+  day: number
+): Promise<string> => await sign(secret, `from:${day}:${network}`);
 
 /** Whether two strings are the same, taking as long whichever way it goes. */
 const same = (first: string, second: string): boolean => {

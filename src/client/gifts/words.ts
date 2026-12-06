@@ -8,7 +8,7 @@ export const REFUSALS: Readonly<Record<GiftRefusal, string>> = {
   closed: "Pikku is not taking gifts at the moment.",
   empty: `A note needs something in it, and no more than ${NOTE_MAX_LENGTH} characters.`,
   full: "The letterbox is full until Pikku has been through it. Try again later.",
-  limit: "That is all you can leave today. Come back tomorrow.",
+  limit: "Nothing more can be left from here today. Come back tomorrow.",
   person: "The check that you are a person did not pass. Try again.",
   picture: "That picture could not be used. Try another one.",
   unfit: "That is not something that can be left on the island.",

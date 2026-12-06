@@ -2,22 +2,26 @@ import { runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 
+import { REAL_DAY_MS, spendingDayStart } from "../../src/server/budget.ts";
 import type {
   CreatureAgent,
   GiftChecks,
   Offer,
 } from "../../src/server/creature-agent.ts";
+import { loadSeal } from "../../src/server/db/store.ts";
 import type { Judge, Judged, Offering } from "../../src/server/jobs/gifts.ts";
 import type { Mind } from "../../src/server/mind/mind.ts";
 import { TurnError } from "../../src/server/mind/mind.ts";
 import type { Moderate } from "../../src/server/mind/moderation.ts";
 import { trustWords } from "../../src/server/mind/moderation.ts";
 import type { Observation } from "../../src/server/mind/observation.ts";
-import { VISITOR_COOKIE } from "../../src/server/visitors.ts";
+import { VISITOR_COOKIE, markOf } from "../../src/server/visitors.ts";
 import type { AdminGifts, GiftRemoval } from "../../src/world/admin.ts";
 import { MINUTE, nextDayAt } from "../../src/world/clock.ts";
 import {
+  GIFTS_PER_ADDRESS,
   GIFTS_PER_VISITOR,
+  TRIES_PER_ADDRESS,
   TRIES_PER_VISITOR,
   GIFTS_WAITING,
   LETTERBOX_PLACE,
@@ -137,6 +141,7 @@ const seeker = (seen: Observation[], target: Target): Mind => ({
 
 const aNote = (note: string, cookie: string | null = null): Offer => ({
   cookie,
+  from: null,
   kind: "note",
   name: " Sam ",
   note,
@@ -145,6 +150,7 @@ const aNote = (note: string, cookie: string | null = null): Offer => ({
 
 const aPicture = (): Offer => ({
   cookie: null,
+  from: null,
   kind: "picture",
   name: "Sam",
   note: null,
@@ -274,9 +280,9 @@ describe("a note left for Pikku", () => {
         const second = await agent.leaveGift(aNote("And another thing."));
 
         return {
-          mine: await agent.readOwnGifts(cookieOf(second.sealed)),
+          mine: await agent.readOwnGifts(cookieOf(second.sealed), null),
           page: agent.readGifts(),
-          stranger: await agent.readOwnGifts(null),
+          stranger: await agent.readOwnGifts(null, null),
         };
       }
     );
@@ -703,7 +709,7 @@ describe("what a visitor may leave", () => {
 
         return {
           checked,
-          mine: await agent.readOwnGifts(cookieOf(left.sealed)),
+          mine: await agent.readOwnGifts(cookieOf(left.sealed), null),
           onMap: agent.state?.gifts,
           rows: state.storage.sql
             .exec("SELECT name, note, place, status, outcome FROM gifts")
@@ -740,7 +746,7 @@ describe("what a visitor may leave", () => {
         const first = await agent.leaveGift(aNote("Something horrid."));
         const cookie = cookieOf(first.sealed);
         const better = await agent.leaveGift(aNote("Something kind.", cookie));
-        const after = await agent.readOwnGifts(cookie);
+        const after = await agent.readOwnGifts(cookie, null);
         const again = await agent.leaveGift(aNote("And another.", cookie));
 
         // Somebody else, who only ever tries what fails the check.
@@ -754,7 +760,7 @@ describe("what a visitor may leave", () => {
           tries.push(whyOf(next.answer));
         }
 
-        const spent = await agent.readOwnGifts(theirs);
+        const spent = await agent.readOwnGifts(theirs, null);
 
         return {
           after: after.left,
@@ -809,6 +815,265 @@ describe("what a visitor may leave", () => {
 
 const text = (bytes: Uint8Array): string =>
   Array.from(bytes, (byte) => String.fromCodePoint(byte)).join("");
+
+/** The networks two households are on, as the Worker would name them. */
+const HOME = "203.0.113.77";
+const AWAY = "2001:db8:12:34";
+
+/** A note from somebody new each time, with no cookie, sent from a network. */
+const fromNetwork = (from: string, note = "Hello from our house."): Offer => ({
+  ...aNote(note),
+  from,
+});
+
+/** Everything the world has written down, as one piece of text. */
+const everythingStored = (sql: SqlStorage): string => {
+  const tables = sql
+    .exec<{ name: string }>(
+      `SELECT name FROM sqlite_master
+       WHERE type = 'table' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\'`
+    )
+    .toArray();
+
+  return JSON.stringify(
+    tables.map(({ name }) => sql.exec(`SELECT * FROM "${name}"`).toArray())
+  );
+};
+
+describe("what may be left from one address", () => {
+  it("is only so much in a day, whoever leaves it", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("one-household"),
+      async (agent: CreatureAgent) => {
+        await agent.onStart();
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging(KEEPS));
+        const whys: string[] = [];
+
+        // Each is from a new visitor, as one who throws the cookie away is.
+        for (let left = 0; left <= GIFTS_PER_ADDRESS; left += 1) {
+          // oxlint-disable-next-line no-await-in-loop -- one after another, as visitors would.
+          const next = await agent.leaveGift(fromNetwork(HOME));
+          whys.push(whyOf(next.answer));
+        }
+
+        const here = await agent.readOwnGifts(null, HOME);
+        const there = await agent.readOwnGifts(null, AWAY);
+        const unknown = await agent.readOwnGifts(null, null);
+        const elsewhere = await agent.leaveGift(fromNetwork(AWAY));
+        const nowhere = await agent.leaveGift(aNote("From who knows where."));
+
+        return {
+          left: [here.left, there.left, unknown.left],
+          others: [elsewhere, nowhere].map((left) => whyOf(left.answer)),
+          whys,
+        };
+      }
+    );
+
+    expect(result.whys).toStrictEqual([
+      ...Array.from({ length: GIFTS_PER_ADDRESS }, () => "ok"),
+      "limit",
+    ]);
+    // Somebody new at that address has nothing to leave. Anywhere else, and
+    // where nothing says where a visitor is, it is the visitor's own count.
+    expect(result.left).toStrictEqual([
+      0,
+      GIFTS_PER_VISITOR,
+      GIFTS_PER_VISITOR,
+    ]);
+    expect(result.others).toStrictEqual(["ok", "ok"]);
+  });
+
+  it("is one thing less for each left there, and never more than a visitor's own", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("shared-house"),
+      async (agent: CreatureAgent) => {
+        await agent.onStart();
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging(KEEPS));
+        const first = await agent.leaveGift(fromNetwork(HOME));
+        const cookie = cookieOf(first.sealed);
+
+        return {
+          // The one who left it has left their own for the day.
+          theirs: await agent.readOwnGifts(cookie, HOME),
+          // Somebody else in the house still has theirs.
+          other: await agent.readOwnGifts(null, HOME),
+          // And the one who left it has nothing more to leave anywhere.
+          roaming: await agent.leaveGift({
+            ...fromNetwork(AWAY),
+            cookie,
+          }),
+        };
+      }
+    );
+
+    expect(result.theirs.left).toBe(0);
+    expect(result.other.left).toBe(GIFTS_PER_VISITOR);
+    expect(whyOf(result.roaming.answer)).toBe("limit");
+  });
+
+  it("is nothing once enough tries from there have failed the check", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("rude-house"),
+      async (agent: CreatureAgent) => {
+        await agent.onStart();
+        agent.useJudge(judging(KEEPS));
+        agent.useGiftChecks({
+          picture: trustWords,
+          words: (said) => Promise.resolve(!said.includes("horrid")),
+        });
+        const whys: string[] = [];
+
+        // Each try is a new visitor's first, so no visitor runs out of tries.
+        for (let tried = 0; tried <= TRIES_PER_ADDRESS; tried += 1) {
+          // oxlint-disable-next-line no-await-in-loop -- one after another, as visitors would.
+          const next = await agent.leaveGift(
+            fromNetwork(HOME, "A horrid one.")
+          );
+
+          whys.push(whyOf(next.answer));
+        }
+
+        const kind = await agent.leaveGift(fromNetwork(HOME, "A kind one."));
+        const neighbour = await agent.leaveGift(fromNetwork(AWAY, "Hello."));
+
+        return {
+          others: [kind, neighbour].map((left) => whyOf(left.answer)),
+          whys,
+        };
+      }
+    );
+
+    expect(result.whys).toStrictEqual([
+      ...Array.from({ length: TRIES_PER_ADDRESS }, () => "unfit"),
+      "limit",
+    ]);
+    // Nothing more is taken from there today, however kind. Next door is
+    // not held to it.
+    expect(result.others).toStrictEqual(["limit", "ok"]);
+  });
+
+  it("is not passed by two things sent at once when one more may be left", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("crowded-house"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useJudge(judging(KEEPS));
+        agent.useGiftChecks(TRUSTING);
+
+        for (let left = 1; left < GIFTS_PER_ADDRESS; left += 1) {
+          // oxlint-disable-next-line no-await-in-loop -- one after another, as visitors would.
+          await agent.leaveGift(fromNetwork(HOME));
+        }
+
+        // Two more are checked at once, and neither is through first.
+        agent.useGiftChecks({ picture: trustWords, words: passingTogether(2) });
+
+        const both = await Promise.all([
+          agent.leaveGift(fromNetwork(HOME)),
+          agent.leaveGift(fromNetwork(HOME)),
+        ]);
+
+        return {
+          waiting: state.storage.sql
+            .exec(
+              "SELECT COUNT(*) AS total FROM gifts WHERE status = 'waiting'"
+            )
+            .one().total,
+          whys: both.map((left) => whyOf(left.answer)).toSorted(),
+        };
+      }
+    );
+
+    expect(result.whys).toStrictEqual(["limit", "ok"]);
+    expect(result.waiting).toBe(GIFTS_PER_ADDRESS);
+  });
+
+  it("is counted by a mark for the day, and the address is written down nowhere", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("unlisted-house"),
+      async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        await agent.onStart();
+        agent.useJudge(judging(KEEPS));
+        agent.useGiftChecks({
+          picture: trustWords,
+          words: (said) => Promise.resolve(!said.includes("horrid")),
+        });
+        await agent.leaveGift(fromNetwork(HOME));
+        await agent.leaveGift(fromNetwork(AWAY, "A horrid one."));
+        await agent.leaveGift(aNote("From who knows where."));
+        const today = spendingDayStart(Date.now());
+        const secret = loadSeal(sql) ?? "";
+
+        return {
+          marks: await Promise.all([
+            markOf(secret, HOME, today),
+            markOf(secret, AWAY, today),
+          ]),
+          sources: sql
+            .exec("SELECT source FROM gifts ORDER BY real_at, rowid")
+            .toArray()
+            .map((row) => row.source),
+          stored: everythingStored(sql),
+        };
+      }
+    );
+
+    // What was let in and what was turned away are both counted by the mark,
+    // and a gift from nowhere that is known has none.
+    expect(result.sources).toStrictEqual([...result.marks, null]);
+    expect(result.stored).toContain(result.marks[0]);
+    expect(result.stored).not.toContain(HOME);
+    expect(result.stored).not.toContain(AWAY);
+  });
+
+  it("is forgotten when the day is over, and the count begins again", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("next-day-house"),
+      async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        await agent.onStart();
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging(KEEPS));
+
+        for (let left = 0; left < GIFTS_PER_ADDRESS; left += 1) {
+          // oxlint-disable-next-line no-await-in-loop -- one after another, as visitors would.
+          await agent.leaveGift(fromNetwork(HOME));
+        }
+
+        const today = spendingDayStart(Date.now());
+
+        const sources = (): unknown[] =>
+          sql
+            .exec("SELECT DISTINCT source FROM gifts")
+            .toArray()
+            .map((row) => row.source);
+
+        // Later the same day, nothing is forgotten yet.
+        agent.prune(today + REAL_DAY_MS - 1);
+        const sameDay = sources();
+        const spent = await agent.readOwnGifts(null, HOME);
+        agent.prune(today + REAL_DAY_MS);
+
+        return {
+          after: sources(),
+          fresh: await agent.readOwnGifts(null, HOME),
+          sameDay,
+          spent: spent.left,
+        };
+      }
+    );
+
+    expect(result.sameDay).toHaveLength(1);
+    expect(result.sameDay).not.toContain(null);
+    expect(result.spent).toBe(0);
+    expect(result.after).toStrictEqual([null]);
+    expect(result.fresh.left).toBe(GIFTS_PER_VISITOR);
+  });
+});
 
 describe("a picture left for Pikku", () => {
   it("is kept without the camera's notes, and shown to the judge alone", async () => {
@@ -1238,7 +1503,7 @@ describe("a gift an admin takes off the island", () => {
           diary: JSON.stringify(agent.readDiary(null)),
           events: agent.state?.events.map((event) => event.text),
           kept: agent.readGifts()?.kept,
-          mine: await agent.readOwnGifts(cookieOf(left.sealed)),
+          mine: await agent.readOwnGifts(cookieOf(left.sealed), null),
           news: seen.flatMap((observation) =>
             observation.news.map((event) => event.text)
           ),

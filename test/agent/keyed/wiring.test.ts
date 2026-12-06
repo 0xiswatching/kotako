@@ -258,6 +258,7 @@ const homebody = (observation: Observation): Action =>
 
 const A_PICTURE: Offer = {
   cookie: null,
+  from: null,
   kind: "picture",
   name: "Sam",
   note: null,
@@ -266,6 +267,7 @@ const A_PICTURE: Offer = {
 
 const aNote = (note: string): Offer => ({
   cookie: null,
+  from: null,
   kind: "note",
   name: "Sam",
   note,

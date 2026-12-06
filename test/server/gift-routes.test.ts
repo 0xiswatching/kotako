@@ -32,7 +32,7 @@ const cloudflare =
 
 const setUp = (overrides: Partial<GiftDoor> = {}) => {
   const offers: Offer[] = [];
-  const cookies: (string | null)[] = [];
+  const asked: { cookie: string | null; from: string | null }[] = [];
 
   const world: GiftWorld = {
     giftPicture: (id) => Promise.resolve(id === ID ? `gifts/${id}.jpg` : null),
@@ -54,8 +54,8 @@ const setUp = (overrides: Partial<GiftDoor> = {}) => {
       });
     },
     readGifts: () => Promise.resolve({ kept: [], open: true, waiting: 2 }),
-    readOwnGifts: (cookie) => {
-      cookies.push(cookie);
+    readOwnGifts: (cookie, from) => {
+      asked.push({ cookie, from });
 
       return Promise.resolve({ gifts: [], left: 3 });
     },
@@ -76,7 +76,7 @@ const setUp = (overrides: Partial<GiftDoor> = {}) => {
     ...overrides,
   };
 
-  return { cookies, door, offers };
+  return { asked, door, offers };
 };
 
 const form = (fields: Record<string, string | Blob>): FormData => {
@@ -126,6 +126,7 @@ describe("leaving something for Pikku", () => {
     expect(offers).toStrictEqual([
       {
         cookie: null,
+        from: null,
         kind: "note",
         name: "Sam",
         note: "Hello!",
@@ -159,6 +160,21 @@ describe("leaving something for Pikku", () => {
     expect(offers[0]?.cookie).toBe("pikku_visitor=old.sealed");
     expect(offers[0]?.note).toBeNull();
     expect(offers[0]?.picture).toStrictEqual(tinyJpeg());
+  });
+
+  it("says which network it came from, where Cloudflare says", async () => {
+    const { door, offers } = setUp();
+
+    await leaveGift(
+      post(note(), { "CF-Connecting-IP": "2001:DB8:0012:0034::8" }),
+      door
+    );
+    await leaveGift(post(note(), { "CF-Connecting-IP": "203.0.113.7" }), door);
+
+    expect(offers.map((offer) => offer.from)).toStrictEqual([
+      "2001:db8:12:34",
+      "203.0.113.7",
+    ]);
   });
 
   it("turns away anyone Cloudflare does not take for a person", async () => {
@@ -303,7 +319,7 @@ describe("the page of what Pikku has kept", () => {
   });
 
   it("shows a visitor their own gifts, and lets nothing keep a copy", async () => {
-    const { cookies, door } = setUp();
+    const { asked, door } = setUp();
 
     const request = new Request(`${SITE}/api/gifts/mine`, {
       headers: { Cookie: "pikku_visitor=old.sealed" },
@@ -311,12 +327,26 @@ describe("the page of what Pikku has kept", () => {
 
     const response = await showOwnGifts(request, door);
 
-    expect(cookies).toStrictEqual(["pikku_visitor=old.sealed"]);
+    expect(asked).toStrictEqual([
+      { cookie: "pikku_visitor=old.sealed", from: null },
+    ]);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     await expect(response.json()).resolves.toStrictEqual({
       gifts: [],
       left: 3,
     });
+  });
+
+  it("says where a visitor is asking from, as how many more they may leave goes by it", async () => {
+    const { asked, door } = setUp();
+
+    const request = new Request(`${SITE}/api/gifts/mine`, {
+      headers: { "CF-Connecting-IP": "203.0.113.7" },
+    });
+
+    await showOwnGifts(request, door);
+
+    expect(asked).toStrictEqual([{ cookie: null, from: "203.0.113.7" }]);
   });
 });
 

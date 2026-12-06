@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import {
   VISITOR_COOKIE,
   cookieOf,
+  markOf,
   newVisitorId,
   openVisitor,
   sealVisitor,
@@ -50,6 +51,41 @@ describe("a visitor's cookie", () => {
     expect(cookie).toContain("SameSite=Lax");
     expect(cookie).toContain("Secure");
     expect(visitorCookie("abc.def", false)).not.toContain("Secure");
+  });
+});
+
+describe("the mark for where something was sent from", () => {
+  const NETWORK = "2001:db8:12:34";
+  const DAY = 20_000;
+
+  it("is the same all day for one network, and tells one from another", async () => {
+    const mark = await markOf(SECRET, NETWORK, DAY);
+
+    await expect(markOf(SECRET, NETWORK, DAY)).resolves.toBe(mark);
+    await expect(markOf(SECRET, "203.0.113.7", DAY)).resolves.not.toBe(mark);
+  });
+
+  it("is another the day after, so one day's cannot be tied to the next", async () => {
+    const mark = await markOf(SECRET, NETWORK, DAY);
+
+    await expect(markOf(SECRET, NETWORK, DAY + 1)).resolves.not.toBe(mark);
+  });
+
+  it("says nothing of the network, and cannot be made without the secret", async () => {
+    const mark = await markOf(SECRET, NETWORK, DAY);
+
+    expect(mark).toMatch(/^[\w-]{22}$/u);
+    expect(mark).not.toContain("2001");
+    await expect(markOf("another secret", NETWORK, DAY)).resolves.not.toBe(
+      mark
+    );
+  });
+
+  it("is no use as a visitor's cookie", async () => {
+    const mark = await markOf(SECRET, NETWORK, DAY);
+    const forged = `from:${DAY}:${NETWORK}.${mark}`;
+
+    await expect(openVisitor(SECRET, forged)).resolves.toBeNull();
   });
 });
 

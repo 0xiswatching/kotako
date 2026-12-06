@@ -33,13 +33,20 @@ export interface NewGift {
   /** The world time it landed. */
   at: number;
   realAt: number;
+  /**
+   * A mark that stands for where it was sent from on the day it was left,
+   * which what is left from one address is counted by. Null where nothing
+   * said where that was, and once the day is over.
+   */
+  source: string | null;
 }
 
 export const addGift = (sql: SqlStorage, gift: NewGift): void => {
   sql.exec(
     `INSERT INTO gifts (
-       id, visitor, name, kind, note, picture, place, left_at, real_at, status
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting')`,
+       id, visitor, name, kind, note, picture, place, left_at, real_at, source,
+       status
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting')`,
     gift.id,
     gift.visitor,
     gift.name,
@@ -48,7 +55,8 @@ export const addGift = (sql: SqlStorage, gift: NewGift): void => {
     gift.picture,
     gift.place,
     gift.at,
-    gift.realAt
+    gift.realAt,
+    gift.source
   );
 };
 
@@ -59,17 +67,19 @@ export const addGift = (sql: SqlStorage, gift: NewGift): void => {
  */
 export const addRefused = (
   sql: SqlStorage,
-  refused: Pick<NewGift, "id" | "visitor" | "kind" | "at" | "realAt">
+  refused: Pick<NewGift, "id" | "visitor" | "kind" | "at" | "realAt" | "source">
 ): void => {
   sql.exec(
     `INSERT INTO gifts (
-       id, visitor, name, kind, left_at, real_at, status, outcome, told_at
-     ) VALUES (?, ?, '', ?, ?, ?, 'judged', 'unfit', ?)`,
+       id, visitor, name, kind, left_at, real_at, source, status, outcome,
+       told_at
+     ) VALUES (?, ?, '', ?, ?, ?, ?, 'judged', 'unfit', ?)`,
     refused.id,
     refused.visitor,
     refused.kind,
     refused.at,
     refused.realAt,
+    refused.source,
     refused.at
   );
 };
@@ -114,6 +124,33 @@ export const leftBy = (
     visitor,
     sinceRealAt
   );
+
+/**
+ * How many things have been left from one address, or tried, on the day its
+ * mark is for. A mark is for one day, so the day needs no naming here.
+ */
+export const triedFrom = (sql: SqlStorage, source: string): number =>
+  count(sql, "SELECT COUNT(*) AS total FROM gifts WHERE source = ?", source);
+
+/** How many things have been left from one address on the day its mark is for. */
+export const leftFrom = (sql: SqlStorage, source: string): number =>
+  count(
+    sql,
+    `SELECT COUNT(*) AS total FROM gifts
+     WHERE source = ? AND NOT (${TURNED_AWAY})`,
+    source
+  );
+
+/**
+ * Forgets where everything left before a real time was sent from. A mark is
+ * counted by for the day it is for, and is of no use to anyone after it.
+ */
+export const forgetSources = (sql: SqlStorage, beforeRealAt: number): void => {
+  sql.exec(
+    "UPDATE gifts SET source = NULL WHERE source IS NOT NULL AND real_at < ?",
+    beforeRealAt
+  );
+};
 
 /** How many things have ever been left, or tried. */
 export const giftCount = (sql: SqlStorage): number =>

@@ -37,6 +37,17 @@ export const GIFTS_PER_VISITOR = 1;
  */
 export const TRIES_PER_VISITOR = 3;
 
+/**
+ * How many gifts may be left in a day from one address, whoever leaves them.
+ * A visitor is only a cookie, and one who throws it away is a new visitor,
+ * so the address is counted as well. A household or a classroom shares one,
+ * so it is more than a single visitor's.
+ */
+export const GIFTS_PER_ADDRESS = 3;
+
+/** How many times anyone at one address may try in a day. */
+export const TRIES_PER_ADDRESS = 9;
+
 /** How many gifts the letterbox holds: no more than this may be waiting. */
 export const GIFTS_WAITING = 12;
 

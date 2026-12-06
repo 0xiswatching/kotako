@@ -211,7 +211,7 @@ paths:
         | `empty` | 400 | There was nothing in it, or the note was too long |
         | `picture` | 400 | The picture was too big or could not be used |
         | `unfit` | 422 | It did not pass the check for what is fit to leave |
-        | `limit` | 429 | This visitor has left the day's gift, or has used up the day's tries |
+        | `limit` | 429 | This visitor has left the day's gift or used up the day's tries, or as much has been left or tried from their address as may be in a day |
         | `full` | 429 | The letterbox is full |
       requestBody:
         required: true
@@ -287,7 +287,7 @@ paths:
                 ok: false
                 why: unfit
         "429":
-          description: This visitor has left the day's gift or used up the day's tries, or the letterbox is full.
+          description: This visitor has left the day's gift or used up the day's tries, as much has been left or tried from their address as may be in a day, or the letterbox is full.
           content:
             application/json:
               schema:
@@ -335,7 +335,7 @@ paths:
       operationId: readOwnGifts
       tags: [Giving]
       summary: A visitor's own gifts
-      description: The gifts of the visitor who is asking, by their cookie, and how many more they may leave today. Never cached.
+      description: The gifts of the visitor who is asking, by their cookie, and how many more they may leave today, which goes by the address they ask from as well. Never cached.
       responses:
         "200":
           description: The visitor's gifts, newest first.
@@ -989,7 +989,7 @@ components:
             $ref: "#/components/schemas/OwnGift"
         left:
           type: integer
-          description: How many more things this visitor may leave today.
+          description: How many more things this visitor may leave today. It is 0 once they have left the day's gift or used up the day's tries, and 0 for anyone at an address that as much has been left or tried from as may be in a day.
 
     GiftTaken:
       type: object
