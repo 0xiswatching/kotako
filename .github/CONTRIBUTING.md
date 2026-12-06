@@ -122,7 +122,7 @@ Changesets wait on `main` until a release. A pull request named **Version Packag
 - Include a clear description of the changes and rationale
 - Keep changes focused and atomic
 - Follow existing code style and conventions
-- Include tests for any change in behaviour
+- Include tests for any change in behaviour. `bun run test` fails if a file its tests load has a line or a function they do not run
 - Add screenshots when the island or the interface looks different
 - Update the docs as needed
 - Add a changeset if someone watching Pikku or running their own would notice the change

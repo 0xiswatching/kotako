@@ -3,8 +3,9 @@
 # not. They stay under Vitest, in workerd: see vitest.config.ts.
 pathIgnorePatterns = ["test/agent/**"]
 
-# How much of what the tests load is run by them. The tests' own helpers
-# are not what is being measured.
-coverage = true
+# When the tests are run with --coverage, as `bun run test` runs them, every
+# line and every function of each file they load has to be run by them. The
+# tests' own helpers are not what is being measured.
+coverageThreshold = 1.0
 coverageSkipTestFiles = true
 coveragePathIgnorePatterns = ["test/**"]

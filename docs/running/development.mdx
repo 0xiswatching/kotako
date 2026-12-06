@@ -128,10 +128,14 @@ bun run test
 
 The tests are in `test/`, in folders that match `src/`.
 
-- **`test/world/`, `test/server/`, `test/client/`** and the folders beside them are plain TypeScript and run with `bun test`, which also reports how much of the code the tests ran.
+- **`test/world/`, `test/server/`, `test/client/`** and the folders beside them are plain TypeScript and run with `bun test`.
 - **`test/agent/`** tests the Durable Object. It needs the Workers runtime, so it runs after the rest, inside workerd, under Vitest.
 
 `bun test` runs the first lot alone, and `bunx vitest run` the second.
+
+`bun run test` also measures how much of the code the first lot ran, and fails unless that is all of it: every line and every function of each file they load. The table it prints names any line that was missed. A file that no test loads is not in the table, so a new file needs a test before it is counted.
+
+Run by itself, `bun test` measures nothing, so the tests in one file can be run alone: `bun test test/world/map.test.ts`.
 
 Tests cost nothing. Anything that talks to OpenAI's Agents API is tested against a pretend one, in `test/fake-agents-api.ts`. The tests of the Durable Object pin the mind to the stand-in and the clock to real time, whatever your `.dev.vars` says, so that no test can spend money.
 
