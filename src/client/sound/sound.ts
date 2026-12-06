@@ -1,3 +1,4 @@
+import { keep, kept } from "../kept.ts";
 import type { Engine } from "./engine.ts";
 import { SILENCE } from "./mix.ts";
 import type { Mix } from "./mix.ts";
@@ -12,27 +13,11 @@ import type { Mix } from "./mix.ts";
 const KEY = "pikku-sound";
 const ON = "on";
 
-const remembered = (): boolean => {
-  try {
-    return localStorage.getItem(KEY) === ON;
-  } catch {
-    return false;
-  }
-};
-
 const remember = (wanted: boolean): void => {
-  try {
-    if (wanted) {
-      localStorage.setItem(KEY, ON);
-    } else {
-      localStorage.removeItem(KEY);
-    }
-  } catch {
-    // Somewhere that keeps nothing: it is asked again next time.
-  }
+  keep(KEY, wanted ? ON : null);
 };
 
-let on = remembered();
+let on = kept(KEY) === ON;
 let engine: Engine | null = null;
 let starting = false;
 let levels: Mix = SILENCE;

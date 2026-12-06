@@ -16,6 +16,7 @@ import { Thought } from "../hud/thought.tsx";
 import { PANEL_COVERS, useBeside } from "../hud/use-beside.ts";
 import { usePanel } from "../hud/use-panel.ts";
 import { useThought } from "../hud/use-thought.ts";
+import { Welcome, useWelcome } from "../hud/welcome.tsx";
 import { useNow } from "../live/use-now.ts";
 import { usePikku } from "../live/use-pikku.ts";
 import { Brain } from "../panels/brain.tsx";
@@ -73,10 +74,22 @@ interface WorldProps {
   covered: number;
   /** Opens the diary over the island. Null while the diary is open. */
   onDiary: (() => void) | null;
+  /**
+   * Puts away the note for someone who has not been before. Null when the
+   * note is not to show: it has been read, or a panel is open over it.
+   */
+  onMet: (() => void) | null;
 }
 
 /** The island filling the screen, with how Pikku is laid over it. */
-const World = ({ state, connected, getNow, covered, onDiary }: WorldProps) => {
+const World = ({
+  state,
+  connected,
+  getNow,
+  covered,
+  onDiary,
+  onMet,
+}: WorldProps) => {
   const now = useNow(getNow, REFRESH_MS);
   const { creature } = advanceCreature(state.creature, now, state.seed);
 
@@ -139,6 +152,7 @@ const World = ({ state, connected, getNow, covered, onDiary }: WorldProps) => {
             Lost touch with the island. Trying again.
           </output>
         )}
+        {onMet === null ? null : <Welcome onClose={onMet} />}
         <Gauges
           energy={energyOf(creature)}
           mood={moodOf(creature)}
@@ -172,6 +186,7 @@ export const Island = ({ opened }: IslandProps) => {
   );
 
   const beside = useBeside();
+  const [unmet, meet] = useWelcome();
   const Contents = panel === null ? null : CONTENTS[panel];
   useTitle(panel === null ? null : TITLES[panel]);
 
@@ -194,6 +209,7 @@ export const Island = ({ opened }: IslandProps) => {
                   open("diary");
                 }
           }
+          onMet={unmet && panel === null ? meet : null}
           state={state}
         />
       )}
