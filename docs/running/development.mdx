@@ -101,9 +101,10 @@ http://localhost:4321/studio?doing=sleeping&place=hollow&hour=22
 
 | Option | What it sets | Default |
 | --- | --- | --- |
-| `doing` | What Pikku is doing: `idle`, `walking`, `waiting`, `inspecting`, `watching`, `browsing`, `making`, `sleeping`, or what a place is for, such as `eat` or `paddle` | `idle` |
+| `doing` | What Pikku is doing: `idle`, `walking`, `waiting`, `inspecting`, `wandering`, `watching`, `browsing`, `making`, `sleeping`, or what a place is for, such as `eat` or `paddle` | `idle` |
 | `place` | Where, by a place's ID: `hollow`, `patch`, `lookout`, `soak`, `shed`, `cafe`, `jetty` or `cove` | `jetty` |
 | `to` | Where a walk is headed | `cafe` |
+| `landmark` | A landmark to be out at, or with `doing=walking` to walk out to, by its ID: `orchard`, `hives`, `cairn`, `boat`, `wall` or `bench`. It takes the place of `place` | none |
 | `hour` | The hour on the island's clock, from 0 to 24 | `10` |
 | `weather` | `clear`, `breezy`, `rain` or `hot` | `clear` |
 | `since` | How many seconds into the activity to begin | `60` |

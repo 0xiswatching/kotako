@@ -47,6 +47,25 @@ describe("what is going on, as a memory might share it", () => {
     );
   });
 
+  it("is the landmark, out at one, where there is nothing to be done", () => {
+    const world = createWorld(1, START);
+
+    const observation = observe(
+      {
+        ...world,
+        creature: {
+          ...world.creature,
+          activity: { ...world.creature.activity, landmark: "wall" },
+        },
+      },
+      START,
+      1,
+      []
+    );
+
+    expect(cueOf(observation)).toBe(`the old wall. ${observation.weather}`);
+  });
+
   it("has in it what only Pikku was there to see", () => {
     const observation = observe(createWorld(1, START), START, 1, [
       {

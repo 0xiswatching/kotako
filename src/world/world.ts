@@ -2,6 +2,7 @@ import type { Activity } from "./activities.ts";
 import type { Creature } from "./creature.ts";
 import { advanceCreature } from "./creature.ts";
 import { describeDone, describeSeen } from "./describe.ts";
+import type { LandmarkId } from "./landmarks.ts";
 
 /**
  * Everything that is true about the world at one moment. The server keeps
@@ -17,7 +18,17 @@ export interface World {
   recentActions: string[];
   /** The last thing Pikku said out loud. */
   said: Said | null;
+  /** The landmarks Pikku has come across, in the order they were found. */
+  found: LandmarkId[];
+  /** The day, by the clock, that Pikku last came across one. Null before the first. */
+  foundOn: number | null;
 }
+
+/** What a world has that one saved before there were landmarks does not. */
+export const NOTHING_FOUND: Pick<World, "found" | "foundOn"> = {
+  found: [],
+  foundOn: null,
+};
 
 export interface Said {
   at: number;
@@ -76,6 +87,7 @@ export const createWorld = (seed: number, at: number): World => ({
       rest: STARTING_NEED,
     },
   },
+  ...NOTHING_FOUND,
   recentActions: [],
   said: null,
   seed,

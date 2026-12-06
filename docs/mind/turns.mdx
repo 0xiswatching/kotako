@@ -17,7 +17,7 @@ A new session is started:
 - **when one has grown too big to be cheap**, which is when a single call reads more than 20,000 tokens;
 - **after anything goes wrong with one**, such as a turn that fails or is cut short by a restart.
 
-A new session is told the last three things Pikku thought, and reminded of the six lasting memories Pikku holds most firmly, so that a new session is not a new Pikku.
+A new session is told the last three things Pikku thought, and reminded of the six lasting memories Pikku holds most firmly and of [the landmarks](/docs/island/places#off-the-tracks) Pikku has come across, so that a new session is not a new Pikku.
 
 ## What a session begins with
 
@@ -26,7 +26,7 @@ Every session is given the same instructions, in this order:
 1. **The persona.** A few paragraphs on who Pikku is: optimistic, curious, a maker now and then, very fond of a snack, easy-going but not unbothered, and on its own for now. It also says how Pikku talks: short, plain and warm, with a bit of cheek. You can read all of it on [Who Pikku is](/brain).
 2. **What Pikku has become.** Up to two lines Pikku has added to the persona over time. See [Memory](/docs/mind/memory#the-persona-is-never-rewritten).
 3. **The places.** Each of [the eight places](/docs/island/places), what it is for, how long that takes and whether there is cover there from the weather.
-4. **The rules of a turn.** What an answer looks like, and [the eight things Pikku can do](/docs/island/actions).
+4. **The rules of a turn.** What an answer looks like, and [the nine things Pikku can do](/docs/island/actions).
 5. **What Pikku has worked out.** Up to six short practical notes, also from memory.
 
 The persona always comes first and whole. Nothing is ever put in its place.
@@ -41,11 +41,14 @@ You are at cafe, idle.
 Needs: belly 71, rest 64, social 58, curiosity 43, comfort 80. Mood: cheerful. Energy: steady.
 Using this place (listen, for social): ready now. Looking around: ready in 12 minutes.
 Walks from here: hollow 3 minutes, patch 2 minutes, lookout 89 seconds, soak 67 seconds, shed 41 seconds, jetty 42 seconds, cove 2 minutes.
+A wander off the track from here (wander): ready now.
 The old computer (browse): ready now. Lately you have been curious about: tides, driftwood.
 Since you last looked: Pikku reached the Cafe.
 ```
 
 Some lines are only there when they apply: the animals where any live, the old computer at the Cafe, the workbench in the Shed, the news when there is any, and a last line of up to two memories that what is going on [brings to mind](/docs/mind/memory#recall-is-plain-word-matching).
+
+The line about a wander names [a landmark](/docs/island/places#off-the-tracks) only once Pikku has found the one near by, and then says how far it is. Out at a landmark the turn says so, and has no line about using the place or about a wander.
 
 How the last thing Pikku asked for went, whether it was done or refused and why, is told at the start of the next turn.
 
@@ -92,7 +95,7 @@ The answer is the action. The model does not call a tool to act, which was measu
 
 ## The stand-in
 
-Without an OpenAI key, or with `MIND_MODEL=none`, a scripted stand-in takes the mind's place. It walks from place to place looking after whichever need is lowest, comes in to the nearest cover when it rains and there is nothing pressing, and costs nothing.
+Without an OpenAI key, or with `MIND_MODEL=none`, a scripted stand-in takes the mind's place. It walks from place to place looking after whichever need is lowest, leaves the track for a wander now and then, comes in to the nearest cover when it rains and there is nothing pressing, and costs nothing.
 
 The stand-in says nothing at all. It also remembers nothing, never looks anything up, never makes anything, and gifts cannot be left for it. It is there so that the world, the viewer and the tests can run without a model. It is not what Pikku is like.
 

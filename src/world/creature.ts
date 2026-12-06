@@ -1,8 +1,9 @@
 import type { Activity } from "./activities.ts";
-import { needRates } from "./activities.ts";
+import { needRates, outAt } from "./activities.ts";
 import { dayIndex, dayStartOf } from "./clock.ts";
+import { LANDMARKS, walkLine } from "./landmarks.ts";
 import type { Point } from "./map.ts";
-import { PLACES, pointAlong, routeLine } from "./map.ts";
+import { PLACES, pointAlong } from "./map.ts";
 import type { Needs } from "./needs.ts";
 import { driftNeeds } from "./needs.ts";
 import { nextWeatherChangeAt, weatherAt } from "./weather.ts";
@@ -79,12 +80,16 @@ export const advanceCreature = (
         moodBump = clampMoodBump(moodBump + SUCCESS_LIFT);
       }
 
-      activity = {
-        endsAt: null,
-        kind: "idle",
-        placeId: placeAfter(activity),
-        startedAt: at,
-      };
+      // Whatever was done out at a landmark leaves Pikku out at it.
+      activity = outAt(
+        {
+          endsAt: null,
+          kind: "idle",
+          placeId: placeAfter(activity),
+          startedAt: at,
+        },
+        activity.landmark
+      );
       continue;
     }
 
@@ -125,12 +130,15 @@ export const poseAt = (creature: Creature, at: number): Pose => {
     at < activity.endsAt;
 
   if (!(walking && activity.route && activity.endsAt !== null)) {
-    const place = PLACES[placeAfter(activity)];
+    const { x, y } =
+      activity.landmark === undefined
+        ? PLACES[placeAfter(activity)]
+        : LANDMARKS[activity.landmark];
 
-    return { facing: 1, moving: false, x: place.x, y: place.y };
+    return { facing: 1, moving: false, x, y };
   }
 
-  const line = routeLine(activity.route);
+  const line = walkLine(activity);
   const duration = Math.max(1, activity.endsAt - activity.startedAt);
   const fraction = Math.max(0, (at - activity.startedAt) / duration);
   const here = pointAlong(line, fraction);

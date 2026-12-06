@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { formatClock } from "../../world/clock.ts";
 import { describeMood } from "../../world/describe.ts";
-import { PLACES, isPlaceId } from "../../world/map.ts";
+import { nameOf } from "../../world/landmarks.ts";
 import type { DiaryEntry, DiaryPage, Errand } from "../../world/pages.ts";
 import { PARTS, PART_LABELS, partOf } from "../diary/parts.ts";
 import type { Part } from "../diary/parts.ts";
@@ -17,9 +17,6 @@ import lookout from "./stamps/lookout.webp?url";
 
 /** How often today's page asks for what is new, in real milliseconds. */
 const REFRESH_MS = 15_000;
-
-const nameOf = (place: string): string =>
-  isPlaceId(place) ? PLACES[place].name : place;
 
 /** What came of an idea is marked, so that it is found among the rest. */
 const MARKS: ReadonlyMap<DiaryEntry["kind"], LucideIcon> = new Map([

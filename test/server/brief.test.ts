@@ -6,6 +6,7 @@ import {
   ANSWER_SCHEMA,
   INSTRUCTIONS,
   PERSONA,
+  describeFound,
   describeObservation,
   instructionsWith,
   parseAction,
@@ -14,7 +15,11 @@ import {
 import { observe } from "../../src/server/mind/observation.ts";
 import { cooldownKeyFor, watchKeyFor } from "../../src/world/actions.ts";
 import { DAY_MS, MINUTE, dayStartAt } from "../../src/world/clock.ts";
+import type { LandmarkId } from "../../src/world/landmarks.ts";
+import { LANDMARKS } from "../../src/world/landmarks.ts";
+import type { PlaceId } from "../../src/world/map.ts";
 import { PLACE_IDS } from "../../src/world/map.ts";
+import type { World } from "../../src/world/world.ts";
 import { createWorld } from "../../src/world/world.ts";
 
 /** A morning, as Pikku wakes. */
@@ -83,6 +88,102 @@ describe("what the model is told", () => {
     expect(before).toMatch(/Walks from here: patch \d+ seconds, /u);
     expect(after).toContain("(nap, for rest): ready now.");
     expect(INSTRUCTIONS).toContain("and takes 10 minutes.");
+  });
+});
+
+/** A world with Pikku at a place, and some landmarks already found. */
+const worldAt = (placeId: PlaceId, found: LandmarkId[] = []): World => {
+  const world = createWorld(1, START);
+
+  return {
+    ...world,
+    creature: {
+      ...world.creature,
+      activity: { ...world.creature.activity, placeId },
+    },
+    found,
+  };
+};
+
+/** The same, with Pikku out at a landmark. */
+const worldOutAt = (landmark: LandmarkId): World => {
+  const world = worldAt(LANDMARKS[landmark].near, [landmark]);
+
+  return {
+    ...world,
+    creature: {
+      ...world.creature,
+      activity: { ...world.creature.activity, landmark },
+    },
+  };
+};
+
+describe("what Pikku is told about leaving the track", () => {
+  it("offers a wander, and says nothing of what is out there to find", () => {
+    const text = describeObservation(observe(worldAt("patch"), START, 1, []));
+
+    expect(text).toContain(
+      "A wander off the track from here (wander): ready now."
+    );
+    expect(text).not.toMatch(/orchard/iu);
+    expect(INSTRUCTIONS).not.toMatch(/orchard|beehive|cairn|boat\b|old wall/iu);
+  });
+
+  it("names the landmark near by once Pikku has found it, and how far it is", () => {
+    const text = describeObservation(
+      observe(worldAt("patch", ["orchard"]), START, 1, [])
+    );
+
+    expect(text).toMatch(
+      /Off the track from here \(wander\): the old orchard, \d+ seconds\./u
+    );
+    expect(text).not.toContain("A wander off the track");
+  });
+
+  it("names only the landmark that is near where Pikku is", () => {
+    const text = describeObservation(
+      observe(worldAt("soak", ["orchard"]), START, 1, [])
+    );
+
+    expect(text).toContain("A wander off the track from here (wander)");
+    expect(text).not.toContain("orchard");
+  });
+
+  it("says where Pikku is out at a landmark, and what can be done there", () => {
+    const seen = observe(worldOutAt("orchard"), START, 1, []);
+    const text = describeObservation(seen);
+
+    expect(text).toContain(
+      "You are out at the old orchard, off the track from patch, idle."
+    );
+    expect(text).toContain("\nLooking around: ready now.\n");
+    expect(text).not.toContain("Using this place");
+    expect(text).not.toContain("(wander)");
+    expect(text).toMatch(/Walks from here: hollow .+?, patch \d+ seconds, /u);
+  });
+
+  it("has no animals to sit with and no cover out at a landmark", () => {
+    const out = observe(worldOutAt("cairn"), START, 1, []);
+    const back = observe(worldAt("lookout"), START, 1, []);
+
+    expect(back.animals).not.toBeNull();
+    expect(out.animals).toBeNull();
+    expect(describeObservation({ ...back, weather: "rain" })).toContain(
+      "under cover"
+    );
+    expect(describeObservation({ ...out, weather: "rain" })).not.toContain(
+      "under cover"
+    );
+  });
+
+  it("lists what has been found, with the place each is a wander from", () => {
+    const none = observe(worldAt("hollow"), START, 1, []);
+    const some = observe(worldAt("hollow", ["orchard", "cairn"]), START, 1, []);
+
+    expect(describeFound(none)).toBeNull();
+    expect(describeFound(some)).toBe(
+      "Off the tracks, you have come across: the old orchard (a wander from patch), the cairn (a wander from lookout)."
+    );
   });
 });
 
@@ -403,6 +504,7 @@ describe("the form an answer must take", () => {
       ["action"],
       ["action"],
       ["action"],
+      ["action"],
       ["action", "topic"],
       ["action", "what"],
       ["action", "text"],
@@ -428,6 +530,10 @@ describe("reading what the model asked for", () => {
     expect(parseAction("use_place", {})).toStrictEqual({
       ok: true,
       value: { type: "use_place" },
+    });
+    expect(parseAction("wander", {})).toStrictEqual({
+      ok: true,
+      value: { type: "wander" },
     });
   });
 

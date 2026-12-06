@@ -32,7 +32,7 @@ import {
   growShrub,
   growTeaTree,
 } from "./plants.ts";
-import { offSight } from "./sight.ts";
+import { offSight, offWays } from "./sight.ts";
 import { onGround } from "./site.ts";
 import type { Site } from "./site.ts";
 import { clearOfThings } from "./things.ts";
@@ -121,6 +121,10 @@ const TREE_OFF_SIGHT = 8;
 const TREE_OFF_WALLS = 12;
 const TREE_OFF_THINGS = 9;
 
+/** How far a tree and a shrub keep from the ways out to the landmarks. */
+const TREE_OFF_WAY = 10;
+const SHRUB_OFF_WAY = 5;
+
 /** How far a tree keeps from where animals live, so its crown is off them. */
 const TREE_OFF_HAUNTS = 9;
 
@@ -137,6 +141,7 @@ const roomFor = (point: Point): boolean =>
   inlandOf(point) > TREE_INLAND &&
   nearestOnTracks(point).distance > TREE_OFF_TRACK &&
   offSight(point) > TREE_OFF_SIGHT &&
+  offWays(point) > TREE_OFF_WAY &&
   coveShare(point) < 0.15 &&
   reachIn(POOL, point) > 1.5 &&
   reachIn(PATCH, point) > 1.35 &&
@@ -343,6 +348,7 @@ const roomForShrub = (point: Point): boolean =>
   inlandOf(point) > SHRUB_INLAND &&
   nearestOnTracks(point).distance > SHRUB_OFF_TRACK &&
   offSight(point) > SHRUB_OFF_SIGHT &&
+  offWays(point) > SHRUB_OFF_WAY &&
   coveShare(point) < 0.15 &&
   reachIn(POOL, point) > 1.3 &&
   reachIn(PATCH, point) > 1.2 &&

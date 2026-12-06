@@ -1,3 +1,4 @@
+import { LANDMARKS } from "../../world/landmarks.ts";
 import { PLACES } from "../../world/map.ts";
 import { tellPikku } from "../../world/world.ts";
 import type { Observation, Remembered } from "../mind/observation.ts";
@@ -12,12 +13,14 @@ const KNOWN_AT_ONCE = 6;
 
 /**
  * What is going on, in words a memory might share: where Pikku is, what can
- * be done there, the weather and the latest news.
+ * be done there, the weather and the latest news. Out at a landmark it is
+ * the landmark, where there is nothing to be done.
  */
 export const cueOf = (observation: Observation): string =>
   [
-    PLACES[observation.place].name,
-    observation.use.kind,
+    ...(observation.landmark === null
+      ? [PLACES[observation.place].name, observation.use.kind]
+      : [LANDMARKS[observation.landmark].name]),
     observation.weather,
     ...observation.news.map(tellPikku),
   ].join(". ");

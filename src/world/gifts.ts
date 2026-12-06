@@ -96,9 +96,12 @@ export const landingPlace = (
 
 /**
  * Where Pikku could come across a gift at this moment: the place Pikku is
- * at, unless Pikku is asleep or only passing through.
+ * at, unless Pikku is asleep, only passing through, or off the track at a
+ * landmark, where nothing is left.
  */
 export const noticingAt = (activity: Activity): PlaceId | null =>
-  activity.kind === "sleeping" || activity.kind === "walking"
+  activity.kind === "sleeping" ||
+  activity.kind === "walking" ||
+  activity.landmark !== undefined
     ? null
     : activity.placeId;

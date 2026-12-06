@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { HOUR, dayStartOf } from "../../src/world/clock.ts";
+import { LANDMARKS, LANDMARK_IDS } from "../../src/world/landmarks.ts";
 import { PLACE_IDS } from "../../src/world/map.ts";
-import { listed, lookAround, skySeen } from "../../src/world/surroundings.ts";
+import {
+  listed,
+  lookAbout,
+  lookAround,
+  skySeen,
+} from "../../src/world/surroundings.ts";
 import type { Weather } from "../../src/world/weather.ts";
 import { WEATHER_SLOT_MS, weatherAt } from "../../src/world/weather.ts";
 
@@ -37,22 +43,22 @@ const turning = (from: Weather, to: Weather): number => {
 describe("having a look round", () => {
   it("has something to tell at every place", () => {
     for (const place of PLACE_IDS) {
-      expect(lookAround(place, MID_MORNING, SEED)).toMatch(
+      expect(lookAround({ placeId: place }, MID_MORNING, SEED)).toMatch(
         /^There is .+ and .+\.$/u
       );
     }
   });
 
   it("tells the same look the same way every time", () => {
-    const first = lookAround("cove", MID_MORNING, SEED);
+    const first = lookAround({ placeId: "cove" }, MID_MORNING, SEED);
 
-    expect(lookAround("cove", MID_MORNING, SEED)).toBe(first);
+    expect(lookAround({ placeId: "cove" }, MID_MORNING, SEED)).toBe(first);
   });
 
   it("does not take in the same things at every look", () => {
     const looks = new Set(
       SLOTS.slice(0, 40).map(
-        (at) => lookAround("hollow", at, SEED).split(". ")[0]
+        (at) => lookAround({ placeId: "hollow" }, at, SEED).split(". ")[0]
       )
     );
 
@@ -78,21 +84,55 @@ describe("having a look round", () => {
   });
 
   it("has the rabbits gone to ground after dark, and the frogs still up", () => {
-    expect(lookAround("patch", MID_MORNING, SEED)).toContain(
+    expect(lookAround({ placeId: "patch" }, MID_MORNING, SEED)).toContain(
       "The rabbits are out in the grass."
     );
-    expect(lookAround("patch", LATE, SEED)).toContain(
+    expect(lookAround({ placeId: "patch" }, LATE, SEED)).toContain(
       "The rabbits have gone to ground for the night."
     );
-    expect(lookAround("soak", LATE, SEED)).toContain(
+    expect(lookAround({ placeId: "soak" }, LATE, SEED)).toContain(
       "The frogs are sitting about in the damp."
     );
   });
 
   it("has no animals to tell of where none live", () => {
-    expect(lookAround("jetty", MID_MORNING, SEED)).not.toMatch(
+    expect(lookAround({ placeId: "jetty" }, MID_MORNING, SEED)).not.toMatch(
       /rabbits|frogs|birds|[Ff]ish/u
     );
+  });
+
+  it("has something to tell out at every landmark, and no animals in it", () => {
+    for (const landmark of LANDMARK_IDS) {
+      const seen = lookAround(
+        { landmark, placeId: LANDMARKS[landmark].near },
+        MID_MORNING,
+        SEED
+      );
+
+      expect(seen).toMatch(/^There is .+\. The morning light is clear\./u);
+      expect(seen).not.toMatch(/frogs|rabbits|birds|fish/iu);
+    }
+  });
+
+  it("tells a look from a landmark differently from one at its place", () => {
+    const from = lookAround(
+      { landmark: "orchard", placeId: "patch" },
+      MID_MORNING,
+      SEED
+    );
+
+    expect(from).not.toBe(lookAround({ placeId: "patch" }, MID_MORNING, SEED));
+    expect(from).not.toContain("a way off");
+  });
+
+  it("takes in some of a place on a wander round it, and how the day is", () => {
+    for (const place of PLACE_IDS) {
+      expect(lookAbout(place, MID_MORNING, SEED)).toMatch(
+        /^There is .+\. The morning light is clear\./u
+      );
+    }
+
+    expect(lookAbout("soak", LATE, SEED)).not.toMatch(/frogs/iu);
   });
 
   it("puts a few things in a list as anyone would say them", () => {

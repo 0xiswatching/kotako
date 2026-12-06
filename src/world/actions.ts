@@ -8,22 +8,28 @@ import {
   MAKE_PLACE,
   MAKE_SECONDS,
   USES,
+  WANDER_COOLDOWN_SECONDS,
+  WANDER_SECONDS,
   WATCH_COOLDOWN_SECONDS,
   WATCH_SECONDS,
   offeredAt,
+  outAt,
 } from "./activities.ts";
 import { animalsAt } from "./animals.ts";
 import {
   MINUTE,
   SECOND,
+  dayIndex,
   describeSpan,
   isSleepTime,
   nextWakeAt,
 } from "./clock.ts";
 import { REFUSAL_HIT, clampMoodBump } from "./creature.ts";
 import { describeDoing } from "./describe.ts";
+import type { LandmarkId } from "./landmarks.ts";
+import { LANDMARKS, landmarkNear, walkDuration } from "./landmarks.ts";
 import type { PlaceId } from "./map.ts";
-import { PLACES, findRoute, isPlaceId, routeDuration } from "./map.ts";
+import { PLACES, findRoute, isPlaceId } from "./map.ts";
 import type { AdvancedWorld, World, WorldEvent } from "./world.ts";
 import { advanceWorld } from "./world.ts";
 
@@ -35,6 +41,7 @@ export type Action =
   | { type: "go_to"; place: PlaceId }
   | { type: "use_place" }
   | { type: "inspect" }
+  | { type: "wander" }
   | { type: "watch" }
   | { type: "browse"; topic: string }
   | { type: "make"; what: string }
@@ -108,8 +115,15 @@ export const labelAction = (action: Action): string => {
 /** The key a use goes by in the cooldowns and the list of recent actions. */
 export const cooldownKeyFor = (kind: UseKind): string => `use:${kind}`;
 
-/** The key that looking around a place goes by in the cooldowns. */
-export const inspectKeyFor = (place: PlaceId): string => `inspect:${place}`;
+/**
+ * The key that looking around goes by in the cooldowns, at a place or out
+ * at a landmark.
+ */
+export const inspectKeyFor = (where: PlaceId | LandmarkId): string =>
+  `inspect:${where}`;
+
+/** The key that a wander off the track from a place goes by. */
+export const wanderKeyFor = (place: PlaceId): string => `wander:${place}`;
 
 /** The key that sitting with a place's animals goes by in the cooldowns. */
 export const watchKeyFor = (place: PlaceId): string => `watch:${place}`;
@@ -169,8 +183,44 @@ const start = (
 const isRepetitive = (world: World, key: string): boolean =>
   world.recentActions.filter((recent) => recent === key).length >= REPEAT_LIMIT;
 
+/**
+ * Refuses a thing that can only be done at a place, asked for out at a
+ * landmark, where there is nothing to do it with.
+ */
+const refuseAway = (world: World, out: LandmarkId, at: number): Acted => {
+  const here = PLACES[world.creature.activity.placeId].name;
+  const { name } = LANDMARKS[out];
+
+  return refuse(
+    world,
+    at,
+    `You are out at ${name}. That can only be done back at ${here}.`,
+    `Pikku went to do at ${name} what can only be done at ${here}.`
+  );
+};
+
+/** A walk between two places, from a landmark if Pikku is out at one. */
+const walkFrom = (
+  from: PlaceId,
+  to: PlaceId,
+  leaving: LandmarkId | undefined,
+  at: number
+): Activity => {
+  const route = findRoute(from, to);
+  const walk = leaving === undefined ? { route } : { leaving, route };
+
+  return {
+    ...walk,
+    endsAt: at + walkDuration(walk),
+    kind: "walking",
+    placeId: from,
+    startedAt: at,
+  };
+};
+
 const startWalk = (world: World, place: string, at: number): Acted => {
   const here = world.creature.activity.placeId;
+  const out = world.creature.activity.landmark;
 
   if (!isPlaceId(place)) {
     return refuse(
@@ -181,7 +231,7 @@ const startWalk = (world: World, place: string, at: number): Acted => {
     );
   }
 
-  if (place === here) {
+  if (place === here && out === undefined) {
     return refuse(
       world,
       at,
@@ -201,24 +251,17 @@ const startWalk = (world: World, place: string, at: number): Acted => {
     );
   }
 
-  const route = findRoute(here, place);
-
-  return start(
-    world,
-    {
-      endsAt: at + routeDuration(route),
-      kind: "walking",
-      placeId: here,
-      route,
-      startedAt: at,
-    },
-    key,
-    null
-  );
+  return start(world, walkFrom(here, place, out, at), key, null);
 };
 
 const startUse = (world: World, at: number): Acted => {
   const here = world.creature.activity.placeId;
+  const out = world.creature.activity.landmark;
+
+  if (out !== undefined) {
+    return refuseAway(world, out, at);
+  }
+
   const kind = offeredAt(here);
   const use = USES[kind];
   const key = cooldownKeyFor(kind);
@@ -260,14 +303,16 @@ const startUse = (world: World, at: number): Acted => {
 
 const startInspect = (world: World, at: number): Acted => {
   const here = world.creature.activity.placeId;
-  const key = inspectKeyFor(here);
+  const out = world.creature.activity.landmark;
+  const key = inspectKeyFor(out ?? here);
+  const { name } = out === undefined ? PLACES[here] : LANDMARKS[out];
 
   if ((world.cooldowns[key] ?? 0) > at) {
     return refuse(
       world,
       at,
-      `You have just looked around ${PLACES[here].name}. Nothing has changed.`,
-      `Pikku looked around ${PLACES[here].name} again and found nothing new.`
+      `You have just looked around ${name}. Nothing has changed.`,
+      `Pikku looked around ${name} again and found nothing new.`
     );
   }
 
@@ -275,9 +320,92 @@ const startInspect = (world: World, at: number): Acted => {
 
   return start(
     world,
-    { endsAt, kind: "inspecting", placeId: here, startedAt: at },
+    outAt({ endsAt, kind: "inspecting", placeId: here, startedAt: at }, out),
     key,
     { key, until: endsAt + INSPECT_COOLDOWN_SECONDS * SECOND }
+  );
+};
+
+/** The walk out to a landmark from the place it is off the track from. */
+const walkOut = (from: PlaceId, landmark: LandmarkId, at: number): Activity => {
+  const walk = { landmark, route: [from] };
+
+  return {
+    ...walk,
+    endsAt: at + walkDuration(walk),
+    kind: "walking",
+    placeId: from,
+    startedAt: at,
+  };
+};
+
+/**
+ * Takes Pikku off the track. From a place with a landmark Pikku knows, it
+ * is the walk out to it. From one with a landmark Pikku does not know, it
+ * comes across it, though never more than one in a day. Otherwise it is a
+ * turn about the ground near the place, and back.
+ */
+const startWander = (world: World, at: number): Acted => {
+  const here = world.creature.activity.placeId;
+  const out = world.creature.activity.landmark;
+
+  if (out !== undefined) {
+    return refuse(
+      world,
+      at,
+      `You are already off the track, out at ${LANDMARKS[out].name}. There is no further to go from here.`,
+      `Pikku looked for somewhere further to wander to from ${LANDMARKS[out].name}.`
+    );
+  }
+
+  const key = wanderKeyFor(here);
+
+  if (isRepetitive(world, key)) {
+    return refuse(
+      world,
+      at,
+      `You have wandered off from ${PLACES[here].name} a lot lately. Try something different.`,
+      `Pikku has wandered off from ${PLACES[here].name} a lot lately and stayed put.`
+    );
+  }
+
+  const near = landmarkNear(here);
+  const known = near !== null && world.found.includes(near);
+  const today = dayIndex(at);
+  const finding = near !== null && !known && world.foundOn !== today;
+
+  if (near !== null && (known || finding)) {
+    const walk = walkOut(here, near, at);
+
+    return finding
+      ? start(
+          { ...world, found: [...world.found, near], foundOn: today },
+          // Coming across somewhere new is its own reward.
+          { ...walk, finding, rewarding: true },
+          key,
+          null
+        )
+      : start(world, walk, key, null);
+  }
+
+  const readyAt = world.cooldowns[key] ?? 0;
+
+  if (readyAt > at) {
+    return refuse(
+      world,
+      at,
+      `You have just had a wander round ${PLACES[here].name}. Give it another ${describeSpan(readyAt - at)}.`,
+      `Pikku set off for another wander round ${PLACES[here].name}, too soon.`
+    );
+  }
+
+  const endsAt = at + WANDER_SECONDS * SECOND;
+
+  return start(
+    world,
+    { endsAt, kind: "wandering", placeId: here, startedAt: at },
+    key,
+    { key, until: endsAt + WANDER_COOLDOWN_SECONDS * SECOND }
   );
 };
 
@@ -287,6 +415,12 @@ const startInspect = (world: World, at: number): Acted => {
  */
 const startWatch = (world: World, at: number): Acted => {
   const here = world.creature.activity.placeId;
+  const out = world.creature.activity.landmark;
+
+  if (out !== undefined) {
+    return refuseAway(world, out, at);
+  }
+
   const animals = animalsAt(here);
 
   if (animals === null) {
@@ -343,7 +477,7 @@ const startBrowse = (world: World, topic: string, at: number): Acted => {
   const here = world.creature.activity.placeId;
   const computer = PLACES[BROWSE_PLACE].name;
 
-  if (here !== BROWSE_PLACE) {
+  if (here !== BROWSE_PLACE || world.creature.activity.landmark !== undefined) {
     return refuse(
       world,
       at,
@@ -395,7 +529,7 @@ const startMake = (world: World, what: string, at: number): Acted => {
   const here = world.creature.activity.placeId;
   const shed = PLACES[MAKE_PLACE].name;
 
-  if (here !== MAKE_PLACE) {
+  if (here !== MAKE_PLACE || world.creature.activity.landmark !== undefined) {
     return refuse(
       world,
       at,
@@ -474,14 +608,19 @@ const startWait = (world: World, minutes: number, at: number): Acted => {
     Math.max(WAIT_MIN_MINUTES, Number.isFinite(minutes) ? minutes : 0)
   );
 
+  const { landmark, placeId } = world.creature.activity;
+
   return start(
     world,
-    {
-      endsAt: at + Math.round(clamped * MINUTE),
-      kind: "waiting",
-      placeId: world.creature.activity.placeId,
-      startedAt: at,
-    },
+    outAt(
+      {
+        endsAt: at + Math.round(clamped * MINUTE),
+        kind: "waiting",
+        placeId,
+        startedAt: at,
+      },
+      landmark
+    ),
     null,
     null
   );
@@ -514,6 +653,8 @@ export const act = (world: World, action: Action, at: number): Acted => {
     acted = startUse(current, at);
   } else if (action.type === "inspect") {
     acted = startInspect(current, at);
+  } else if (action.type === "wander") {
+    acted = startWander(current, at);
   } else if (action.type === "watch") {
     acted = startWatch(current, at);
   } else if (action.type === "browse") {
@@ -547,16 +688,8 @@ export const putToBed = (
     return advanced;
   }
 
-  if (activity.placeId !== HOME) {
-    const route = findRoute(activity.placeId, HOME);
-
-    const walk: Activity = {
-      endsAt: at + routeDuration(route),
-      kind: "walking",
-      placeId: activity.placeId,
-      route,
-      startedAt: at,
-    };
+  if (activity.placeId !== HOME || activity.landmark !== undefined) {
+    const walk = walkFrom(activity.placeId, HOME, activity.landmark, at);
 
     return {
       events: advanced.events,

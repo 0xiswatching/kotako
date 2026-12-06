@@ -1,4 +1,5 @@
 import type { ActionResult } from "../../world/actions.ts";
+import { NOTHING_FOUND } from "../../world/world.ts";
 import type { World, WorldEvent, WorldEventKind } from "../../world/world.ts";
 import type { ClockAnchor } from "../clock-anchor.ts";
 import type { Thought } from "../diary.ts";
@@ -363,8 +364,12 @@ const saveState = <Table extends StateTable>(
   );
 };
 
-export const loadWorld = (sql: SqlStorage): World | null =>
-  loadState(sql, "world");
+/** A world saved before a field was added is given that field's default. */
+export const loadWorld = (sql: SqlStorage): World | null => {
+  const stored: World | null = loadState(sql, "world");
+
+  return stored === null ? null : { ...NOTHING_FOUND, ...stored };
+};
 
 export const saveWorld = (sql: SqlStorage, world: World): void => {
   saveState(sql, "world", world);

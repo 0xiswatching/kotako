@@ -1,19 +1,20 @@
 ---
 title: What Pikku can do
-description: The eight things the mind can ask for, what the world checks before it agrees, and what happens when it refuses.
+description: The nine things the mind can ask for, what the world checks before it agrees, and what happens when it refuses.
 sidebar:
   icon: footprints
 ---
 
-The mind never changes the world itself. It asks for one thing, and the world either does it or refuses with a reason. There are eight things it can ask for.
+The mind never changes the world itself. It asks for one thing, and the world either does it or refuses with a reason. There are nine things it can ask for.
 
-## The eight actions
+## The nine actions
 
 | Action | What it does | Takes |
 | --- | --- | --- |
-| `go_to` | Walks to another place along the tracks. | Up to three and a half minutes |
+| `go_to` | Walks to another place along the tracks. | Up to three and a half minutes, and a few seconds more from a landmark |
 | `use_place` | Does the one thing the place Pikku is at is for. | 3 to 30 minutes, by [the place](/docs/island/places) |
-| `inspect` | Has a good look around the place Pikku is at, and is told [what there is to see](#what-pikku-sees). Good for a little curiosity. | 2 minutes |
+| `inspect` | Has a good look around where Pikku is, and is told [what there is to see](#what-pikku-sees). Good for a little curiosity. | 2 minutes |
+| `wander` | Leaves the track from the place Pikku is at. It is a turn about the ground near by, or the walk out to [a landmark](/docs/island/places#off-the-tracks). Good for curiosity. | 5 minutes, or a walk of under 20 seconds |
 | `watch` | Sits with [the animals](/docs/island/neighbours) that live beside the place, where any do. Good for social. | 5 minutes |
 | `browse` | [Looks one thing up](/docs/mind/web) on the old computer, at the Cafe only. | 5 minutes |
 | `make` | [Makes one thing](/docs/mind/making) at the workbench, in the Shed only. | 30 minutes |
@@ -33,16 +34,23 @@ Most things cannot be done again at once.
 | After | Pikku has to leave it for |
 | --- | --- |
 | Using a place | 20 minutes to 2 hours, by [the place](/docs/island/places) |
-| Looking around a place | 30 minutes, at that place |
+| Looking around a place or a landmark | 30 minutes, there |
+| A wander that was a turn about a place | 30 minutes, at that place |
 | Sitting with the animals | 40 minutes, with those animals |
 | Using the old computer | 1 hour |
 | Making something | Until the next morning |
+
+A wander out to a landmark is a walk, and needs no rest after it.
 
 The mind is told how long is left on each, in plain words, so it need not find out by being refused.
 
 ## No going round in circles
 
-The world remembers the last six things Pikku did. If walking to the same place, using the same place or sitting with the same animals is already among them three times, a fourth is refused and the mind is told to try something else.
+The world remembers the last six things Pikku did. If walking to the same place, using the same place, sitting with the same animals or wandering off from the same place is already among them three times, a fourth is refused and the mind is told to try something else.
+
+## Out at a landmark
+
+A landmark is somewhere to be, not somewhere to do anything. Out at one, `inspect`, `wait` and `say` work as they do anywhere. `use_place`, `watch`, `browse` and `make` are refused, with the name of the place to go back to, and so is another `wander`, there being no further to go. `go_to` walks back the way Pikku came and on to any place, the one near by included.
 
 ## Being refused
 
@@ -55,16 +63,18 @@ The world writes both. Neither is something Pikku says.
 
 ## What Pikku sees
 
-The mind is told where Pikku is and what can be done there. It is told nothing of what a place looks like until Pikku has a look round. Then it is told a few plain things, worked out from the place, the hour and the weather:
+The mind is told where Pikku is and what can be done there. It is told nothing of what a place looks like until Pikku has a look round. Then it is told a few plain things, worked out from where Pikku is, the hour and the weather:
 
 - **What stands there.** Three of the things the scene draws at the place, such as the parasol at the Cove, the flag at the Lookout or the pot over the fire at the Leafy Patch. A look at another time takes in another three.
 - **How the light is**, from thin at dawn to dark with the lamps lit, and whether the stars are out.
 - **What the weather is doing, and what it has left.** Wind in the grass, rain coming down, or everything still wet after a shower has passed.
 - **What the animals are up to.** The rabbits and the birds go to ground when the light goes. The frogs stay up.
 
+A look round out at a landmark is told the same way, with what stands at the landmark and what can be seen from it, and no animals. A wander that was a turn about a place takes in three of the things at the place and how the day is. A wander that came across a landmark is told what the landmark is.
+
 It is told to Pikku and to nobody else, as what [the animals got up to](/docs/island/neighbours#what-pikku-sees) is. The diary says only that Pikku had a good look around. The lines are plain statements of what is there, and what Pikku makes of them is Pikku's own.
 
-`src/world/surroundings.ts` holds what stands at each place, in words. The scene draws the same things, so a change to one belongs in the other.
+`src/world/surroundings.ts` holds what stands at each place and each landmark, in words. The scene draws the same things, so a change to one belongs in the other.
 
 ## What the world writes down
 

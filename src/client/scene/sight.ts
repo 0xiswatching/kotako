@@ -1,3 +1,4 @@
+import { LANDMARK_IDS, wayOut } from "../../world/landmarks.ts";
 import type { Point } from "../../world/map.ts";
 import { PLACES, PLACE_IDS } from "../../world/map.ts";
 import { USUAL, USUAL_REACH, leadFrom, sideAt } from "./camera.ts";
@@ -63,6 +64,33 @@ export const offLine = (point: Point, from: Point, to: Point): number => {
     point.x - (from.x + (to.x - from.x) * along),
     point.y - (from.y + (to.y - from.y) * along)
   );
+};
+
+/** The ways out to the landmarks, each as its straight pieces. */
+const WAYS: readonly (readonly [Point, Point])[] = LANDMARK_IDS.flatMap(
+  (id) => {
+    const line = wayOut(id);
+
+    return line.flatMap((from, index): [Point, Point][] => {
+      const to = line[index + 1];
+
+      return to ? [[from, to]] : [];
+    });
+  }
+);
+
+/**
+ * How far a point is from the nearest way out to a landmark, in map units.
+ * No track is worn there, but Pikku walks it, so what grows keeps off it.
+ */
+export const offWays = (point: Point): number => {
+  let least = Number.POSITIVE_INFINITY;
+
+  for (const [from, to] of WAYS) {
+    least = Math.min(least, offLine(point, from, to));
+  }
+
+  return least;
 };
 
 interface Sight {

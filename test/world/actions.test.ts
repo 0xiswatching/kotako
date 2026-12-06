@@ -13,8 +13,11 @@ import {
   INSPECT_COOLDOWN_SECONDS,
   MAKE_SECONDS,
   USES,
+  WANDER_COOLDOWN_SECONDS,
+  WANDER_SECONDS,
   WATCH_COOLDOWN_SECONDS,
   WATCH_SECONDS,
+  isUnderCover,
 } from "../../src/world/activities.ts";
 import {
   AWAKE_MS,
@@ -24,7 +27,10 @@ import {
   dayStartAt,
 } from "../../src/world/clock.ts";
 import { REFUSAL_HIT } from "../../src/world/creature.ts";
+import type { LandmarkId } from "../../src/world/landmarks.ts";
+import { LANDMARKS, walkDuration } from "../../src/world/landmarks.ts";
 import type { PlaceId } from "../../src/world/map.ts";
+import { findRoute, routeDuration } from "../../src/world/map.ts";
 import type { World } from "../../src/world/world.ts";
 import { advanceWorld, createWorld } from "../../src/world/world.ts";
 
@@ -42,6 +48,20 @@ const worldAt = (placeId: PlaceId, at = START): World => {
       ...world.creature,
       activity: { endsAt: null, kind: "idle", placeId, startedAt: at },
     },
+  };
+};
+
+/** A world in which Pikku is out at a landmark that has been found. */
+const worldOutAt = (landmark: LandmarkId, at = START): World => {
+  const world = worldAt(LANDMARKS[landmark].near, at);
+
+  return {
+    ...world,
+    creature: {
+      ...world.creature,
+      activity: { ...world.creature.activity, landmark },
+    },
+    found: [landmark],
   };
 };
 
@@ -324,6 +344,278 @@ describe("looking, talking and waiting", () => {
     );
 
     expect(moved.result.ok).toBeTruthy();
+  });
+});
+
+describe("wandering off the track", () => {
+  it("comes across the landmark near a place, and is told what it is", () => {
+    const set = act(worldAt("patch"), { type: "wander" }, START);
+    const { activity } = set.world.creature;
+    const done = advanceWorld(set.world, activity.endsAt ?? START);
+    const [arrived] = done.events;
+
+    expect(set.result).toStrictEqual({
+      ok: true,
+      summary: "Wandering off the track from the Leafy Patch.",
+    });
+    expect(activity).toMatchObject({ finding: true, kind: "walking" });
+    expect(arrived?.text).toBe(
+      "Pikku wandered off the track from the Leafy Patch and came across the old orchard."
+    );
+    expect(arrived?.aside).toBe(LANDMARKS.orchard.blurb);
+    expect(done.world.creature.activity).toMatchObject({
+      kind: "idle",
+      landmark: "orchard",
+      placeId: "patch",
+    });
+  });
+
+  it("is a lift to the spirits and to curiosity, the first time", () => {
+    const before = worldAt("soak");
+    const set = act(before, { type: "wander" }, START);
+    const done = complete(set.world, START);
+
+    expect(done.world.found).toStrictEqual(["hives"]);
+    expect(done.world.creature.moodBump).toBeGreaterThan(
+      before.creature.moodBump
+    );
+    expect(done.world.creature.needs.curiosity).toBeGreaterThan(
+      before.creature.needs.curiosity
+    );
+  });
+
+  it("comes across no more than one in a day", () => {
+    const found = complete(
+      act(worldAt("patch"), { type: "wander" }, START).world,
+      START
+    );
+
+    const later = found.at + MINUTE;
+
+    const elsewhere = {
+      ...found.world,
+      creature: worldAt("soak", later).creature,
+    };
+
+    const today = act(elsewhere, { type: "wander" }, later);
+    const tomorrow = act(elsewhere, { type: "wander" }, later + DAY_MS);
+
+    expect(today.world.creature.activity.kind).toBe("wandering");
+    expect(today.world.found).toStrictEqual(["orchard"]);
+    expect(tomorrow.world.creature.activity).toMatchObject({ finding: true });
+    expect(tomorrow.world.found).toStrictEqual(["orchard", "hives"]);
+  });
+
+  it("goes back out to one Pikku knows, as often as Pikku likes", () => {
+    const known = { ...worldAt("lookout"), found: ["cairn" as const] };
+    const set = act(known, { type: "wander" }, START);
+    const { activity } = set.world.creature;
+    const done = advanceWorld(set.world, activity.endsAt ?? START);
+
+    expect(set.result).toStrictEqual({
+      ok: true,
+      summary: "Walking to the cairn.",
+    });
+    expect(activity.finding).toBeUndefined();
+    expect(set.world.cooldowns).toStrictEqual(known.cooldowns);
+    expect(done.events.map((event) => event.text)).toStrictEqual([
+      "Pikku reached the cairn.",
+    ]);
+    expect(done.events[0]?.aside).toBeUndefined();
+  });
+
+  it("is a turn about the place where there is nothing to come across", () => {
+    const set = act(worldAt("shed"), { type: "wander" }, START);
+    const { activity } = set.world.creature;
+    const done = advanceWorld(set.world, activity.endsAt ?? START);
+    const [told] = done.events;
+
+    expect(activity.kind).toBe("wandering");
+    expect((activity.endsAt ?? 0) - START).toBe(WANDER_SECONDS * SECOND);
+    expect(told?.text).toBe("Pikku had a wander round the Shed.");
+    expect(told?.aside).toMatch(/^There is /u);
+    expect(done.world.creature.activity.landmark).toBeUndefined();
+  });
+
+  it("leaves a while between one turn about a place and the next", () => {
+    const done = complete(
+      act(worldAt("cafe"), { type: "wander" }, START).world,
+      START
+    );
+
+    const soon = act(done.world, { type: "wander" }, done.at + MINUTE);
+
+    const later = act(
+      done.world,
+      { type: "wander" },
+      done.at + WANDER_COOLDOWN_SECONDS * SECOND
+    );
+
+    expect(soon.result).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("Give it another"),
+    });
+    expect(later.result.ok).toBeTruthy();
+  });
+});
+
+describe("out at a landmark", () => {
+  it("lets Pikku look around, and tells what stands there", () => {
+    const set = act(worldOutAt("hives"), { type: "inspect" }, START);
+    const { activity } = set.world.creature;
+    const done = advanceWorld(set.world, activity.endsAt ?? START);
+    const [told] = done.events;
+
+    expect(set.result).toStrictEqual({
+      ok: true,
+      summary: "Having a good look around the beehives.",
+    });
+    expect(told?.text).toBe("Pikku had a good look around the beehives.");
+    expect(told?.aside).toMatch(/^There is /u);
+    expect(told?.aside).not.toMatch(/frogs|rabbits|birds|fish/iu);
+    expect(done.world.creature.activity.landmark).toBe("hives");
+  });
+
+  it("keeps a look round there apart from a look round the place", () => {
+    const looked = complete(
+      act(worldOutAt("hives"), { type: "inspect" }, START).world,
+      START
+    );
+
+    const back = { ...looked.world, creature: worldAt("soak").creature };
+
+    expect(
+      act(looked.world, { type: "inspect" }, looked.at + SECOND).result.ok
+    ).toBeFalsy();
+    expect(
+      act(back, { type: "inspect" }, looked.at + SECOND).result.ok
+    ).toBeTruthy();
+  });
+
+  it("lets Pikku sit a while and talk, and stay where Pikku is", () => {
+    const waited = act(
+      worldOutAt("bench"),
+      { minutes: 5, type: "wait" },
+      START
+    );
+
+    const said = act(worldOutAt("bench"), { text: "Hm.", type: "say" }, START);
+
+    expect(waited.world.creature.activity).toMatchObject({
+      kind: "waiting",
+      landmark: "bench",
+    });
+    expect(complete(waited.world, START).world.creature.activity.landmark).toBe(
+      "bench"
+    );
+    expect(said.result.ok).toBeTruthy();
+  });
+
+  it("has nothing to use, nobody to sit with and no further to go", () => {
+    const out = worldOutAt("boat");
+
+    const away = {
+      ok: false,
+      reason:
+        "You are out at the beached boat. That can only be done back at the Cove.",
+    };
+
+    expect(act(out, { type: "use_place" }, START).result).toStrictEqual(away);
+    expect(act(out, { type: "watch" }, START).result).toStrictEqual(away);
+    expect(act(out, { type: "wander" }, START).result).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("no further to go"),
+    });
+  });
+
+  it("has no computer and no workbench, even beside where they are", () => {
+    const beside = (placeId: PlaceId): World => ({
+      ...worldAt(placeId),
+      creature: {
+        ...worldAt(placeId).creature,
+        activity: {
+          endsAt: null,
+          kind: "idle",
+          landmark: "wall",
+          placeId,
+          startedAt: START,
+        },
+      },
+    });
+
+    expect(
+      act(beside("cafe"), { topic: "boats", type: "browse" }, START).result.ok
+    ).toBeFalsy();
+    expect(
+      act(beside("shed"), { type: "make", what: "a boat" }, START).result.ok
+    ).toBeFalsy();
+  });
+
+  it("is out in the open, whatever cover the place has", () => {
+    const { activity } = worldOutAt("cairn").creature;
+
+    expect(isUnderCover(worldAt("lookout").creature.activity)).toBeTruthy();
+    expect(isUnderCover(activity)).toBeFalsy();
+  });
+
+  it("is a walk back to the place it is off the track from", () => {
+    const set = act(
+      worldOutAt("orchard"),
+      { place: "patch", type: "go_to" },
+      START
+    );
+
+    const { activity } = set.world.creature;
+    const done = complete(set.world, START);
+
+    expect(set.result).toStrictEqual({
+      ok: true,
+      summary: "Walking to the Leafy Patch.",
+    });
+    expect((activity.endsAt ?? 0) - START).toBe(
+      walkDuration({ landmark: "orchard", route: ["patch"] })
+    );
+    expect(done.world.creature.activity).toStrictEqual({
+      endsAt: null,
+      kind: "idle",
+      placeId: "patch",
+      startedAt: done.at,
+    });
+  });
+
+  it("is a longer walk to anywhere else, back by way of the place", () => {
+    const set = act(
+      worldOutAt("orchard"),
+      { place: "hollow", type: "go_to" },
+      START
+    );
+
+    const { activity } = set.world.creature;
+    const done = complete(set.world, START);
+
+    expect((activity.endsAt ?? 0) - START).toBeGreaterThan(
+      routeDuration(findRoute("patch", "hollow"))
+    );
+    expect(done.world.creature.activity).toMatchObject({
+      kind: "idle",
+      placeId: "hollow",
+    });
+    expect(done.world.creature.activity.landmark).toBeUndefined();
+  });
+
+  it("is where Pikku walks home from at bedtime, even from beside the bed", () => {
+    const bedtime = START + AWAKE_MS;
+    const put = putToBed(worldOutAt("wall", bedtime), bedtime);
+    const { activity } = put.world.creature;
+
+    expect(activity).toMatchObject({
+      kind: "walking",
+      leaving: "wall",
+      placeId: HOME,
+    });
+    expect((activity.endsAt ?? 0) - bedtime).toBe(
+      walkDuration({ landmark: "wall", route: [HOME] })
+    );
   });
 });
 

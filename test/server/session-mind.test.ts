@@ -9,6 +9,7 @@ import {
 } from "../../src/server/mind/session-mind.ts";
 import type { ActionResult } from "../../src/world/actions.ts";
 import { DAY_MS, SECOND } from "../../src/world/clock.ts";
+import type { LandmarkId } from "../../src/world/landmarks.ts";
 import { createWorld } from "../../src/world/world.ts";
 import type { Answer, Asked, FakeOptions } from "../fake-agents-api.ts";
 import { createFakeApi } from "../fake-agents-api.ts";
@@ -37,6 +38,8 @@ interface TurnOptions {
   day?: number;
   /** What Pikku remembers best, as memory would have it. */
   known?: string[];
+  /** The landmarks Pikku has come across by this turn. */
+  found?: LandmarkId[];
   heartbeat?: number;
   signal?: AbortSignal;
   result?: ActionResult;
@@ -85,7 +88,11 @@ const setUp = (
     const at = START + (options.day ?? 0) * DAY_MS + beats * SECOND;
 
     return await mind.takeTurn(
-      { ...observe(world, at, beats, []), known: options.known ?? [] },
+      {
+        ...observe(world, at, beats, []),
+        found: options.found ?? [],
+        known: options.known ?? [],
+      },
       (call) => {
         calls.push(call);
 
@@ -297,6 +304,17 @@ describe("starting a new session", () => {
       "What you remember best: The ferry is often late."
     );
     expect(api.messages[1]).not.toContain("What you remember best");
+  });
+
+  it("reminds a new session of what Pikku has found off the tracks", async () => {
+    const { api, turn } = setUp();
+    await turn({ found: ["cairn"] });
+    await turn({ found: ["cairn"] });
+
+    expect(api.messages[0]).toContain(
+      "Off the tracks, you have come across: the cairn (a wander from lookout)."
+    );
+    expect(api.messages[1]).not.toContain("you have come across");
   });
 
   it("does so after a turn that went wrong", async () => {

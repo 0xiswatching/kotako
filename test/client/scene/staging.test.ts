@@ -4,16 +4,23 @@ import { heightAt, inlandOf } from "../../../src/client/scene/ground.ts";
 import { isOnJetty } from "../../../src/client/scene/island.ts";
 import {
   HAUNTS,
+  LANDMARK_STANDS,
   OUTLOOK,
   SEATS,
   SHED,
   CAFE,
   SPOTS,
+  WANDERS,
 } from "../../../src/client/scene/layout.ts";
 import type { Building } from "../../../src/client/scene/layout.ts";
 import { stage } from "../../../src/client/scene/staging.ts";
 import type { Activity } from "../../../src/world/activities.ts";
 import type { Creature } from "../../../src/world/creature.ts";
+import {
+  LANDMARKS,
+  LANDMARK_IDS,
+  walkDuration,
+} from "../../../src/world/landmarks.ts";
 import type { Point } from "../../../src/world/map.ts";
 import { PLACES, PLACE_IDS, WALK_SPEED } from "../../../src/world/map.ts";
 
@@ -306,6 +313,126 @@ describe("staging Pikku in the scene", () => {
 
     expect(stage(brief, 3001).at).toStrictEqual(SPOTS.paddle?.at);
     expect(stage(brief, 5999).stance).toBe("standing");
+  });
+});
+
+describe("staging Pikku off the track", () => {
+  it("walks out to a landmark over open ground, and ends up at it", () => {
+    const endsAt = walkDuration({ landmark: "orchard", route: ["patch"] });
+
+    const out = creatureDoing({
+      endsAt,
+      kind: "walking",
+      landmark: "orchard",
+      placeId: "patch",
+      route: ["patch"],
+      startedAt: 0,
+    });
+
+    const halfway = stage(out, endsAt / 2);
+
+    expect(stage(out, 0).at).toStrictEqual(PLACES.patch);
+    expect(stage(out, endsAt).at).toStrictEqual(LANDMARKS.orchard);
+    expect(halfway.stance).toBe("walking");
+    expect(halfway.at.y).toBeGreaterThan(PLACES.patch.y);
+    expect(halfway.at.y).toBeLessThan(LANDMARKS.orchard.y);
+  });
+
+  it("walks back from a landmark the way it came, then along the track", () => {
+    const endsAt = walkDuration({
+      leaving: "orchard",
+      route: ["patch", "hollow"],
+    });
+
+    const back = creatureDoing({
+      endsAt,
+      kind: "walking",
+      leaving: "orchard",
+      placeId: "patch",
+      route: ["patch", "hollow"],
+      startedAt: 0,
+    });
+
+    const spur = walkDuration({ landmark: "orchard", route: ["patch"] });
+    const atThePlace = stage(back, spur).at;
+
+    expect(stage(back, 0).at).toStrictEqual(LANDMARKS.orchard);
+    expect(atThePlace.x).toBeCloseTo(PLACES.patch.x, 0);
+    expect(atThePlace.y).toBeCloseTo(PLACES.patch.y, 0);
+    expect(stage(back, endsAt).at).toStrictEqual(PLACES.hollow);
+  });
+
+  it("stands at a landmark looking at it, and sits there to wait", () => {
+    const at = (kind: Activity["kind"]) =>
+      stage(
+        creatureDoing({
+          endsAt: null,
+          kind,
+          landmark: "cairn",
+          placeId: "lookout",
+          startedAt: 0,
+        }),
+        MINUTES
+      );
+
+    const stand = LANDMARK_STANDS.cairn;
+
+    expect(at("idle").at).toStrictEqual(LANDMARKS.cairn);
+    expect(at("idle").stance).toBe("standing");
+    expect(at("idle").heading).toBeCloseTo(
+      Math.atan2(stand.facing.y - stand.at.y, stand.facing.x - stand.at.x)
+    );
+    expect(at("waiting").stance).toBe("sat");
+    // The Lookout has a shelter, but it is not out at the cairn.
+    expect(
+      stage(
+        creatureDoing({
+          endsAt: null,
+          kind: "waiting",
+          landmark: "cairn",
+          placeId: "lookout",
+          startedAt: 0,
+        }),
+        MINUTES,
+        true
+      ).at
+    ).toStrictEqual(LANDMARKS.cairn);
+  });
+
+  it("stands a step or two back from each landmark, on dry ground", () => {
+    for (const id of LANDMARK_IDS) {
+      const { at, facing } = LANDMARK_STANDS[id];
+      const away = Math.hypot(facing.x - at.x, facing.y - at.y);
+
+      expect(inlandOf(at)).toBeGreaterThan(6);
+      expect(away).toBeGreaterThan(4);
+    }
+  });
+
+  it("goes a little way off and comes back on a wander round a place", () => {
+    const wandering = creatureDoing({
+      endsAt: 5 * MINUTES,
+      kind: "wandering",
+      placeId: "shed",
+      startedAt: 0,
+    });
+
+    const { x, y } = PLACES.shed;
+
+    expect(stage(wandering, 0).at).toStrictEqual({ x, y });
+    expect(stage(wandering, 0).stance).toBe("walking");
+    expect(stage(wandering, 2.5 * MINUTES).at).toStrictEqual(WANDERS.shed.at);
+    expect(stage(wandering, 5 * MINUTES).at).toStrictEqual({ x, y });
+  });
+
+  it("keeps every wander round a place on dry ground, clear of the walls", () => {
+    for (const place of PLACE_IDS) {
+      const { at } = WANDERS[place];
+
+      expect(inlandOf(at)).toBeGreaterThan(6);
+      expect(isIn(SHED, at)).toBeFalsy();
+      expect(isIn(CAFE, at)).toBeFalsy();
+    }
   });
 });
 

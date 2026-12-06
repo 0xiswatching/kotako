@@ -1,14 +1,9 @@
 import type { ActivityKind } from "../../world/activities.ts";
 import type { Creature } from "../../world/creature.ts";
+import { walkLine } from "../../world/landmarks.ts";
 import type { PlaceId, Point } from "../../world/map.ts";
-import {
-  PLACES,
-  WALK_SPEED,
-  lineLength,
-  pointAlong,
-  routeLine,
-} from "../../world/map.ts";
-import { OUTLOOK, shelterFor, standFor } from "./layout.ts";
+import { PLACES, WALK_SPEED, lineLength, pointAlong } from "../../world/map.ts";
+import { LANDMARK_STANDS, OUTLOOK, shelterFor, standFor } from "./layout.ts";
 import type { Stance } from "./pikku.ts";
 
 /**
@@ -64,7 +59,7 @@ const walkingAlong = (creature: Creature, at: number): Staged | null => {
     return null;
   }
 
-  const line = routeLine(activity.route);
+  const line = walkLine(activity);
   const length = Math.max(1, lineLength(line));
   const duration = Math.max(1, activity.endsAt - activity.startedAt);
   const fraction = Math.max(0, (at - activity.startedAt) / duration);
@@ -102,6 +97,19 @@ export const stage = (
 
   const { activity } = creature;
   const { kind } = activity;
+
+  // Out at a landmark there is one spot to stand at, and nothing overhead.
+  if (activity.landmark !== undefined) {
+    const stand = LANDMARK_STANDS[activity.landmark];
+
+    return {
+      at: stand.at,
+      heading: headingTo(stand.at, stand.facing),
+      kind,
+      stance: kind === "waiting" ? "sat" : "standing",
+    };
+  }
+
   const place = placeOf(creature);
   const home = PLACES[place];
   const shelter = raining ? shelterFor(kind, place) : null;

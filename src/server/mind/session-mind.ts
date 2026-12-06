@@ -7,6 +7,7 @@ import type { Growth } from "./brief.ts";
 import {
   ANSWER_SCHEMA,
   INSTRUCTIONS,
+  describeFound,
   describeObservation,
   instructionsWith,
   parseAnswer,
@@ -291,6 +292,12 @@ const messageFor = (
 
   if (fresh && observation.known.length > 0) {
     lines.push(`What you remember best: ${observation.known.join(" ")}`);
+  }
+
+  const found = fresh ? describeFound(observation) : null;
+
+  if (found !== null) {
+    lines.push(found);
   }
 
   if (fresh && state.thoughts.length > 0) {

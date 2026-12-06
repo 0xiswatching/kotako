@@ -2,9 +2,10 @@ import type { Activity, ActivityKind } from "./activities.ts";
 import { animalsAt, sightOf } from "./animals.ts";
 import { DAY_MS, describeSpan } from "./clock.ts";
 import type { DayPhase } from "./clock.ts";
+import { LANDMARKS } from "./landmarks.ts";
 import type { Place } from "./map.ts";
 import { PLACES } from "./map.ts";
-import { lookAround } from "./surroundings.ts";
+import { lookAbout, lookAround } from "./surroundings.ts";
 import type { Weather } from "./weather.ts";
 
 /** Plain-English descriptions of what Pikku is doing, for people watching. */
@@ -28,6 +29,7 @@ const DOING: Readonly<Record<ActivityKind, Telling<string>>> = {
   tinker: (place) => `Tinkering in ${place}`,
   waiting: (place) => `Sitting quietly at ${place}`,
   walking: (place) => `Walking to ${place}`,
+  wandering: (place) => `Having a wander round ${place}`,
   watching: (place, animals) => `Watching the ${animals} at ${place}`,
 };
 
@@ -47,6 +49,7 @@ const DID: Readonly<Record<ActivityKind, Telling<string | null>>> = {
   tinker: (place) => `Pikku tinkered in ${place}.`,
   waiting: () => null,
   walking: (place) => `Pikku reached ${place}.`,
+  wandering: (place) => `Pikku had a wander round ${place}.`,
   watching: (place, animals) => `Pikku sat with the ${animals} at ${place}.`,
 };
 
@@ -54,15 +57,27 @@ const DID: Readonly<Record<ActivityKind, Telling<string | null>>> = {
 export const placeOf = (activity: Activity): Place =>
   PLACES[activity.route?.at(-1) ?? activity.placeId];
 
-const placeName = (activity: Activity): string => placeOf(activity).name;
+/**
+ * The name of where an activity is about: the landmark, for one out at a
+ * landmark or walking out to one, and otherwise the place.
+ */
+const placeName = (activity: Activity): string =>
+  activity.landmark === undefined
+    ? placeOf(activity).name
+    : LANDMARKS[activity.landmark].name;
 
 /** A word for the animals where an activity is, if it should need one. */
 const animalsNear = (activity: Activity): string =>
   animalsAt(activity.placeId) ?? "animals";
 
-/** What Pikku is doing right now, such as "Walking to the Lookout". */
+/**
+ * What Pikku is doing right now, such as "Walking to the Lookout". A walk
+ * that is about to come across somewhere new does not say where it ends.
+ */
 export const describeDoing = (activity: Activity): string =>
-  DOING[activity.kind](placeName(activity), animalsNear(activity));
+  activity.finding
+    ? `Wandering off the track from ${PLACES[activity.placeId].name}`
+    : DOING[activity.kind](placeName(activity), animalsNear(activity));
 
 /**
  * A sleep that is to last longer than this has no morning anyone can name:
@@ -98,20 +113,31 @@ export const describeWaking = (
 
 /** What Pikku just finished, or null if it isn't worth a mention. */
 export const describeDone = (activity: Activity): string | null =>
-  DID[activity.kind](placeName(activity), animalsNear(activity));
+  activity.finding
+    ? `Pikku wandered off the track from ${PLACES[activity.placeId].name} and came across ${placeName(activity)}.`
+    : DID[activity.kind](placeName(activity), animalsNear(activity));
 
 /**
  * What only Pikku saw of a thing just finished: what the animals were up to
- * while Pikku sat with them, or what there was to see on having a look
- * round. It is for Pikku to think about and is no part of what is written
- * down, where a few lines would be read over and over.
+ * while Pikku sat with them, what there was to see on having a look round
+ * or a wander, or what it was that Pikku came across. It is for Pikku to
+ * think about and is no part of what is written down, where a few lines
+ * would be read over and over.
  */
 export const describeSeen = (
   activity: Activity,
   seed: number
 ): string | null => {
   if (activity.kind === "inspecting") {
-    return lookAround(activity.placeId, activity.startedAt, seed);
+    return lookAround(activity, activity.startedAt, seed);
+  }
+
+  if (activity.kind === "wandering") {
+    return lookAbout(activity.placeId, activity.startedAt, seed);
+  }
+
+  if (activity.finding && activity.landmark !== undefined) {
+    return LANDMARKS[activity.landmark].blurb;
   }
 
   const animals = animalsAt(activity.placeId);

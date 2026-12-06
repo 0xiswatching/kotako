@@ -337,6 +337,7 @@ const standingFor = (kind: ActivityKind, seconds: number): Partial<Pose> => {
       };
     }
 
+    case "wandering":
     case "inspecting": {
       return {
         headPitch: -0.24,

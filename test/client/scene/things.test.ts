@@ -4,19 +4,61 @@ import { describe, expect, it } from "vitest";
 import { createClouds } from "../../../src/client/scene/clouds.ts";
 import { inlandOf, nearestOnTracks } from "../../../src/client/scene/ground.ts";
 import {
+  LANDMARK_STANDS,
   PARASOL,
   SEATS,
   SHED,
   CAFE,
+  WANDERS,
   clearOf,
 } from "../../../src/client/scene/layout.ts";
+import type { Stand } from "../../../src/client/scene/layout.ts";
 import { WILD_TREES } from "../../../src/client/scene/planting.ts";
-import { cameraFor, offSight } from "../../../src/client/scene/sight.ts";
+import {
+  cameraFor,
+  offLine,
+  offSight,
+} from "../../../src/client/scene/sight.ts";
 import {
   BENCHES,
   THINGS,
   clearOfThings,
 } from "../../../src/client/scene/things.ts";
+import type { Point } from "../../../src/world/map.ts";
+
+/**
+ * Where Pikku goes to look at a thing: out at a landmark, and on a wander
+ * that goes nowhere in particular. The thing is in the picture there, as it
+ * is meant to be.
+ */
+const LOOKS: readonly Stand[] = [
+  ...Object.values(LANDMARK_STANDS),
+  ...Object.values(WANDERS),
+];
+
+/** How near a thing is to where Pikku stands or looks, to be what is looked at. */
+const LOOKED_AT_WITHIN = 22;
+
+const apart = (one: Point, other: Point): number =>
+  Math.hypot(one.x - other.x, one.y - other.y);
+
+/** The looks a thing is near enough to be the subject of. */
+const looksAt = (thing: Point): Stand[] =>
+  LOOKS.filter(
+    (look) =>
+      Math.min(apart(thing, look.at), apart(thing, look.facing)) <
+      LOOKED_AT_WITHIN
+  );
+
+/** Whether a thing stands between the camera and Pikku at a look. */
+const hides = (thing: Point, look: Stand): boolean => {
+  const camera = cameraFor(look);
+
+  return (
+    offLine(thing, camera, look.at) < 3 &&
+    apart(thing, camera) < apart(look.at, camera) - 3
+  );
+};
 
 describe("the things set out on the island", () => {
   it("stand on dry land, off the tracks and outside the buildings", () => {
@@ -39,7 +81,10 @@ describe("the things set out on the island", () => {
     // The parasol at the Cove is what Pikku sits under there, so it is in
     // the picture, but it has to be on the far side of Pikku.
     const blocking = THINGS.filter(
-      (thing) => thing !== PARASOL.at && offSight(thing) < 6
+      (thing) =>
+        thing !== PARASOL.at &&
+        looksAt(thing).length === 0 &&
+        offSight(thing) < 6
     );
 
     const camera = cameraFor(SEATS.cove);
@@ -56,6 +101,14 @@ describe("the things set out on the island", () => {
 
     expect(blocking).toStrictEqual([]);
     expect(toParasol).toBeGreaterThan(toPikku);
+  });
+
+  it("are in the picture where Pikku goes to look at them, and not in the way", () => {
+    const hiding = THINGS.filter((thing) =>
+      looksAt(thing).some((look) => hides(thing, look))
+    );
+
+    expect(hiding).toStrictEqual([]);
   });
 
   it("have no tree growing through them", () => {

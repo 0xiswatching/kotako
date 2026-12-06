@@ -11,12 +11,14 @@ import {
   MAKE_PLACE,
   MAKE_SECONDS,
   USES,
+  WANDER_SECONDS,
   WATCH_SECONDS,
   offeredAt,
 } from "../../world/activities.ts";
 import { animalsAt } from "../../world/animals.ts";
 import { SECOND, describeSpan } from "../../world/clock.ts";
 import { describeEnergy, describeMood } from "../../world/describe.ts";
+import { LANDMARKS } from "../../world/landmarks.ts";
 import type { PlaceId } from "../../world/map.ts";
 import { PLACES, PLACE_IDS, isPlaceId } from "../../world/map.ts";
 import { NEED_IDS } from "../../world/needs.ts";
@@ -83,6 +85,7 @@ The things you can do:
 - go_to: walk to another place, named by its id.
 - use_place: do the one thing the place you are at is for.
 - inspect: have a good look around where you are. You are told what there is to see: what stands there, how the light is and what the weather has left.
+- wander: leave the track and wander off from the place you are at, to see what is out there. Sometimes it is only a turn about the ground near by, which takes ${describeSpan(WANDER_SECONDS * SECOND)}. Sometimes you come across something that no track leads to, and after that a wander from the same place takes you back out to it. Out there you can look around, wait and talk. For anything else, walk back to a place. It is good for curiosity.
 - watch: sit a while with the animals that live beside the place you are at, where any do. It takes ${describeSpan(WATCH_SECONDS * SECOND)} and is good for social. They go shy if you come back too soon.
 - browse: look one thing up on the old computer, which is only at ${BROWSE_PLACE}. Say what you want to know about in a few words: anything you have wondered about is worth looking up. It takes ${describeSpan(BROWSE_SECONDS * SECOND)} and is good for curiosity, and you are told what you found when you get up.
 - make: make one thing at the workbench, which is only at ${MAKE_PLACE}. Say what it is in a few words. It can be anything you can picture, out of the wood, string, shells, wire, cloth and paint lying about: a toy, a tool, a model of something you saw or read about, a picture, a present for someone. It takes ${describeSpan(MAKE_SECONDS * SECOND)} and is good for curiosity, and you are told how it came out once it is done. You make one thing a day at the very most, and on plenty of days nothing at all: the workbench is for an idea you have been turning over and cannot leave alone, not for the first one that comes along. Never the same sort of thing as last time.
@@ -143,10 +146,34 @@ const describeWeather = (observation: Observation): string => {
   }
 
   const covered =
-    observation.activity !== "walking" && PLACES[observation.place].sheltered;
+    observation.activity !== "walking" &&
+    observation.landmark === null &&
+    PLACES[observation.place].sheltered;
 
   return `Weather: ${observation.weather}, and you are ${covered ? "under cover" : "out in the open"}.`;
 };
+
+/** Where Pikku is: at a place, or out at a landmark off the track from it. */
+const whereabouts = (observation: Observation): string =>
+  observation.landmark === null
+    ? `at ${observation.place}`
+    : `out at ${LANDMARKS[observation.landmark].name}, off the track from ${observation.place}`;
+
+/** What a wander from here would be: the way back out, or a turn about. */
+const describeWander = (wander: NonNullable<Observation["wander"]>): string =>
+  wander.to === null
+    ? `A wander off the track from here (wander): ${readiness(wander.readyInSeconds)}.`
+    : `Off the track from here (wander): ${LANDMARKS[wander.to.landmark].name}, ${span(wander.to.walkSeconds)}.`;
+
+/** The landmarks Pikku has come across, each with the place it is a wander from. */
+export const describeFound = (observation: Observation): string | null =>
+  observation.found.length === 0
+    ? null
+    : `Off the tracks, you have come across: ${observation.found
+        .map(
+          (id) => `${LANDMARKS[id].name} (a wander from ${LANDMARKS[id].near})`
+        )
+        .join(", ")}.`;
 
 /** One turn's message: the state of things, in a few short lines. */
 export const describeObservation = (observation: Observation): string => {
@@ -160,13 +187,22 @@ export const describeObservation = (observation: Observation): string => {
     .map(({ place, walkSeconds }) => `${place} ${span(walkSeconds)}`)
     .join(", ");
 
+  const looking = `Looking around: ${readiness(observation.lookReadyInSeconds)}.`;
+
   const lines = [
     `Day ${observation.day}, ${observation.clock} (${observation.phase}). ${describeWeather(observation)} Bedtime in ${span(observation.secondsUntilBedtime)}.`,
-    `You are at ${observation.place}, ${observation.activity}.`,
+    `You are ${whereabouts(observation)}, ${observation.activity}.`,
     `Needs: ${needs}. Mood: ${describeMood(observation.mood).toLowerCase()}. Energy: ${describeEnergy(observation.energy).toLowerCase()}.`,
-    `Using this place (${use.kind}, for ${use.serves}): ${readiness(use.readyInSeconds)}. Looking around: ${readiness(observation.lookReadyInSeconds)}.`,
+    // There is nothing to use out at a landmark: only to look at.
+    observation.landmark === null
+      ? `Using this place (${use.kind}, for ${use.serves}): ${readiness(use.readyInSeconds)}. ${looking}`
+      : looking,
     `Walks from here: ${walks}.`,
   ];
+
+  if (observation.wander !== null) {
+    lines.push(describeWander(observation.wander));
+  }
 
   if (observation.animals !== null) {
     lines.push(
@@ -216,6 +252,7 @@ export const ACTION_NAMES = [
   "go_to",
   "use_place",
   "inspect",
+  "wander",
   "watch",
   "browse",
   "make",
@@ -255,6 +292,7 @@ export const ANSWER_SCHEMA: Schema = {
         move("go_to", { place: { enum: [...PLACE_IDS], type: "string" } }),
         move("use_place"),
         move("inspect"),
+        move("wander"),
         move("watch"),
         move("browse", { topic: { type: "string" } }),
         move("make", { what: { type: "string" } }),
@@ -278,6 +316,14 @@ export type Parsed<T> = { ok: true; value: T } | Unread;
 
 const fail = (reason: string): Unread => ({ ok: false, reason });
 
+/** The actions that carry no details: asking for one is the whole of it. */
+const BARE: ReadonlyMap<string, Action> = new Map<string, Action>([
+  ["use_place", { type: "use_place" }],
+  ["inspect", { type: "inspect" }],
+  ["wander", { type: "wander" }],
+  ["watch", { type: "watch" }],
+]);
+
 /**
  * Turns what the model asked for into an action the world understands. It
  * only checks that the request is well formed. Whether Pikku can actually do
@@ -285,6 +331,11 @@ const fail = (reason: string): Unread => ({ ok: false, reason });
  */
 export const parseAction = (name: string, details: Json): Parsed<Action> => {
   const fields = readRecord(details) ?? {};
+  const bare = BARE.get(name);
+
+  if (bare !== undefined) {
+    return { ok: true, value: bare };
+  }
 
   switch (name) {
     case "go_to": {
@@ -293,18 +344,6 @@ export const parseAction = (name: string, details: Json): Parsed<Action> => {
       return isText(place) && isPlaceId(place)
         ? { ok: true, value: { place, type: "go_to" } }
         : fail(`There is no place called "${String(place)}".`);
-    }
-
-    case "use_place": {
-      return { ok: true, value: { type: "use_place" } };
-    }
-
-    case "inspect": {
-      return { ok: true, value: { type: "inspect" } };
-    }
-
-    case "watch": {
-      return { ok: true, value: { type: "watch" } };
     }
 
     case "browse": {

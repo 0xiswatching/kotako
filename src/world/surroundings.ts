@@ -2,6 +2,7 @@ import type { AnimalKind } from "./animals.ts";
 import { animalsAt } from "./animals.ts";
 import type { DayPhase } from "./clock.ts";
 import { SECOND, dayPhase } from "./clock.ts";
+import type { LandmarkId } from "./landmarks.ts";
 import type { PlaceId } from "./map.ts";
 import { createRandom, hash32 } from "./random.ts";
 import type { Weather } from "./weather.ts";
@@ -88,6 +89,47 @@ const STANDING: Readonly<Record<PlaceId, readonly string[]>> = {
   ],
 };
 
+/** What stands at each landmark, and what can be seen from it. */
+const STANDING_OUT: Readonly<Record<LandmarkId, readonly string[]>> = {
+  bench: [
+    "a bench looking out to sea",
+    "the jetty running out over the water below",
+    "a boat moored beside the jetty",
+    "a signpost back where the tracks meet",
+  ],
+  boat: [
+    "an old blue boat pulled up on the sand",
+    "boulders where the sand runs out",
+    "the parasol back along the beach",
+    "a buoy bobbing a little way out",
+  ],
+  cairn: [
+    "a cairn of stones, piled one on another",
+    "the flag on its post, a little way along the hilltop",
+    "the roof of the shelter, down the hill",
+    "the sea to the north, not far below",
+  ],
+  hives: [
+    "three beehives standing together",
+    "a run of old stone wall beyond them",
+    "a bench down by the pool",
+    "the pool itself, back the way you came",
+  ],
+  orchard: [
+    "orange trees standing in rows",
+    "a ladder leaning against one of the trees",
+    "baskets left on the grass",
+    "a wheelbarrow",
+    "a scarecrow at the far edge",
+    "thick grass under the trees",
+  ],
+  wall: [
+    "a run of old stone wall",
+    "the track to the Leafy Patch going by on the far side of it",
+    "the tea-trees of the Hollow, back the way you came",
+  ],
+};
+
 /** How many of the things that stand at a place one look takes in. */
 const SEEN_AT_ONCE = 3;
 
@@ -123,6 +165,9 @@ const ABOUT: Readonly<Record<AnimalKind, string>> = {
 
 /** Keeps the choice of what is seen apart from everything else that is hashed. */
 const LOOK_SALT = 9133;
+
+/** A wander takes in other things than a look from the same spot would. */
+const WANDER_SALT = 4421;
 
 /** `count` of some things, chosen by a seed, in the order they were given. */
 const some = <Thing>(
@@ -194,26 +239,51 @@ export const skySeen = (at: number, seed: number): string[] => {
 };
 
 /** A few of some things that stand somewhere, as one sentence. */
-export const standingSeen = (
+const standingSeen = (
   standing: readonly string[],
   at: number,
-  seed: number
+  salted: number
 ): string => {
-  const moment = hash32(Math.floor(at / SECOND), seed + LOOK_SALT);
+  const moment = hash32(Math.floor(at / SECOND), salted);
 
   return `There is ${listed(some(standing, SEEN_AT_ONCE, moment))}.`;
 };
 
+/** Where a look is had from: a place, or a landmark off the track from it. */
+export interface Outlook {
+  placeId: PlaceId;
+  landmark?: LandmarkId;
+}
+
 /**
- * What Pikku sees on having a look round a place. It goes by when the look
- * began, so the same look is always told the same way, and a look at
- * another hour or in other weather is told differently.
+ * What Pikku sees on having a look round, at a place or out at a landmark.
+ * It goes by when the look began, so the same look is always told the same
+ * way, and a look at another hour or in other weather is told differently.
+ * The animals keep to the places, so none are seen out at a landmark.
  */
-export const lookAround = (place: PlaceId, at: number, seed: number): string =>
+export const lookAround = (from: Outlook, at: number, seed: number): string =>
   [
-    standingSeen(STANDING[place], at, seed),
+    standingSeen(
+      from.landmark === undefined
+        ? STANDING[from.placeId]
+        : STANDING_OUT[from.landmark],
+      at,
+      seed + LOOK_SALT
+    ),
     ...skySeen(at, seed),
-    animalsSeen(place, dayPhase(at)),
+    from.landmark === undefined
+      ? animalsSeen(from.placeId, dayPhase(at))
+      : null,
   ]
     .flatMap((line) => line ?? [])
     .join(" ");
+
+/**
+ * What Pikku takes in on a wander round a place that goes nowhere in
+ * particular: some of what stands there, and how the day is.
+ */
+export const lookAbout = (place: PlaceId, at: number, seed: number): string =>
+  [
+    standingSeen(STANDING[place], at, seed + WANDER_SALT),
+    ...skySeen(at, seed),
+  ].join(" ");

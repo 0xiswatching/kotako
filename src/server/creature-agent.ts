@@ -1800,7 +1800,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       energy: energyOf(creature),
       heartbeat: turn.heartbeat,
       mood: moodOf(creature),
-      place: creature.activity.placeId,
+      // Out at a landmark, that is where the thought was had.
+      place: creature.activity.landmark ?? creature.activity.placeId,
       text: turn.thought,
     });
   }

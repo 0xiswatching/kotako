@@ -65,6 +65,57 @@ describe("describing what Pikku is doing", () => {
     );
   });
 
+  it("names the landmark Pikku is out at, or is walking out to", () => {
+    const out: Activity = {
+      ...walk,
+      landmark: "cairn",
+      placeId: "lookout",
+      route: ["lookout"],
+    };
+
+    const looking: Activity = {
+      ...nap,
+      kind: "inspecting",
+      landmark: "cairn",
+      placeId: "lookout",
+    };
+
+    expect(describeDoing(out)).toBe("Walking to the cairn");
+    expect(describeDone(out)).toBe("Pikku reached the cairn.");
+    expect(describeSeen(out, 1)).toBeNull();
+    expect(describeDoing(looking)).toBe("Having a good look around the cairn");
+    expect(describeSeen(looking, 1)).toMatch(/^There is .+\.$/u);
+  });
+
+  it("does not say where a wander ends until Pikku has come across it", () => {
+    const finding: Activity = {
+      ...walk,
+      finding: true,
+      landmark: "boat",
+      placeId: "cove",
+      route: ["cove"],
+    };
+
+    expect(describeDoing(finding)).toBe(
+      "Wandering off the track from the Cove"
+    );
+    expect(describeDoing(finding)).not.toContain("boat");
+    expect(describeDone(finding)).toBe(
+      "Pikku wandered off the track from the Cove and came across the beached boat."
+    );
+    expect(describeSeen(finding, 1)).toBe(
+      "An old blue boat, pulled up on the sand and left there."
+    );
+  });
+
+  it("keeps what a wander round a place took in for Pikku alone", () => {
+    const wandering: Activity = { ...nap, kind: "wandering", placeId: "shed" };
+
+    expect(describeDoing(wandering)).toBe("Having a wander round the Shed");
+    expect(describeDone(wandering)).toBe("Pikku had a wander round the Shed.");
+    expect(describeSeen(wandering, 1)).toMatch(/^There is .+\.$/u);
+  });
+
   it("has nothing to say about pottering", () => {
     const idle: Activity = { ...nap, endsAt: null, kind: "idle" };
 

@@ -2,7 +2,7 @@ import type OpenAI from "openai";
 
 import { formatClock } from "../../world/clock.ts";
 import { describeMood } from "../../world/describe.ts";
-import { PLACES, isPlaceId } from "../../world/map.ts";
+import { nameOf } from "../../world/landmarks.ts";
 import type { WorldEvent } from "../../world/world.ts";
 import type { Thought } from "../diary.ts";
 import type { Json, Schema } from "../json.ts";
@@ -86,9 +86,6 @@ interface Line {
   text: string;
 }
 
-const placeName = (place: string): string =>
-  isPlaceId(place) ? PLACES[place].name : place;
-
 /** What Pikku did about a thought, as the diary puts it. */
 const deed = (thought: Thought): string => {
   if (thought.action === null) {
@@ -121,7 +118,7 @@ export const composeDay = (
     mood = feeling;
     lines.push({
       at: thought.at,
-      text: `${formatClock(thought.at)}, at ${placeName(thought.place)}${changed ? `, feeling ${feeling}` : ""}: "${thought.text}"${deed(thought)}`,
+      text: `${formatClock(thought.at)}, at ${nameOf(thought.place)}${changed ? `, feeling ${feeling}` : ""}: "${thought.text}"${deed(thought)}`,
     });
   }
 

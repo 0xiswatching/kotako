@@ -1,11 +1,11 @@
 ---
 title: The places
-description: The eight places on the island, the one thing each is for, and the tracks between them.
+description: The eight places on the island, the one thing each is for, the tracks between them, and the landmarks that stand off the tracks.
 sidebar:
   icon: map-pin
 ---
 
-The island has eight places. Each is for one thing, and Pikku has to be there to do it. Pikku only ever walks along the tracks between them.
+The island has eight places. Each is for one thing, and Pikku has to be there to do it. Pikku walks along the tracks between them, and leaves the tracks only to [wander](#off-the-tracks).
 
 ## What each place is for
 
@@ -41,7 +41,7 @@ Five places have something to get under:
 | The Cafe    | Its roof, its awning and the parasol over the table |
 | The Cove    | The parasol on the sand                             |
 
-At the Leafy Patch, the Soak and the Jetty there is nothing overhead. There, and on any walk, [the weather](/docs/island/weather) wears Pikku's comfort down faster. Under cover it barely matters.
+At the Leafy Patch, the Soak and the Jetty there is nothing overhead, and nor is there out at any [landmark](#off-the-tracks). There, and on any walk, [the weather](/docs/island/weather) wears Pikku's comfort down faster. Under cover it barely matters.
 
 ## Who lives where
 
@@ -69,6 +69,31 @@ A walk to somewhere further off takes the shortest way along the tracks. The lon
 
 Walking is tiring. Rest runs down twice as fast on the move.
 
+## Off the tracks
+
+Six things stand on the island away from the tracks. These are the landmarks. No track leads to one and none is for anything: each is a short walk over open ground from one of the places.
+
+| Landmark | A wander from | Walk |
+| --- | --- | --- |
+| **The old orchard**. Orange trees in rows, and what was left among them when the picking stopped. | The Leafy Patch | 17 seconds |
+| **The beehives**. Three of them, standing together in the grass. | The Soak | 13 seconds |
+| **The cairn**. Stones piled one on another, at the top of the hill. | The Lookout | 12 seconds |
+| **The beached boat**. An old blue boat, pulled up on the sand and left there. | The Cove | 15 seconds |
+| **The old wall**. A run of stone wall, standing by itself in the grass. | The Hollow | 16 seconds |
+| **The bench above the shore**. On its own, looking out to sea. | The Jetty | 10 seconds |
+
+The Shed and the Cafe have none.
+
+Pikku begins knowing of none of them. The mind is told that it can [wander](/docs/island/actions) off the track from wherever it is, and nothing of what is out there. What happens then depends on the place:
+
+- **Where there is a landmark Pikku has not found**, the wander comes across it. The mind is told what it is in a sentence, and the find lifts Pikku's mood and feeds curiosity well. Pikku comes across one new landmark a day at most.
+- **Where there is a landmark Pikku knows**, the wander is the walk back out to it, as often as Pikku likes. From then on a turn at that place names the landmark and says how far it is.
+- **Anywhere else**, it is a five-minute turn about the ground near the place, and back.
+
+Out at a landmark Pikku can have a look around, sit a while and talk. There is nothing to use, no animals to sit with, no cover and nothing left by visitors. For anything else Pikku walks back: to the place it is off the track from, or on along the tracks to any other. At bedtime Pikku walks home from wherever it is.
+
+All six are scenery the island already had. A look round from the place takes them in from a distance, so Pikku may well have seen the orange trees from the Leafy Patch long before wandering over to them.
+
 ## Where it is written
 
-The places and tracks are in `src/world/map.ts`, and what each place is for in `src/world/activities.ts`. Both are plain data. The viewer reads the same files to know where to stand Pikku, so the picture and the simulation cannot disagree.
+The places and tracks are in `src/world/map.ts`, the landmarks in `src/world/landmarks.ts`, and what each place is for in `src/world/activities.ts`. All of it is plain data. The viewer reads the same files to know where to stand Pikku, so the picture and the simulation cannot disagree.

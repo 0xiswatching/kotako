@@ -1,4 +1,6 @@
 import type { ActivityKind } from "../../world/activities.ts";
+import type { LandmarkId } from "../../world/landmarks.ts";
+import { LANDMARKS, LANDMARK_IDS } from "../../world/landmarks.ts";
 import type { PlaceId, Point } from "../../world/map.ts";
 import { PLACES, PLACE_IDS } from "../../world/map.ts";
 import { BED_AT } from "./bed.ts";
@@ -428,6 +430,10 @@ export const standFor = (kind: ActivityKind, place: PlaceId): Stand | null => {
     return SEATS[place];
   }
 
+  if (kind === "wandering") {
+    return WANDERS[place];
+  }
+
   if (kind !== "watching") {
     return SPOTS[kind] ?? null;
   }
@@ -437,11 +443,84 @@ export const standFor = (kind: ActivityKind, place: PlaceId): Stand | null => {
   return haunt ? { at: haunt.from, facing: haunt.at } : null;
 };
 
+/**
+ * What Pikku looks at from each landmark. The world says where Pikku
+ * stands at one; this is the thing itself, a step or two off.
+ */
+const LANDMARK_FACES: Readonly<Record<LandmarkId, Point>> = {
+  // Out to sea, with the bench at Pikku's back.
+  bench: { x: 932, y: 601 },
+  // The boat, pulled up on the sand.
+  boat: { x: 246, y: 548 },
+  // The pile of stones.
+  cairn: { x: 626, y: 102 },
+  // The middle one of the three.
+  hives: { x: 574, y: 370 },
+  // The tree the ladder leans on, in among the rows.
+  orchard: { x: 380, y: 322 },
+  // The middle of the run of wall.
+  wall: { x: 298, y: 261 },
+};
+
+/** Where Pikku stands at each landmark, and what Pikku looks at from there. */
+export const LANDMARK_STANDS: Readonly<Record<LandmarkId, Stand>> = {
+  bench: { at: LANDMARKS.bench, facing: LANDMARK_FACES.bench },
+  boat: { at: LANDMARKS.boat, facing: LANDMARK_FACES.boat },
+  cairn: { at: LANDMARKS.cairn, facing: LANDMARK_FACES.cairn },
+  hives: { at: LANDMARKS.hives, facing: LANDMARK_FACES.hives },
+  orchard: { at: LANDMARKS.orchard, facing: LANDMARK_FACES.orchard },
+  wall: { at: LANDMARKS.wall, facing: LANDMARK_FACES.wall },
+};
+
+/** How far along the way out to a landmark a wander that finds nothing gets. */
+const TURNS_BACK = 0.45;
+
+/** A point part of the way from one to another. */
+const partWay = (from: Point, to: Point, share: number): Point => ({
+  x: from.x + (to.x - from.x) * share,
+  y: from.y + (to.y - from.y) * share,
+});
+
+/**
+ * Where a wander that goes nowhere in particular takes Pikku from each
+ * place: part of the way towards its landmark for most, and to the washing
+ * line, the stacked barrels and the stores on the shore for the rest.
+ */
+export const WANDERS: Readonly<Record<PlaceId, Stand>> = {
+  cafe: {
+    at: fromBuilding(CAFE, 13, -24),
+    facing: fromBuilding(CAFE, 3, -24),
+  },
+  cove: {
+    at: partWay(PLACES.cove, LANDMARKS.boat, TURNS_BACK),
+    facing: LANDMARKS.boat,
+  },
+  hollow: {
+    at: partWay(PLACES.hollow, LANDMARKS.wall, TURNS_BACK),
+    facing: LANDMARKS.wall,
+  },
+  // Down to the barrels and crates stacked where the jetty leaves the shore.
+  jetty: { at: { x: 846, y: 571 }, facing: onJetty(-9, 16) },
+  // Along the top of the hill, on the side of the flag away from the shelter.
+  lookout: { at: { x: 600, y: 98 }, facing: LANDMARKS.cairn },
+  patch: {
+    at: partWay(PLACES.patch, LANDMARKS.orchard, TURNS_BACK),
+    facing: LANDMARKS.orchard,
+  },
+  shed: { at: { x: 702, y: 240 }, facing: { x: 722, y: 225 } },
+  soak: {
+    at: partWay(PLACES.soak, LANDMARKS.hives, TURNS_BACK),
+    facing: LANDMARKS.hives,
+  },
+};
+
 /** Every spot Pikku steps over to, for whatever it is. */
 export const STANDS: readonly Stand[] = [
   ...Object.values(SPOTS),
   ...PLACE_IDS.flatMap((place) => standFor("watching", place) ?? []),
   ...PLACE_IDS.map((place) => SEATS[place]),
+  ...LANDMARK_IDS.map((id) => LANDMARK_STANDS[id]),
+  ...PLACE_IDS.map((place) => WANDERS[place]),
 ];
 
 /** How far a point is from the nearest spot Pikku steps over to. */

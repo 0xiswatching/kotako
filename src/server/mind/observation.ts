@@ -3,6 +3,7 @@ import {
   MAKE_KEY,
   cooldownKeyFor,
   inspectKeyFor,
+  wanderKeyFor,
   watchKeyFor,
 } from "../../world/actions.ts";
 import type { ActivityKind, UseKind } from "../../world/activities.ts";
@@ -18,8 +19,10 @@ import type { DayPhase } from "../../world/clock.ts";
 import { SECOND, bedtimeAt, dayPhase, formatClock } from "../../world/clock.ts";
 import { dayNumber } from "../../world/creature.ts";
 import { energyOf, moodOf } from "../../world/feelings.ts";
+import type { LandmarkId, Walk } from "../../world/landmarks.ts";
+import { landmarkNear, walkDuration } from "../../world/landmarks.ts";
 import type { PlaceId } from "../../world/map.ts";
-import { PLACE_IDS, findRoute, routeDuration } from "../../world/map.ts";
+import { PLACE_IDS, findRoute } from "../../world/map.ts";
 import type { NeedId, Needs } from "../../world/needs.ts";
 import type { Weather } from "../../world/weather.ts";
 import { weatherAt } from "../../world/weather.ts";
@@ -39,6 +42,8 @@ export interface Observation {
   weather: Weather;
   secondsUntilBedtime: number;
   place: PlaceId;
+  /** The landmark Pikku is out at, off the track from the place, if any. */
+  landmark: LandmarkId | null;
   activity: ActivityKind;
   needs: Needs;
   mood: number;
@@ -53,7 +58,21 @@ export interface Observation {
   computer: { readyInSeconds: number } | null;
   /** The workbench, if Pikku is where it is, and when it can be used. */
   workbench: { readyInSeconds: number } | null;
-  /** Every other place, with how long the walk there takes. */
+  /**
+   * A wander off the track from this place: when one can next be had, and
+   * the landmark it leads to, where there is one that Pikku has found. Null
+   * out at a landmark, where there is no further to go.
+   */
+  wander: {
+    readyInSeconds: number;
+    to: { landmark: LandmarkId; walkSeconds: number } | null;
+  } | null;
+  /** Every landmark Pikku has come across, in the order they were found. */
+  found: LandmarkId[];
+  /**
+   * Every other place, with how long the walk there takes. Out at a
+   * landmark, the place it is off the track from is among them.
+   */
   elsewhere: { place: PlaceId; walkSeconds: number }[];
   /** What has happened since the mind last looked, oldest first. */
   news: WorldEvent[];
@@ -73,6 +92,12 @@ export type Remembered = Pick<Observation, "recalled" | "known"> &
 
 const toSeconds = (ms: number): number => Math.max(0, Math.ceil(ms / SECOND));
 
+/** A walk along a route, setting out from a landmark if Pikku is at one. */
+const walkBack = (
+  route: readonly PlaceId[],
+  leaving: LandmarkId | undefined
+): Walk => (leaving === undefined ? { route } : { leaving, route });
+
 /** Builds the observation for a world that has already been brought up to `at`. */
 export const observe = (
   world: World,
@@ -82,13 +107,16 @@ export const observe = (
 ): Observation => {
   const { creature } = world;
   const place = creature.activity.placeId;
+  const out = creature.activity.landmark;
+  const away = out !== undefined;
   const kind = offeredAt(place);
   const living = animalsAt(place);
+  const near = landmarkNear(place);
 
   return {
     activity: creature.activity.kind,
     animals:
-      living === null
+      living === null || away
         ? null
         : {
             kind: living,
@@ -99,23 +127,29 @@ export const observe = (
     at,
     clock: formatClock(at),
     computer:
-      place === BROWSE_PLACE
+      place === BROWSE_PLACE && !away
         ? {
             readyInSeconds: toSeconds((world.cooldowns[BROWSE_KEY] ?? 0) - at),
           }
         : null,
     curious: [],
     day: dayNumber(creature, at),
-    elsewhere: PLACE_IDS.filter((other) => other !== place).map((other) => ({
-      place: other,
-      walkSeconds: toSeconds(routeDuration(findRoute(place, other))),
-    })),
+    elsewhere: PLACE_IDS.filter((other) => away || other !== place).map(
+      (other) => ({
+        place: other,
+        walkSeconds: toSeconds(
+          walkDuration(walkBack(findRoute(place, other), out))
+        ),
+      })
+    ),
     energy: energyOf(creature),
+    found: [...world.found],
     heartbeat,
     known: [],
+    landmark: out ?? null,
     made: [],
     lookReadyInSeconds: toSeconds(
-      (world.cooldowns[inspectKeyFor(place)] ?? 0) - at
+      (world.cooldowns[inspectKeyFor(out ?? place)] ?? 0) - at
     ),
     mood: moodOf(creature),
     needs: { ...creature.needs },
@@ -131,9 +165,25 @@ export const observe = (
       ),
       serves: USES[kind].serves,
     },
+    wander: away
+      ? null
+      : {
+          readyInSeconds: toSeconds(
+            (world.cooldowns[wanderKeyFor(place)] ?? 0) - at
+          ),
+          to:
+            near !== null && world.found.includes(near)
+              ? {
+                  landmark: near,
+                  walkSeconds: toSeconds(
+                    walkDuration({ landmark: near, route: [place] })
+                  ),
+                }
+              : null,
+        },
     weather: weatherAt(at, world.seed),
     workbench:
-      place === MAKE_PLACE
+      place === MAKE_PLACE && !away
         ? { readyInSeconds: toSeconds((world.cooldowns[MAKE_KEY] ?? 0) - at) }
         : null,
   };

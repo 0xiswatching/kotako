@@ -6,7 +6,11 @@ import {
   nearestOnTracks,
 } from "../../../src/client/scene/ground.ts";
 import { ORCHARD, reachIn } from "../../../src/client/scene/island.ts";
-import { SHED, CAFE } from "../../../src/client/scene/layout.ts";
+import {
+  LANDMARK_STANDS,
+  SHED,
+  CAFE,
+} from "../../../src/client/scene/layout.ts";
 import { lushAt } from "../../../src/client/scene/meadow.ts";
 import {
   ORCHARD_THINGS,
@@ -18,7 +22,9 @@ import {
   STOPS,
   cameraFor,
   focusFor,
+  offLine,
   offSight,
+  offWays,
 } from "../../../src/client/scene/sight.ts";
 import { TRACK_LINES } from "../../../src/world/map.ts";
 import type { Point } from "../../../src/world/map.ts";
@@ -63,9 +69,30 @@ describe("what grows on the island", () => {
   });
 
   it("leaves the camera a clear sight of Pikku wherever Pikku stops", () => {
-    const blocked = TREES.filter((tree) => offSight(tree) < CLEAR_OF_SIGHT);
+    // The orange trees are what Pikku looks at from the edge of the orchard,
+    // so they are in that picture. They are checked by themselves below.
+    const blocked = TREES.filter(
+      (tree) => tree.kind !== "orange" && offSight(tree) < CLEAR_OF_SIGHT
+    );
 
     expect(blocked).toStrictEqual([]);
+  });
+
+  it("has no orange tree between the camera and Pikku at the orchard", () => {
+    const stand = LANDMARK_STANDS.orchard;
+    const camera = cameraFor(stand);
+
+    const between = ORCHARD_TREES.filter(
+      (tree) => offLine(tree, camera, stand.at) < CLEAR_OF_SIGHT * 2
+    );
+
+    expect(between).toStrictEqual([]);
+  });
+
+  it("grows nothing as big as a tree on the ways out to the landmarks", () => {
+    const onTheWay = TREES.filter((tree) => offWays(tree) < CLEAR_OF_TRACK);
+
+    expect(onTheWay).toStrictEqual([]);
   });
 
   it("grows trees of every kind, and many of them", () => {

@@ -1,3 +1,4 @@
+import type { LandmarkId } from "./landmarks.ts";
 import type { PlaceId } from "./map.ts";
 import { PLACES } from "./map.ts";
 import type { NeedId, Needs } from "./needs.ts";
@@ -28,6 +29,7 @@ export type ActivityKind =
   | "walking"
   | "waiting"
   | "inspecting"
+  | "wandering"
   | "watching"
   | "browsing"
   | "making"
@@ -43,9 +45,30 @@ export interface Activity {
   endsAt: number | null;
   /** For walking: every place passed through, first to last. */
   route?: PlaceId[];
+  /**
+   * The landmark Pikku is out at, off the track from the place. For
+   * walking, the landmark the walk ends at.
+   */
+  landmark?: LandmarkId;
+  /** For walking: the landmark the walk sets out from. */
+  leaving?: LandmarkId;
+  /** For a walk out to a landmark: whether Pikku has not been there before. */
+  finding?: boolean;
   /** Whether finishing it will lift Pikku's mood. */
   rewarding?: boolean;
 }
+
+/**
+ * An activity as it is when done out at a landmark, or as it was given when
+ * Pikku is at none.
+ */
+export const outAt = (
+  activity: Activity,
+  landmark: LandmarkId | null | undefined
+): Activity =>
+  landmark === null || landmark === undefined
+    ? activity
+    : { ...activity, landmark };
 
 /** Activities are measured in minutes, and kept in seconds. */
 const MINUTES = 60;
@@ -146,6 +169,17 @@ export const INSPECT_COOLDOWN_SECONDS = 30 * MINUTES;
 const INSPECT_GAIN = 0.08;
 
 /**
+ * A wander off the track that goes nowhere in particular: a turn about the
+ * ground near a place, and back.
+ */
+export const WANDER_SECONDS = 5 * MINUTES;
+export const WANDER_COOLDOWN_SECONDS = 30 * MINUTES;
+const WANDER_GAIN = 0.1;
+
+/** How much coming across somewhere new does for curiosity. */
+const FIND_GAIN = 0.3;
+
+/**
  * Sitting with the animals that live beside a place. It is short, fills the
  * social need a little, and they go shy for a while afterwards.
  */
@@ -169,8 +203,19 @@ const USE_NAMES = new Set<string>(USE_KINDS);
 export const isUse = (kind: ActivityKind): kind is UseKind =>
   USE_NAMES.has(kind);
 
+/**
+ * Whether there is something over Pikku to keep the weather off. There is
+ * none on a walk, and none out at a landmark.
+ */
+export const isUnderCover = (activity: Activity): boolean =>
+  activity.kind !== "walking" &&
+  activity.landmark === undefined &&
+  PLACES[activity.placeId].sheltered;
+
 /** Walking is tiring. */
 const WALKING_REST_FACTOR = 2;
+
+const MS_PER_SECOND = 1000;
 
 /**
  * While asleep, rest comes back and everything else slows or pauses. A night
@@ -214,6 +259,16 @@ const activityRates = (activity: Activity): Needs => {
 
   if (activity.kind === "walking") {
     rates.rest *= WALKING_REST_FACTOR;
+
+    // The walk that comes across somewhere new is worth the whole of it.
+    if (activity.finding && activity.endsAt !== null) {
+      const seconds = (activity.endsAt - activity.startedAt) / MS_PER_SECOND;
+      rates.curiosity = FIND_GAIN / Math.max(1, seconds);
+    }
+  }
+
+  if (activity.kind === "wandering") {
+    rates.curiosity = WANDER_GAIN / WANDER_SECONDS;
   }
 
   if (activity.kind === "inspecting") {
@@ -255,10 +310,7 @@ export const needRates = (activity: Activity, weather: Weather): Needs => {
   const rates = activityRates(activity);
 
   if (rates.comfort < 0) {
-    const sheltered =
-      activity.kind !== "walking" && PLACES[activity.placeId].sheltered;
-
-    rates.comfort *= sheltered
+    rates.comfort *= isUnderCover(activity)
       ? SHELTER_DISCOMFORT
       : WEATHER_DISCOMFORT[weather];
   }

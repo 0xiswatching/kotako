@@ -93,7 +93,7 @@ const lowestNeed = (observation: Observation): NeedId => {
 };
 
 const headHome = (observation: Observation): Action =>
-  observation.place === HOME
+  observation.place === HOME && observation.landmark === null
     ? { minutes: 2, type: "wait" }
     : { place: HOME, type: "go_to" };
 
@@ -102,7 +102,10 @@ const tendTo = (
   observation: Observation,
   random: Random
 ): Action | null => {
-  const helpsHere = USES[observation.use.kind].gains[need] !== undefined;
+  // Out at a landmark there is nothing to use, whatever the place is for.
+  const helpsHere =
+    observation.landmark === null &&
+    USES[observation.use.kind].gains[need] !== undefined;
 
   if (helpsHere && observation.use.readyInSeconds === 0) {
     return { type: "use_place" };
@@ -117,12 +120,23 @@ const tendTo = (
   return place === undefined ? null : { place, type: "go_to" };
 };
 
-const WANDER_CHANCE = 0.4;
+const ROAM_CHANCE = 0.4;
 const ENJOY_CHANCE = 0.25;
 const WATCH_CHANCE = 0.1;
 const LOOK_CHANCE = 0.15;
 const WAIT_MIN_MINUTES = 2;
 const WAIT_SPREAD_MINUTES = 8;
+
+/** How often, with nothing else to do, it leaves the track for a wander. */
+const OFF_TRACK_CHANCE = 0.08;
+
+/** Whether there is cover from the weather where Pikku is. */
+const isCovered = (observation: Observation): boolean =>
+  observation.landmark === null && PLACES[observation.place].sheltered;
+
+/** Whether a wander from here would be let go ahead. */
+const canWander = ({ wander }: Observation): boolean =>
+  wander !== null && (wander.to !== null || wander.readyInSeconds === 0);
 
 /** The nearest other place with something to get under. */
 const nearestCover = (observation: Observation): PlaceId | undefined =>
@@ -135,7 +149,7 @@ const passTheTime = (observation: Observation, random: Random): Action => {
   const raining = observation.weather === "rain";
 
   // With nothing pressing, rain is a reason to come in, and to stay in.
-  if (raining && !PLACES[observation.place].sheltered) {
+  if (raining && !isCovered(observation)) {
     const cover = nearestCover(observation);
 
     if (cover) {
@@ -146,29 +160,34 @@ const passTheTime = (observation: Observation, random: Random): Action => {
   const roll = random();
   const somewhere = pick(observation.elsewhere, random);
 
-  if (roll < WANDER_CHANCE && somewhere && !raining) {
+  if (roll < ROAM_CHANCE && somewhere && !raining) {
     return { place: somewhere.place, type: "go_to" };
   }
 
   if (
-    roll < WANDER_CHANCE + ENJOY_CHANCE &&
+    roll < ROAM_CHANCE + ENJOY_CHANCE &&
+    observation.landmark === null &&
     observation.use.readyInSeconds === 0
   ) {
     return { type: "use_place" };
   }
 
   if (
-    roll < WANDER_CHANCE + ENJOY_CHANCE + WATCH_CHANCE &&
+    roll < ROAM_CHANCE + ENJOY_CHANCE + WATCH_CHANCE &&
     observation.animals?.readyInSeconds === 0
   ) {
     return { type: "watch" };
   }
 
   if (
-    roll < WANDER_CHANCE + ENJOY_CHANCE + WATCH_CHANCE + LOOK_CHANCE &&
+    roll < ROAM_CHANCE + ENJOY_CHANCE + WATCH_CHANCE + LOOK_CHANCE &&
     observation.lookReadyInSeconds === 0
   ) {
     return { type: "inspect" };
+  }
+
+  if (random() < OFF_TRACK_CHANCE && !raining && canWander(observation)) {
+    return { type: "wander" };
   }
 
   return {

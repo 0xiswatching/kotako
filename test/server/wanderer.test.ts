@@ -197,6 +197,19 @@ describe.each([1, 2, 3])("the wanderer, seed %i", (seed) => {
     expect(averageMood).toBeGreaterThan(0.4);
   });
 
+  it("leaves the track now and then, and comes across what is out there", async () => {
+    const { events } = await lived;
+    const texts = events.map((event) => event.text);
+    const found = texts.filter((text) => text.includes("came across"));
+
+    expect(
+      texts.some((text) => text.includes("had a wander round"))
+    ).toBeTruthy();
+    expect(found.length).toBeGreaterThan(0);
+    expect(found.length).toBeLessThanOrEqual(DAYS);
+    expect(new Set(found).size).toBe(found.length);
+  });
+
   it("takes a turn every few minutes", async () => {
     const { turns } = await lived;
     expect(turns / DAYS).toBeGreaterThan(80);

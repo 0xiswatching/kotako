@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 
 import type { Activity, ActivityKind } from "../../world/activities.ts";
+import { outAt } from "../../world/activities.ts";
 import {
   DAY_MS,
   HOUR,
@@ -8,8 +9,14 @@ import {
   WAKE_HOUR,
   dayStartAt,
 } from "../../world/clock.ts";
+import type { LandmarkId } from "../../world/landmarks.ts";
+import {
+  LANDMARKS,
+  LANDMARK_IDS,
+  walkDuration,
+} from "../../world/landmarks.ts";
 import type { PlaceId } from "../../world/map.ts";
-import { PLACE_IDS, findRoute, routeDuration } from "../../world/map.ts";
+import { PLACE_IDS, findRoute } from "../../world/map.ts";
 import type { ViewerState } from "../../world/viewer.ts";
 import type { Weather } from "../../world/weather.ts";
 import { weatherAt } from "../../world/weather.ts";
@@ -31,6 +38,7 @@ const KINDS: readonly ActivityKind[] = [
   "walking",
   "waiting",
   "inspecting",
+  "wandering",
   "watching",
   "browsing",
   "making",
@@ -90,6 +98,8 @@ interface Setting {
   doing: ActivityKind;
   place: PlaceId;
   to: PlaceId;
+  /** The landmark Pikku is out at, or is walking out to, if any. */
+  landmark: LandmarkId | null;
   hour: number;
   weather: Weather;
   /** How far into what Pikku is doing to begin, in seconds. */
@@ -112,6 +122,7 @@ const readSetting = (search: string): Setting => {
     doing: oneOf(KINDS, asked.get("doing"), "idle"),
     hour: numberOr(asked.get("hour"), 10),
     gifts: asked.get("gifts") === "on",
+    landmark: LANDMARK_IDS.find((id) => id === asked.get("landmark")) ?? null,
     tier: oneOf(TIERS, asked.get("tier"), "full"),
     place: oneOf(PLACE_IDS, asked.get("place"), "jetty"),
     since: numberOr(asked.get("since"), 60),
@@ -125,11 +136,26 @@ const readSetting = (search: string): Setting => {
 };
 
 const activityFor = (setting: Setting, start: number): Activity => {
+  const { landmark } = setting;
+
+  // With a landmark named, a walk is the walk out to it from its place.
+  if (setting.doing === "walking" && landmark !== null) {
+    const walk = { landmark, route: [LANDMARKS[landmark].near] };
+
+    return {
+      ...walk,
+      endsAt: start + walkDuration(walk),
+      kind: "walking",
+      placeId: LANDMARKS[landmark].near,
+      startedAt: start,
+    };
+  }
+
   if (setting.doing === "walking") {
     const route = findRoute(setting.place, setting.to);
 
     return {
-      endsAt: start + routeDuration(route),
+      endsAt: start + walkDuration({ route }),
       kind: "walking",
       placeId: setting.place,
       route,
@@ -137,12 +163,15 @@ const activityFor = (setting: Setting, start: number): Activity => {
     };
   }
 
-  return {
-    endsAt: setting.doing === "idle" ? null : start + 20 * MINUTE,
-    kind: setting.doing,
-    placeId: setting.place,
-    startedAt: start,
-  };
+  return outAt(
+    {
+      endsAt: setting.doing === "idle" ? null : start + 20 * MINUTE,
+      kind: setting.doing,
+      placeId: landmark === null ? setting.place : LANDMARKS[landmark].near,
+      startedAt: start,
+    },
+    landmark
+  );
 };
 
 const FIELD = "flex flex-col gap-1 text-sm/6 font-medium text-stone-700";
@@ -269,6 +298,12 @@ export const Studio = () => {
           name="to"
           options={PLACE_IDS}
           value={setting.to}
+        />
+        <Choice
+          label="Landmark"
+          name="landmark"
+          options={["none", ...LANDMARK_IDS]}
+          value={setting.landmark ?? "none"}
         />
         <Choice
           label="Weather"
