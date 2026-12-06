@@ -24,6 +24,17 @@ export default defineConfig({
     }),
   ],
   test: {
+    // Bun cannot measure what runs inside workerd, so with --coverage these
+    // are measured here: the Durable Object, its storage and its Worker.
+    coverage: {
+      include: [
+        "src/server/creature-agent.ts",
+        "src/server/db/*.ts",
+        "src/server/index.ts",
+      ],
+      provider: "istanbul",
+      reporter: ["text"],
+    },
     include: ["test/agent/**/*.test.ts"],
   },
 });
