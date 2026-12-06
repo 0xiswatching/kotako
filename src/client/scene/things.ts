@@ -188,6 +188,34 @@ const boatForm = (paint: Rgb): Form => {
   return form;
 };
 
+/**
+ * The top of a rowing boat, from gunwale to gunwale. A boat on the water
+ * sits low in it, and the sea is one flat sheet that knows nothing of
+ * hulls, so it would show inside the boat as if the boat were swamped. This
+ * is laid over the boat and drawn as nothing at all: all it does is keep
+ * the sea from being drawn through it.
+ */
+const boatLid = (): Form => {
+  const form = createForm();
+
+  for (let station = 0; station + 1 < STATIONS.length; station += 1) {
+    const [x, half, high] = STATIONS[station] ?? [0, 0, 0];
+    const [nextX, nextHalf, nextHigh] = STATIONS[station + 1] ?? [0, 0, 0];
+    quad(
+      form,
+      [
+        [x, high, -half],
+        [x, high, half],
+        [nextX, nextHigh, nextHalf],
+        [nextX, nextHigh, -nextHalf],
+      ],
+      PAPER
+    );
+  }
+
+  return form;
+};
+
 /** How many panels a parasol has. */
 const PANELS = 8;
 
@@ -575,6 +603,10 @@ const STORES: readonly Point[] = [
 
 const MOORED: Point = onJetty(46, -15);
 
+/** How deep the moored boat sits in the water, in metres, and its turn. */
+const MOORED_DRAUGHT = 0.14;
+const MOORED_TURN = -0.9;
+
 const BUOYS: readonly Point[] = [
   onJetty(128, 26),
   { x: 300, y: 664 },
@@ -668,7 +700,9 @@ export const setOut = (site: Site): void => {
     -PARASOL.towards
   );
   const mooring = toGround(MOORED);
-  setAt(site.solid, boatForm(TERRACOTTA), [mooring.x, -0.14, mooring.z], -0.9);
+  const afloat: Vec = [mooring.x, -MOORED_DRAUGHT, mooring.z];
+  setAt(site.solid, boatForm(TERRACOTTA), afloat, MOORED_TURN);
+  setAt(site.dry, boatLid(), afloat, MOORED_TURN);
 
   for (const buoy of BUOYS) {
     const spot = toGround(buoy);

@@ -12,7 +12,9 @@ import type { Building } from "./layout.ts";
 /**
  * What the island's scenery is built into: one form for everything matte
  * that stands still, one for all that grows and moves in the wind, one for
- * glass, which glows after dark, and the spots where lamps hang.
+ * glass, which glows after dark, and the spots where lamps hang. The last
+ * is for what is never seen: the lid over anything hollow that floats, which
+ * the sea is not drawn through.
  */
 export interface Site {
   ground: Ground;
@@ -20,9 +22,11 @@ export interface Site {
   growing: Growing;
   glass: Form;
   lamps: Vec[];
+  dry: Form;
 }
 
 export const createSite = (ground: Ground): Site => ({
+  dry: createForm(),
   glass: createForm(),
   ground,
   growing: createGrowing(),

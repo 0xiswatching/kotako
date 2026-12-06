@@ -1,9 +1,11 @@
 import {
   Color,
   DirectionalLight,
+  DoubleSide,
   Fog,
   HemisphereLight,
   Mesh,
+  MeshBasicMaterial,
   MeshDepthMaterial,
   MeshLambertMaterial,
   NeutralToneMapping,
@@ -235,7 +237,16 @@ export const createStage = (
     return lamp;
   });
 
-  scene.add(things, glass, ...lamps);
+  // The lids over what floats put no colour down, only how near they are,
+  // and are drawn after everything solid, the inside of a boat included. The
+  // sea comes after them and is left out wherever one is nearer than it.
+  const dry = new Mesh(
+    scenery.dry,
+    new MeshBasicMaterial({ colorWrite: false, side: DoubleSide })
+  );
+
+  dry.renderOrder = 1;
+  scene.add(things, glass, dry, ...lamps);
 
   // What grows is drawn apart from the rest, as it moves in the wind, and
   // so does the shadow it throws.
