@@ -1,28 +1,58 @@
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
+/**
+ * What a test's Worker is told when it asks for anything over the network.
+ * Nothing it asks for leaves the machine, whatever a test forgets to do.
+ */
+const refuse = (request: { url: string }): Response =>
+  new Response(`The tests may not reach the network: ${request.url}`, {
+    status: 403,
+  });
+
+// The clock is pinned to real time, whatever a local .dev.vars has set, and
+// the admin secret is one made up for the tests.
+const BINDINGS = {
+  ADMIN_SECRET: "a-secret-only-the-tests-know",
+  CLOCK_SCALE: "1",
+};
+
+// The mind is pinned to the stand-in and there is no key, whatever a local
+// .dev.vars has set, so that no test can spend money.
+const STAND_IN = { MIND_MODEL: "none", OPENAI_API_KEY: "" };
+
+// A world that takes itself to have a key, so that what it builds to talk to
+// OpenAI is built and tested. The key is not one. Each test gives its world
+// a pretend API in place of the real one, and a world that is given none is
+// refused like anything else that asks for the network. The mind and each
+// job beside it are on a model of their own, each one a price is known for,
+// so that a test can tell which was asked.
+const KEYED = {
+  JUDGE_MODEL: "gpt-6.2-sol",
+  MAKER_MODEL: "gpt-6-sol",
+  MIND_MODEL: "gpt-6-luna",
+  OPENAI_API_KEY: "not-a-key-the-tests-made-it-up",
+  READER_MODEL: "gpt-6.2-astra",
+  SLEEP_MODEL: "gpt-6.1-terra",
+};
+
+// The world is tested alone, from its own entry: the deployed one also
+// carries the site's server code, which only a build of the site can put
+// together.
+const world = (bindings: Record<string, string>) =>
+  cloudflareTest({
+    main: "./src/server/index.ts",
+    miniflare: {
+      bindings: { ...BINDINGS, ...bindings },
+      outboundService: refuse,
+    },
+    wrangler: { configPath: "./wrangler.jsonc" },
+  });
+
 // Everything that is plain TypeScript is tested with `bun test`. What is
-// here is the Durable Object, which is tested inside the Workers runtime.
-// The clock is pinned to real time and the mind to the stand-in, whatever a
-// local .dev.vars has set, so that no test can spend money. The admin secret
-// is one made up for the tests. The world is tested alone, from its own
-// entry: the deployed one also carries the site's server code, which only a
-// build of the site can put together.
+// here is the Durable Object, which is tested inside the Workers runtime, in
+// two lots that differ only in what the Worker is told it has.
 export default defineConfig({
-  plugins: [
-    cloudflareTest({
-      main: "./src/server/index.ts",
-      miniflare: {
-        bindings: {
-          ADMIN_SECRET: "a-secret-only-the-tests-know",
-          CLOCK_SCALE: "1",
-          MIND_MODEL: "none",
-          OPENAI_API_KEY: "",
-        },
-      },
-      wrangler: { configPath: "./wrangler.jsonc" },
-    }),
-  ],
   test: {
     // Bun cannot measure what runs inside workerd, so with --coverage these
     // are measured here: the Durable Object, its storage and its Worker.
@@ -35,6 +65,15 @@ export default defineConfig({
       provider: "istanbul",
       reporter: ["text"],
     },
-    include: ["test/agent/**/*.test.ts"],
+    projects: [
+      {
+        plugins: [world(STAND_IN)],
+        test: { include: ["test/agent/*.test.ts"], name: "stand-in" },
+      },
+      {
+        plugins: [world(KEYED)],
+        test: { include: ["test/agent/keyed/*.test.ts"], name: "keyed" },
+      },
+    ],
   },
 });

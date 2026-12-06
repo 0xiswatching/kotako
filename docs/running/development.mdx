@@ -139,7 +139,7 @@ Bun counts only the files its tests load, so one test, `test/measure/measured.te
 
 Run by itself, `bun test` measures nothing, so the tests in one file can be run alone: `bun test test/world/map.test.ts`.
 
-Tests cost nothing. Anything that talks to OpenAI's Agents API is tested against a pretend one, in `test/fake-agents-api.ts`. What a page under test asks of the server is answered by the test, and fails if the test has no answer for it. The tests of the Durable Object pin the mind to the stand-in and the clock to real time, whatever your `.dev.vars` says, so that no test can spend money.
+Tests cost nothing. Anything that talks to OpenAI's Agents API is tested against a pretend one, in `test/fake-agents-api.ts`. What a page under test asks of the server is answered by the test, and fails if the test has no answer for it. The tests of the Durable Object pin the mind to the stand-in and the clock to real time, whatever your `.dev.vars` says. A few of them, in `test/agent/keyed/`, test what the Durable Object builds to talk to OpenAI with: they give it a key that is not one, models it knows a price for, and a pretend API in place of the real one. Whatever a Worker under test asks of the network is refused, so that no test can spend money.
 
 ## Trying a build
 

@@ -10,6 +10,7 @@ import type { EventStreamParams } from "openai/resources/beta/agents/sessions/ev
 import type { SessionCreateParams } from "openai/resources/beta/agents/sessions/sessions";
 
 import type { JsonObject } from "../src/server/json.ts";
+import type { ModerationClient } from "../src/server/mind/moderation.ts";
 
 /**
  * A pretend Agents API, good enough to run the mind and the paid test
@@ -184,14 +185,22 @@ const toInput = (input: SessionCreateParams["input"]): InputMessage =>
  * code under test asks for. It is the one place a pretend thing is called the
  * real one: the client is a class with far more to it, and its calls give a
  * promise of its own kind, so nothing short of the real client has its type.
+ *
+ * A pretend moderation endpoint can be given as well, for code that checks
+ * words and pictures with the same client. Without one the client has none.
  */
 export const clientWith = <Sessions extends object>(
-  sessions: Sessions
+  sessions: Sessions,
+  moderations?: ModerationClient["moderations"]
 ): OpenAI => {
-  const pretend = { beta: { agents: { sessions } } };
+  const agents = { beta: { agents: { sessions } } };
+
+  const pretend =
+    moderations === undefined ? agents : { ...agents, moderations };
 
   // SAFETY: the code under test reaches the client only through
-  // `beta.agents.sessions`, and only awaits what those calls give.
+  // `beta.agents.sessions` and `moderations`, and only awaits what those
+  // calls give.
   // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- a pretend client has no type in common with the real class, so one assertion cannot say this.
   return pretend as unknown as OpenAI;
 };

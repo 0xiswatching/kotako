@@ -383,6 +383,30 @@ const LAST_CALL_MS = 5 * MINUTE;
 
 const UINT32_RANGE = 4_294_967_296;
 
+/** Where the jobs beside the mind put a line worth noticing: the logs. */
+const warn = (line: string): void => {
+  console.warn(line);
+};
+
+/**
+ * Waits for work that was begun without being waited on, a heartbeat or one
+ * of the jobs beside it, then makes room for the next of its kind.
+ */
+const settle = async (
+  work: Promise<void>,
+  failed: string,
+  makeRoom: () => void
+): Promise<void> => {
+  try {
+    await work;
+  } catch (error) {
+    // The loop carries on at the next tick. This is here to be noticed.
+    console.error(failed, error);
+  } finally {
+    makeRoom();
+  }
+};
+
 /**
  * The whole of Pikku: the world, the loop that keeps it moving, and the state
  * viewers watch. There is one instance, and everything it knows is in its
@@ -594,10 +618,14 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     beginRead(this.#sql, next.id);
     this.#mind ??= this.#createMind(world.seed);
     const { moderate } = this.#mind;
-    this.#reading = this.#settleRead(
+    this.#reading = settle(
       this.runFiber("read", () =>
         this.#look(reader, moderate, next.id, next.topic)
-      )
+      ),
+      "Looking something up failed.",
+      () => {
+        this.#reading = null;
+      }
     );
 
     return true;
@@ -606,16 +634,6 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** Waits for the look that is under way, if one is. */
   async whenRead(): Promise<void> {
     await this.#reading;
-  }
-
-  async #settleRead(work: Promise<void>): Promise<void> {
-    try {
-      await work;
-    } catch (error) {
-      console.error("Looking something up failed.", error);
-    } finally {
-      this.#reading = null;
-    }
   }
 
   /** Looks one thing up, checks what was found, and keeps it for Pikku. */
@@ -730,7 +748,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     this.#madeCheckedAt = now;
     this.#mind ??= this.#createMind(world.seed);
     const { moderate } = this.#mind;
-    this.#making = this.#settleMake(
+    this.#making = settle(
       this.runFiber("make", () =>
         next.session === null
           ? this.#startOn(maker, next, now)
@@ -739,7 +757,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
               next,
               session: next.session,
             })
-      )
+      ),
+      "Making something failed.",
+      () => {
+        this.#making = null;
+      }
     );
 
     return true;
@@ -748,16 +770,6 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** Waits for the start or the look in that is under way, if one is. */
   async whenMade(): Promise<void> {
     await this.#making;
-  }
-
-  async #settleMake(work: Promise<void>): Promise<void> {
-    try {
-      await work;
-    } catch (error) {
-      console.error("Making something failed.", error);
-    } finally {
-      this.#making = null;
-    }
   }
 
   /** Starts a session on one thing, and writes down which session it is. */
@@ -1106,8 +1118,12 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     beginJudging(this.#sql, found.id, at);
     this.#mind ??= this.#createMind(world.seed);
     const { moderate } = this.#mind;
-    this.#judging = this.#settleJudging(
-      this.runFiber("gift", () => this.#open(judge, moderate, found))
+    this.#judging = settle(
+      this.runFiber("gift", () => this.#open(judge, moderate, found)),
+      "Looking at a gift failed.",
+      () => {
+        this.#judging = null;
+      }
     );
 
     return true;
@@ -1116,16 +1132,6 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** Waits for the gift that is being looked at, if one is. */
   async whenJudged(): Promise<void> {
     await this.#judging;
-  }
-
-  async #settleJudging(work: Promise<void>): Promise<void> {
-    try {
-      await work;
-    } catch (error) {
-      console.error("Looking at a gift failed.", error);
-    } finally {
-      this.#judging = null;
-    }
   }
 
   /** A gift's picture as the judge is shown it, or null for a note. */
@@ -1316,9 +1322,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           ? createJudge({
               client,
               effort: JUDGE_EFFORT,
-              log: (line) => {
-                console.warn(line);
-              },
+              log: warn,
               model,
               price,
               world: String(seed),
@@ -1397,8 +1401,12 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     }
 
     // A fiber keeps this object awake until the heartbeat is done.
-    this.#beating = this.#settle(
-      this.runFiber("heartbeat", () => this.beatAt(at))
+    this.#beating = settle(
+      this.runFiber("heartbeat", () => this.beatAt(at)),
+      "A heartbeat failed.",
+      () => {
+        this.#beating = null;
+      }
     );
 
     return true;
@@ -1455,8 +1463,12 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
     this.#mind ??= this.#createMind(world.seed);
     const { moderate } = this.#mind;
-    this.#sleeping = this.#settleSleep(
-      this.runFiber("sleep", () => this.#goOver(sleeper, moderate, day, at))
+    this.#sleeping = settle(
+      this.runFiber("sleep", () => this.#goOver(sleeper, moderate, day, at)),
+      "Going over the day failed.",
+      () => {
+        this.#sleeping = null;
+      }
     );
 
     return true;
@@ -1465,17 +1477,6 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** Waits for the going-over that is under way, if one is. */
   async whenRested(): Promise<void> {
     await this.#sleeping;
-  }
-
-  /** Waits for a day to be gone over, then lets the next thing start. */
-  async #settleSleep(work: Promise<void>): Promise<void> {
-    try {
-      await work;
-    } catch (error) {
-      console.error("Going over the day failed.", error);
-    } finally {
-      this.#sleeping = null;
-    }
   }
 
   /**
@@ -1578,6 +1579,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     return this.#client;
   }
 
+  /** Swaps the client for OpenAI's API for another. Only tests do this. */
+  useClient(client: OpenAI): void {
+    this.#client = client;
+  }
+
   /**
    * What goes over each day: a model, if the mind is on one and there is a
    * known model for this too. Otherwise nothing does, and nothing is kept.
@@ -1593,9 +1599,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           ? createSleeper({
               client,
               effort: SLEEP_EFFORT,
-              log: (line) => {
-                console.warn(line);
-              },
+              log: warn,
               model,
               price,
               world: String(seed),
@@ -1621,9 +1625,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           ? createReader({
               client,
               effort: READER_EFFORT,
-              log: (line) => {
-                console.warn(line);
-              },
+              log: warn,
               model,
               price,
               world: String(seed),
@@ -1655,9 +1657,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           ? createMaker({
               client,
               effort: MAKER_EFFORT,
-              log: (line) => {
-                console.warn(line);
-              },
+              log: warn,
               model,
               price,
               world: String(seed),
@@ -1760,18 +1760,6 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** Swaps the mind for another one. Only tests do this. */
   useMind(mind: Mind): void {
     this.#mind = mind;
-  }
-
-  /** Waits for a heartbeat, then makes room for the next one. */
-  async #settle(heartbeat: Promise<void>): Promise<void> {
-    try {
-      await heartbeat;
-    } catch (error) {
-      // The loop carries on at the next tick. This is here to be noticed.
-      console.error("A heartbeat failed.", error);
-    } finally {
-      this.#beating = null;
-    }
   }
 
   #isDue(at: number): boolean {
