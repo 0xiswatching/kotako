@@ -39,15 +39,22 @@ const RAYS: readonly (readonly [number, number, number, number])[] = [
 const SKY = "size-[calc(var(--head)*0.6)] -translate-x-[4%] translate-y-[4%]";
 
 /**
+ * How big the moon is, as a share of the head. Its picture is cut close
+ * about it, so it is two thirds of the way across the head: a crescent is
+ * mostly gap, and at the size of the others it looked lost in there.
+ */
+const MOON = "size-[calc(var(--head)*0.74)]";
+
+/**
  * The moon as a plain crescent with its horns towards the bite in the
  * clock. It is a circle with a smaller one cut out of its upper right.
  */
 const Crescent = () => (
   <svg
-    className={`fill-ink stroke-ink ${SKY}`}
+    className={`fill-ink stroke-ink ${MOON}`}
     strokeLinejoin="round"
     strokeWidth="1.4"
-    viewBox="0 0 24 24"
+    viewBox="1 3 20 20"
   >
     <path d="M9.29 4.164A9 9 0 1 0 19.836 14.71 7.6 7.6 0 0 1 9.29 4.164Z" />
   </svg>
