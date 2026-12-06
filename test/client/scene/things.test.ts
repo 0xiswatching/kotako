@@ -3,13 +3,19 @@ import { describe, expect, it } from "bun:test";
 import { MeshLambertMaterial } from "three";
 
 import { createClouds } from "../../../src/client/scene/clouds.ts";
-import { inlandOf, nearestOnTracks } from "../../../src/client/scene/ground.ts";
+import {
+  createGround,
+  inlandOf,
+  nearestOnTracks,
+} from "../../../src/client/scene/ground.ts";
+import { toGround } from "../../../src/client/scene/island.ts";
 import {
   LANDMARK_STANDS,
   PARASOL,
   SEATS,
   SHED,
   CAFE,
+  TOWEL_AT,
   WANDERS,
   clearOf,
 } from "../../../src/client/scene/layout.ts";
@@ -20,12 +26,15 @@ import {
   offLine,
   offSight,
 } from "../../../src/client/scene/sight.ts";
+import { createSite } from "../../../src/client/scene/site.ts";
 import {
   BENCHES,
   THINGS,
   clearOfThings,
+  setOut,
 } from "../../../src/client/scene/things.ts";
 import type { Point } from "../../../src/world/map.ts";
+import { yearOf } from "../../../src/world/year.ts";
 
 /**
  * Where Pikku goes to look at a thing: out at a landmark, and on a wander
@@ -60,6 +69,46 @@ const hides = (thing: Point, look: Stand): boolean => {
     apart(thing, camera) < apart(look.at, camera) - 3
   );
 };
+
+/** How far out from its middle the towel's corners are, in metres. */
+const TOWEL_REACH = 1.02;
+
+/**
+ * How far over the sand each corner of the towel under the parasol is, in
+ * metres. The towel is the only thing so near its own middle and so low.
+ */
+const towelOverSand = (): number[] => {
+  const ground = createGround();
+  const site = createSite(ground, yearOf(0));
+  setOut(site);
+
+  const middle = toGround(TOWEL_AT);
+  const { positions } = site.solid;
+  const over: number[] = [];
+
+  for (let index = 0; index < positions.length; index += 3) {
+    const [x = 0, y = 0, z = 0] = positions.slice(index, index + 3);
+    const above = y - ground.heightAt(x, z);
+    const near = Math.hypot(x - middle.x, z - middle.z) < TOWEL_REACH;
+
+    if (near && Math.abs(above) < 0.5) {
+      over.push(above);
+    }
+  }
+
+  return over;
+};
+
+describe("the towel under the parasol at the Cove", () => {
+  it("lies on the sand from end to end, neither floating over it nor sunk in it", () => {
+    const over = towelOverSand();
+
+    // Five stripes, each a box of twelve triangles.
+    expect(over).toHaveLength(5 * 12 * 3);
+    expect(Math.min(...over)).toBeGreaterThan(0.005);
+    expect(Math.max(...over)).toBeLessThan(0.035);
+  });
+});
 
 describe("the things set out on the island", () => {
   it("stand on dry land, off the tracks and outside the buildings", () => {

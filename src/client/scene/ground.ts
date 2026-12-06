@@ -22,7 +22,14 @@ import {
   toGround,
   toMap,
 } from "./island.ts";
-import { SHED, SHELTER, CAFE, clearOf, fromBuilding } from "./layout.ts";
+import {
+  SHED,
+  SHELTER,
+  CAFE,
+  TOWEL_AT,
+  clearOf,
+  fromBuilding,
+} from "./layout.ts";
 import { mix, smoothstep } from "./maths.ts";
 import { distanceToLine, isInside } from "./shapes.ts";
 
@@ -175,6 +182,9 @@ const PADS: readonly Pad[] = [
   { ease: 12, radius: 24, x: BED.x, y: BED.y },
   { ease: 12, radius: 38, x: PATCH.x, y: PATCH.y },
   { ease: 9, radius: 8, x: SHELTER.at.x, y: SHELTER.at.y },
+  // The Cove's sand slopes to the sea, and a towel lies flat. The sand is
+  // level for as far as the towel and the parasol's pole reach.
+  { ease: 14, radius: 16, x: TOWEL_AT.x, y: TOWEL_AT.y },
 ];
 
 const padShare = (pad: Pad, point: Point): number =>

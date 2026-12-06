@@ -127,6 +127,9 @@ const fromParasol = (out: number): Point => ({
   y: PARASOL.at.y + Math.sin(PARASOL.towards) * out,
 });
 
+/** The middle of the towel under the parasol, where Pikku sits at the Cove. */
+export const TOWEL_AT: Point = fromParasol(TOWEL_OUT);
+
 /** The post with the flag on it, up at the Lookout. */
 export const FLAG_AT: Point = { x: 612, y: 108 };
 
@@ -328,7 +331,7 @@ export const SEATS: Readonly<Record<PlaceId, Seat>> = {
     facing: CAFE_TABLE_AT,
   },
   // On the towel under the parasol, looking out to sea.
-  cove: { at: fromParasol(TOWEL_OUT), covered: true, facing: OUTLOOK.cove },
+  cove: { at: TOWEL_AT, covered: true, facing: OUTLOOK.cove },
   // On the mat in front of the bed, under the tarp, looking out at the track.
   hollow: {
     at: fromBuilding(TARP, 6.25, -1.5),

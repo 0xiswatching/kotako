@@ -16,7 +16,13 @@ import {
   toGround,
   toMap,
 } from "../../../src/client/scene/island.ts";
-import { SHELTER, fromBuilding } from "../../../src/client/scene/layout.ts";
+import {
+  PARASOL,
+  SHELTER,
+  TOWEL_AT,
+  fromBuilding,
+} from "../../../src/client/scene/layout.ts";
+import { TAU } from "../../../src/client/scene/maths.ts";
 import { PLACES, PLACE_IDS, TRACK_LINES } from "../../../src/world/map.ts";
 
 /** A track is never steeper than this, as rise over run. */
@@ -201,6 +207,31 @@ describe("the ground as it is drawn", () => {
     expect(step).toBeGreaterThan(ground.heightAt(near.x, near.z) + 0.1);
     expect(step).toBeLessThan(floor - 0.1);
     expect(ground.standingAt(further.x, further.z)).toBeLessThan(step);
+  });
+
+  it("is level under the towel at the Cove, though the sand about it slopes to the sea", () => {
+    const pole = toGround(PARASOL.at);
+    const towel = toGround(TOWEL_AT);
+    const level = ground.heightAt(towel.x, towel.z);
+
+    // A ring a little past the towel's corners, which Pikku lies well within.
+    const off = Array.from({ length: 24 }, (_, step) => {
+      const round = (step / 24) * TAU;
+
+      return Math.abs(
+        ground.heightAt(
+          towel.x + Math.cos(round) * 1.2,
+          towel.z + Math.sin(round) * 1.2
+        ) - level
+      );
+    });
+
+    const above = heightAt({ x: TOWEL_AT.x, y: TOWEL_AT.y - 40 });
+    const below = heightAt({ x: TOWEL_AT.x, y: TOWEL_AT.y + 40 });
+
+    expect(Math.max(...off)).toBeLessThan(0.001);
+    expect(ground.heightAt(pole.x, pole.z)).toBeCloseTo(level, 3);
+    expect(above - below).toBeGreaterThan(1);
   });
 
   it("is the open seabed far past the edge of the map", () => {
