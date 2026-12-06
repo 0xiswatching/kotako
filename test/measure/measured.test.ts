@@ -1,6 +1,12 @@
-import { describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { globSync } from "node:fs";
 import path from "node:path";
+
+// Two things the viewer loads cannot be loaded here: the island as it is
+// drawn, and the line to a running Pikku. These stand in for both, as they
+// do in the viewer's own tests, and have to be in place before it is loaded.
+import "../client/agent-stand-in.ts";
+import "../client/scene-stand-in.tsx";
 
 /**
  * Bun counts only the files its tests load, so a file that no test loaded
@@ -8,8 +14,8 @@ import path from "node:path";
  * which holds it to the threshold with the rest: a new file with no test of
  * its own fails the run.
  *
- * The files named below are the ones left out, each lot with why. Nothing
- * here measures them.
+ * The files named below are the ones left out, each lot with why. Bun does
+ * not measure them.
  */
 interface Outside {
   why: string;
@@ -23,7 +29,7 @@ const OUTSIDE: readonly Outside[] = [
       "src/server/db/*.ts",
       "src/server/index.ts",
     ],
-    why: "The Durable Object, its storage and its Worker. They are tested inside workerd, by test/agent/, where nothing is measured.",
+    why: "The Durable Object, its storage and its Worker. They are tested inside workerd, by test/agent/, and measured there by Vitest: see vitest.config.ts.",
   },
   {
     files: ["src/server/site.ts", "scripts/spike/worker.ts"],
@@ -31,32 +37,17 @@ const OUTSIDE: readonly Outside[] = [
   },
   {
     files: [
-      "src/**/*.tsx",
-      "src/client/admin/use-admin.ts",
-      "src/client/hud/use-beside.ts",
-      "src/client/hud/use-panel.ts",
-      "src/client/live/use-now.ts",
-      "src/client/live/use-page.ts",
-      "src/client/live/use-pikku.ts",
-    ],
-    why: "The viewer's components, and the hooks that keep them fed. They need a page to be drawn on.",
-  },
-  {
-    files: [
+      "src/client/scene/island-scene.tsx",
       "src/client/scene/life.ts",
       "src/client/scene/mirror.ts",
       "src/client/scene/picture.ts",
       "src/client/scene/stage.ts",
     ],
-    why: "What draws the island with the graphics card, or words on a canvas. They need a browser.",
+    why: "What draws the island with the graphics card, or words on a canvas. They need a real browser.",
   },
   {
-    files: [
-      "src/client/sound/engine.ts",
-      "src/client/sound/render.worker.ts",
-      "src/client/sound/sound.ts",
-    ],
-    why: "What plays the island's sound. It needs a browser's audio.",
+    files: ["src/client/sound/engine.ts", "src/client/sound/render.worker.ts"],
+    why: "What plays the island's sound. It needs a real browser's audio.",
   },
   {
     files: [
@@ -78,7 +69,25 @@ const measured = CODE.flatMap((pattern) => globSync(pattern)).filter(
   (file) => !(outside.has(file) || file.endsWith(".d.ts"))
 );
 
+/** What the build's flag for development was before these tests. */
+const flag = process.env.DEV;
+
 describe("what the tests are measured against", () => {
+  // The viewer settles whether it has a studio when it is first loaded, and
+  // only a development build has one. It is loaded here as one of those, so
+  // that the studio's tests find it there whichever file runs first.
+  beforeAll(() => {
+    process.env.DEV = "true";
+  });
+
+  afterAll(() => {
+    if (flag === undefined) {
+      delete process.env.DEV;
+    } else {
+      process.env.DEV = flag;
+    }
+  });
+
   it("is every file of the code but those that cannot be measured here", async () => {
     const loaded = await Promise.all(
       measured.map((file) => import(path.resolve(file)))
