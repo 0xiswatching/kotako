@@ -15,10 +15,10 @@ import { Panel } from "../hud/panel.tsx";
 import { SoundSwitch } from "../hud/sound-switch.tsx";
 import { Asleep, Doing, Time } from "../hud/status.tsx";
 import { PAPER, TIPPED } from "../hud/surface.ts";
-import { Thought } from "../hud/thought.tsx";
+import { Overhead } from "../hud/thought.tsx";
 import { PANEL_COVERS, useBeside } from "../hud/use-beside.ts";
 import { usePanel } from "../hud/use-panel.ts";
-import { useThought } from "../hud/use-thought.ts";
+import { shownOf, useThought } from "../hud/use-thought.ts";
 import { Welcome, useWelcome } from "../hud/welcome.tsx";
 import { useNow } from "../live/use-now.ts";
 import { usePikku } from "../live/use-pikku.ts";
@@ -88,8 +88,8 @@ interface WorldProps {
 
 /**
  * The island filling the screen, with how Pikku is laid over it. With that
- * put away, two things stay. One is what Pikku is thinking, which is Pikku's
- * and not the page's. The other is the word that touch with the island has
+ * put away, two things stay. One is what Pikku is thinking and saying, which
+ * is Pikku's and not the page's. The other is the word that touch with the island has
  * been lost, since from then on the picture may not be what is so.
  */
 const World = ({
@@ -108,10 +108,13 @@ const World = ({
   const stillDoingIt =
     creature.activity.startedAt === state.creature.activity.startedAt;
 
-  const thinking = useThought(
-    state.thought,
-    state.creature.activity.startedAt,
-    stillDoingIt
+  const thought = shownOf(
+    useThought(state.thought, state.creature.activity.startedAt, stillDoingIt)
+  );
+
+  // What Pikku said goes with the thought of the turn it was said on.
+  const said = shownOf(
+    useThought(state.said?.text ?? null, state.said?.at ?? 0, stillDoingIt)
   );
 
   return (
@@ -123,12 +126,8 @@ const World = ({
             covered={covered}
             getNow={getNow}
             overhead={
-              thinking.text === null ? null : (
-                <Thought
-                  key={thinking.key}
-                  open={thinking.open}
-                  text={thinking.text}
-                />
+              thought === null && said === null ? null : (
+                <Overhead said={said} thought={thought} />
               )
             }
             state={state}

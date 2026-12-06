@@ -24,7 +24,8 @@ import type { Weather } from "../../world/weather.ts";
 import { weatherAt } from "../../world/weather.ts";
 import { MONTHS } from "../../world/year.ts";
 import { SoundSwitch } from "../hud/sound-switch.tsx";
-import { Thought } from "../hud/thought.tsx";
+import { Overhead } from "../hud/thought.tsx";
+import type { Shown } from "../hud/thought.tsx";
 import { IslandScene } from "../scene/island-scene.tsx";
 import type { SeaSky } from "../scene/island-scene.tsx";
 import type { Tier } from "../scene/quality.ts";
@@ -157,6 +158,8 @@ interface Setting {
   landmark: LandmarkId | null;
   /** Something for Pikku to be thinking, to see the bubble with. */
   thought: string | null;
+  /** Something for Pikku to have said out loud, to see that bubble with. */
+  said: string | null;
   hour: number;
   weather: Weather;
   /** The tide and the moon to hold the scene at, or the world's own. */
@@ -177,6 +180,10 @@ interface Setting {
   tier: Tier;
 }
 
+/** A bubble to hold up over Pikku, with words asked for in the address. */
+const bubbleOf = (text: string | null): Shown | null =>
+  text === null ? null : { id: text, open: true, text };
+
 const readSetting = (search: string): Setting => {
   const asked = new URLSearchParams(search);
 
@@ -191,6 +198,7 @@ const readSetting = (search: string): Setting => {
     tier: oneOf(TIERS, asked.get("tier"), "full"),
     place: oneOf(PLACE_IDS, asked.get("place"), "jetty"),
     since: numberOr(asked.get("since"), 60),
+    said: asked.get("said"),
     thought: asked.get("thought"),
     speed: numberOr(asked.get("speed"), 1),
     swing: numberOr(asked.get("swing"), 0),
@@ -346,8 +354,11 @@ export const Studio = () => {
           held={held}
           month={setting.month ?? undefined}
           overhead={
-            setting.thought === null ? null : (
-              <Thought open text={setting.thought} />
+            setting.thought === null && setting.said === null ? null : (
+              <Overhead
+                said={bubbleOf(setting.said)}
+                thought={bubbleOf(setting.thought)}
+              />
             )
           }
           shot={{ swing: setting.swing, tip: setting.tip, zoom: setting.zoom }}

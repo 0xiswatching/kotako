@@ -17,6 +17,10 @@ export interface ViewerState {
    * the turn that began it had nothing to say.
    */
   thought: string | null;
+  /**
+   * What Pikku said out loud on the turn that began it, if anything. It is
+   * up for as long as the thought of that turn is.
+   */
   said: Said | null;
   /** The most recent things that happened, newest first. */
   events: WorldEvent[];

@@ -534,6 +534,54 @@ describe("checking Pikku's words", () => {
     expect(next.events).toMatchObject([{ kind: "said" }]);
   });
 
+  it("takes down what Pikku said as the next turn begins", async () => {
+    const { world, loop } = fresh();
+    const { mind } = scripted([hello]);
+    const spoke = await beat(world, loop, mind, START);
+    const { progress, steps } = remembering();
+
+    const next = await beat(
+      spoke.world,
+      spoke.loop,
+      quiet,
+      spoke.loop.nextBeatAt,
+      { progress }
+    );
+
+    expect(spoke.world.said?.text).toBe("Hello there!");
+    // It is down from the step that begins the turn, with the thought.
+    expect(steps[0]?.world.said).toBeNull();
+    expect(steps[0]?.loop.thought).toBeNull();
+    expect(next.world.said).toBeNull();
+  });
+
+  it("takes it down when the world sends Pikku to bed", async () => {
+    const bedtime = START + AWAKE_MS;
+    const { world, loop } = fresh(bedtime);
+    const spoken = { ...world, said: { at: bedtime, text: "Hello there!" } };
+    const asleep = await beat(spoken, loop, quiet, bedtime);
+
+    expect(asleep.world.creature.activity.kind).toBe("sleeping");
+    expect(asleep.world.said).toBeNull();
+  });
+
+  it("leaves it up while Pikku is part-way through something", async () => {
+    const { world, loop } = fresh();
+    const { mind } = scripted([{ place: "patch", type: "go_to" }]);
+    const walking = await beat(world, loop, mind, START);
+    const said = { at: START, text: "Hello there!" };
+
+    const next = await beat(
+      { ...walking.world, said },
+      walking.loop,
+      quiet,
+      START + SECOND
+    );
+
+    expect(next.turn).toBeNull();
+    expect(next.world.said).toStrictEqual(said);
+  });
+
   it("never says words that fail it, and tells the mind so", async () => {
     const { world, loop } = fresh();
     const { mind, results } = scripted([hello], "Just because.", unfit);
@@ -749,6 +797,30 @@ describe("a restart part-way through a turn", () => {
     expect(seen[0]?.heartbeat).toBe(1);
     expect(next.loop).toMatchObject({ pending: null, turns: 1 });
     expect(next.turn).toMatchObject({ action: "go_to patch", heartbeat: 1 });
+  });
+
+  it("keeps what the turn had already said", async () => {
+    const hello: Action = { text: "Hello there!", type: "say" };
+    const { world, loop } = fresh();
+    const { progress, steps } = remembering();
+    await beat(world, loop, scripted([hello]).mind, START, { progress });
+    const [, acted] = steps;
+
+    if (!acted) {
+      throw new Error("The turn never acted.");
+    }
+
+    const next = await beat(
+      acted.world,
+      acted.loop,
+      scripted([hello]).mind,
+      START + 2 * SECOND,
+      { progress }
+    );
+
+    expect(acted.loop.pending).not.toBeNull();
+    expect(next.world.said).toStrictEqual({ at: START, text: "Hello there!" });
+    expect(next.events).toHaveLength(0);
   });
 
   it("does not carry the action out a second time", async () => {

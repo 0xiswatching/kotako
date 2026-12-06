@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import type { Shown } from "./thought.tsx";
+
 /** How long a thought stays on the page, fading, once it is no longer up. */
 const FADES_FOR_MS = 300;
 
@@ -36,10 +38,15 @@ export const thinkingOf = (
   return { key, open, text: open || faded !== key ? thought : null };
 };
 
+/** The bubble to show for it, or null if there is nothing to show. */
+export const shownOf = ({ key, open, text }: Thinking): Shown | null =>
+  text === null ? null : { id: key, open, text };
+
 /**
  * Pikku's latest thought, up while Pikku is still doing what it was about:
  * the walk, the paddle, the look round. Someone who has just come sees the
- * thought Pikku is in the middle of.
+ * thought Pikku is in the middle of. What Pikku says out loud is kept up by
+ * the same rule.
  */
 export const useThought = (
   thought: string | null,

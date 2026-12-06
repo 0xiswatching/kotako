@@ -307,6 +307,13 @@ const withinTime = async (
 const MAX_ATTEMPTS = 3;
 
 /**
+ * The world with what Pikku last said taken down. What Pikku says is up for
+ * as long as the thought of the same turn is, and goes when that does.
+ */
+const hushed = (world: World): World =>
+  world.said === null ? world : { ...world, said: null };
+
+/**
  * A heartbeat that does not involve the mind: it is bedtime, or Pikku is busy
  * and nothing new has happened. Null means the mind is due a turn.
  */
@@ -344,7 +351,7 @@ const settle = (
         thought: sameAsBefore ? loop.thought : null,
       },
       turn: null,
-      world: bed.world,
+      world: sameAsBefore ? bed.world : hushed(bed.world),
     };
   }
 
@@ -364,7 +371,7 @@ const settle = (
         thought: null,
       },
       turn: null,
-      world: driven.world,
+      world: hushed(driven.world),
     };
   }
 
@@ -392,7 +399,9 @@ const takeTurn = async (
   { remember, signal }: BeatOptions
 ): Promise<Beat> => {
   const { events, loop } = start;
-  let current = start.world;
+  // What Pikku said last turn goes as a new one begins, as its thought does.
+  // A turn picked up part-way through keeps what it has already said.
+  let current = loop.pending === null ? hushed(start.world) : start.world;
   let over = false;
   const inbox = [...loop.inbox, ...events].slice(-INBOX_LIMIT);
 

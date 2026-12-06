@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { levelOf, percentOf, toneOf } from "../../src/client/hud/levels.ts";
-import { keyOf, thinkingOf } from "../../src/client/hud/use-thought.ts";
+import {
+  keyOf,
+  shownOf,
+  thinkingOf,
+} from "../../src/client/hud/use-thought.ts";
 
 describe("how a ring is drawn", () => {
   it("is green while all is well", () => {
@@ -75,5 +79,32 @@ describe("a thought over Pikku's head", () => {
       open: false,
       text: null,
     });
+  });
+});
+
+describe("the bubbles over Pikku's head", () => {
+  it("has one for a thought that is up, or still fading", () => {
+    expect(shownOf(thinkingOf("No rush.", 1000, true, null))).toStrictEqual({
+      id: keyOf("No rush.", 1000),
+      open: true,
+      text: "No rush.",
+    });
+    expect(
+      shownOf(thinkingOf("No rush.", 1000, false, null))?.open
+    ).toBeFalsy();
+  });
+
+  it("has none once it has faded, or with nothing to show", () => {
+    const key = keyOf("No rush.", 1000);
+
+    expect(shownOf(thinkingOf("No rush.", 1000, false, key))).toBeNull();
+    expect(shownOf(thinkingOf(null, 1000, true, null))).toBeNull();
+  });
+
+  it("tells what Pikku says twice apart by when it was said", () => {
+    const first = shownOf(thinkingOf("G'day!", 1000, true, null));
+    const second = shownOf(thinkingOf("G'day!", 2000, true, null));
+
+    expect(first?.id).not.toBe(second?.id);
   });
 });

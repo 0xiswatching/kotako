@@ -16,7 +16,11 @@ export interface World {
   cooldowns: Record<string, number>;
   /** Keys of the last few actions, newest last, to spot repetition. */
   recentActions: string[];
-  /** The last thing Pikku said out loud. */
+  /**
+   * What Pikku said out loud on its latest turn, if it said anything. Like
+   * the thought of that turn, it goes when the next turn begins or the world
+   * moves Pikku on.
+   */
   said: Said | null;
   /** The landmarks Pikku has come across, in the order they were found. */
   found: LandmarkId[];
