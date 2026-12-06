@@ -77,6 +77,8 @@ Keep keys out of the repo. `.dev.vars` and every `.env` file are ignored by git.
 | `deployment` | A build for Cloudflare Workers, and the site's address. Canonical links, the sitemap and share cards are built from the address |
 | `title`, `description` | The site's name and its one-line description |
 | `github` | The repository the docs' "Edit on GitHub" links point at |
+| `reference` | [The API's reference](/api), built from `openapi.yaml` at the top of the repository: a page for each request, under `/api`. Its pages only describe. `playground` is `false`, which leaves out the panel that would send a request from the page |
+| `redirects` | Old addresses that have moved: the page that described the API by hand now goes to the reference |
 | `ai.assistant` | The docs' [assistant](/docs/running/costs#the-docs-assistant): whether it is on, its model, the questions it offers and where it sends a reader it cannot help |
 | `rateLimit` | How often one reader may ask the assistant: ten times a minute, counted by Cloudflare |
 | `footer` | The foot of each docs page: the copyright line, the links and the X account |
@@ -85,6 +87,10 @@ Keep keys out of the repo. `.dev.vars` and every `.env` file are ignored by git.
 | `theme.accent`, `theme.background` | The docs' accent colour, by light and by dark, and the colour of the page by day |
 | `seo.og` | The colours of the share cards that are drawn for the docs. The island's own pages are shared with one picture, `public/og.png` |
 | `seo.organization`, `seo.x` | Who is behind the site, as search engines and X's cards are told |
+
+Nothing is sent from the reference. Blume can put a "Try it" panel on each request's page, which sends that request from the reader's browser to the address in the spec, and that address is a running Pikku. The panel is off and should stay off: the island's own pages and [the admin page](/docs/running/admin) are the only pages that ask the world for anything, and the admin secret is typed nowhere else. What guards the world is in the Worker all the same, since anyone can send a request without a page: see [the admin requests](/api#looking-after) and [leaving a gift](/api/giving/leave-gift).
+
+`openapi.yaml` is written by hand. It quotes the API's limits and names its answers, so it changes whenever `src/server/` or the types in `src/world/pages.ts` and `src/world/admin.ts` do. Each tag in it becomes a folder of pages under `/api/`, beside the world's own addresses, so `src/server/paths.ts` lists those folders as the site's, and a tag may not be named for anything the world answers. The tests hold the two together.
 
 `theme.css`, beside it, holds the docs' own colours where Blume's settings do not reach. Blume's quiet surfaces and rules are greys made for a white page, so by day the page you are on, a word of code, a ruled line and a diagram take their colours from the paper instead. By night Blume's own colours are kept.
 

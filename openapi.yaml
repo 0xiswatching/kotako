@@ -1,0 +1,1274 @@
+openapi: 3.1.0
+
+# The world's API, described for the reference the docs build from it at
+# /api. The Worker that answers it is in src/server/, and the answers' types
+# are in src/world/pages.ts and src/world/admin.ts: when one of those changes,
+# change this with it.
+#
+# Each tag below becomes a folder of the reference's pages under /api/, beside
+# the world's own addresses, so a tag may not be named for anything the world
+# answers. src/server/paths.ts lists the folders, and its tests hold the two
+# together.
+
+info:
+  title: Pikku API
+  version: "1"
+  summary: The requests the viewer makes, which you can make too.
+  description: |
+    The Worker answers a small API, which the viewer uses and which you can use too. Nearly all of it only reads.
+
+    - Everything is JSON, but for pictures.
+    - Only `GET` is answered, but for leaving a gift and the requests for looking after Pikku. Anything else gets a 404.
+    - Times are in milliseconds since 1970, on the island's clock unless it says real time. A `day` is the day of Pikku's life, counting from 1.
+    - The pages are cached for five seconds.
+
+    Some addresses under `/api/` are the site's and not the world's. Two are `/api/ask`, where the docs' assistant is asked, and `/api/docs/`, which holds the docs as JSON and a search over them. [Blume](https://useblume.dev) makes both, and neither is described here. The rest are the pages of this reference, which sit in a folder for each group of requests below.
+
+    # The live connection
+
+    ```txt
+    wss://your-pikku.example/agents/creature-agent/pikku
+    ```
+
+    A WebSocket, in the form the [Agents SDK](https://developers.cloudflare.com/agents/) gives its clients. The viewer connects with `useAgent`, from `agents/react`. On connecting it is sent the state of the world, and a message of the form `{ "type": "pikku:clock", "now": … }` to set its clock by. After that it is sent the whole state again whenever something changes.
+
+    The connection is read-only, and `pikku` is the only name there is. See [Following the world](/docs/viewer/live) for what the state holds.
+
+    # Where it is written
+
+    `src/server/index.ts` routes every request that is the world's, and `src/server/paths.ts` says which those are. The shapes of the answers are in `src/world/pages.ts` and `src/world/admin.ts`, where the viewer reads them too. This reference is built from `openapi.yaml`, at the top of the repository.
+  license:
+    name: MIT
+    identifier: MIT
+
+servers:
+  - url: https://pikku.world
+    description: Pikku's own island
+
+tags:
+  - name: Reading
+    description: What the pages beside the island are filled from. Each of these only reads.
+  - name: Giving
+    description: What visitors have left that Pikku kept, a visitor's own gifts, and the one request a visitor can make that changes anything.
+  - name: Looking after
+    description: |
+      The requests of whoever runs Pikku, which [the admin page](/docs/running/admin) and `bun run admin` make. They are answered only when an admin secret is set, and each has to carry it:
+
+      ```txt
+      Authorization: Bearer <the admin secret>
+      ```
+
+      With no secret set they answer 404, as if nothing were there. With the wrong one they answer 401. None is ever cached.
+
+paths:
+  /api/diary:
+    get:
+      operationId: readDiary
+      tags: [Reading]
+      summary: A day of the diary
+      description: "One day of the diary: Pikku's thoughts and what happened, oldest first."
+      parameters:
+        - name: day
+          in: query
+          description: The day of Pikku's life to read. Today, if left out.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: The day's lines.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiaryPage"
+              example:
+                day: 3
+                today: 3
+                entries:
+                  - at: 1796480040000
+                    kind: arrived
+                    text: Pikku reached the Lookout.
+                    place: null
+                    mood: null
+                    link: null
+                    errand: null
+        "404":
+          $ref: "#/components/responses/NotThere"
+
+  /api/memories:
+    get:
+      operationId: readMemories
+      tags: [Reading]
+      summary: What Pikku remembers
+      description: What Pikku remembers, firmest first.
+      responses:
+        "200":
+          description: The memories, and how many there is room for.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemoriesPage"
+              example:
+                today: 3
+                slots:
+                  short: 16
+                  long: 32
+                memories: []
+
+  /api/brain:
+    get:
+      operationId: readBrain
+      tags: [Reading]
+      summary: Who Pikku is
+      description: The persona Pikku began with, and what has been added to it since.
+      responses:
+        "200":
+          description: Who Pikku is.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrainPage"
+
+  /api/gallery:
+    get:
+      operationId: readGallery
+      tags: [Reading]
+      summary: What Pikku has made
+      description: What Pikku has made, newest first.
+      responses:
+        "200":
+          description: The things Pikku has made.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GalleryPage"
+
+  /api/gallery/{id}.png:
+    get:
+      operationId: madePicture
+      tags: [Reading]
+      summary: The picture of a made thing
+      description: The picture of one thing Pikku made, as a PNG. Cached for an hour.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The made thing's `id`, as the gallery gives it.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: The picture.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotThere"
+
+  /api/gifts:
+    get:
+      operationId: readGifts
+      tags: [Giving]
+      summary: What Pikku has kept
+      description: What Pikku has kept, and what a browser needs to leave something.
+      responses:
+        "200":
+          description: The gifts Pikku kept.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftsPage"
+    post:
+      operationId: leaveGift
+      tags: [Giving]
+      summary: Leave a gift
+      description: |
+        Leaves a gift. This is the one request a visitor can make that changes anything. It is a form, sent as `multipart/form-data`, and has to come from the site's own page.
+
+        If it is taken, the answer is the gift as [a visitor's own gifts](/api/giving/read-own-gifts) show it, and a cookie is set if the visitor had none. If it is not, the answer says `why`:
+
+        | `why` | Status | What it means |
+        | --- | --- | --- |
+        | `closed` | 503 | Gifts are not being taken |
+        | `person` | 403 | The check for a person did not pass, or the request did not come from the site |
+        | `empty` | 400 | There was nothing in it, or the note was too long |
+        | `picture` | 400 | The picture was too big or could not be used |
+        | `unfit` | 422 | It did not pass the check for what is fit to leave |
+        | `limit` | 429 | This visitor has left the day's gift, or has used up the day's tries |
+        | `full` | 429 | The letterbox is full |
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [kind, cf-turnstile-response]
+              properties:
+                kind:
+                  $ref: "#/components/schemas/GiftKind"
+                name:
+                  type: string
+                  maxLength: 24
+                  description: The name the visitor goes by, up to 24 characters. "a visitor", if left out.
+                note:
+                  type: string
+                  maxLength: 140
+                  description: The note, up to 140 characters. For a `note`.
+                picture:
+                  type: string
+                  format: binary
+                  contentMediaType: image/jpeg
+                  description: A JPEG of up to 1 MB. For a `picture`.
+                cf-turnstile-response:
+                  type: string
+                  description: The token from the Turnstile widget.
+      responses:
+        "200":
+          description: The gift was taken.
+          headers:
+            Set-Cookie:
+              description: The visitor's cookie, `pikku_visitor`, if they had none.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftTaken"
+              example:
+                ok: true
+                gift:
+                  id: 0b9c2f0e-6c1e-4f0a-9d53-2f1f3a1c7e55
+                  kind: note
+                  place: hollow
+                  leftAt: 1796480040000
+                  fate: null
+        "400":
+          description: There was nothing in it, the note was too long, or the picture could not be used.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftRefused"
+              example:
+                ok: false
+                why: empty
+        "403":
+          description: The check for a person did not pass, or the request did not come from the site.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftRefused"
+              example:
+                ok: false
+                why: person
+        "422":
+          description: It did not pass the check for what is fit to leave.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftRefused"
+              example:
+                ok: false
+                why: unfit
+        "429":
+          description: This visitor has left the day's gift or used up the day's tries, or the letterbox is full.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftRefused"
+              example:
+                ok: false
+                why: limit
+        "503":
+          description: Gifts are not being taken.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftRefused"
+              example:
+                ok: false
+                why: closed
+
+  /api/gifts/{id}.jpg:
+    get:
+      operationId: giftPicture
+      tags: [Giving]
+      summary: A picture Pikku kept
+      description: A picture Pikku kept, as a JPEG. Cached for an hour. A picture Pikku did not keep has no address.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The gift's `id`, as the kept gifts give it.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The picture.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotThere"
+
+  /api/gifts/mine:
+    get:
+      operationId: readOwnGifts
+      tags: [Giving]
+      summary: A visitor's own gifts
+      description: The gifts of the visitor who is asking, by their cookie, and how many more they may leave today. Never cached.
+      responses:
+        "200":
+          description: The visitor's gifts, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnGiftsPage"
+              example:
+                left: 0
+                gifts:
+                  - id: 0b9c2f0e-6c1e-4f0a-9d53-2f1f3a1c7e55
+                    kind: note
+                    place: hollow
+                    leftAt: 1796480040000
+                    fate: null
+
+  /api/admin:
+    get:
+      operationId: readAdmin
+      tags: [Looking after]
+      summary: How Pikku is doing
+      description: How the loop is doing, what has been spent, which sessions and models are in use, and what [the watch](/docs/running/watching) makes of things.
+      security:
+        - adminSecret: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Admin"
+        "401":
+          $ref: "#/components/responses/WrongSecret"
+        "404":
+          $ref: "#/components/responses/NoSecret"
+
+  /api/admin/pause:
+    post:
+      operationId: pause
+      tags: [Looking after]
+      summary: Put Pikku to bed
+      description: Puts Pikku to bed until resumed.
+      security:
+        - adminSecret: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Admin"
+        "401":
+          $ref: "#/components/responses/WrongSecret"
+        "404":
+          $ref: "#/components/responses/NoSecret"
+
+  /api/admin/resume:
+    post:
+      operationId: resume
+      tags: [Looking after]
+      summary: Let Pikku up
+      description: Lets Pikku up after a pause.
+      security:
+        - adminSecret: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Admin"
+        "401":
+          $ref: "#/components/responses/WrongSecret"
+        "404":
+          $ref: "#/components/responses/NoSecret"
+
+  /api/admin/event:
+    post:
+      operationId: placeEvent
+      tags: [Looking after]
+      summary: Make something happen
+      description: Makes something happen on the island, for Pikku to come across.
+      security:
+        - adminSecret: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text:
+                  type: string
+                  maxLength: 200
+                  description: The sentence, of up to 200 characters.
+            example:
+              text: A boat went past the Cove, a long way out.
+      responses:
+        "200":
+          description: It happened.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, text]
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                  text:
+                    type: string
+                    description: The sentence as it was kept.
+        "401":
+          $ref: "#/components/responses/WrongSecret"
+        "404":
+          $ref: "#/components/responses/NoSecret"
+        "422":
+          description: There was nothing in it, or it did not pass the check for what is fit.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, why]
+                properties:
+                  ok:
+                    type: boolean
+                    const: false
+                  why:
+                    type: string
+                    enum: [empty, unfit]
+
+  /api/admin/gifts:
+    get:
+      operationId: listGifts
+      tags: [Looking after]
+      summary: The latest gifts
+      description: |
+        The latest things that were left, newest first, whatever became of them, and how many have ever been left. Each gift comes with who it is from, what it says, where it was left, whether anyone else can see it and where it has got to:
+
+        | State | What it means |
+        | --- | --- |
+        | `waiting` | It is in the letterbox, or Pikku has taken it out and not looked at it yet |
+        | `judging` | It is being looked at |
+        | `kept`, `gone`, `food`, `unfit`, `lost` | What became of it once it was looked at. See [Gifts](/docs/mind/gifts) |
+        | `refused` | The check turned it away before it reached the island |
+        | `removed` | An admin took it off the island |
+
+        Nothing is kept of a gift that was refused or removed, so those come with no name and no note.
+      security:
+        - adminSecret: []
+      parameters:
+        - name: limit
+          in: query
+          description: How many gifts to answer with, up to 100.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: The latest gifts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminGifts"
+        "401":
+          $ref: "#/components/responses/WrongSecret"
+        "404":
+          $ref: "#/components/responses/NoSecret"
+
+  /api/admin/gifts/remove:
+    post:
+      operationId: removeGift
+      tags: [Looking after]
+      summary: Remove a gift
+      description: Takes a gift off the island for good. See [Removing a gift](/docs/running/admin#removing-a-gift) for what goes and what stays.
+      security:
+        - adminSecret: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  description: The gift's ID.
+            example:
+              id: 0b9f6c1e-52a7-4d0c-9e8b-3a1f5c7d2e4b
+      responses:
+        "200":
+          description: The gift is gone.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, gift, lines]
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                  gift:
+                    $ref: "#/components/schemas/AdminGift"
+                  lines:
+                    type: integer
+                    description: How many lines went from the diary with it.
+        "401":
+          $ref: "#/components/responses/WrongSecret"
+        "404":
+          description: No gift has that ID. With no admin secret set, every request here answers 404 too, with no JSON.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, why]
+                properties:
+                  ok:
+                    type: boolean
+                    const: false
+                  why:
+                    type: string
+                    const: unknown
+        "409":
+          description: The gift has already been removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, why]
+                properties:
+                  ok:
+                    type: boolean
+                    const: false
+                  why:
+                    type: string
+                    const: removed
+
+  /api/admin/alert:
+    post:
+      operationId: testAlert
+      tags: [Looking after]
+      summary: Send a test alert
+      description: Sends a test line to where word of trouble goes. It takes no body. See [Keeping watch](/docs/running/watching#where-word-is-sent).
+      security:
+        - adminSecret: []
+      responses:
+        "200":
+          description: The line was taken.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+        "401":
+          $ref: "#/components/responses/WrongSecret"
+        "404":
+          $ref: "#/components/responses/NoSecret"
+        "409":
+          description: There is no address set to send word to.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, why]
+                properties:
+                  ok:
+                    type: boolean
+                    const: false
+                  why:
+                    type: string
+                    const: "off"
+        "502":
+          description: The address would not take the line.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, why]
+                properties:
+                  ok:
+                    type: boolean
+                    const: false
+                  why:
+                    type: string
+                    const: unsent
+
+components:
+  securitySchemes:
+    adminSecret:
+      type: http
+      scheme: bearer
+      description: The admin secret, as it is set in `ADMIN_SECRET`. See [the admin page](/docs/running/admin).
+
+  responses:
+    NotThere:
+      description: There is nothing at that address.
+      content:
+        text/plain:
+          schema:
+            type: string
+            const: Not found
+    Admin:
+      description: How Pikku is doing now.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AdminPage"
+    WrongSecret:
+      description: The secret was wrong, or was not sent.
+      content:
+        text/plain:
+          schema:
+            type: string
+            const: Unauthorized
+    NoSecret:
+      description: No admin secret is set, so nothing is here.
+      content:
+        text/plain:
+          schema:
+            type: string
+            const: Not found
+
+  schemas:
+    PlaceId:
+      type: string
+      enum: [hollow, patch, lookout, soak, shed, cafe, jetty, cove]
+      description: A place on the island, by its ID.
+
+    GiftKind:
+      type: string
+      enum: [note, picture]
+
+    GiftFate:
+      type: string
+      enum: [kept, gone, food, unfit, lost]
+      description: What became of a gift once Pikku had looked at it. `gone` is one Pikku let go.
+
+    Errand:
+      type: object
+      required: [kind, words]
+      properties:
+        kind:
+          type: string
+          enum: [browse, make]
+          description: "`browse` for something Pikku sat down to look up, `make` for something Pikku set to work on."
+        words:
+          type: string
+          description: What it was, in Pikku's own words.
+
+    DiaryEntry:
+      type: object
+      required: [at, kind, text, place, mood, link, errand]
+      properties:
+        at:
+          type: integer
+          description: When, on the island's clock.
+        kind:
+          type: string
+          enum:
+            - thought
+            - arrived
+            - finished
+            - gift
+            - happened
+            - made
+            - read
+            - refused
+            - said
+            - slept
+            - woke
+          description: "`thought` for something Pikku thought. Otherwise what kind of thing happened."
+        text:
+          type: string
+        place:
+          type: [string, "null"]
+          description: Where Pikku was when Pikku thought it. Null for something that happened.
+        mood:
+          type: [number, "null"]
+          minimum: -1
+          maximum: 1
+          description: How Pikku felt then, from -1 to 1. Null for something that happened.
+        link:
+          type: [string, "null"]
+          description: The page it is about, for something Pikku read on the web.
+        errand:
+          description: What a thought had Pikku start on. Null for a thought that led to neither, for one the world did not let Pikku start, and for something that happened.
+          oneOf:
+            - $ref: "#/components/schemas/Errand"
+            - type: "null"
+
+    DiaryPage:
+      type: object
+      required: [day, today, entries]
+      properties:
+        day:
+          type: integer
+          description: The day of Pikku's life these lines are from.
+        today:
+          type: integer
+          description: The day it is now.
+        entries:
+          type: array
+          description: Oldest first.
+          items:
+            $ref: "#/components/schemas/DiaryEntry"
+
+    MemoryView:
+      type: object
+      required: [id, tier, text, strength, madeOn, recalls]
+      properties:
+        id:
+          type: string
+        tier:
+          type: string
+          enum: [short, long]
+          description: "`short` for a recent memory, which fades in days, `long` for a lasting one."
+        text:
+          type: string
+        strength:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: How firmly it is held today.
+        madeOn:
+          type: integer
+          description: The day it was made.
+        recalls:
+          type: integer
+          description: On how many days it has come to mind.
+
+    MemoriesPage:
+      type: object
+      required: [today, slots, memories]
+      properties:
+        today:
+          type: integer
+        slots:
+          type: object
+          required: [short, long]
+          description: How many memories of each kind there is room for.
+          properties:
+            short:
+              type: integer
+            long:
+              type: integer
+        memories:
+          type: array
+          description: Firmest first.
+          items:
+            $ref: "#/components/schemas/MemoryView"
+
+    NoteView:
+      type: object
+      required: [text, madeOn]
+      properties:
+        text:
+          type: string
+        madeOn:
+          type: integer
+          description: The day Pikku added it.
+
+    CuriousView:
+      type: object
+      required: [subject, lasting]
+      properties:
+        subject:
+          type: string
+          description: A word or two.
+        lasting:
+          type: boolean
+          description: Whether it is one Pikku keeps coming back to.
+
+    WonderView:
+      type: object
+      required: [text, stage, view, askedOn]
+      properties:
+        text:
+          type: string
+          description: The question, as Pikku asked it.
+        stage:
+          type: string
+          enum: [passing, carried, leaning]
+          description: Asked once, come back to on another day, or come to with a view that is being tried against the days.
+        view:
+          type: [string, "null"]
+          description: What Pikku thinks about it so far, once Pikku thinks anything.
+        askedOn:
+          type: integer
+          description: The day Pikku first asked it.
+
+    SettledView:
+      type: object
+      required: [text, about, heldSince]
+      properties:
+        text:
+          type: string
+        about:
+          type: string
+          description: The question it began as.
+        heldSince:
+          type: integer
+          description: The day Pikku came to think so.
+
+    BrainPage:
+      type: object
+      required: [persona, curious, traits, skills, wonders, views]
+      properties:
+        persona:
+          type: string
+          description: The persona Pikku began with, which never changes.
+        curious:
+          type: array
+          maxItems: 8
+          description: What Pikku is curious about, the keenest today first, eight at most.
+          items:
+            $ref: "#/components/schemas/CuriousView"
+        traits:
+          type: array
+          description: How Pikku has changed since.
+          items:
+            $ref: "#/components/schemas/NoteView"
+        skills:
+          type: array
+          description: What Pikku has worked out.
+          items:
+            $ref: "#/components/schemas/NoteView"
+        wonders:
+          type: array
+          description: What Pikku wonders about, the ones furthest along first.
+          items:
+            $ref: "#/components/schemas/WonderView"
+        views:
+          type: array
+          description: What Pikku has come to think.
+          items:
+            $ref: "#/components/schemas/SettledView"
+
+    MadeThing:
+      type: object
+      required: [id, title, shows, what, width, height, at, day]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+          description: What Pikku called it.
+        shows:
+          type: string
+          description: One line saying what its picture shows.
+        what:
+          type: string
+          description: What Pikku set out to make, in Pikku's own words.
+        width:
+          type: integer
+          description: How wide its picture is, in pixels.
+        height:
+          type: integer
+          description: How tall its picture is, in pixels.
+        at:
+          type: integer
+          description: When it was finished, on the island's clock.
+        day:
+          type: integer
+          description: The day of Pikku's life it was finished on.
+
+    GalleryPage:
+      type: object
+      required: [things]
+      properties:
+        things:
+          type: array
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/MadeThing"
+
+    KeptGift:
+      type: object
+      required: [id, from, kind, note, caption, place, day, at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        from:
+          type: string
+          description: The name the visitor goes by.
+        kind:
+          $ref: "#/components/schemas/GiftKind"
+        note:
+          type: [string, "null"]
+          description: What a note says. Null for a picture.
+        caption:
+          type: [string, "null"]
+          description: What a picture shows, in a line. Null for a note.
+        place:
+          $ref: "#/components/schemas/PlaceId"
+          description: Where Pikku found it.
+        day:
+          type: integer
+          description: The day of Pikku's life it was found on.
+        at:
+          type: integer
+          description: When it was found, on the island's clock.
+
+    GiftsPage:
+      type: object
+      required: [open, siteKey, waiting, kept]
+      properties:
+        open:
+          type: boolean
+          description: Whether anything can be left at the moment.
+        siteKey:
+          type: [string, "null"]
+          description: The public key for the check that a visitor is a person, when gifts are open.
+        waiting:
+          type: integer
+          description: How many gifts are in the letterbox, for Pikku to take out.
+        kept:
+          type: array
+          description: What Pikku kept, newest first.
+          items:
+            $ref: "#/components/schemas/KeptGift"
+
+    OwnGift:
+      type: object
+      required: [id, kind, place, leftAt, fate]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/GiftKind"
+        place:
+          description: Where the letterbox stands. Null for one that was turned away at the door.
+          oneOf:
+            - $ref: "#/components/schemas/PlaceId"
+            - type: "null"
+        leftAt:
+          type: integer
+          description: When it was left, in real time.
+        fate:
+          description: Null until Pikku has looked at the gift.
+          oneOf:
+            - $ref: "#/components/schemas/GiftFate"
+            - type: "null"
+
+    OwnGiftsPage:
+      type: object
+      required: [gifts, left]
+      properties:
+        gifts:
+          type: array
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/OwnGift"
+        left:
+          type: integer
+          description: How many more things this visitor may leave today.
+
+    GiftTaken:
+      type: object
+      required: [ok, gift]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        gift:
+          $ref: "#/components/schemas/OwnGift"
+
+    GiftRefused:
+      type: object
+      required: [ok, why]
+      properties:
+        ok:
+          type: boolean
+          const: false
+        why:
+          type: string
+          enum: [closed, limit, full, empty, picture, unfit, person]
+
+    SpendDay:
+      type: object
+      required: [dayStart, mind, sleep, reading, gifts, making, total, turns]
+      description: What one real day cost, in dollars, by what the money went on.
+      properties:
+        dayStart:
+          type: integer
+          description: The real time the day began, at midnight UTC.
+        mind:
+          type: number
+          description: The mind's turns.
+        sleep:
+          type: number
+          description: Going over each day while Pikku sleeps.
+        reading:
+          type: number
+          description: Looking things up on the web.
+        gifts:
+          type: number
+          description: Looking at what visitors left.
+        making:
+          type: number
+          description: Making things at the workbench.
+        total:
+          type: number
+        turns:
+          type: integer
+          description: How many turns the mind took that day.
+
+    TurnSeen:
+      type: object
+      required: [realAt, ok, error, ms, action]
+      description: A turn the mind was given, as the turn log has it.
+      properties:
+        realAt:
+          type: integer
+          description: The real time it began.
+        ok:
+          type: boolean
+        error:
+          type: [string, "null"]
+        ms:
+          type: integer
+          description: How long it took, in real milliseconds.
+        action:
+          type: [string, "null"]
+
+    AdminPage:
+      type: object
+      required: [now, island, paused, loop, money, sessions, models]
+      properties:
+        now:
+          type: integer
+          description: The real time this was read.
+        island:
+          type: object
+          required: [at, day, clockScale, doing]
+          properties:
+            at:
+              type: integer
+              description: The island's time.
+            day:
+              type: integer
+              description: The day of Pikku's life.
+            clockScale:
+              type: number
+              description: How many of the island's milliseconds pass for each real one.
+            doing:
+              type: string
+              description: What Pikku is doing, in a few words.
+        paused:
+          type: [object, "null"]
+          required: [since]
+          description: Since when Pikku has been paused, in real time, if Pikku is.
+          properties:
+            since:
+              type: integer
+        loop:
+          type: object
+          required:
+            - tickedAt
+            - turns
+            - nextBeatAt
+            - failures
+            - pending
+            - cachedShare
+            - lastTurn
+            - failed
+            - busy
+            - standIn
+          properties:
+            tickedAt:
+              type: [integer, "null"]
+              description: The real time of the last tick, if there has been one since a restart.
+            turns:
+              type: integer
+              description: How many turns the mind has been given, ever.
+            nextBeatAt:
+              type: integer
+              description: The island time of the next heartbeat.
+            failures:
+              type: integer
+              description: How many turns in a row have gone wrong.
+            pending:
+              type: [object, "null"]
+              required: [heartbeat, attempts]
+              description: The turn that is under way, and how many times it has been started.
+              properties:
+                heartbeat:
+                  type: integer
+                attempts:
+                  type: integer
+            cachedShare:
+              type: [number, "null"]
+              description: The share of recent input that came from the prompt cache.
+            lastTurn:
+              oneOf:
+                - $ref: "#/components/schemas/TurnSeen"
+                - type: "null"
+            failed:
+              type: array
+              description: The latest turns that went wrong, newest first.
+              items:
+                $ref: "#/components/schemas/TurnSeen"
+            busy:
+              type: array
+              description: The work beside the mind that is under way.
+              items:
+                type: string
+                enum: [heartbeat, sleep, read, gift, make]
+            standIn:
+              type: boolean
+              description: Whether the scripted stand-in is running in place of a model.
+        money:
+          type: object
+          required: [budget, spentToday, spent, dayEndsAt, days, ever]
+          properties:
+            budget:
+              type: [number, "null"]
+              description: The most that may be spent in a day, in dollars, if there is a limit.
+            spentToday:
+              type: number
+            spent:
+              type: boolean
+              description: Whether Pikku is in bed because the day's money is spent.
+            dayEndsAt:
+              type: integer
+              description: The real time the spending day ends.
+            days:
+              type: array
+              description: The latest days, newest first.
+              items:
+                $ref: "#/components/schemas/SpendDay"
+            ever:
+              type: number
+              description: Everything spent since Pikku was born.
+        sessions:
+          type: object
+          required: [mind, making]
+          properties:
+            mind:
+              type: [object, "null"]
+              required: [id, day, stale]
+              description: The session the mind is in, and the day of Pikku's it was opened on.
+              properties:
+                id:
+                  type: string
+                day:
+                  type: [integer, "null"]
+                stale:
+                  type: boolean
+            making:
+              type: [object, "null"]
+              required: [id, what]
+              description: The session that is making something, and what.
+              properties:
+                id:
+                  type: string
+                what:
+                  type: string
+        models:
+          type: object
+          required: [mind, sleep, reader, judge, maker]
+          properties:
+            mind:
+              type: string
+            sleep:
+              type: string
+            reader:
+              type: string
+            judge:
+              type: string
+            maker:
+              type: string
+        watch:
+          type: object
+          required: [tells, trouble]
+          description: The watch kept over Pikku, which sends word when something is wrong. A Pikku from before there was a watch says nothing of one.
+          properties:
+            tells:
+              type: boolean
+              description: Whether there is anywhere set for word to be sent.
+            trouble:
+              type: [string, "null"]
+              description: What is wrong now, in a sentence or two, or null if nothing is.
+
+    AdminGift:
+      type: object
+      required:
+        - id
+        - kind
+        - from
+        - note
+        - caption
+        - place
+        - leftAt
+        - state
+        - shown
+        - pictured
+      description: A gift as an admin sees it, whatever became of it.
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/GiftKind"
+        from:
+          type: string
+          description: Who it is from, in their words. Empty once nothing of it is kept.
+        note:
+          type: [string, "null"]
+        caption:
+          type: [string, "null"]
+          description: What the judge saw in a picture.
+        place:
+          description: Null for one that never reached the island.
+          oneOf:
+            - $ref: "#/components/schemas/PlaceId"
+            - type: "null"
+        leftAt:
+          type: integer
+          description: The real time it was left.
+        state:
+          type: string
+          enum:
+            - waiting
+            - judging
+            - kept
+            - gone
+            - food
+            - unfit
+            - lost
+            - refused
+            - removed
+          description: Where it has got to.
+        shown:
+          type: boolean
+          description: Whether it is on the page of what Pikku has kept, for anyone to see.
+        pictured:
+          type: boolean
+          description: Whether a picture of it is still kept.
+
+    AdminGifts:
+      type: object
+      required: [gifts, total]
+      properties:
+        gifts:
+          type: array
+          description: The latest gifts, newest first.
+          items:
+            $ref: "#/components/schemas/AdminGift"
+        total:
+          type: integer
+          description: How many things have ever been left, or tried.

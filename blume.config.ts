@@ -5,6 +5,7 @@ import { defineConfig } from "blume";
 import { openai } from "blume/ai";
 import { cloudflare } from "blume/deploy";
 import { cloudflare as cloudflareRateLimit } from "blume/ratelimit";
+import { openapi } from "blume/reference";
 import { filesystem } from "blume/sources";
 
 /**
@@ -183,6 +184,22 @@ export default defineConfig({
 
   // The viewer was not written for the React Compiler, and is left as it is.
   react: { compiler: false },
+
+  // The page that described the API by hand gave way to the reference.
+  redirects: [{ from: "/docs/reference/api", to: "/api" }],
+
+  // The API's reference, at /api: a page for each request in openapi.yaml.
+  // Its pages sit under /api/ beside the world's own addresses, in a folder
+  // for each of the spec's tags, and src/server/paths.ts says those folders
+  // are the site's.
+  //
+  // The pages only describe. Left to itself Blume puts a "Try it" panel on
+  // each, which sends the request from the page to the address in the spec,
+  // and that is the live Pikku. It is off, so nothing is sent from the
+  // reference and nobody is asked to type the admin secret into it.
+  reference: [
+    openapi({ playground: false, route: "/api", spec: "./openapi.yaml" }),
+  ],
 
   seo: {
     og: {

@@ -14,6 +14,7 @@ Pikku is an autonomous capybara: an always-on AI creature living on a small simu
 | `src/client/hud/`, `src/client/panels/` | What is laid over the island, and the pages that open beside it |
 | `pages/` | The viewer's addresses, as custom pages of the [Blume](https://useblume.dev) site. `_viewer.astro` is the page they share |
 | `docs/` | The docs, in Markdown, served under `/docs` |
+| `openapi.yaml` | The world's API, described by hand. The site builds its reference from it, under `/api` |
 | `.github/workflows/` | The release: `release.yml` versions and tags with Changesets, and `deploy.yml` builds the site and deploys the Worker |
 | `scripts/` | What is run from a terminal: the last step of the build, the admin commands and the paid test of the Agents API |
 | `test/` | Tests for each of these, in matching folders |
@@ -46,6 +47,8 @@ The island is low-poly: broad flat facets, matte flat colours and one directiona
 The site is built with Blume, which generates an Astro project in `.blume/` and drives it for `dev` and `build`. Settings go in `blume.config.ts`, the docs' own colours in `theme.css`, docs pages in `docs/`, and the viewer's addresses in `pages/`. The viewer takes none of the docs' chrome: its pages mount `src/client/viewer.tsx` with `client:only`, so nothing in `src/client/` runs on the server. Import an image the viewer shows with `?url`, since a bare image import gives an object under Astro and not an address. Blume's own docs ship in `node_modules/blume/docs`; read them for the installed version. `blume build` will not run while `blume dev` is running in the same folder: stop it, or use `blume build --isolated` to check a build.
 
 The build is a server build for Cloudflare (`deployment: cloudflare()`), because the docs' assistant and search are answered by code. Every page is still a plain file. Blume takes the root `wrangler.jsonc`, builds `src/server/site.ts` as the Worker and writes the config that is deployed to `dist/server/wrangler.json`, which `wrangler deploy` and `wrangler dev` find by themselves; name `--config wrangler.jsonc` to run the source instead. In development and in the tests the world runs alone, from `src/server/index.ts`. Blume's dev server runs `site.ts` as well and is sent every request first, so there `site.ts` passes the world's requests on (`src/server/pass-on.ts`) and must never answer them itself: that would begin a second world, with a mind of its own to pay for. The assistant spends the OpenAI key outside the world's daily budget, so keep its rate limit.
+
+The API's reference is built from `openapi.yaml`, with a page for each request. Change `openapi.yaml` with the API. The reference only describes: its "Try it" panel is off (`playground: false`) and stays off, so no page of it sends a running Pikku a request or asks for the admin secret. Each of its tags becomes a folder of pages under `/api/`, beside the world's own addresses, so `src/server/paths.ts` lists those folders as the site's: a new tag is added there too, and is never named for anything the world answers.
 
 The docs say how each part behaves, and the README is a short way in to them. When you change the behaviour, update the page that describes it in the same commit, and keep its figures in step with the code: the docs quote limits, times and prices that are set in `src/`.
 

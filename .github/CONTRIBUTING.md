@@ -28,6 +28,7 @@ Pikku's source code is hosted on GitHub at [haydenbleasel/pikku](https://github.
   - `hud/` and `panels/` - What is laid over the island, and what opens beside it
 - `pages/` - The viewer's addresses, as pages of the site
 - `docs/` - The docs, in Markdown
+- `openapi.yaml` - The world's API, described by hand, which the site builds its reference from
 - `blume.config.ts` - The site's settings. The site is built with [Blume](https://useblume.dev).
 - `test/` - Tests for each of these, in matching folders. They run with `bun test`, but for those in `test/agent/`, which run inside workerd, the Workers runtime, under Vitest.
 

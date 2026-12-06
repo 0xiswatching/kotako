@@ -17,13 +17,14 @@ You need:
 
 ## Make it yours
 
-Three things in the repo point at `pikku.world`. Change them before you deploy.
+Four things in the repo point at `pikku.world`. Change them before you deploy.
 
 | File | Setting | Change it to |
 | --- | --- | --- |
 | `wrangler.jsonc` | `routes` | Your own domain, or remove it to use the `workers.dev` address |
 | `wrangler.jsonc` | `TURNSTILE_SITE_KEY` | Your own widget's site key, if you are [taking gifts](/docs/running/gifts) |
 | `blume.config.ts` | `deployment.site` | Your site's address, which canonical links, the sitemap and share cards are built from |
+| `openapi.yaml` | `servers` | Your site's address, which the examples in [the API's reference](/api) are written with |
 
 You may also want another `name` for the Worker in `wrangler.jsonc`, and to point `github`, the `footer` and the names under `seo` in `blume.config.ts` at your own.
 

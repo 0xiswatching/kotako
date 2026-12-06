@@ -13,9 +13,19 @@ const ASSISTANT = "/api/ask";
 /** The docs as JSON, and the search over them: Blume's too. */
 const DOCS = "/api/docs/";
 
+/**
+ * The API's reference, which is pages of the site. The reference is at
+ * `/api`, and Blume gives each tag of `openapi.yaml` a folder of pages under
+ * it. A tag is never named for anything the world answers, so no request to
+ * the world begins with one of these.
+ */
+const REFERENCE = ["/api/reading/", "/api/giving/", "/api/looking-after/"];
+
 /** The site's own addresses under `/api/`. */
 const isSites = (pathname: string): boolean =>
-  pathname === ASSISTANT || pathname.startsWith(DOCS);
+  pathname === ASSISTANT ||
+  pathname.startsWith(DOCS) ||
+  REFERENCE.some((folder) => pathname.startsWith(folder));
 
 /**
  * Whether the world answers this path itself: the live connection to it,
