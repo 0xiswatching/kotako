@@ -1,10 +1,11 @@
 import { Buffer } from "node:buffer";
 
 import type { AdminGift, GiftState } from "../world/admin.ts";
+import { dayIndex } from "../world/clock.ts";
 import type { Creature } from "../world/creature.ts";
 import { dayNumber } from "../world/creature.ts";
 import type { GiftFate, GiftKind } from "../world/gifts.ts";
-import { PICTURE_TYPE } from "../world/gifts.ts";
+import { NO_NAME, PICTURE_TYPE } from "../world/gifts.ts";
 import type { PlaceId } from "../world/map.ts";
 import type { KeptGift, OwnGift } from "../world/pages.ts";
 import type { WorldEvent } from "../world/world.ts";
@@ -38,6 +39,15 @@ export type Opened = {
   place: PlaceId;
   outcome: GiftFate;
   caption: string | null;
+};
+
+/** A gift Pikku has already been told of, by the name that was on it. */
+// oxlint-disable-next-line typescript/consistent-type-definitions
+export type Earlier = {
+  name: string;
+  kind: GiftKind;
+  outcome: GiftFate;
+  told_at: number;
 };
 
 /** Something Pikku kept, as it is shown to anyone. */
@@ -118,15 +128,115 @@ const told = (opened: Opened): string => {
   }
 };
 
+/** What became of the things Pikku is told the name on. */
+const NAMED: ReadonlySet<GiftFate> = new Set(["kept", "gone", "food"]);
+
+/**
+ * Who a gift is from, as far as Pikku can tell: the name on it, whatever its
+ * capitals. Null for one with no name on it, which could be from anybody.
+ * There are no accounts, so two visitors who go by one name are one to Pikku.
+ */
+const giverOf = (name: string): string | null => {
+  const giver = name.normalize("NFKC").toLowerCase();
+
+  return giver === "" || giver === NO_NAME ? null : giver;
+};
+
+/** What one name has left before, and the last of it. */
+export interface Before {
+  count: number;
+  last: Earlier;
+}
+
+/** Adds a gift Pikku has been told of to what its name has left. */
+const noted = (known: Map<string, Before>, gift: Earlier): void => {
+  const giver = giverOf(gift.name);
+
+  if (giver !== null && NAMED.has(gift.outcome)) {
+    known.set(giver, {
+      count: (known.get(giver)?.count ?? 0) + 1,
+      last: gift,
+    });
+  }
+};
+
+/** What a gift from before was, and what became of it, in a few words. */
+const whatOf = ({ kind, outcome }: Earlier): string => {
+  if (outcome === "food") {
+    return "food, which went back on the ferry";
+  }
+
+  return outcome === "kept" ? `a ${kind} Pikku kept` : `a ${kind} Pikku let go`;
+};
+
+/** How long ago something was, in days as Pikku counts them. */
+const whenOf = (then: number, at: number): string => {
+  const days = dayIndex(at) - dayIndex(then);
+
+  if (days <= 0) {
+    return "earlier today";
+  }
+
+  return days === 1 ? "yesterday" : `${days} days ago`;
+};
+
+/**
+ * What Pikku alone is told when the name on a gift is one Pikku has seen on
+ * a gift before. It is what happened and no more: what Pikku makes of it is
+ * Pikku's own.
+ */
+const again = (name: string, { count, last }: Before, at: number): string => {
+  const then = `${whatOf(last)}, ${whenOf(last.told_at, at)}`;
+
+  return count === 1
+    ? `${name} has left Pikku one thing before this: ${then}.`
+    : `${name} has left Pikku ${count} things before this. The last was ${then}.`;
+};
+
 /**
  * What Pikku is told, and viewers are shown, once a gift has been looked at.
  * Only something Pikku kept is told in its own words, or in the judge's.
+ * What its name has left before is told to Pikku and to nobody else.
  */
-export const newsOfGift = (opened: Opened, at: number): WorldEvent => ({
-  at,
-  kind: "gift",
-  text: told(opened),
-});
+export const newsOfGift = (
+  opened: Opened,
+  at: number,
+  before: Before | null = null
+): WorldEvent => {
+  const news: WorldEvent = { at, kind: "gift", text: told(opened) };
+
+  if (before !== null && NAMED.has(opened.outcome)) {
+    news.aside = again(opened.name, before, at);
+  }
+
+  return news;
+};
+
+/**
+ * The news of every gift that has been looked at and not yet told, in the
+ * order given. `earlier` is everything Pikku has been told of before, oldest
+ * first. Two things from one name in the same lot count one after the other.
+ */
+export const newsOfGifts = (
+  over: readonly Opened[],
+  earlier: readonly Earlier[],
+  at: number
+): { id: string; news: WorldEvent }[] => {
+  const known = new Map<string, Before>();
+
+  for (const gift of earlier) {
+    noted(known, gift);
+  }
+
+  return over.map((opened) => {
+    const giver = giverOf(opened.name);
+    const before = giver === null ? null : (known.get(giver) ?? null);
+    const news = newsOfGift(opened, at, before);
+    noted(known, { ...opened, told_at: at });
+
+    return { id: opened.id, news };
+  });
+};
 
 export const keptView = (row: KeptRow, creature: Creature): KeptGift => ({
   at: row.told_at,

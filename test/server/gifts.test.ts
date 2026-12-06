@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { AdminRow, Opened } from "../../src/server/gifts.ts";
+import type { AdminRow, Earlier, Opened } from "../../src/server/gifts.ts";
 import {
   adminView,
   keptView,
   newsOfGift,
+  newsOfGifts,
   ownView,
   pictureKey,
   pictureUrl,
@@ -67,6 +68,104 @@ describe("what is told of a gift Pikku has looked at", () => {
   it("does not name whoever left something unfit", () => {
     expect(told({ outcome: "unfit" })).not.toContain("Sam");
     expect(told({ outcome: "lost" })).not.toContain("Sam");
+  });
+});
+
+/** Something Pikku was told of before, so many days back. */
+const earlier = (fields: Partial<Earlier>, daysAgo = 1): Earlier => ({
+  kind: "note",
+  name: "Sam",
+  outcome: "kept",
+  told_at: START - daysAgo * DAY_MS,
+  ...fields,
+});
+
+/** What Pikku alone is told of one gift, given what came before it. */
+const asideOf = (
+  fields: Partial<Opened>,
+  before: readonly Earlier[]
+): string | undefined =>
+  newsOfGifts([opened(fields)], before, START)[0]?.news.aside;
+
+describe("a name Pikku has seen on a gift before", () => {
+  it("is told to Pikku alone, with what the last thing was and when", () => {
+    const [news] = newsOfGifts([opened({})], [earlier({})], START);
+
+    expect(news).toStrictEqual({
+      id: "gift-1",
+      news: {
+        aside:
+          "Sam has left Pikku one thing before this: a note Pikku kept, yesterday.",
+        at: START,
+        kind: "gift",
+        // What anyone watching reads is the same as ever.
+        text: "Pikku found a note from Sam in the letterbox and kept it. It says: “Hello from the mainland!”",
+      },
+    });
+  });
+
+  it("counts everything the name has left, and tells of the last of it", () => {
+    const before = [
+      earlier({}, 9),
+      earlier({ outcome: "food" }, 5),
+      earlier({ kind: "picture", outcome: "gone" }, 3),
+    ];
+
+    expect(asideOf({}, before)).toBe(
+      "Sam has left Pikku 3 things before this. The last was a picture Pikku let go, 3 days ago."
+    );
+    expect(asideOf({}, before.slice(0, 2))).toBe(
+      "Sam has left Pikku 2 things before this. The last was food, which went back on the ferry, 5 days ago."
+    );
+  });
+
+  it("goes by the name whatever its capitals, and by nothing else", () => {
+    expect(asideOf({ name: "SAM" }, [earlier({ name: "sam" })])).toContain(
+      "SAM has left Pikku one thing before this"
+    );
+    expect(asideOf({ name: "Kim" }, [earlier({})])).toBeUndefined();
+    // Someone who gave no name could be anybody.
+    expect(
+      asideOf({ name: "a visitor" }, [earlier({ name: "a visitor" })])
+    ).toBeUndefined();
+  });
+
+  it("is only told of a gift Pikku is told the name on", () => {
+    expect(asideOf({ outcome: "gone" }, [earlier({})])).toContain("one thing");
+    expect(asideOf({ outcome: "food" }, [earlier({})])).toContain("one thing");
+    expect(asideOf({ outcome: "unfit" }, [earlier({})])).toBeUndefined();
+    expect(asideOf({ outcome: "lost" }, [earlier({})])).toBeUndefined();
+  });
+
+  it("does not count what Pikku never knew the name on", () => {
+    const unnamed = [
+      earlier({ outcome: "unfit" }),
+      earlier({ outcome: "lost" }),
+    ];
+
+    expect(asideOf({}, unnamed)).toBeUndefined();
+  });
+
+  it("counts two things in one lot one after the other", () => {
+    const lot = [
+      opened({ id: "one" }),
+      opened({ id: "two", outcome: "unfit" }),
+      opened({ id: "three", kind: "picture" }),
+    ];
+
+    const asides = newsOfGifts(lot, [], START).map(({ news }) => news.aside);
+
+    expect(asides).toStrictEqual([
+      undefined,
+      undefined,
+      "Sam has left Pikku one thing before this: a note Pikku kept, earlier today.",
+    ]);
+  });
+
+  it("says nothing for a name that is new", () => {
+    expect(newsOfGifts([opened({})], [], START)[0]?.news).toStrictEqual(
+      newsOfGift(opened({}), START)
+    );
   });
 });
 

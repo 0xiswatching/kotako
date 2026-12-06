@@ -87,6 +87,7 @@ import {
   latestGifts,
   leftBy,
   markGiftTold,
+  toldBefore,
   triedBy,
   nextToLookAt,
   removeGift,
@@ -153,7 +154,7 @@ import type { Found } from "./gifts.ts";
 import {
   adminView,
   keptView,
-  newsOfGift,
+  newsOfGifts,
   ownView,
   pictureKey,
   pictureUrl,
@@ -1180,10 +1181,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       return false;
     }
 
-    const told = over.map((opened) => ({
-      id: opened.id,
-      news: newsOfGift(opened, at),
-    }));
+    const told = newsOfGifts(over, toldBefore(this.#sql), at);
 
     this.ctx.storage.transactionSync(() => {
       saveLoop(this.#sql, {

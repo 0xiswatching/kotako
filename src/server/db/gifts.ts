@@ -1,7 +1,14 @@
 import type { GiftFate, GiftKind, GiftOnMap } from "../../world/gifts.ts";
 import type { PlaceId } from "../../world/map.ts";
 import type { WorldEvent, WorldEventKind } from "../../world/world.ts";
-import type { AdminRow, Found, KeptRow, Opened, OwnRow } from "../gifts.ts";
+import type {
+  AdminRow,
+  Earlier,
+  Found,
+  KeptRow,
+  Opened,
+  OwnRow,
+} from "../gifts.ts";
 import type { Judged } from "../jobs/gifts.ts";
 import type { Spend } from "../mind/mind.ts";
 import { spendColumns } from "./store.ts";
@@ -250,6 +257,20 @@ export const untoldGifts = (sql: SqlStorage): Opened[] =>
     .exec<Opened>(
       `SELECT id, name, kind, note, place, outcome, caption FROM gifts
        WHERE status = 'judged' AND told_at IS NULL ORDER BY found_at, left_at`
+    )
+    .toArray();
+
+/**
+ * Every gift Pikku has been told of with a name on it, oldest first. One an
+ * admin took off the island has no name left, so it is not among them.
+ */
+export const toldBefore = (sql: SqlStorage): Earlier[] =>
+  sql
+    .exec<Earlier>(
+      `SELECT name, kind, outcome, told_at FROM gifts
+       WHERE told_at IS NOT NULL AND name != ''
+         AND outcome IN ('kept', 'gone', 'food')
+       ORDER BY told_at, rowid`
     )
     .toArray();
 

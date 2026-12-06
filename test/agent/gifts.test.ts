@@ -263,6 +263,67 @@ describe("a note left for Pikku", () => {
   });
 });
 
+describe("a second gift under the same name", () => {
+  it("is told to Pikku as one more from that name, and to nobody else", async () => {
+    const seen: Observation[] = [];
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("regular"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(seeker(seen, { place: LETTERBOX_PLACE }));
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging(KEEPS));
+        const morning = nextDayAt(Date.now());
+        await agent.beatAt(morning);
+        const heard: (string | undefined)[][] = [];
+
+        // Two visitors, since each may leave one thing a day, with one name.
+        for (const [index, note] of ["One.", "Two."].entries()) {
+          const began = morning + (1 + index * 3) * MINUTE;
+          // oxlint-disable-next-line no-await-in-loop -- one after another.
+          await agent.leaveGift(aNote(note));
+          agent.startJudging(began);
+          // oxlint-disable-next-line no-await-in-loop -- one after another.
+          await agent.whenJudged();
+          agent.tellGifts(began + MINUTE);
+          // oxlint-disable-next-line no-await-in-loop -- one after another.
+          await agent.beatAt(began + 2 * MINUTE);
+          heard.push(
+            (seen.at(-1)?.news ?? [])
+              .filter((event) => event.kind === "gift")
+              .map((event) => event.aside)
+          );
+        }
+
+        return {
+          diary: state.storage.sql
+            .exec<{ text: string }>(
+              "SELECT text FROM events WHERE kind = 'gift' ORDER BY id"
+            )
+            .toArray()
+            .map((row) => row.text),
+          heard,
+          shown: (agent.state?.events ?? []).map((event) => event.aside),
+        };
+      }
+    );
+
+    expect(result.heard).toStrictEqual([
+      [undefined],
+      [
+        "Sam has left Pikku one thing before this: a note Pikku kept, earlier today.",
+      ],
+    ]);
+    // The diary and the viewers have the plain line, and nothing of before.
+    expect(result.diary).toStrictEqual([
+      "Pikku found a note from Sam in the letterbox and kept it. It says: “One.”",
+      "Pikku found a note from Sam in the letterbox and kept it. It says: “Two.”",
+    ]);
+    expect(result.shown.every((aside) => aside === undefined)).toBeTruthy();
+  });
+});
+
 describe("a letterbox with several things in it", () => {
   it("is emptied in one go, and what was in it looked at one thing at a time", async () => {
     const result = await runInDurableObject(
