@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
 import { Admin } from "../../../src/client/pages/admin.tsx";
 import type { AdminPage } from "../../../src/world/admin.ts";
@@ -8,9 +8,6 @@ import { NOW, QUIET, SECRET, hear, islandWith } from "../admin/island.ts";
 import { asked, draw, press, serve, type, withPage } from "../page.ts";
 
 withPage();
-
-/** The name the page keeps the secret under, in what the tab remembers. */
-const KEPT_AS = "pikku-admin-secret";
 
 const UNREACHED = "The island could not be reached. Try again in a moment.";
 
@@ -215,10 +212,6 @@ const makeHappen = async (
   await hear(island);
 };
 
-afterEach(() => {
-  sessionStorage.clear();
-});
-
 describe("the admin page, before it is opened", () => {
   it("asks for the admin secret, and asks the island nothing", async () => {
     const within = await visit(islandWith());
@@ -262,7 +255,6 @@ describe("the admin page, before it is opened", () => {
 
     expect(told(within)).toStrictEqual(["That is not the secret."]);
     expect(field(within, "Admin secret").value).toBe("");
-    expect(sessionStorage.getItem(KEPT_AS)).toBeNull();
   });
 
   it("says there is no admin page where the island has no secret set", async () => {
@@ -287,16 +279,15 @@ describe("the admin page, before it is opened", () => {
     expect(hasField(within, "Admin secret")).toBeTruthy();
   });
 
-  it("opens by itself in a tab that still has the secret", async () => {
+  it("asks for the secret again when it is loaded again", async () => {
     const island = islandWith();
-    sessionStorage.setItem(KEPT_AS, SECRET);
-    const within = await visit(island);
-    const waiting = told(within);
-    await hear(island);
+    const first = await openOn(island);
+    await draw(null, first);
+    const again = await visit(island);
 
-    expect(waiting).toStrictEqual(["Opening…"]);
-    expect(within.textContent).toContain("Running.");
-    expect(hasField(within, "Admin secret")).toBeFalsy();
+    expect(hasField(again, "Admin secret")).toBeTruthy();
+    expect(field(again, "Admin secret").value).toBe("");
+    expect(asked).toHaveLength(1);
   });
 });
 
@@ -320,12 +311,14 @@ describe("the admin page, once it is open", () => {
     ]);
   });
 
-  it("keeps the secret off the page and out of its address", async () => {
+  it("keeps the secret off the page, out of its address and out of the browser's keeping", async () => {
     const within = await openOn(islandWith(BUSY));
 
     expect(within.innerHTML).not.toContain(SECRET);
     expect(location.href).toBe("http://localhost/");
-    expect(sessionStorage.getItem(KEPT_AS)).toBe(SECRET);
+    expect(sessionStorage).toHaveLength(0);
+    expect(localStorage).toHaveLength(0);
+    expect(document.cookie).toBe("");
   });
 
   it("says how the loop is doing", async () => {
@@ -438,7 +431,6 @@ describe("the admin page, once it is open", () => {
     const none = await openOn(islandWith());
     const closed = againstEach(none, ["Mind's session", "Maker's session"]);
     await draw(null, none);
-    sessionStorage.clear();
 
     const undated = await openOn(
       islandWith({
@@ -494,11 +486,10 @@ describe("pausing Pikku from the admin page", () => {
   it("forgets the secret and shuts when it is locked", async () => {
     const island = islandWith();
     const within = await openOn(island);
-    const kept = sessionStorage.getItem(KEPT_AS);
     await press(button(within, "Lock"));
+    await hear(island);
 
-    expect(kept).toBe(SECRET);
-    expect(sessionStorage.getItem(KEPT_AS)).toBeNull();
+    expect(asked).toHaveLength(1);
     expect(field(within, "Admin secret").value).toBe("");
     expect(told(within)).toStrictEqual([]);
     expect(within.textContent).not.toContain("Running.");

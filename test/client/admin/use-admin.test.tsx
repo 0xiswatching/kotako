@@ -11,9 +11,6 @@ import { NOW, QUIET, SECRET, hear, islandWith } from "./island.ts";
 
 withPage();
 
-/** The name the page keeps the secret under, in what the tab remembers. */
-const KEPT_AS = "pikku-admin-secret";
-
 const LOCKED: Door = { status: "locked", why: "none" };
 
 /** What the hook gave each time the page was drawn, latest last. */
@@ -58,7 +55,7 @@ interface Round {
 const rounds: Round[] = [];
 
 /** What the tests stand in for, for the length of each. */
-const STOOD_IN = ["setInterval", "clearInterval", "sessionStorage"] as const;
+const STOOD_IN = ["setInterval", "clearInterval"] as const;
 
 /** What was under those names before a test, to put back after it. */
 const own = new Map<
@@ -88,16 +85,6 @@ const standInForRounds = (): void => {
       if (round) {
         round.stopped = true;
       }
-    },
-  });
-};
-
-/** Gives the page a browser that will keep nothing for it. */
-const keepNothing = (): void => {
-  Object.defineProperty(globalThis, "sessionStorage", {
-    configurable: true,
-    get: () => {
-      throw new DOMException("The operation is insecure.", "SecurityError");
     },
   });
 };
@@ -173,7 +160,6 @@ afterEach(() => {
     }
   }
 
-  sessionStorage.clear();
   rounds.length = 0;
   seen.length = 0;
 });
@@ -198,26 +184,15 @@ describe("the door of the admin page", () => {
     expect(door()).toStrictEqual({ page: QUIET, status: "open" });
   });
 
-  it("opens by itself in a tab that still has the secret", async () => {
-    const island = islandWith();
-    sessionStorage.setItem(KEPT_AS, SECRET);
-    await begin(island);
-    const waiting = door();
-    await hear(island);
-
-    expect(waiting).toStrictEqual({ status: "opening" });
-    expect(door()).toStrictEqual({ page: QUIET, status: "open" });
-    expect(asked[0]?.headers.get("Authorization")).toBe(`Bearer ${SECRET}`);
-  });
-
   it("stays locked on a secret that is not the island's, and forgets it", async () => {
     const island = islandWith();
     await begin(island);
     await open(island, "a-guess-that-is-not-the-secret");
+    await tools().pause();
 
     expect(door()).toStrictEqual({ status: "locked", why: "wrong" });
-    expect(sessionStorage.getItem(KEPT_AS)).toBeNull();
     expect(rounds.every((round) => round.stopped)).toBeTruthy();
+    expect(asked).toHaveLength(1);
   });
 
   it("says there is no admin page on an island that has no secret set", async () => {
@@ -227,7 +202,7 @@ describe("the door of the admin page", () => {
     await open(island, SECRET);
 
     expect(door()).toStrictEqual({ status: "locked", why: "off" });
-    expect(sessionStorage.getItem(KEPT_AS)).toBeNull();
+    expect(rounds.every((round) => round.stopped)).toBeTruthy();
   });
 
   it("says the island could not be reached, and opens once it can be", async () => {
@@ -250,7 +225,7 @@ describe("the door of the admin page", () => {
     await open(island, SECRET);
 
     expect(door()).toStrictEqual({ status: "locked", why: "failed" });
-    expect(sessionStorage.getItem(KEPT_AS)).toBe(SECRET);
+    expect(rounds.map((round) => round.stopped)).toStrictEqual([false]);
   });
 
   it("locks again when asked to, and stops asking the island", async () => {
@@ -263,7 +238,6 @@ describe("the door of the admin page", () => {
     await comeRound(island);
 
     expect(door()).toStrictEqual(LOCKED);
-    expect(sessionStorage.getItem(KEPT_AS)).toBeNull();
     expect(rounds.map((round) => round.stopped)).toStrictEqual([true]);
     expect(asked).toHaveLength(1);
   });
@@ -283,15 +257,26 @@ describe("the door of the admin page", () => {
 });
 
 describe("the secret an admin gives", () => {
-  it("is kept for as long as the tab is open, and nowhere that outlasts it", async () => {
+  it("is written down nowhere: not in the tab, the browser or a cookie", async () => {
     const island = islandWith();
     await begin(island);
     await open(island, SECRET);
 
-    expect(sessionStorage.getItem(KEPT_AS)).toBe(SECRET);
-    expect(sessionStorage).toHaveLength(1);
+    expect(door().status).toBe("open");
+    expect(sessionStorage).toHaveLength(0);
     expect(localStorage).toHaveLength(0);
     expect(document.cookie).toBe("");
+  });
+
+  it("is asked for again by a page that is loaded again", async () => {
+    const island = islandWith();
+    const within = await begin(island);
+    await open(island, SECRET);
+    await draw(null, within);
+    await draw(<Watcher />);
+
+    expect(door()).toStrictEqual(LOCKED);
+    expect(asked).toHaveLength(1);
   });
 
   it("goes to the island's own admin addresses as a bearer token, and nowhere else", async () => {
@@ -320,22 +305,6 @@ describe("the secret an admin gives", () => {
       "",
       '{"text":"A boat went past, a long way out."}',
     ]);
-  });
-
-  it("is asked for again each time where the browser keeps nothing", async () => {
-    const island = islandWith();
-    keepNothing();
-    await begin(island);
-    const first = door();
-    await open(island, SECRET);
-    const opened = door().status;
-    await act(() => {
-      tools().lock();
-    });
-
-    expect(first).toStrictEqual(LOCKED);
-    expect(opened).toBe("open");
-    expect(door()).toStrictEqual(LOCKED);
   });
 });
 
@@ -370,7 +339,6 @@ describe("what the admin page knows of the island", () => {
     await draw(null, within);
 
     expect(rounds.map((round) => round.stopped)).toStrictEqual([true]);
-    expect(sessionStorage.getItem(KEPT_AS)).toBe(SECRET);
   });
 });
 

@@ -2,9 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { AdminPage, HappeningAnswer } from "../../world/admin.ts";
 
-/** Where the secret is kept: in this tab, and gone when the tab is closed. */
-const KEY = "pikku-admin-secret";
-
 const REFRESH_MS = 10_000;
 
 /** Why the admin page is not open. */
@@ -23,26 +20,6 @@ export type Door =
   | { status: "locked"; why: Locked }
   | { status: "opening" }
   | { status: "open"; page: AdminPage };
-
-const remembered = (): string | null => {
-  try {
-    return sessionStorage.getItem(KEY);
-  } catch {
-    return null;
-  }
-};
-
-const keep = (secret: string | null): void => {
-  try {
-    if (secret === null) {
-      sessionStorage.removeItem(KEY);
-    } else {
-      sessionStorage.setItem(KEY, secret);
-    }
-  } catch {
-    // A browser that keeps nothing asks for the secret again next time.
-  }
-};
 
 interface Asking {
   secret: string;
@@ -107,17 +84,17 @@ export interface AdminTools {
 }
 
 /**
- * Keeps the admin page: the secret for as long as the tab is open, and what
+ * Keeps the admin page: the secret for as long as the page is open, and what
  * the server last said, asked again every few seconds.
+ *
+ * The secret is held here, in the page's memory, and written down nowhere:
+ * not in the tab's storage, the browser's or a cookie, where it would lie in
+ * clear text and outlast the page. A page that is loaded again asks for it
+ * again, and a password manager can fill it in.
  */
 export const useAdmin = (): AdminTools => {
-  const [secret, setSecret] = useState<string | null>(remembered);
-
-  const [door, setDoor] = useState<Door>(() =>
-    remembered() === null
-      ? { status: "locked", why: "none" }
-      : { status: "opening" }
-  );
+  const [secret, setSecret] = useState<string | null>(null);
+  const [door, setDoor] = useState<Door>({ status: "locked", why: "none" });
 
   useEffect(() => {
     if (secret === null) {
@@ -143,7 +120,6 @@ export const useAdmin = (): AdminTools => {
             : { status: "locked", why: "failed" }
         );
       } else {
-        keep(null);
         setSecret(null);
         setDoor({ status: "locked", why: answer });
       }
@@ -162,13 +138,11 @@ export const useAdmin = (): AdminTools => {
   }, [secret]);
 
   const open = useCallback((given: string): void => {
-    keep(given);
     setDoor({ status: "opening" });
     setSecret(given);
   }, []);
 
   const lock = useCallback((): void => {
-    keep(null);
     setSecret(null);
     setDoor({ status: "locked", why: "none" });
   }, []);
