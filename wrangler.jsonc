@@ -33,6 +33,12 @@
   "r2_buckets": [{ "binding": "PICTURES", "bucket_name": "pikku-pictures" }],
   "durable_objects": {
     "bindings": [{ "name": "CreatureAgent", "class_name": "CreatureAgent" }],
+    // A deploy changes the site at once. Left alone, Cloudflare lets a
+    // Durable Object that is busy keep its old code for up to five minutes
+    // more, and the world is always busy. For those minutes the new viewer
+    // would be reading the old world's answers, so the world changes at once
+    // as well.
+    "code_update_strategy": { "mode": "immediate" },
   },
   // The Agents SDK keeps its state, schedules and job queue in SQLite.
   "exports": {

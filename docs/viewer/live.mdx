@@ -51,6 +51,8 @@ The viewer reconnects by itself and is sent the state again. The world does not 
 
 A deploy restarts the Durable Object, which drops every connection for a moment. Nothing is lost, as the world is saved as it goes, and viewers come back on their own.
 
+For that moment the viewer and the world can be a version apart, and so can a tab that was left open across a deploy. If a page cannot draw what the world sent, it says that it could not be shown and offers to try again. The island stays on the screen behind it.
+
 ## Where it is written
 
 `src/world/viewer.ts` is the state. `src/client/live/` connects, keeps the clock and fetches the pages.

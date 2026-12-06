@@ -98,6 +98,8 @@ bun run admin test-alert --live
 
 That sends one line, which says it is a test.
 
+The world can take up to five minutes to take a new secret up: a change of secret is not a deploy of this project, so Cloudflare lets the Durable Object [keep what it was running](/docs/running/deploying#what-a-deploy-does) for that long. If the test says there is nowhere to send word, try it again after that.
+
 Without the secret the look is still taken, and nobody is told. [The admin page](/docs/running/admin) and `bun run admin status` say what the watch makes of things either way, and whether anyone is told.
 
 ### What is sent

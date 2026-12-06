@@ -146,6 +146,7 @@ The workflows are `.github/workflows/release.yml` and `deploy.yml`.
 
 - **The site and the Worker go out together.** One deploy carries the island, the docs and the server.
 - **The world carries on.** Everything is saved in the Durable Object's SQLite storage as it happens, and a deploy does not touch it. Pikku is where Pikku was.
+- **The world changes with the site.** Left alone, Cloudflare lets a Durable Object that is busy keep its old code for up to five minutes after a deploy, and the world is always busy. For those minutes the new viewer would be reading the old world's answers. `code_update_strategy` in `wrangler.jsonc` is set to `immediate`, so the world takes up the new code as soon as the site does.
 - **Viewers reconnect.** A deploy restarts the Durable Object, which drops every viewer's connection for a moment. They come back on their own. A turn that was under way is picked up again, and nothing is done twice. See [The loop](/docs/mind/loop#nothing-happens-twice).
 
 That is true of a docs-only deploy as well, as the docs are part of the same Worker.

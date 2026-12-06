@@ -6,6 +6,7 @@ import { placeOf } from "../../world/describe.ts";
 import { energyOf, moodOf } from "../../world/feelings.ts";
 import type { ViewerState } from "../../world/viewer.ts";
 import { weatherAt } from "../../world/weather.ts";
+import { Boundary } from "../hud/boundary.tsx";
 import { Gauges } from "../hud/gauges.tsx";
 import { Menu } from "../hud/menu.tsx";
 import { Panel } from "../hud/panel.tsx";
@@ -228,7 +229,10 @@ export const Island = ({ opened }: IslandProps) => {
           stamp={STAMPS[panel] ?? null}
           title={TITLES[panel]}
         >
-          <Contents />
+          {/* A new one for each page, so that one page's trouble is not the next's. */}
+          <Boundary key={panel}>
+            <Contents />
+          </Boundary>
         </Panel>
       )}
     </div>
