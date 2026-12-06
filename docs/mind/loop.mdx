@@ -51,6 +51,8 @@ A failed turn is a blank moment and nothing more. The loop waits five seconds be
 
 A turn that fails, or is cut short by a restart, also ends its session. The next turn starts a new one and is told what Pikku was last thinking.
 
+Five failures in a row are trouble, and whoever runs Pikku is [sent word](/docs/running/watching) if they have said where to send it.
+
 ## Words are checked first
 
 What a model has Pikku say or think is checked with OpenAI's moderation endpoint before any viewer sees it. If the check fails, or cannot be made, the words are not shown.

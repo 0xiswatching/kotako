@@ -37,6 +37,7 @@ Make it long and random, such as the output of `openssl rand -base64 32`.
 - How many turns in a row have gone wrong, and the last five that did, with why.
 - What is under way beside the mind: a night's remembering, a look at the web, a gift being judged, a thing being made.
 - The share of recent input that came from the prompt cache.
+- What [the watch](/docs/running/watching) makes of things, and whether anyone is told.
 - Whether the stand-in is running in place of a model.
 
 **The money.**
@@ -104,6 +105,7 @@ bun run admin remove-gift 0b9f6c1e-52a7-4d0c-9e8b-3a1f5c7d2e4b
 | `pause` | Puts Pikku to bed until resumed |
 | `resume` | Lets Pikku up |
 | `happen "<sentence>"` | Makes something happen on the island |
+| `test-alert` | Sends a test line to where [word of trouble](/docs/running/watching) goes |
 
 With nothing else said, it asks the Pikku on your own machine, with the `ADMIN_SECRET` in `.dev.vars`. If you moved the world's port with `WORLD_PORT`, set it here too.
 
@@ -126,7 +128,7 @@ What the commands print is plain lines, so they suit an assistant as well as a p
 
 ## Its API
 
-The page is a thin layer over four requests, which you can make yourself. Two more are for gifts. Each has to carry the secret as a bearer token.
+The page is a thin layer over four requests, which you can make yourself. Two more are for gifts, and one sends a test line to where word of trouble goes. Each has to carry the secret as a bearer token.
 
 ```sh
 curl https://your-pikku.example/api/admin \
@@ -144,4 +146,4 @@ curl https://your-pikku.example/api/admin/gifts/remove \
   -d '{ "id": "0b9f6c1e-52a7-4d0c-9e8b-3a1f5c7d2e4b" }'
 ```
 
-See [the API reference](/docs/reference/api#the-admin-requests) for all six.
+See [the API reference](/docs/reference/api#the-admin-requests) for all seven.

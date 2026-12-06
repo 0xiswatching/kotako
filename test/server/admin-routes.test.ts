@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AdminWorld } from "../../src/server/admin-routes.ts";
 import { answerAdmin, isAdminPath } from "../../src/server/admin-routes.ts";
-import type { AdminGift, AdminPage } from "../../src/world/admin.ts";
+import type { AdminGift, AdminPage, TestTold } from "../../src/world/admin.ts";
 
 const SECRET = "a-long-enough-secret";
 const ORIGIN = "http://pikku.test";
@@ -26,8 +26,13 @@ const A_GIFT: AdminGift = {
   state: "kept",
 };
 
-/** A pretend world that keeps a note of what it was asked. */
-const pretend = () => {
+const TAKEN: TestTold = { ok: true };
+
+/**
+ * A pretend world that keeps a note of what it was asked. What comes of
+ * sending a test line is as given: taken, unless told otherwise.
+ */
+const pretend = (told: TestTold = TAKEN) => {
   const asked: string[] = [];
 
   const world: AdminWorld = {
@@ -69,6 +74,11 @@ const pretend = () => {
       asked.push("resume");
 
       return Promise.resolve(pageWith(false));
+    },
+    testAlert: () => {
+      asked.push("alert");
+
+      return Promise.resolve(told);
     },
   };
 
@@ -271,6 +281,37 @@ describe("what the admin page can ask for", () => {
       "remove: a-gone-gift",
       "remove: no-such-gift",
       "remove: ",
+    ]);
+  });
+
+  it("is for a test line to be sent where word of trouble goes", async () => {
+    const answers = await Promise.all(
+      [
+        pretend(),
+        pretend({ ok: false, why: "off" }),
+        pretend({ ok: false, why: "unsent" }),
+      ].map(async ({ asked, find }) => {
+        const answer = await answerAdmin(
+          ask("/api/admin/alert", { method: "POST" }),
+          "/api/admin/alert",
+          SECRET,
+          find
+        );
+
+        return { asked, body: await answer.json(), status: answer.status };
+      })
+    );
+
+    expect(answers.map(({ status }) => status)).toStrictEqual([200, 409, 502]);
+    expect(answers.map(({ body }) => body)).toStrictEqual([
+      { ok: true },
+      { ok: false, why: "off" },
+      { ok: false, why: "unsent" },
+    ]);
+    expect(answers.map(({ asked }) => asked)).toStrictEqual([
+      ["alert"],
+      ["alert"],
+      ["alert"],
     ]);
   });
 

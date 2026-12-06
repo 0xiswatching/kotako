@@ -5,6 +5,7 @@ import {
   describeState,
   describeTick,
   describeTurn,
+  describeWatch,
   dollars,
 } from "../../src/client/admin/words.ts";
 import type {
@@ -148,6 +149,7 @@ export const reportStatus = (page: AdminPage, layout: Layout): string => {
     `Last turn: ${describeTurn(loop.lastTurn, now)}`,
     ...failures,
     `Under way now: ${describeBusy(loop.busy)}`,
+    `Watch: ${describeWatch(page)}`,
     `Spent today: ${describeSpent(money)}, until ${when(money.dayEndsAt, layout)}`,
     `Spent ever: ${dollars(money.ever)}`,
   ].join("\n");

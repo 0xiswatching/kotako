@@ -3,6 +3,7 @@ import type {
   AdminPage,
   GiftRemoval,
   HappeningAnswer,
+  TestTold,
 } from "../world/admin.ts";
 import { ADMIN_GIFTS_MOST, ADMIN_GIFTS_SHOWN } from "../world/admin.ts";
 import { accessFor } from "./admin.ts";
@@ -22,6 +23,7 @@ export interface AdminWorld {
   placeEvent: (text: string) => Promise<HappeningAnswer>;
   listGifts: (limit: number) => Promise<AdminGifts>;
   removeGift: (id: string) => Promise<GiftRemoval>;
+  testAlert: () => Promise<TestTold>;
 }
 
 const ADMIN_PATH = "/api/admin";
@@ -60,6 +62,12 @@ const limitOf = (request: Request): number => {
 
 /** Why a gift could not be removed, as a status. */
 const REMOVAL_STATUS = { removed: 409, unknown: 404 } as const;
+
+/**
+ * Why a test line could not be sent, as a status: there is nowhere set to
+ * send it, or the address that is set would not take it.
+ */
+const UNTOLD_STATUS = { off: 409, unsent: 502 } as const;
 
 /**
  * Answers a request under the admin path. The world is only looked for once
@@ -120,6 +128,15 @@ export const answerAdmin = async (
       return Response.json(answer, {
         headers: PRIVATE,
         status: answer.ok ? 200 : REMOVAL_STATUS[answer.why],
+      });
+    }
+
+    case `POST ${ADMIN_PATH}/alert`: {
+      const answer = await world.testAlert();
+
+      return Response.json(answer, {
+        headers: PRIVATE,
+        status: answer.ok ? 200 : UNTOLD_STATUS[answer.why],
       });
     }
 

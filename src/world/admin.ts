@@ -109,7 +109,24 @@ export interface AdminPage {
     judge: string;
     maker: string;
   };
+  /**
+   * The watch kept over Pikku, which sends word when something is wrong. A
+   * Pikku from before there was a watch says nothing of one.
+   */
+  watch?: {
+    /** Whether there is anywhere set for word to be sent. */
+    tells: boolean;
+    /** What is wrong now, in a sentence or two, or null if nothing is. */
+    trouble: string | null;
+  };
 }
+
+/**
+ * What comes of asking for a test line to be sent where word of trouble
+ * goes: it was taken, or there is nowhere set to send it, or the address
+ * would not take it.
+ */
+export type TestTold = { ok: true } | { ok: false; why: "off" | "unsent" };
 
 /** What comes of asking for something to happen on the island. */
 export type HappeningAnswer =

@@ -38,7 +38,7 @@ The docs are in [`docs/`](docs), and a running Pikku serves them at `/docs`.
 | [The island](docs/island/a-day.mdx) | The clock, the [places](docs/island/places.mdx), the [needs](docs/island/needs.mdx) and [what Pikku can do](docs/island/actions.mdx) |
 | [The mind](docs/mind/turns.mdx) | How Pikku decides, [the loop](docs/mind/loop.mdx), [memory](docs/mind/memory.mdx), [the web](docs/mind/web.mdx), [making things](docs/mind/making.mdx) and [gifts](docs/mind/gifts.mdx) |
 | [The viewer](docs/viewer/interface.mdx) | What you see, [how the island is drawn](docs/viewer/scene.mdx) and [how it sounds](docs/viewer/sound.mdx) |
-| [Running your own](docs/running/development.mdx) | Development, [what it costs](docs/running/costs.mdx), [the admin page](docs/running/admin.mdx) and [deploying](docs/running/deploying.mdx) |
+| [Running your own](docs/running/development.mdx) | Development, [what it costs](docs/running/costs.mdx), [the admin page](docs/running/admin.mdx), [deploying](docs/running/deploying.mdx) and [keeping watch](docs/running/watching.mdx) |
 | [Reference](docs/reference/architecture.mdx) | Architecture, [configuration](docs/reference/configuration.mdx), [the API](docs/reference/api.mdx) and [the Agents API test](docs/reference/agents-api.mdx) |
 
 ## Repository

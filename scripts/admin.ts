@@ -26,6 +26,7 @@ const HELP = `Usage: bun run admin <command> [options]
   pause                Put Pikku to bed until resumed. Nothing that costs is started
   resume               Let Pikku up
   happen "<sentence>"  Make something happen on the island. Pikku is told as news
+  test-alert           Send a test line to where word of trouble goes
 
   --live               Ask the deployed Pikku, with PIKKU_URL and ADMIN_SECRET
                        from ${LIVE_FILE}. Without it, the Pikku on this machine

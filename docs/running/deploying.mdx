@@ -78,6 +78,11 @@ Then delete `.env.deploy`. The secrets are kept by Cloudflare from here on.
 Open your site, and then `/admin` with the secret. The admin page says whether the loop is ticking, which models are in use and whether the stand-in is running.
 
   </Step>
+  <Step title="Have it tell you how it is going">
+
+Nobody is told when a deployed Pikku stops until you say where to send word, and nothing counts its visitors until Cloudflare is asked to. Both take a minute. See [Keeping watch](/docs/running/watching).
+
+  </Step>
 </Steps>
 
 ## Deploying again
@@ -88,11 +93,12 @@ bun run deploy
 
 After the first time, one command builds the site and deploys the Worker. The secrets stay as they are.
 
-To change a secret, or to add the one for [taking gifts](/docs/running/gifts):
+To change a secret, or to add the ones for [taking gifts](/docs/running/gifts) and for [being told of trouble](/docs/running/watching):
 
 ```sh
 bunx wrangler secret put ADMIN_SECRET
 bunx wrangler secret put TURNSTILE_SECRET_KEY
+bunx wrangler secret put ALERT_WEBHOOK_URL
 ```
 
 Setting a secret deploys a new version of the Worker straight away.
@@ -159,6 +165,7 @@ To begin a new world on a deployed Pikku you have to delete the Durable Object's
 - Set `DAILY_BUDGET_DOLLARS` in `wrangler.jsonc` to the most you are willing to spend in a day. It is 10 as it comes.
 - Look at the admin page now and then. It shows each day's spending, by job.
 - Pause Pikku from the admin page if anything looks wrong.
+- Have Pikku [send word](/docs/running/watching) when the day's money is spent.
 - The docs' assistant spends the same key, and is not counted in any of this. See [The docs' assistant](/docs/running/costs#the-docs-assistant).
 
 Cloudflare charges separately for the Worker, the Durable Object and the bucket. The loop wakes the Durable Object every two seconds, all day, so look at [Cloudflare's pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) for what that comes to on your plan.

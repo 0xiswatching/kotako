@@ -50,6 +50,7 @@ export const A_PAGE: AdminPage = {
   now: NOW,
   paused: null,
   sessions: { making: null, mind: null },
+  watch: { tells: true, trouble: null },
 };
 
 /** A note Pikku kept, which anyone can see. */

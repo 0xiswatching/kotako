@@ -35,10 +35,11 @@ A model has to be in the table of prices in `src/server/mind/cost.ts`. See [Usin
 | `OPENAI_API_KEY` | To deploy, and for a mind | The key for OpenAI's API, with access to the Agents API. Locally, without it Pikku runs on the stand-in. The docs' [assistant](/docs/running/costs#the-docs-assistant) uses it too |
 | `ADMIN_SECRET` | To deploy, and for the admin page | Opens [the admin page](/docs/running/admin). One shorter than sixteen characters opens nothing |
 | `TURNSTILE_SECRET_KEY` | For gifts, on a deployed Pikku | The secret key of the Turnstile widget. Not needed on `localhost` |
+| `ALERT_WEBHOOK_URL` | To be told of trouble, on a deployed Pikku | The address of an incoming webhook, over HTTPS, that word is sent to when turns stop or the day's money is spent. See [Keeping watch](/docs/running/watching) |
 
 The first two are named as required in `wrangler.jsonc`, and are given with the first deploy. See [Deploying](/docs/running/deploying).
 
-Locally, the first two go in `.dev.vars`. The third is not needed there, as the check for a person uses Cloudflare's testing keys on `localhost`.
+Locally, the first two go in `.dev.vars`. The third is not needed there, as the check for a person uses Cloudflare's testing keys on `localhost`. The fourth is not read there: Wrangler hands a local Worker only the secrets that are named as required.
 
 ```sh title=".dev.vars"
 OPENAI_API_KEY=sk-...
@@ -64,6 +65,7 @@ Keep keys out of the repo. `.dev.vars` and every `.env` file are ignored by git.
 | `assets.run_worker_first` | `/agents/*`, `/api/*` | The paths that always reach the Worker's code. A build adds every page to them, so that a docs page can be asked for as Markdown. Scripts, stylesheets and fonts are still served with no code run |
 | `assets.not_found_handling` | `404-page` | An unknown address gets the site's 404 page |
 | `assets.html_handling` | `drop-trailing-slash` | Pages are served without a slash on the end, as `/docs/quickstart` |
+| `triggers.crons` | `*/5 * * * *` | Every five minutes the world is asked to look itself over, and sends word if something is wrong. See [Keeping watch](/docs/running/watching) |
 | `observability` | On | Keeps the Worker's logs, where a failed turn or a model with no price says why |
 
 ## The site

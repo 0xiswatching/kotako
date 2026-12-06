@@ -82,6 +82,7 @@ describe("how Pikku is doing, as the admin commands say it", () => {
         "Last tick: 3 s ago",
         "Last turn: 1 min ago, took 5 s: watch",
         "Under way now: looking at a gift",
+        "Watch: All is well. Word is sent if that changes.",
         "Spent today: $0.084 of $10.00, until 15 Nov, 00:00",
         "Spent ever: $0.64",
       ].join("\n")
@@ -102,5 +103,32 @@ describe("how Pikku is doing, as the admin commands say it", () => {
       "Paused 2 min ago. Pikku sleeps until resumed, and nothing that costs money is started."
     );
     expect(said).toContain("Turns failed in a row: 3");
+  });
+
+  it("says what the watch makes of things, and when nobody is told", () => {
+    const trouble = "Pikku's mind has failed 5 turns in a row.";
+
+    const lines = [
+      { tells: true, trouble },
+      { tells: false, trouble },
+      { tells: false, trouble: null },
+      undefined,
+    ].map((watch) => reportStatus({ ...A_PAGE, watch }, LAYOUT).split("\n")[8]);
+
+    expect(lines).toStrictEqual([
+      "Watch: Pikku's mind has failed 5 turns in a row.",
+      "Watch: Pikku's mind has failed 5 turns in a row. Nobody is told: ALERT_WEBHOOK_URL is not set.",
+      "Watch: All is well. Nobody is told if that changes: ALERT_WEBHOOK_URL is not set.",
+      "Watch: This Pikku keeps no watch yet.",
+    ]);
+  });
+
+  it("says that a paused Pikku is not watched", () => {
+    const said = reportStatus(
+      { ...A_PAGE, paused: { since: NOW - 120_000 } },
+      LAYOUT
+    );
+
+    expect(said).toContain("Watch: Not kept while Pikku is paused.");
   });
 });

@@ -23,6 +23,7 @@ export const COMMANDS = [
   "pause",
   "resume",
   "happen",
+  "test-alert",
 ] as const;
 
 export type Command = (typeof COMMANDS)[number];
@@ -255,6 +256,41 @@ const happen = async (context: Context, text: string): Promise<Outcome> => {
   };
 };
 
+const NOT_TOLD: ReadonlyMap<string, string> = new Map([
+  [
+    "off",
+    "has nowhere to send word: ALERT_WEBHOOK_URL is not set there, or is not an HTTPS address.",
+  ],
+  [
+    "unsent",
+    "could not send it: the address set as ALERT_WEBHOOK_URL did not take it.",
+  ],
+]);
+
+const testAlert = async (context: Context): Promise<Outcome> => {
+  const { origin } = context.target;
+  const reply = await ask(context, { path: "/alert", post: true });
+  const why = whyNot(reply.body);
+
+  if (why !== null) {
+    return {
+      answer: reply.body,
+      ok: false,
+      said: `${origin} ${NOT_TOLD.get(why) ?? `did not send it: ${why}.`}`,
+    };
+  }
+
+  if (!isOk(reply)) {
+    return { ok: false, said: refusalOf(reply, context) };
+  }
+
+  return {
+    answer: reply.body,
+    ok: true,
+    said: `${origin} sent a test line to where word of trouble goes. Check that it arrived.`,
+  };
+};
+
 /** What was asked for on the command line, after the command's name. */
 export interface Asks {
   /** The words that follow the command. */
@@ -292,6 +328,10 @@ export const run = async (
 
       case "remove-gift": {
         return await removeGift(context, asks.words[0]);
+      }
+
+      case "test-alert": {
+        return await testAlert(context);
       }
 
       default: {

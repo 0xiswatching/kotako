@@ -45,6 +45,8 @@ flowchart TD
 - **An R2 bucket** keeps pictures: the ones Pikku has made, and the ones from visitors that Pikku kept.
 - **OpenAI** is the only other service. The mind, the night's remembering, the reader, the maker and the judge are sessions on its Agents API, and every word shown is checked with its moderation endpoint. The docs' [assistant](/docs/running/costs#the-docs-assistant) asks it too, with the same key.
 
+- **A cron** runs the Worker every five minutes to have the world look itself over, and to send word to whoever runs it if something is wrong. See [Keeping watch](/docs/running/watching).
+
 There is no database server, no queue and no second host.
 
 ## How a request finds its way
@@ -103,6 +105,7 @@ Everything is in the Durable Object's SQLite storage. Each step of a turn is sav
 | `gifts` | What visitors have left, and what became of each |
 | `makes` | What Pikku has made, and each attempt that did not come together |
 | `seal` | The secret that visitors' cookies are signed with. The world makes its own, and it never leaves this database |
+| `watch` | The trouble the watch last sent word of, if it has not yet said that all is well |
 
 Pictures are not in SQLite. They are in the R2 bucket, by key.
 

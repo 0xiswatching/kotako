@@ -1,6 +1,8 @@
 import type { TurnSeen } from "../../world/admin.ts";
 import type { SpendRow } from "../admin.ts";
 import { REAL_DAY_MS } from "../budget.ts";
+import type { Trouble } from "../watch.ts";
+import { isTrouble } from "../watch.ts";
 
 /**
  * What the admin page reads and changes: whether Pikku is paused, what has
@@ -23,6 +25,39 @@ export const setPaused = (sql: SqlStorage, realAt: number): void => {
 
 export const clearPaused = (sql: SqlStorage): void => {
   sql.exec("DELETE FROM pause WHERE id = 1");
+};
+
+/**
+ * The trouble the watch last sent word of, or null if its last word was
+ * that all is well, or it has sent none.
+ */
+export const toldOf = (sql: SqlStorage): Trouble | null => {
+  const [row] = sql
+    .exec<{ trouble: string }>("SELECT trouble FROM watch WHERE id = 1")
+    .toArray();
+
+  return row !== undefined && isTrouble(row.trouble) ? row.trouble : null;
+};
+
+/** Keeps what the watch has just sent word of: a trouble, or all being well. */
+export const saveTold = (
+  sql: SqlStorage,
+  trouble: Trouble | null,
+  realAt: number
+): void => {
+  if (trouble === null) {
+    sql.exec("DELETE FROM watch WHERE id = 1");
+
+    return;
+  }
+
+  sql.exec(
+    `INSERT INTO watch (id, trouble, real_at) VALUES (1, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET
+       trouble = excluded.trouble, real_at = excluded.real_at`,
+    trouble,
+    realAt
+  );
 };
 
 /** The real day a moment falls in, as SQLite works it out, in whole numbers. */

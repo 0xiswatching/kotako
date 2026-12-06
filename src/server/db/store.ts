@@ -279,6 +279,15 @@ const MIGRATIONS: readonly string[] = [
   UPDATE memory
   SET state = replace(replace(state, 'Milk Bar', 'Cafe'), 'milk bar', 'cafe');
   `,
+  // What the watch last sent word of. With no row, the last word was that
+  // all is well, or none has been sent yet.
+  `
+  CREATE TABLE watch (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    trouble TEXT NOT NULL,
+    real_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 /**

@@ -61,11 +61,17 @@ const REMOVED = JSON.stringify({ gift: A_NOTE, lines: 1, ok: true });
 const no = (why: string): string => JSON.stringify({ ok: false, why });
 
 describe("the admin commands", () => {
-  it("are the six there are", () => {
+  it("are the seven there are", () => {
     expect(
-      ["status", "gifts", "remove-gift", "pause", "resume", "happen"].every(
-        (name) => isCommand(name)
-      )
+      [
+        "status",
+        "gifts",
+        "remove-gift",
+        "pause",
+        "resume",
+        "happen",
+        "test-alert",
+      ].every((name) => isCommand(name))
     ).toBeTruthy();
     expect([isCommand("delete"), isCommand(undefined)]).toStrictEqual([
       false,
@@ -218,6 +224,40 @@ describe("the command that makes something happen", () => {
     expect([happened.outcome.said, unfit.outcome.said]).toStrictEqual([
       "It happened at https://pikku.example, and Pikku is told at the next turn: “A boat went past.”",
       "That is not something that can happen on the island.",
+    ]);
+  });
+});
+
+describe("the command that tries the way word of trouble goes", () => {
+  it("asks for a test line, and says whether it was sent", async () => {
+    const sent = await asking("test-alert", {
+      body: JSON.stringify({ ok: true }),
+      status: 200,
+    });
+
+    const off = await asking("test-alert", { body: no("off"), status: 409 });
+
+    const unsent = await asking("test-alert", {
+      body: no("unsent"),
+      status: 502,
+    });
+
+    expect(sent.sent.map(({ method, url }) => [method, url])).toStrictEqual([
+      ["POST", `${ORIGIN}/api/admin/alert`],
+    ]);
+    expect([sent.outcome.ok, off.outcome.ok, unsent.outcome.ok]).toStrictEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect([
+      sent.outcome.said,
+      off.outcome.said,
+      unsent.outcome.said,
+    ]).toStrictEqual([
+      "https://pikku.example sent a test line to where word of trouble goes. Check that it arrived.",
+      "https://pikku.example has nowhere to send word: ALERT_WEBHOOK_URL is not set there, or is not an HTTPS address.",
+      "https://pikku.example could not send it: the address set as ALERT_WEBHOOK_URL did not take it.",
     ]);
   });
 });

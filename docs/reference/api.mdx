@@ -1,6 +1,6 @@
 ---
 title: The API
-description: The requests the viewer makes. A handful of pages to read, one way to leave a gift, a live connection and four requests for whoever runs Pikku.
+description: The requests the viewer makes. A handful of pages to read, one way to leave a gift, a live connection and seven requests for whoever runs Pikku.
 sidebar:
   icon: braces
 ---
@@ -213,12 +213,13 @@ With no secret set they answer 404, as if nothing were there. With the wrong one
 
 | Request | What it does |
 | --- | --- |
-| `GET /api/admin` | How the loop is doing, what has been spent, and which sessions and models are in use |
+| `GET /api/admin` | How the loop is doing, what has been spent, which sessions and models are in use, and what [the watch](/docs/running/watching) makes of things |
 | `POST /api/admin/pause` | Puts Pikku to bed until resumed. Answers as `GET /api/admin` does |
 | `POST /api/admin/resume` | Lets Pikku up. Answers as `GET /api/admin` does |
 | `POST /api/admin/event` | Makes something happen on the island |
 | `GET /api/admin/gifts` | The latest gifts, whatever became of them |
 | `POST /api/admin/gifts/remove` | Takes a gift off the island for good |
+| `POST /api/admin/alert` | Sends a test line to where word of trouble goes |
 
 `POST /api/admin/event` takes a JSON body with the sentence, of up to 200 characters:
 
@@ -248,7 +249,9 @@ Nothing is kept of a gift that was refused or removed, so those come with no nam
 
 It answers `{ "ok": true, "gift": …, "lines": … }`, with the gift as it was and how many lines went from the diary with it. For an ID it does not know it answers 404 and `{ "ok": false, "why": "unknown" }`, and for a gift that has already been removed, 409 and `"why": "removed"`. See [Removing a gift](/docs/running/admin#removing-a-gift) for what goes and what stays.
 
-The shapes of what these answer are `AdminPage`, `AdminGifts` and `GiftRemoval`, in `src/world/admin.ts`.
+`POST /api/admin/alert` takes no body. It answers `{ "ok": true }` once the line has been taken. With no address set it answers 409 and `{ "ok": false, "why": "off" }`, and if the address would not take the line, 502 and `"why": "unsent"`. See [Keeping watch](/docs/running/watching#where-word-is-sent).
+
+The shapes of what these answer are `AdminPage`, `AdminGifts`, `GiftRemoval` and `TestTold`, in `src/world/admin.ts`.
 
 ## Where it is written
 

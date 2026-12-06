@@ -1,0 +1,129 @@
+---
+title: Keeping watch
+description: Knowing how a deployed Pikku is going. Cloudflare can count its visitors, and Pikku sends word when turns stop or the day's money is spent.
+sidebar:
+  icon: bell
+---
+
+To a visitor, a Pikku that has stopped looks like a Pikku having a quiet day. So there are two things worth setting up once Pikku is [deployed](/docs/running/deploying): a count of who comes, and word when something is wrong.
+
+## Counting visitors
+
+Pikku itself counts nobody. Nothing in it keeps track of who came to look.
+
+[Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/) can count them, and on a domain of your own it needs nothing in the repo:
+
+<Steps>
+  <Step title="Open Web Analytics">
+
+In the Cloudflare dashboard, go to **Web Analytics**.
+
+  </Step>
+  <Step title="Add your site">
+
+Select **Add a site**, choose your Pikku's hostname from the list, and select **Done**.
+
+  </Step>
+  <Step title="See that it took">
+
+Open your site and look at the page's source. Cloudflare adds a small script of its own to each page as it is served, so `static.cloudflareinsights.com` should be in there.
+
+  </Step>
+</Steps>
+
+Visits then show under Web Analytics. **Manage site** has the choices: to leave out visitors in the EU, to add the script by hand, or to turn it off.
+
+Two things to know:
+
+- **Do not add Blume's `cloudflare()` analytics as well.** Every page of the docs would be counted twice.
+- **A `workers.dev` address has no domain to choose.** There the script has to be added by hand: to the head of `pages/_viewer.astro` for the island's pages, and with `analytics` in `blume.config.ts` for the docs.
+
+## Being told when something is wrong
+
+Every five minutes Cloudflare runs the Worker's cron, and the cron has the world look itself over. The world looks for three things:
+
+| Trouble | When it counts |
+| --- | --- |
+| The heartbeat has stopped | The next heartbeat is ten minutes overdue |
+| The mind is failing | Five turns in a row have gone wrong |
+| The money is spent | The day's limit is reached, and Pikku is in bed for it |
+
+A turn fails now and then, and [the loop tries again](/docs/mind/loop#when-a-turn-fails), so one or two failures say nothing. Five in a row take more than a minute and mean something is wrong: most often the key, the model's name or OpenAI itself.
+
+Word is sent when what is wrong changes, and not again while it stays the same:
+
+- once when a trouble starts
+- once more if it turns into a worse one, or a lesser one
+- once when all is well again
+
+If the line cannot be sent, it is sent at the next look instead.
+
+A [paused](/docs/running/admin#pausing-pikku) Pikku is not watched. It is as you left it.
+
+The cron is no part of the loop it watches, so a loop that has stopped cannot keep quiet about it.
+
+### When the world does not answer
+
+A world that cannot be asked at all cannot say so, so the cron says it instead. That is what a deploy that broke the world looks like.
+
+The cron asks twice before it says anything, as a world that is restarting after a deploy may miss the first. It has nowhere to keep a note of what it has said, so it says it at every look, every five minutes, until the world answers.
+
+### Where word is sent
+
+Word goes to an incoming webhook: an address that takes a line of text and puts it somewhere you will see it.
+
+| Where | The address to use |
+| --- | --- |
+| Slack | An [incoming webhook](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks) for the channel |
+| Discord | A webhook for the channel, with `/slack` added to the end of its address |
+| Anywhere else | Any address that takes a `POST` over HTTPS with a JSON body of `{ "text": "…" }` |
+
+Set the address as a secret. Wrangler asks for it, so it is never in the repo:
+
+```sh
+bunx wrangler secret put ALERT_WEBHOOK_URL
+```
+
+Setting a secret deploys a new version of the Worker straight away. Keep the address to yourself, as anyone who has it can post to your channel.
+
+Then see that word gets through:
+
+```sh
+bun run admin test-alert --live
+```
+
+That sends one line, which says it is a test.
+
+Without the secret the look is still taken, and nobody is told. [The admin page](/docs/running/admin) and `bun run admin status` say what the watch makes of things either way, and whether anyone is told.
+
+### What is sent
+
+Each is a line or two in plain words. They are the watch's own, and none of them is Pikku's.
+
+- "Pikku's heartbeat is 12 minutes overdue. Nothing on the island is moving."
+- "Pikku's mind has failed 5 turns in a row, so Pikku is doing nothing. The last one said: 401 Incorrect API key provided."
+- "Pikku has spent the day's $10.00, and stays in bed until the first morning after the spending day ends, at midnight UTC."
+- "Pikku is well again."
+- "Pikku's world did not answer when asked how it is, so nothing on the island is moving. It said: …"
+
+What a failed turn said, or a world that would not answer, is cut to 200 characters.
+
+### What it cannot tell you
+
+The watch runs in the same Worker as Pikku. If Cloudflare is not running the Worker at all, or the cron has stopped, nothing is there to send word. A check from somewhere else that your site answers covers that.
+
+After a deploy that changes the cron, Cloudflare can take up to fifteen minutes to pick the change up.
+
+### On your own machine
+
+The watch is for a deployed Pikku. Locally Wrangler runs no cron by itself, and `ALERT_WEBHOOK_URL` is not read from `.dev.vars`, so nobody is told of anything.
+
+To have the local world look itself over once, ask Wrangler to run the cron:
+
+```sh
+curl "http://localhost:8787/cdn-cgi/local/scheduled"
+```
+
+## Where it is written
+
+`src/server/watch.ts` holds what counts as trouble, the lines and the sending. The world's own look is `watch` in `src/server/creature-agent.ts`. The cron is `scheduled` in `src/server/index.ts`, and its timing is `triggers.crons` in `wrangler.jsonc`.

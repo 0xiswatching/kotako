@@ -107,6 +107,34 @@ export const describeState = (page: AdminPage): string => {
     : "Running.";
 };
 
+/** Where word of trouble is sent, for saying that it is not set. */
+const NOBODY = "ALERT_WEBHOOK_URL is not set";
+
+/**
+ * What the watch over Pikku makes of things, and whether anyone is told. A
+ * Pikku from before there was a watch keeps none, and a paused Pikku is as
+ * its keeper left it, so it is not watched.
+ */
+export const describeWatch = ({ paused, watch }: AdminPage): string => {
+  if (watch === undefined) {
+    return "This Pikku keeps no watch yet.";
+  }
+
+  if (paused !== null) {
+    return "Not kept while Pikku is paused.";
+  }
+
+  if (watch.trouble !== null) {
+    return watch.tells
+      ? watch.trouble
+      : `${watch.trouble} Nobody is told: ${NOBODY}.`;
+  }
+
+  return watch.tells
+    ? "All is well. Word is sent if that changes."
+    : `All is well. Nobody is told if that changes: ${NOBODY}.`;
+};
+
 /** What has been spent today, against the limit if there is one. */
 export const describeSpent = (money: AdminPage["money"]): string =>
   money.budget === null

@@ -9,4 +9,9 @@ interface Env {
    * left for Pikku.
    */
   TURNSTILE_SECRET_KEY?: string;
+  /**
+   * Where word is sent when something is wrong with Pikku: the address of
+   * an incoming webhook, over HTTPS. Without it nobody is told.
+   */
+  ALERT_WEBHOOK_URL?: string;
 }

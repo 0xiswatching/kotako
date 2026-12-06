@@ -12,6 +12,7 @@ import {
   showPicture,
 } from "./gift-routes.ts";
 import { keysFor } from "./turnstile.ts";
+import { lookIn, tellerFor } from "./watch.ts";
 
 export { CreatureAgent } from "./creature-agent.ts";
 
@@ -137,5 +138,21 @@ export default {
     });
 
     return response ?? notFound();
+  },
+
+  /**
+   * The cron, every few minutes: the world is asked to look itself over and
+   * to send word if something is wrong. It is here and not in the world's
+   * own loop so that a loop that has stopped is still looked at, and a
+   * world that cannot be asked at all is spoken for.
+   */
+  scheduled: async (_controller, env) => {
+    await lookIn(
+      async () => {
+        const pikku = await findPikku(env);
+        await pikku.watch();
+      },
+      tellerFor(env.ALERT_WEBHOOK_URL, fetch)
+    );
   },
 } satisfies ExportedHandler<Env>;

@@ -9,6 +9,7 @@ import type {
   Busy,
   GiftRemoval,
   HappeningAnswer,
+  TestTold,
 } from "../world/admin.ts";
 import { FAILURES_SHOWN, SPEND_DAYS_SHOWN } from "../world/admin.ts";
 import { DAY_MS, MINUTE, dayStartAt, isSleepTime } from "../world/clock.ts";
@@ -56,9 +57,11 @@ import {
   latestTurns,
   pausedSince,
   pruneTurns,
+  saveTold,
   setPaused,
   spendSince,
   spentEver,
+  toldOf,
 } from "./db/admin.ts";
 import {
   abandonJudging,
@@ -173,6 +176,14 @@ import { createSessionMind } from "./mind/session-mind.ts";
 import { createWanderer } from "./mind/wanderer.ts";
 import { cleanDrawing, cleanPicture } from "./pictures.ts";
 import { newVisitorId, visitorOf } from "./visitors.ts";
+import type { Teller, Vitals } from "./watch.ts";
+import {
+  TEST_LINE,
+  WELL,
+  describeTrouble,
+  tellerFor,
+  troubleOf,
+} from "./watch.ts";
 
 /** How often the loop checks whether a heartbeat is due, in seconds. */
 const TICK_SECONDS = 2;
@@ -388,6 +399,12 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   /** The real day the turn log was last pruned on, by when it began. */
   #prunedOn: number | null = null;
+
+  /** What sends word of trouble, if the tests have swapped one in. */
+  #teller: Teller | null = null;
+
+  /** The look over the world that is under way now, if one is. */
+  #watching: Promise<void> | null = null;
 
   get #sql(): SqlStorage {
     return this.ctx.storage.sql;
@@ -1959,6 +1976,123 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     return { ok: true, text: line };
   }
 
+  /**
+   * What sends word to whoever looks after Pikku, or null if there is
+   * nowhere set to send it.
+   */
+  #tellerNow(): Teller | null {
+    return this.#teller ?? tellerFor(this.env.ALERT_WEBHOOK_URL, fetch);
+  }
+
+  /** Swaps what sends word of trouble for something else. Only tests do this. */
+  useTeller(teller: Teller): void {
+    this.#teller = teller;
+  }
+
+  /**
+   * How the world is, for the watch. Null until there is a world, and while
+   * Pikku is paused: a paused Pikku is as its keeper left it, and is not
+   * watched until it is let up.
+   */
+  #vitals(real: number): Vitals | null {
+    const loop = loadLoop(this.#sql);
+
+    if (loop === null || pausedSince(this.#sql) !== null) {
+      return null;
+    }
+
+    const at = readClock(this.#clock(real), real);
+    const [failed = null] = latestTurns(this.#sql, 1, "failed");
+
+    return {
+      budget: readBudget(this.env.DAILY_BUDGET_DOLLARS),
+      error: failed?.error ?? null,
+      failures: loop.failures,
+      // The loop keeps the island's time, and the watch keeps real time.
+      overdueMs: Math.max(0, at - loop.nextBeatAt) / this.#clockScale,
+      spent: this.#spentUntil(real) !== null,
+    };
+  }
+
+  /** Sends word if how the world is has changed since word was last sent. */
+  async #lookOver(real: number): Promise<void> {
+    const vitals = this.#vitals(real);
+    const teller = this.#tellerNow();
+
+    if (vitals === null || teller === null) {
+      return;
+    }
+
+    const trouble = troubleOf(vitals);
+
+    if (trouble === toldOf(this.#sql)) {
+      return;
+    }
+
+    const sent = await teller(
+      trouble === null ? WELL : describeTrouble(trouble, vitals)
+    );
+
+    // Word that did not get through is sent again at the next look.
+    if (sent) {
+      saveTold(this.#sql, trouble, real);
+    }
+  }
+
+  /**
+   * Looks the world over, and sends word to whoever looks after Pikku if
+   * something has gone wrong since the last look, or has come right. The
+   * Worker's cron asks for this every few minutes. It is not part of the
+   * loop, so that a loop that has stopped is still looked at.
+   *
+   * It goes by real time, which is given so that the tests can choose it.
+   */
+  async watch(real: number = Date.now()): Promise<void> {
+    if (this.#watching !== null) {
+      await this.#watching;
+
+      return;
+    }
+
+    this.#watching = this.#lookOver(real);
+
+    try {
+      await this.#watching;
+    } finally {
+      this.#watching = null;
+    }
+  }
+
+  /**
+   * Sends a line to wherever word of trouble goes, so that an admin can see
+   * that it gets there before the day it is needed.
+   */
+  async testAlert(): Promise<TestTold> {
+    const teller = this.#tellerNow();
+
+    if (teller === null) {
+      return { ok: false, why: "off" };
+    }
+
+    return (await teller(TEST_LINE))
+      ? { ok: true }
+      : { ok: false, why: "unsent" };
+  }
+
+  /** What the watch makes of the world now, for the admin page. */
+  #watchSeen(real: number): AdminPage["watch"] {
+    const vitals = this.#vitals(real);
+    const trouble = vitals === null ? null : troubleOf(vitals);
+
+    return {
+      tells: this.#tellerNow() !== null,
+      trouble:
+        vitals === null || trouble === null
+          ? null
+          : describeTrouble(trouble, vitals),
+    };
+  }
+
   /** What is under way beside the world itself. */
   #busy(): Busy[] {
     const under: [Busy, Promise<void> | null][] = [
@@ -2055,6 +2189,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
             ? null
             : { day: mind.day, id: mind.sessionId, stale: mind.stale },
       },
+      watch: this.#watchSeen(real),
     };
   }
 

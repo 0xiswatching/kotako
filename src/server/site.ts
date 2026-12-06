@@ -30,4 +30,12 @@ export default {
 
     return await world.fetch(request, env);
   },
+
+  // The cron is the world's. In development the world is not here, and
+  // looking it over from here would begin a second one.
+  scheduled: async (controller, env) => {
+    if (!import.meta.env.DEV) {
+      await world.scheduled(controller, env);
+    }
+  },
 } satisfies ExportedHandler<Env>;

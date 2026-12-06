@@ -78,6 +78,11 @@
   // ADMIN_SECRET opens the admin page, where Pikku can be paused. Make it
   // long and random: one shorter than sixteen characters opens nothing.
   "secrets": { "required": ["OPENAI_API_KEY", "ADMIN_SECRET"] },
+  // Every five minutes the world is asked to look itself over. If turns
+  // have stopped, or the day's money is spent, it sends word to the address
+  // set with `wrangler secret put ALERT_WEBHOOK_URL`, and again once all is
+  // well. Without that secret the look is taken and nobody is told.
+  "triggers": { "crons": ["*/5 * * * *"] },
   "observability": {
     "enabled": true,
   },

@@ -14,6 +14,7 @@ import {
   describeSpent,
   describeState,
   describeTick,
+  describeWatch,
   describeTurn,
   dollars,
   share,
@@ -173,6 +174,7 @@ const Loop = ({ page }: SeenProps) => {
         </Row>
         <Row term="Under way now">{describeBusy(loop.busy)}</Row>
         <Row term="Input from the cache">{share(loop.cachedShare)}</Row>
+        <Row term="Watch">{describeWatch(page)}</Row>
       </Rows>
       {loop.failed.length === 0 ? null : (
         <div className="flex flex-col gap-2 pt-2">
