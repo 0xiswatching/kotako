@@ -62,6 +62,15 @@ export const finishLoading = async (): Promise<void> => {
   });
 };
 
+/** Says the script could not be loaded, as the browser does when it is kept out. */
+export const failLoading = async (): Promise<void> => {
+  await act(() => {
+    for (const script of scriptTags()) {
+      script.dispatchEvent(new Event("error"));
+    }
+  });
+};
+
 /** The check the page last asked to be shown. */
 const latest = (checks: Checks): Shown => {
   const shown = checks.shown.at(-1);

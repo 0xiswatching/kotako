@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from "bun:test";
 
 import { PersonCheck } from "../../../src/client/gifts/person-check.tsx";
-import { draw, withPage } from "../page.ts";
+import { draw, press, withPage } from "../page.ts";
 import {
   expire,
   fail,
+  failLoading,
   finishLoading,
   loadCheck,
   pass,
@@ -80,6 +81,48 @@ describe("the check that a visitor is a person", () => {
 
     expect(within.textContent).toBe("");
     expect(handed).toStrictEqual([]);
+  });
+
+  it("says so when the script cannot be loaded, and takes the script that failed off the page", async () => {
+    const within = await draw(
+      <PersonCheck onToken={onToken} siteKey={SITE_KEY} />
+    );
+
+    await failLoading();
+
+    expect(within.textContent).toBe(
+      "The check that you are a person could not be loaded, so nothing can be left just now. Something in your browser may be keeping it out. Try again."
+    );
+    expect(scriptTags()).toHaveLength(0);
+    expect(handed).toStrictEqual([]);
+  });
+
+  it("asks for the script afresh when asked to try again, and shows the check once it loads", async () => {
+    const within = await draw(
+      <PersonCheck onToken={onToken} siteKey={SITE_KEY} />
+    );
+
+    await failLoading();
+    await press(within.querySelector("button") ?? within);
+    const askedAgain = scriptTags().length;
+    const checks = loadCheck();
+    await finishLoading();
+
+    expect(askedAgain).toBe(1);
+    expect(within.textContent).toBe("");
+    expect(checks.shown).toHaveLength(1);
+    expect(within.contains(checks.shown[0]?.on ?? null)).toBeTruthy();
+  });
+
+  it("takes a script that failed off the page when nothing is waiting on it any more", async () => {
+    const within = await draw(
+      <PersonCheck onToken={onToken} siteKey={SITE_KEY} />
+    );
+
+    await draw(null, within);
+    await failLoading();
+
+    expect(scriptTags()).toHaveLength(0);
   });
 
   it("hands over proof of a person when the check passes", async () => {
