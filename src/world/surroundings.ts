@@ -3,6 +3,7 @@ import { animalsAt } from "./animals.ts";
 import type { DayPhase } from "./clock.ts";
 import { SECOND, dayPhase } from "./clock.ts";
 import type { LandmarkId } from "./landmarks.ts";
+import { LANDMARKS, isUncovered, landmarksNear } from "./landmarks.ts";
 import type { PlaceId } from "./map.ts";
 import type { MoonPhase } from "./moon.ts";
 import { moonAt } from "./moon.ts";
@@ -120,6 +121,14 @@ const STANDING_OUT: Readonly<Record<LandmarkId, readonly string[]>> = {
     "a bench down by the pool",
     "the pool itself, back the way you came",
   ],
+  pools: [
+    "low rocks, dark and wet, with the sea left behind in the hollows of them",
+    "a starfish in one of the pools",
+    "weed lying flat on the rock where the water left it",
+    "limpets stuck fast to the rock",
+    "the wet sand running down to the water's edge",
+    "the parasol, back up the beach",
+  ],
   orchard: [
     "orange trees standing in rows",
     "a ladder leaning against one of the trees",
@@ -176,7 +185,12 @@ const SPRING_TIDE: Readonly<Partial<Record<TideState, string>>> = {
 
 /** The places and the landmarks that the sea is near enough to be seen from. */
 const BY_THE_SEA: ReadonlySet<PlaceId> = new Set(["cove", "jetty"]);
-const OUT_BY_THE_SEA: ReadonlySet<LandmarkId> = new Set(["bench", "boat"]);
+
+const OUT_BY_THE_SEA: ReadonlySet<LandmarkId> = new Set([
+  "bench",
+  "boat",
+  "pools",
+]);
 
 /** What each kind of weather does to what can be seen. */
 const AIR: Readonly<Record<Weather, string | null>> = {
@@ -295,7 +309,16 @@ export const tideSeenFrom = (
   seed: number
 ): Tide | null => (isByTheSea(from) ? tideAt(at, seed) : null);
 
-/** How the tide looks from the shore, in a sentence. */
+/** What the tide has left showing near by, of what the sea is mostly over. */
+const leftShowing = (from: Outlook, at: number, seed: number): string[] =>
+  landmarksNear(from.placeId)
+    .filter((id) => id !== from.landmark && isUncovered(id, at, seed))
+    .flatMap((id) => LANDMARKS[id].showing ?? []);
+
+/**
+ * How the tide looks from the shore, in a sentence, and what it has left
+ * out of the water that is under it most of the day.
+ */
 const tideSeen = (from: Outlook, at: number, seed: number): string | null => {
   const tide = tideSeenFrom(from, at, seed);
 
@@ -303,9 +326,10 @@ const tideSeen = (from: Outlook, at: number, seed: number): string | null => {
     return null;
   }
 
-  return (
-    (tide.spring ? SPRING_TIDE[tide.state] : undefined) ?? TIDE[tide.state]
-  );
+  return [
+    (tide.spring ? SPRING_TIDE[tide.state] : undefined) ?? TIDE[tide.state],
+    ...leftShowing(from, at, seed),
+  ].join(" ");
 };
 
 /** A few of some things that stand somewhere, as one sentence. */

@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { DAY_MS, MINUTE, dayStartAt } from "../../src/world/clock.ts";
 import {
   LANDMARKS,
   LANDMARK_IDS,
-  landmarkNear,
+  dryFor,
+  isTidal,
+  isUncovered,
+  landmarksNear,
   nameOf,
   walkDuration,
   walkLine,
@@ -17,8 +21,16 @@ import {
   routeDuration,
 } from "../../src/world/map.ts";
 import type { Point } from "../../src/world/map.ts";
+import { TIDE_PERIOD_MS, tideAt } from "../../src/world/tide.ts";
 
 const SECONDS = 1000;
+const SEED = 11;
+
+/** Every ten minutes of a fortnight, which has tides of every size in it. */
+const FORTNIGHT = Array.from(
+  { length: 14 * 24 * 6 },
+  (_, step) => dayStartAt(100 * DAY_MS) + step * 10 * MINUTE
+);
 
 /** How far a point is from a piece of line between two others. */
 const offPiece = (point: Point, from: Point, to: Point): number => {
@@ -64,14 +76,15 @@ describe("the landmarks", () => {
     }
   });
 
-  it("are one to a place at most, with none at the Shed or the Cafe", () => {
-    const near = PLACE_IDS.map((place) => landmarkNear(place));
-    const some = near.filter((id) => id !== null);
+  it("are one to a place, with a second at the Cove and none at the Shed or the Cafe", () => {
+    const near = PLACE_IDS.flatMap((place) => landmarksNear(place));
 
-    expect(new Set(some).size).toBe(LANDMARK_IDS.length);
-    expect(landmarkNear("patch")).toBe("orchard");
-    expect(landmarkNear("shed")).toBeNull();
-    expect(landmarkNear("cafe")).toBeNull();
+    expect(near.toSorted()).toStrictEqual(LANDMARK_IDS.toSorted());
+    expect(landmarksNear("patch")).toStrictEqual(["orchard"]);
+    expect(landmarksNear("shed")).toStrictEqual([]);
+    expect(landmarksNear("cafe")).toStrictEqual([]);
+    // The one the sea covers comes first: it cannot always be gone to.
+    expect(landmarksNear("cove")).toStrictEqual(["pools", "boat"]);
   });
 
   it("are named, and say what they are in a sentence", () => {
@@ -80,6 +93,54 @@ describe("the landmarks", () => {
       expect(LANDMARKS[id].name).toMatch(/^the /u);
       expect(LANDMARKS[id].blurb).toMatch(/^[A-Z].+\.$/u);
     }
+  });
+});
+
+describe("the rock pools", () => {
+  it("are the only landmark the sea is ever over", () => {
+    expect(LANDMARK_IDS.filter((id) => isTidal(id))).toStrictEqual(["pools"]);
+    expect(FORTNIGHT.every((at) => isUncovered("boat", at, SEED))).toBeTruthy();
+  });
+
+  it("are out of the sea only while the tide is well out", () => {
+    const below = LANDMARKS.pools.uncoveredBelow ?? 0;
+    const dry = FORTNIGHT.filter((at) => isUncovered("pools", at, SEED));
+
+    expect(below).toBeLessThan(-0.5);
+    expect(dry.length).toBeGreaterThan(0);
+    expect(dry.length).toBeLessThan(FORTNIGHT.length / 3);
+    expect(dry.every((at) => tideAt(at, SEED).level < below)).toBeTruthy();
+    expect(
+      FORTNIGHT.every(
+        (at) =>
+          isUncovered("pools", at, SEED) || tideAt(at, SEED).level >= below
+      )
+    ).toBeTruthy();
+  });
+
+  it("say how long they will stay out of it, and nothing while under it", () => {
+    const dry = FORTNIGHT.filter((at) => isUncovered("pools", at, SEED));
+    const wet = FORTNIGHT.filter((at) => !isUncovered("pools", at, SEED));
+    const longest = Math.max(...dry.map((at) => dryFor("pools", at, SEED)));
+
+    expect(wet.every((at) => dryFor("pools", at, SEED) === 0)).toBeTruthy();
+    expect(dry.every((at) => dryFor("pools", at, SEED) > 0)).toBeTruthy();
+    // Never for as long as half a tide, and for some hours at the biggest.
+    expect(longest).toBeLessThan(TIDE_PERIOD_MS / 2);
+    expect(longest).toBeGreaterThan(180 * MINUTE);
+  });
+
+  it("are back under the sea when the time they said is up", () => {
+    const at = FORTNIGHT.find((moment) => isUncovered("pools", moment, SEED));
+
+    if (at === undefined) {
+      throw new Error("The pools are never out of the sea.");
+    }
+
+    const left = dryFor("pools", at, SEED);
+
+    expect(isUncovered("pools", at + left - 2 * MINUTE, SEED)).toBeTruthy();
+    expect(isUncovered("pools", at + left + MINUTE, SEED)).toBeFalsy();
   });
 });
 

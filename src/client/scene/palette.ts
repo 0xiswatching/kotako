@@ -39,6 +39,11 @@ export const STONE_PALE = hex("#F1DEB6");
 export const SAND = hex("#F0DDB0");
 export const SAND_WET = hex("#D9C294");
 export const TRACK = hex("#F2E2BE");
+export const ROCK_WET = hex("#A08F74");
+export const ROCK_WET_FACE = hex("#7F705A");
+export const LIMPET = hex("#D9CBAE");
+export const SEAWEED = hex("#5E7D3C");
+export const SEAWEED_DARK = hex("#4C6A38");
 export const SEABED = hex("#EEE6C4");
 export const SEABED_DEEP = hex("#4E8F8C");
 

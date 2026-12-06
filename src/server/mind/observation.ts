@@ -5,6 +5,7 @@ import {
   THINK_KEY,
   inspectKeyFor,
   wanderKeyFor,
+  wanderLeadsTo,
   watchKeyFor,
 } from "../../world/actions.ts";
 import type { ActivityKind, UseKind } from "../../world/activities.ts";
@@ -21,7 +22,12 @@ import { SECOND, bedtimeAt, dayPhase, formatClock } from "../../world/clock.ts";
 import { dayNumber } from "../../world/creature.ts";
 import { energyOf, moodOf } from "../../world/feelings.ts";
 import type { LandmarkId, Walk } from "../../world/landmarks.ts";
-import { landmarkNear, walkDuration } from "../../world/landmarks.ts";
+import {
+  dryFor,
+  isTidal,
+  landmarksNear,
+  walkDuration,
+} from "../../world/landmarks.ts";
 import type { PlaceId } from "../../world/map.ts";
 import { PLACE_IDS, findRoute } from "../../world/map.ts";
 import type { NeedId, Needs } from "../../world/needs.ts";
@@ -45,6 +51,11 @@ export interface Observation {
   weather: Weather;
   /** How the tide is, where Pikku is near enough to the sea to see it. */
   tide: TideState | null;
+  /**
+   * A landmark near by that the sea covers, once Pikku has come across it:
+   * how long it stays out of the water, which is 0 while it is under it.
+   */
+  tidal: { landmark: LandmarkId; drySeconds: number } | null;
   secondsUntilBedtime: number;
   place: PlaceId;
   /** The landmark Pikku is out at, off the track from the place, if any. */
@@ -129,6 +140,38 @@ const tideSeenBy = (world: World, at: number): TideState | null => {
   return tide === null ? null : tide.state;
 };
 
+/** What is near by that the sea covers and Pikku knows of, if anything. */
+const tidalNear = (world: World, at: number): Observation["tidal"] => {
+  const known = landmarksNear(world.creature.activity.placeId).find(
+    (id) => isTidal(id) && world.found.includes(id)
+  );
+
+  return known === undefined
+    ? null
+    : {
+        drySeconds: toSeconds(dryFor(known, at, world.seed)),
+        landmark: known,
+      };
+};
+
+/** The landmark a wander from here leads back out to, if Pikku knows one. */
+const wanderTo = (
+  world: World,
+  place: PlaceId,
+  at: number
+): NonNullable<Observation["wander"]>["to"] => {
+  const lead = wanderLeadsTo(world, place, at);
+
+  return lead === null || lead.finding
+    ? null
+    : {
+        landmark: lead.landmark,
+        walkSeconds: toSeconds(
+          walkDuration({ landmark: lead.landmark, route: [place] })
+        ),
+      };
+};
+
 /** Builds the observation for a world that has already been brought up to `at`. */
 export const observe = (
   world: World,
@@ -142,7 +185,6 @@ export const observe = (
   const away = out !== undefined;
   const kind = offeredAt(place);
   const living = animalsAt(place);
-  const near = landmarkNear(place);
 
   return {
     activity: creature.activity.kind,
@@ -203,17 +245,10 @@ export const observe = (
           readyInSeconds: toSeconds(
             (world.cooldowns[wanderKeyFor(place)] ?? 0) - at
           ),
-          to:
-            near !== null && world.found.includes(near)
-              ? {
-                  landmark: near,
-                  walkSeconds: toSeconds(
-                    walkDuration({ landmark: near, route: [place] })
-                  ),
-                }
-              : null,
+          to: wanderTo(world, place, at),
         },
     thinkReadyInSeconds: toSeconds((world.cooldowns[THINK_KEY] ?? 0) - at),
+    tidal: tidalNear(world, at),
     tide: tideSeenBy(world, at),
     weather: weatherAt(at, world.seed),
     wondering: null,

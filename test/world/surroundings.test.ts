@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { HOUR, MINUTE, dayStartOf } from "../../src/world/clock.ts";
-import { LANDMARKS, LANDMARK_IDS } from "../../src/world/landmarks.ts";
+import {
+  LANDMARKS,
+  LANDMARK_IDS,
+  isUncovered,
+} from "../../src/world/landmarks.ts";
 import { PLACE_IDS } from "../../src/world/map.ts";
 import { MOON_MONTH_MS, moonAt } from "../../src/world/moon.ts";
 import {
@@ -59,12 +63,15 @@ const nightOf = (phase: string): number => {
   return found;
 };
 
-/** A moment by day when the tide is as asked. */
-const tideWhen = (wanted: (tide: Tide) => boolean): number => {
+/** A moment by day when the tide is as asked, or the moment itself is. */
+const tideWhen = (
+  wanted: (tide: Tide) => boolean,
+  at: (moment: number) => boolean = () => false
+): number => {
   const found = Array.from(
     { length: 4000 },
     (_, step) => MID_MORNING + step * 10 * MINUTE
-  ).find((at) => wanted(tideAt(at, SEED)));
+  ).find((moment) => wanted(tideAt(moment, SEED)) || at(moment));
 
   if (found === undefined) {
     throw new Error("The tide is never as asked.");
@@ -215,6 +222,29 @@ describe("having a look round", () => {
       lookAround({ landmark: "boat", placeId: "cove" }, rising, SEED)
     ).toContain("The tide is coming in.");
     expect(lookAbout("cove", rising, SEED)).toContain("The tide is coming in.");
+  });
+
+  it("says when the tide has left the rock pools showing", () => {
+    const out = tideWhen(
+      () => false,
+      (at) => isUncovered("pools", at, SEED)
+    );
+
+    const under = tideWhen(
+      (tide) => tide.state === "low",
+      (at) => !isUncovered("pools", at, SEED)
+    );
+
+    const showing = "Low rocks are showing, down by the water's edge.";
+
+    expect(lookAround({ placeId: "cove" }, out, SEED)).toContain(showing);
+    expect(lookAbout("cove", out, SEED)).toContain(showing);
+    expect(lookAround({ placeId: "cove" }, under, SEED)).not.toContain("rocks");
+    // Nor from the jetty, which is too far off, nor out at the pools themselves.
+    expect(lookAround({ placeId: "jetty" }, out, SEED)).not.toContain(showing);
+    expect(
+      lookAround({ landmark: "pools", placeId: "cove" }, out, SEED)
+    ).not.toContain(showing);
   });
 
   it("says when the tide is one of the big ones", () => {

@@ -500,6 +500,12 @@ export const standFor = (
 };
 
 /**
+ * The middle of the rock pools, low on the Cove's sand. They are far
+ * enough down it to be under the sea but when the tide is well out.
+ */
+export const ROCK_POOLS_AT: Point = { x: 327, y: 589 };
+
+/**
  * What Pikku looks at from each landmark. The world says where Pikku
  * stands at one; this is the thing itself, a step or two off.
  */
@@ -514,6 +520,8 @@ const LANDMARK_FACES: Readonly<Record<LandmarkId, Point>> = {
   hives: { x: 574, y: 370 },
   // The tree the ladder leans on, in among the rows.
   orchard: { x: 380, y: 322 },
+  // The biggest of the rocks, a step further down the sand.
+  pools: ROCK_POOLS_AT,
   // The middle of the run of wall.
   wall: { x: 298, y: 261 },
 };
@@ -525,6 +533,7 @@ export const LANDMARK_STANDS: Readonly<Record<LandmarkId, Stand>> = {
   cairn: { at: LANDMARKS.cairn, facing: LANDMARK_FACES.cairn },
   hives: { at: LANDMARKS.hives, facing: LANDMARK_FACES.hives },
   orchard: { at: LANDMARKS.orchard, facing: LANDMARK_FACES.orchard },
+  pools: { at: LANDMARKS.pools, facing: LANDMARK_FACES.pools },
   wall: { at: LANDMARKS.wall, facing: LANDMARK_FACES.wall },
 };
 

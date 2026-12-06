@@ -18,7 +18,7 @@ import { observe } from "../../src/server/mind/observation.ts";
 import { cooldownKeyFor, watchKeyFor } from "../../src/world/actions.ts";
 import { DAY_MS, MINUTE, dayStartAt } from "../../src/world/clock.ts";
 import type { LandmarkId } from "../../src/world/landmarks.ts";
-import { LANDMARKS } from "../../src/world/landmarks.ts";
+import { LANDMARKS, dryFor } from "../../src/world/landmarks.ts";
 import type { PlaceId } from "../../src/world/map.ts";
 import { PLACE_IDS } from "../../src/world/map.ts";
 import type { World } from "../../src/world/world.ts";
@@ -225,6 +225,124 @@ describe("what Pikku is told of the tide", () => {
 
   it("says nothing of tides in the instructions", () => {
     expect(INSTRUCTIONS).not.toMatch(/\btides?\b|\bmoon\b/iu);
+  });
+});
+
+/** A waking moment of the first days when the rock pools are as asked. */
+const poolsWhen = (wanted: (dryMs: number) => boolean): number => {
+  const found = Array.from(
+    { length: 4 * 16 * 6 },
+    (_, step) =>
+      START + Math.floor(step / 96) * DAY_MS + (step % 96) * 10 * MINUTE
+  ).find((at) => wanted(dryFor("pools", at, 1)));
+
+  if (found === undefined) {
+    throw new Error("The rock pools are never as asked.");
+  }
+
+  return found;
+};
+
+/** Pikku at the Cove at a moment, knowing of some landmarks. */
+const atCove = (at: number, found: LandmarkId[]): World => {
+  const world = createWorld(1, at);
+
+  return {
+    ...world,
+    creature: {
+      ...world.creature,
+      activity: { ...world.creature.activity, placeId: "cove" },
+    },
+    found,
+  };
+};
+
+describe("what Pikku is told of the rock pools", () => {
+  const low = poolsWhen((dry) => dry > 60 * MINUTE);
+  const high = poolsWhen((dry) => dry === 0);
+
+  it("says nothing of them until Pikku has come across them", () => {
+    const seen = observe(atCove(low, ["boat"]), low, 1, []);
+
+    expect(seen.tidal).toBeNull();
+    expect(describeObservation(seen)).not.toMatch(/rock pools/u);
+    expect(observe(worldAt("jetty", ["pools"]), START, 1, []).tidal).toBeNull();
+  });
+
+  it("says how long the sea is leaving them for, or that it is over them", () => {
+    const out = observe(atCove(low, ["pools"]), low, 1, []);
+    const under = observe(atCove(high, ["pools"]), high, 1, []);
+
+    expect(out.tidal?.drySeconds).toBe(dryFor("pools", low, 1) / 1000);
+    expect(under.tidal).toStrictEqual({ drySeconds: 0, landmark: "pools" });
+    expect(
+      describeObservation({
+        ...out,
+        tidal: { drySeconds: 5400, landmark: "pools" },
+        tide: "low",
+      })
+    ).toContain(
+      "You are at cove, idle. The tide is low. The sea has left the rock pools dry for another 90 minutes.\n"
+    );
+    expect(describeObservation({ ...under, tide: "rising" })).toContain(
+      "The tide is coming in. The sea is over the rock pools.\n"
+    );
+  });
+
+  it("says how long there is before the sea is back, out at them", () => {
+    const world = atCove(low, ["pools"]);
+
+    const seen = observe(
+      {
+        ...world,
+        creature: {
+          ...world.creature,
+          activity: { ...world.creature.activity, landmark: "pools" },
+        },
+      },
+      low,
+      1,
+      []
+    );
+
+    expect(
+      describeObservation({
+        ...seen,
+        tidal: { drySeconds: 1200, landmark: "pools" },
+        tide: "rising",
+      })
+    ).toContain(
+      "You are out at the rock pools, off the track from cove, idle. The tide is coming in. The sea will be back over the rock pools in 20 minutes.\n"
+    );
+    expect(
+      describeObservation({
+        ...seen,
+        tidal: { drySeconds: 0, landmark: "pools" },
+        tide: "rising",
+      })
+    ).toContain("The sea is coming back in over the rock pools.");
+  });
+
+  it("offers the walk out to them only while they are dry", () => {
+    const out = observe(atCove(low, ["boat", "pools"]), low, 1, []);
+    const under = observe(atCove(high, ["boat", "pools"]), high, 1, []);
+    const unknown = observe(atCove(low, ["boat"]), low, 1, []);
+
+    expect(out.wander?.to?.landmark).toBe("pools");
+    expect(under.wander?.to?.landmark).toBe("boat");
+    // A wander that would come across them is not said to lead anywhere.
+    expect(unknown.wander?.to).toBeNull();
+    expect(describeObservation(out)).toMatch(
+      /Off the track from here \(wander\): the rock pools, \d+ seconds\./u
+    );
+  });
+
+  it("reminds a new session that they are only there at low water", () => {
+    const seen = observe(atCove(high, ["boat", "pools"]), high, 1, []);
+
+    expect(describeFound(seen)).toBe(
+      "Off the tracks, you have come across: the beached boat (a wander from cove), the rock pools (a wander from cove, when the tide is out)."
+    );
   });
 });
 

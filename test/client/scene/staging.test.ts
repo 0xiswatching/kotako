@@ -10,6 +10,7 @@ import {
   HAUNTS,
   LANDMARK_STANDS,
   OUTLOOK,
+  ROCK_POOLS_AT,
   SEATS,
   SHED,
   CAFE,
@@ -26,6 +27,7 @@ import type { Creature } from "../../../src/world/creature.ts";
 import {
   LANDMARKS,
   LANDMARK_IDS,
+  isTidal,
   walkDuration,
 } from "../../../src/world/landmarks.ts";
 import type { Point } from "../../../src/world/map.ts";
@@ -430,13 +432,24 @@ describe("staging Pikku off the track", () => {
   });
 
   it("stands a step or two back from each landmark, on dry ground", () => {
-    for (const id of LANDMARK_IDS) {
+    for (const id of LANDMARK_IDS.filter((landmark) => !isTidal(landmark))) {
       const { at, facing } = LANDMARK_STANDS[id];
       const away = Math.hypot(facing.x - at.x, facing.y - at.y);
 
       expect(inlandOf(at)).toBeGreaterThan(6);
       expect(away).toBeGreaterThan(4);
     }
+  });
+
+  it("stands at the rock pools on sand the sea has left, whenever Pikku can be there", () => {
+    const { at, facing } = LANDMARK_STANDS.pools;
+    const sea = (LANDMARKS.pools.uncoveredBelow ?? 0) * TIDE_REACH;
+
+    // Under the sea at its middle height, and clear of it by low water.
+    expect(heightAt(at)).toBeLessThan(0);
+    expect(heightAt(at)).toBeGreaterThan(sea + 0.03);
+    expect(Math.hypot(facing.x - at.x, facing.y - at.y)).toBeGreaterThan(4);
+    expect(facing).toStrictEqual(ROCK_POOLS_AT);
   });
 
   it("goes a little way off and comes back on a wander round a place", () => {

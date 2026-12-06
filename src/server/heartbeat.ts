@@ -1,5 +1,5 @@
 import type { Action, ActionResult } from "../world/actions.ts";
-import { act, labelAction, putToBed } from "../world/actions.ts";
+import { act, labelAction, putToBed, turnBack } from "../world/actions.ts";
 import type { Activity } from "../world/activities.ts";
 import { MINUTE, SECOND, isSleepTime } from "../world/clock.ts";
 import { energyOf } from "../world/feelings.ts";
@@ -345,6 +345,26 @@ const settle = (
       },
       turn: null,
       world: bed.world,
+    };
+  }
+
+  // So is the sea, when it comes back in over where Pikku is standing.
+  const driven = turnBack(world, at);
+
+  if (driven !== null) {
+    const all = [...events, ...driven.events];
+
+    return {
+      events: all,
+      loop: {
+        ...loop,
+        inbox: [...loop.inbox, ...all].slice(-INBOX_LIMIT),
+        nextBeatAt:
+          driven.world.creature.activity.endsAt ?? at + QUICKEST_BEAT_MS,
+        thought: null,
+      },
+      turn: null,
+      world: driven.world,
     };
   }
 

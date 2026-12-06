@@ -132,6 +132,15 @@ export const orange = (
   });
 };
 
+/** The colours of a slab of stone: its top, and its sides. */
+export interface StoneLook {
+  top: Rgb;
+  side: Rgb;
+}
+
+/** The island's stone, dry and in the sun. */
+const LIMESTONE: StoneLook = { side: STONE_FACE, top: STONE_PALE };
+
 /**
  * A slab of limestone lying flat: a ledge at the water's edge, a paver on a
  * track, a step. `sunk` is how far down into the ground it goes.
@@ -140,7 +149,8 @@ export const ledge = (
   into: Form,
   [x, y, z]: Vec,
   [radius, height, sunk]: Vec,
-  seed: number
+  seed: number,
+  look: StoneLook = LIMESTONE
 ): void => {
   const sides = 6 + Math.floor(roll(seed, 1) * 3);
   const turn = roll(seed, 2) * TAU;
@@ -160,8 +170,8 @@ export const ledge = (
 
   slab(into, outline, [y - sunk, y + height], {
     bevel: Math.min(0.1, height * 0.45),
-    side: vary(STONE_FACE, roll(seed, 4), 0.05),
-    top: vary(STONE_PALE, roll(seed, 5), 0.05),
+    side: vary(look.side, roll(seed, 4), 0.05),
+    top: vary(look.top, roll(seed, 5), 0.05),
   });
 };
 

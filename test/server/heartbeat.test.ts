@@ -17,6 +17,7 @@ import {
   SECOND,
   dayStartAt,
 } from "../../src/world/clock.ts";
+import { isUncovered } from "../../src/world/landmarks.ts";
 import type { World } from "../../src/world/world.ts";
 import { createWorld } from "../../src/world/world.ts";
 
@@ -364,6 +365,70 @@ describe("the record of a turn", () => {
     const { turn } = await beat(world, loop, mind, bedtime);
 
     expect(turn).toBeNull();
+  });
+});
+
+/** A waking moment with the sea over the rock pools, and Pikku out at them. */
+const caught = (): Fresh & { at: number } => {
+  const at = Array.from(
+    { length: 60 },
+    (_, step) => START + MINUTE + step * 10 * MINUTE
+  ).find((moment) => !isUncovered("pools", moment, SEED));
+
+  if (at === undefined) {
+    throw new Error("The sea is never over the rock pools.");
+  }
+
+  const { world, loop } = fresh(at);
+
+  return {
+    at,
+    loop,
+    world: {
+      ...world,
+      creature: {
+        ...world.creature,
+        activity: {
+          endsAt: null,
+          kind: "idle",
+          landmark: "pools",
+          placeId: "cove",
+          startedAt: at,
+        },
+      },
+      found: ["pools"],
+    },
+  };
+};
+
+describe("the tide", () => {
+  it("walks Pikku back from the rock pools as it comes in, without asking the mind", async () => {
+    const { at, world, loop } = caught();
+    const { mind, seen } = scripted([{ type: "wander" }]);
+
+    const turned = await beat(world, loop, mind, at);
+    const walk = turned.world.creature.activity;
+
+    expect(seen).toHaveLength(0);
+    expect(turned.turn).toBeNull();
+    expect(walk).toMatchObject({ kind: "walking", leaving: "pools" });
+    expect(turned.loop.nextBeatAt).toBe(walk.endsAt);
+    expect(turned.events.map((event) => event.text)).toStrictEqual([
+      "The tide came in over the rock pools, and Pikku went back up to the Cove.",
+    ]);
+  });
+
+  it("tells the mind of it on the turn after", async () => {
+    const { at, world, loop } = caught();
+    const { mind, seen } = scripted([]);
+
+    const turned = await beat(world, loop, mind, at);
+    await beat(turned.world, turned.loop, mind, turned.loop.nextBeatAt);
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.landmark).toBeNull();
+    expect(seen[0]?.news.map((event) => event.kind)).toContain("happened");
+    expect(seen[0]?.tidal).toStrictEqual({ drySeconds: 0, landmark: "pools" });
   });
 });
 

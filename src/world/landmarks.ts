@@ -1,11 +1,15 @@
 import type { PlaceId, Point } from "./map.ts";
 import { PLACES, WALK_SPEED, isPlaceId, lineLength, routeLine } from "./map.ts";
+import { belowFor, tideAt } from "./tide.ts";
 
 /**
  * The landmarks: things that stand on the island away from the tracks. No
  * track leads to one and none is for anything. Each is a short walk over
  * open ground from one of the places, and Pikku knows of none of them until
  * a wander off the track from that place comes across it.
+ *
+ * One of them is under the sea for most of the day. It can only be come
+ * across, or walked back out to, while the tide is low.
  */
 
 export const LANDMARK_IDS = [
@@ -15,6 +19,7 @@ export const LANDMARK_IDS = [
   "boat",
   "wall",
   "bench",
+  "pools",
 ] as const;
 
 export type LandmarkId = (typeof LANDMARK_IDS)[number];
@@ -35,7 +40,20 @@ export interface Landmark extends Point {
   near: PlaceId;
   /** Points the way out to it bends through, from the place. */
   via: readonly Point[];
+  /**
+   * How low the tide has to be for it to be out of the sea, from -1 to 1,
+   * where the sea covers it at all.
+   */
+  uncoveredBelow?: number;
+  /** What is seen of it from its place while it is out of the sea. */
+  showing?: string;
 }
+
+/**
+ * How low the tide has to be to leave the rock pools dry. The smallest
+ * tides only just get there, and the biggest leave them out for some hours.
+ */
+const POOLS_BELOW = -0.6;
 
 export const LANDMARKS: Readonly<Record<LandmarkId, Landmark>> = {
   bench: {
@@ -75,6 +93,18 @@ export const LANDMARKS: Readonly<Record<LandmarkId, Landmark>> = {
     x: 552,
     y: 369,
   },
+  pools: {
+    blurb:
+      "Rock pools: low rocks down by the water's edge, with the sea left behind in the hollows of them. They are under the water unless the tide is well out.",
+    id: "pools",
+    name: "the rock pools",
+    near: "cove",
+    showing: "Low rocks are showing, down by the water's edge.",
+    uncoveredBelow: POOLS_BELOW,
+    via: [],
+    x: 320,
+    y: 582,
+  },
   orchard: {
     blurb:
       "An old orchard: orange trees in rows, and what was left among them when the picking stopped.",
@@ -96,9 +126,37 @@ export const LANDMARKS: Readonly<Record<LandmarkId, Landmark>> = {
   },
 };
 
-/** The landmark that is a wander from a place, or null if none is. */
-export const landmarkNear = (place: PlaceId): LandmarkId | null =>
-  LANDMARK_IDS.find((id) => LANDMARKS[id].near === place) ?? null;
+/** Whether the sea is ever over a landmark. */
+export const isTidal = (id: LandmarkId): boolean =>
+  LANDMARKS[id].uncoveredBelow !== undefined;
+
+/**
+ * The landmarks that are a wander from a place. Most places have one or
+ * none. Where the sea covers one of them, it comes first: it is the one
+ * there is not always the chance to go to.
+ */
+export const landmarksNear = (place: PlaceId): LandmarkId[] =>
+  LANDMARK_IDS.filter((id) => LANDMARKS[id].near === place).toSorted(
+    (one, other) => Number(isTidal(other)) - Number(isTidal(one))
+  );
+
+/** Whether a landmark is out of the sea at a moment. Most always are. */
+export const isUncovered = (
+  id: LandmarkId,
+  at: number,
+  seed: number
+): boolean => {
+  const below = LANDMARKS[id].uncoveredBelow;
+
+  return below === undefined || tideAt(at, seed).level < below;
+};
+
+/**
+ * How long a landmark the sea covers stays out of it from a moment on, in
+ * milliseconds: 0 while it is under the water.
+ */
+export const dryFor = (id: LandmarkId, at: number, seed: number): number =>
+  belowFor(at, seed, LANDMARKS[id].uncoveredBelow ?? Number.NEGATIVE_INFINITY);
 
 /** The way out to a landmark from its place, as map points. */
 export const wayOut = (id: LandmarkId): Point[] => {

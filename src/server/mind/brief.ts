@@ -19,7 +19,7 @@ import {
 import { animalsAt } from "../../world/animals.ts";
 import { SECOND, describeSpan } from "../../world/clock.ts";
 import { describeEnergy, describeMood } from "../../world/describe.ts";
-import { LANDMARKS } from "../../world/landmarks.ts";
+import { LANDMARKS, isTidal } from "../../world/landmarks.ts";
 import type { PlaceId } from "../../world/map.ts";
 import { PLACES, PLACE_IDS, isPlaceId } from "../../world/map.ts";
 import { NEED_IDS } from "../../world/needs.ts";
@@ -170,6 +170,40 @@ const TIDES: Readonly<Record<TideState, string>> = {
   rising: "The tide is coming in.",
 };
 
+/**
+ * How long the sea is leaving something it covers, or that it is over it.
+ * Out at the thing itself, it is how long there is before the sea is back.
+ */
+const describeTidal = (
+  { landmark, drySeconds }: NonNullable<Observation["tidal"]>,
+  there: boolean
+): string => {
+  const { name } = LANDMARKS[landmark];
+
+  if (there) {
+    return drySeconds === 0
+      ? `The sea is coming back in over ${name}.`
+      : `The sea will be back over ${name} in ${span(drySeconds)}.`;
+  }
+
+  return drySeconds === 0
+    ? `The sea is over ${name}.`
+    : `The sea has left ${name} dry for another ${span(drySeconds)}.`;
+};
+
+/** The tide, and what it has to do with anything near by, where it is seen. */
+const describeShore = (observation: Observation): string => {
+  if (observation.tide === null) {
+    return "";
+  }
+
+  const { tidal } = observation;
+
+  return tidal === null
+    ? ` ${TIDES[observation.tide]}`
+    : ` ${TIDES[observation.tide]} ${describeTidal(tidal, observation.landmark === tidal.landmark)}`;
+};
+
 /** Where Pikku is: at a place, or out at a landmark off the track from it. */
 const whereabouts = (observation: Observation): string =>
   observation.landmark === null
@@ -211,7 +245,10 @@ export const describeFound = (observation: Observation): string | null =>
     ? null
     : `Off the tracks, you have come across: ${observation.found
         .map(
-          (id) => `${LANDMARKS[id].name} (a wander from ${LANDMARKS[id].near})`
+          (id) =>
+            `${LANDMARKS[id].name} (a wander from ${LANDMARKS[id].near}${
+              isTidal(id) ? ", when the tide is out" : ""
+            })`
         )
         .join(", ")}.`;
 
@@ -231,9 +268,7 @@ export const describeObservation = (observation: Observation): string => {
 
   const lines = [
     `Day ${observation.day}, ${observation.clock} (${observation.phase}). ${describeWeather(observation)} Bedtime in ${span(observation.secondsUntilBedtime)}.`,
-    `You are ${whereabouts(observation)}, ${observation.activity}.${
-      observation.tide === null ? "" : ` ${TIDES[observation.tide]}`
-    }`,
+    `You are ${whereabouts(observation)}, ${observation.activity}.${describeShore(observation)}`,
     `Needs: ${needs}. Mood: ${describeMood(observation.mood).toLowerCase()}. Energy: ${describeEnergy(observation.energy).toLowerCase()}.`,
     // There is nothing to use out at a landmark: only to look at.
     observation.landmark === null

@@ -29,7 +29,14 @@ import {
 import { REFUSAL_HIT, clampMoodBump } from "./creature.ts";
 import { describeDoing } from "./describe.ts";
 import type { LandmarkId } from "./landmarks.ts";
-import { LANDMARKS, landmarkNear, walkDuration } from "./landmarks.ts";
+import {
+  LANDMARKS,
+  dryFor,
+  isTidal,
+  isUncovered,
+  landmarksNear,
+  walkDuration,
+} from "./landmarks.ts";
 import type { PlaceId } from "./map.ts";
 import { PLACES, findRoute, isPlaceId } from "./map.ts";
 import type { AdvancedWorld, World, WorldEvent } from "./world.ts";
@@ -346,6 +353,47 @@ const walkOut = (from: PlaceId, landmark: LandmarkId, at: number): Activity => {
 };
 
 /**
+ * How long somewhere the sea covers has to be going to stay out of it for
+ * a wander to set off there. It leaves time to get there and look about.
+ */
+const DRY_FOR_MS = 15 * MINUTE;
+
+/** Whether a landmark can be walked out to at a moment. Most always can. */
+const isReachable = (id: LandmarkId, at: number, seed: number): boolean =>
+  !isTidal(id) || dryFor(id, at, seed) >= DRY_FOR_MS;
+
+/** Where a wander leads: to a landmark, and whether it is a new one. */
+export interface Lead {
+  landmark: LandmarkId;
+  /** Whether Pikku comes across it for the first time. */
+  finding: boolean;
+}
+
+/**
+ * Where a wander off the track from a place would lead at a moment: out to
+ * a landmark Pikku knows, or across one Pikku does not, though never more
+ * than one in a day. Null is a turn about the ground near the place. One
+ * that the sea covers is only led to while the tide has left it dry.
+ */
+export const wanderLeadsTo = (
+  world: World,
+  place: PlaceId,
+  at: number
+): Lead | null => {
+  const mayFind = world.foundOn !== dayIndex(at);
+
+  for (const id of landmarksNear(place)) {
+    const known = world.found.includes(id);
+
+    if (isReachable(id, at, world.seed) && (known || mayFind)) {
+      return { finding: !known, landmark: id };
+    }
+  }
+
+  return null;
+};
+
+/**
  * Takes Pikku off the track. From a place with a landmark Pikku knows, it
  * is the walk out to it. From one with a landmark Pikku does not know, it
  * comes across it, though never more than one in a day. Otherwise it is a
@@ -375,19 +423,20 @@ const startWander = (world: World, at: number): Acted => {
     );
   }
 
-  const near = landmarkNear(here);
-  const known = near !== null && world.found.includes(near);
-  const today = dayIndex(at);
-  const finding = near !== null && !known && world.foundOn !== today;
+  const lead = wanderLeadsTo(world, here, at);
 
-  if (near !== null && (known || finding)) {
-    const walk = walkOut(here, near, at);
+  if (lead !== null) {
+    const walk = walkOut(here, lead.landmark, at);
 
-    return finding
+    return lead.finding
       ? start(
-          { ...world, found: [...world.found, near], foundOn: today },
+          {
+            ...world,
+            found: [...world.found, lead.landmark],
+            foundOn: dayIndex(at),
+          },
           // Coming across somewhere new is its own reward.
-          { ...walk, finding, rewarding: true },
+          { ...walk, finding: true, rewarding: true },
           key,
           null
         )
@@ -746,6 +795,44 @@ export const putToBed = (
   return {
     events: [...advanced.events, { at, kind: "slept", text }],
     world: { ...current, creature: { ...current.creature, activity: sleep } },
+  };
+};
+
+/**
+ * Walks Pikku back to the track when the sea has come in over where Pikku
+ * is. It lets whatever Pikku is doing finish first: the tide is slow. Null
+ * means there is nothing to do, which is nearly always.
+ */
+export const turnBack = (world: World, at: number): AdvancedWorld | null => {
+  const { activity } = world.creature;
+  const out = activity.landmark;
+
+  if (
+    out === undefined ||
+    activity.kind === "walking" ||
+    isBusy(activity, at) ||
+    isUncovered(out, at, world.seed)
+  ) {
+    return null;
+  }
+
+  const back = activity.placeId;
+
+  return {
+    events: [
+      {
+        at,
+        kind: "happened",
+        text: `The tide came in over ${LANDMARKS[out].name}, and Pikku went back up to ${PLACES[back].name}.`,
+      },
+    ],
+    world: {
+      ...world,
+      creature: {
+        ...world.creature,
+        activity: walkFrom(back, back, out, at),
+      },
+    },
   };
 };
 

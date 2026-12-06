@@ -7,6 +7,7 @@ import {
   act,
   putToBed,
   rouse,
+  turnBack,
 } from "../../src/world/actions.ts";
 import {
   BROWSE_SECONDS,
@@ -26,11 +27,17 @@ import {
   DAY_MS,
   MINUTE,
   SECOND,
+  dayIndex,
   dayStartAt,
 } from "../../src/world/clock.ts";
 import { REFUSAL_HIT } from "../../src/world/creature.ts";
 import type { LandmarkId } from "../../src/world/landmarks.ts";
-import { LANDMARKS, walkDuration } from "../../src/world/landmarks.ts";
+import {
+  LANDMARKS,
+  dryFor,
+  isUncovered,
+  walkDuration,
+} from "../../src/world/landmarks.ts";
 import type { PlaceId } from "../../src/world/map.ts";
 import { findRoute, routeDuration } from "../../src/world/map.ts";
 import type { World } from "../../src/world/world.ts";
@@ -512,6 +519,160 @@ describe("wandering off the track", () => {
       reason: expect.stringContaining("Give it another"),
     });
     expect(later.result.ok).toBeTruthy();
+  });
+});
+
+/** Every five minutes of the days after the first, while Pikku is up. */
+const WAKING = Array.from({ length: 4 }, (_, day) =>
+  Array.from(
+    { length: AWAKE_MS / (5 * MINUTE) },
+    (__, step) => START + day * DAY_MS + step * 5 * MINUTE
+  )
+).flat();
+
+/** A waking moment when the rock pools are as asked. */
+const poolsWhen = (wanted: (dryMs: number) => boolean): number => {
+  const found = WAKING.find((at) => wanted(dryFor("pools", at, SEED)));
+
+  if (found === undefined) {
+    throw new Error("The rock pools are never as asked.");
+  }
+
+  return found;
+};
+
+const HOUR_DRY = 60 * MINUTE;
+
+/** Pikku at the Cove, knowing of both the things off the track from it. */
+const knowingCove = (at: number): World => ({
+  ...worldAt("cove", at),
+  found: ["boat", "pools"],
+});
+
+describe("wandering down to the rock pools", () => {
+  const low = poolsWhen((dry) => dry > HOUR_DRY);
+  const high = poolsWhen((dry) => dry === 0);
+
+  it("comes across them from the Cove while the tide is out", () => {
+    const set = act(worldAt("cove", low), { type: "wander" }, low);
+    const { activity } = set.world.creature;
+    const done = advanceWorld(set.world, activity.endsAt ?? low);
+
+    expect(activity).toMatchObject({ finding: true, landmark: "pools" });
+    expect(done.events[0]?.text).toBe(
+      "Pikku wandered off the track from the Cove and came across the rock pools."
+    );
+    expect(done.events[0]?.aside).toBe(LANDMARKS.pools.blurb);
+    expect(done.world.found).toStrictEqual(["pools"]);
+    expect(done.world.creature.activity).toMatchObject({ landmark: "pools" });
+  });
+
+  it("comes across the beached boat while the sea is over them", () => {
+    const set = act(worldAt("cove", high), { type: "wander" }, high);
+
+    expect(set.world.creature.activity).toMatchObject({
+      finding: true,
+      landmark: "boat",
+    });
+    expect(set.world.found).toStrictEqual(["boat"]);
+  });
+
+  it("goes back out to them at low water, and to the boat the rest of the time", () => {
+    const out = act(knowingCove(low), { type: "wander" }, low);
+    const up = act(knowingCove(high), { type: "wander" }, high);
+
+    expect(out.result).toStrictEqual({
+      ok: true,
+      summary: "Walking to the rock pools.",
+    });
+    expect(out.world.creature.activity.landmark).toBe("pools");
+    expect(up.world.creature.activity.landmark).toBe("boat");
+    expect(up.world.creature.activity.finding).toBeUndefined();
+  });
+
+  it("does not set off for them with the sea about to come back", () => {
+    const closing = poolsWhen((dry) => dry > 0 && dry < 15 * MINUTE);
+
+    // Pikku knows the pools and has come across something already today.
+    const world: World = {
+      ...worldAt("cove", closing),
+      found: ["pools"],
+      foundOn: dayIndex(closing),
+    };
+
+    const set = act(world, { type: "wander" }, closing);
+
+    expect(isUncovered("pools", closing, SEED)).toBeTruthy();
+    expect(set.world.creature.activity.kind).toBe("wandering");
+    expect(set.world.creature.activity.landmark).toBeUndefined();
+  });
+});
+
+describe("the sea coming back over the rock pools", () => {
+  const low = poolsWhen((dry) => dry > HOUR_DRY);
+  const high = poolsWhen((dry) => dry === 0);
+
+  it("walks Pikku back up to the Cove, and says so", () => {
+    const turned = turnBack(worldOutAt("pools", high), high);
+    const walk = turned?.world.creature.activity;
+
+    const back = advanceWorld(
+      turned?.world ?? worldAt("cove"),
+      walk?.endsAt ?? 0
+    );
+
+    expect(turned?.events).toStrictEqual([
+      {
+        at: high,
+        kind: "happened",
+        text: "The tide came in over the rock pools, and Pikku went back up to the Cove.",
+      },
+    ]);
+    expect(walk).toMatchObject({
+      kind: "walking",
+      leaving: "pools",
+      route: ["cove"],
+    });
+    expect(walk?.endsAt).toBe(
+      high + walkDuration({ leaving: "pools", route: ["cove"] })
+    );
+    expect(back.world.creature.activity).toMatchObject({
+      kind: "idle",
+      placeId: "cove",
+    });
+    expect(back.world.creature.activity.landmark).toBeUndefined();
+  });
+
+  it("leaves Pikku be while the pools are dry, and anywhere else", () => {
+    expect(turnBack(worldOutAt("pools", low), low)).toBeNull();
+    expect(turnBack(worldOutAt("boat", high), high)).toBeNull();
+    expect(turnBack(worldAt("cove", high), high)).toBeNull();
+  });
+
+  it("lets Pikku finish what it is doing first", () => {
+    const out = worldOutAt("pools", high);
+
+    const busy: World = {
+      ...out,
+      creature: {
+        ...out.creature,
+        activity: {
+          ...out.creature.activity,
+          endsAt: high + 2 * MINUTE,
+          kind: "inspecting",
+        },
+      },
+    };
+
+    expect(turnBack(busy, high)).toBeNull();
+    expect(turnBack(busy, high + 2 * MINUTE)).not.toBeNull();
+  });
+
+  it("does not turn round a walk that is already on its way", () => {
+    const turned = turnBack(worldOutAt("pools", high), high);
+
+    expect(turned).not.toBeNull();
+    expect(turnBack(turned?.world ?? worldAt("cove"), high)).toBeNull();
   });
 });
 
