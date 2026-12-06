@@ -49,6 +49,40 @@ export const errandOf = (thought: Thought): Errand | null => {
 };
 
 /**
+ * A day's thoughts with one that was said again counted once. A mind whose
+ * action the world refused often gives the very same thought with its next
+ * try, word for word, and that is one thought, had once. It is kept as it
+ * was first had, with what Pikku did about it in the end. Only the turn
+ * straight after counts: the same words come back to later are a thought
+ * had again.
+ */
+export const withoutRepeats = (thoughts: readonly Thought[]): Thought[] => {
+  const kept: Thought[] = [];
+  // The turn the last thought kept was last said on.
+  let turn = Number.NaN;
+
+  for (const thought of thoughts) {
+    const before = kept.at(-1);
+
+    const again =
+      before !== undefined &&
+      thought.heartbeat === turn + 1 &&
+      thought.text === before.text;
+
+    if (!again) {
+      kept.push(thought);
+    } else if (before.accepted !== 1) {
+      const { accepted, action } = thought;
+      kept[kept.length - 1] = { ...before, accepted, action };
+    }
+
+    turn = thought.heartbeat;
+  }
+
+  return kept;
+};
+
+/**
  * A day as the diary page shows it: what happened and what Pikku thought, in
  * order. Where the times are the same, what happened comes first.
  */

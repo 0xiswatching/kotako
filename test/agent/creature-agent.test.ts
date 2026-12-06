@@ -11,6 +11,7 @@ import {
   migrate,
   saveLoop,
   saveWorld,
+  thoughtsOn,
 } from "../../src/server/db/store.ts";
 import { createLoop } from "../../src/server/heartbeat.ts";
 import type { PendingTurn } from "../../src/server/heartbeat.ts";
@@ -403,6 +404,67 @@ describe("the diary", () => {
       text: "Off for a snack.",
     });
     expect(rows[0]?.mood).toBeTypeOf("number");
+  });
+
+  it("reads a thought back once when the mind gives it again with its next try", async () => {
+    // A mind that asks for the computer where there is none, and then
+    // sits, with the same thought both times.
+    const stuck: Mind = {
+      moderate: trustWords,
+      takeTurn: async (observation, act) => {
+        await act({
+          action:
+            observation.heartbeat === 1
+              ? { topic: "cairns", type: "browse" }
+              : { minutes: 5, type: "wait" },
+          id: `stuck-${observation.heartbeat}`,
+        });
+
+        return { thought: "Who piled that cairn?" };
+      },
+    };
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("stuck"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(stuck);
+        const morning = nextDayAt(Date.now());
+        await agent.beatAt(morning);
+        await agent.beatAt(morning + 2 * MINUTE);
+
+        return {
+          // The day after the one the world began on, as the turns were.
+          read: thoughtsOn(state.storage.sql, 2).map(
+            ({ accepted, action, heartbeat, text }) => ({
+              accepted,
+              action,
+              heartbeat,
+              text,
+            })
+          ),
+          written: state.storage.sql
+            .exec(
+              "SELECT heartbeat, action, accepted FROM thoughts ORDER BY id"
+            )
+            .toArray(),
+        };
+      }
+    );
+
+    // Both turns are on record as they were, and read back as one thought.
+    expect(result.written).toStrictEqual([
+      { accepted: 0, action: 'browse "cairns"', heartbeat: 1 },
+      { accepted: 1, action: "wait 5m", heartbeat: 2 },
+    ]);
+    expect(result.read).toStrictEqual([
+      {
+        accepted: 1,
+        action: "wait 5m",
+        heartbeat: 1,
+        text: "Who piled that cairn?",
+      },
+    ]);
   });
 });
 

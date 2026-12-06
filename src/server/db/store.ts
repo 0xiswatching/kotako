@@ -3,6 +3,7 @@ import { NOTHING_FOUND } from "../../world/world.ts";
 import type { World, WorldEvent, WorldEventKind } from "../../world/world.ts";
 import type { ClockAnchor } from "../clock-anchor.ts";
 import type { Thought } from "../diary.ts";
+import { withoutRepeats } from "../diary.ts";
 import type { Done, LoopState, TurnRecord } from "../heartbeat.ts";
 import { createLoop } from "../heartbeat.ts";
 import type { Reading } from "../jobs/reader.ts";
@@ -575,15 +576,21 @@ export const logThought = (sql: SqlStorage, thought: Thought): void => {
   );
 };
 
-/** Everything Pikku thought on one day, oldest first. */
+/**
+ * Everything Pikku thought on one day, oldest first. Every turn's thought is
+ * on record as it was given. One given again word for word on the very next
+ * turn is read back as one thought.
+ */
 export const thoughtsOn = (sql: SqlStorage, day: number): Thought[] =>
-  sql
-    .exec<Thought>(
-      `SELECT heartbeat, day, at, place, text, action, accepted, mood, energy
-       FROM thoughts WHERE day = ? ORDER BY id`,
-      day
-    )
-    .toArray();
+  withoutRepeats(
+    sql
+      .exec<Thought>(
+        `SELECT heartbeat, day, at, place, text, action, accepted, mood, energy
+         FROM thoughts WHERE day = ? ORDER BY id`,
+        day
+      )
+      .toArray()
+  );
 
 /** When a turn really happened and how long it really took, in milliseconds. */
 export interface Timing {

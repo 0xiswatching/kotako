@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Thought } from "../../src/server/diary.ts";
-import { diaryOf, errandOf } from "../../src/server/diary.ts";
+import { diaryOf, errandOf, withoutRepeats } from "../../src/server/diary.ts";
 import { labelAction } from "../../src/world/actions.ts";
 
 const thought = (at: number, text: string): Thought => ({
@@ -66,6 +66,65 @@ describe("what a thought led to", () => {
       null,
       { kind: "browse", words: "tides" },
     ]);
+  });
+});
+
+/** A thought on a turn, with what Pikku tried and whether the world let it. */
+const had = (
+  heartbeat: number,
+  text: string,
+  action: string,
+  accepted: number
+): Thought => ({
+  ...thought(heartbeat * 10, text),
+  accepted,
+  action,
+  heartbeat,
+});
+
+describe("a thought given again with the next try", () => {
+  it("is one thought, kept as it was first had, with what Pikku did in the end", () => {
+    const refused = had(7, "Who piled that cairn?", "think", 0);
+    const retried = had(8, "Who piled that cairn?", "wait 15m", 1);
+
+    expect(withoutRepeats([refused, retried])).toStrictEqual([
+      { ...refused, accepted: 1, action: "wait 15m" },
+    ]);
+  });
+
+  it("keeps what Pikku did the first time, if the world let Pikku do it", () => {
+    const first = had(7, "Nice out.", 'browse "clouds"', 1);
+    const second = had(8, "Nice out.", "wait 5m", 1);
+
+    expect(withoutRepeats([first, second])).toStrictEqual([first]);
+  });
+
+  it("is still one thought however many tries it takes", () => {
+    const tries = [
+      had(7, "A model of the cairn.", 'make "a cairn"', 0),
+      had(8, "A model of the cairn.", "think", 0),
+      had(9, "A model of the cairn.", "go_to shed", 1),
+    ];
+
+    expect(withoutRepeats(tries)).toStrictEqual([
+      { ...tries[0], accepted: 1, action: "go_to shed" },
+    ]);
+  });
+
+  it("is a thought had again if any turn came between, or a word is different", () => {
+    const later = [
+      had(7, "Nice out.", "think", 0),
+      had(9, "Nice out.", "wait 5m", 1),
+    ];
+
+    const reworded = [
+      had(7, "Nice out.", "think", 0),
+      had(8, "Nice out, that.", "wait 5m", 1),
+    ];
+
+    expect(withoutRepeats(later)).toStrictEqual(later);
+    expect(withoutRepeats(reworded)).toStrictEqual(reworded);
+    expect(withoutRepeats([])).toStrictEqual([]);
   });
 });
 
