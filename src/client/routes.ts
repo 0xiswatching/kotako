@@ -60,7 +60,7 @@ export const pageFor = (pathname: string, building = false): PageId | null => {
  */
 export type PanelId = Exclude<(typeof PAGES)[number]["id"], "island">;
 
-type Panel = Extract<(typeof PAGES)[number], { id: PanelId }>;
+export type Panel = Extract<(typeof PAGES)[number], { id: PanelId }>;
 
 export const PANELS: readonly Panel[] = PAGES.filter(
   (page): page is Panel => page.id !== "island"

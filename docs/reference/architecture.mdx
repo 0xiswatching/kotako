@@ -78,7 +78,7 @@ The world is shared by the other two. The server uses it to move Pikku, and the 
 The Worker and every viewer work the world out separately and have to agree. So `src/world/` never calls `Date.now()` or `Math.random()`:
 
 - **Time is always handed in.** Every function that needs the time takes it as an argument.
-- **Chance comes from the seed.** The weather, when the tide falls, where a gift lands and what the animals did are all a hash of the world's seed and a number, so the same question always has the same answer.
+- **Chance comes from the seed.** The weather, when the tide falls and what the animals did are all a hash of the world's seed and a number, so the same question always has the same answer.
 - **Nothing ticks.** The world is a snapshot and a set of rules for working out any later moment from it. Needs do not count down in a timer: they are worked out when somebody asks.
 
 This is why the tests of the world are simple, and why a viewer can draw a walk at sixty frames a second with nothing sent.

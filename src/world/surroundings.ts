@@ -57,6 +57,7 @@ const STANDING: Readonly<Record<PlaceId, readonly string[]>> = {
     "a crate by the bed, with a mug and two books on it",
     "a lantern hung from the pole at the front of the tarp",
     "a stump with a plant in a pot on it",
+    "a blue letterbox on a post at the edge of the camp, where what visitors send is left",
     "tea-trees leaning in over the camp",
     "a run of old stone wall beside the track to the Leafy Patch",
   ],

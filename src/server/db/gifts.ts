@@ -87,37 +87,53 @@ export const leftBy = (
 export const giftCount = (sql: SqlStorage): number =>
   count(sql, "SELECT COUNT(*) AS total FROM gifts");
 
-/** Where each gift that Pikku has not looked at yet is. */
-export const waitingPlaces = (sql: SqlStorage): PlaceId[] =>
-  sql
-    .exec<{ place: PlaceId }>(
-      "SELECT place FROM gifts WHERE status != 'judged' ORDER BY left_at"
-    )
-    .toArray()
-    .map((row) => row.place);
+/**
+ * How many gifts Pikku has not looked at yet, whether they are still in the
+ * letterbox or Pikku has taken them out of it.
+ */
+export const unseenCount = (sql: SqlStorage): number =>
+  count(sql, "SELECT COUNT(*) AS total FROM gifts WHERE status != 'judged'");
 
 /**
- * The gift that has waited longest at a place, if one is waiting there. One
- * that could not be looked at a moment ago is left alone for a while first.
+ * A gift is in the letterbox until Pikku takes it out, and when that was is
+ * kept as when it was found. So one that is waiting and was never found is
+ * still in there.
  */
-export const waitingAt = (
+const IN_LETTERBOX = "status = 'waiting' AND found_at IS NULL";
+
+/** How many gifts are in the letterbox. */
+export const inLetterbox = (sql: SqlStorage): number =>
+  count(sql, `SELECT COUNT(*) AS total FROM gifts WHERE ${IN_LETTERBOX}`);
+
+/**
+ * Takes everything out of the letterbox, for Pikku to look at one at a time,
+ * and says how many things there were.
+ */
+export const emptyLetterbox = (sql: SqlStorage, at: number): number =>
+  sql.exec(`UPDATE gifts SET found_at = ? WHERE ${IN_LETTERBOX}`, at)
+    .rowsWritten;
+
+/**
+ * The gift Pikku has had out of the letterbox longest and not yet looked
+ * at, if there is one. One that could not be looked at a moment ago is left
+ * alone for a while first.
+ */
+export const nextToLookAt = (
   sql: SqlStorage,
-  place: PlaceId,
   at: number,
   retryAfterMs: number
 ): Found | null =>
   sql
     .exec<Found>(
       `SELECT id, name, kind, note, picture, place FROM gifts
-       WHERE status = 'waiting' AND place = ?
+       WHERE status = 'waiting' AND found_at IS NOT NULL
          AND (tried_at IS NULL OR tried_at <= ?)
        ORDER BY left_at LIMIT 1`,
-      place,
       at - retryAfterMs
     )
     .toArray()[0] ?? null;
 
-/** Notes that a gift has been found and is being looked at. */
+/** Notes that a gift is being looked at. */
 export const beginJudging = (sql: SqlStorage, id: string, at: number): void => {
   sql.exec(
     `UPDATE gifts
@@ -144,7 +160,7 @@ export interface JudgingEnd {
 
 /**
  * Notes how looking at a gift went, and returns what became of it. One that
- * could not be judged goes back to waiting, to be come across another time,
+ * could not be judged goes back to waiting, to be looked at another time,
  * until its tries run out: then it is lost. What each try cost is added to
  * what the tries before it cost.
  */
@@ -291,14 +307,14 @@ export const removeGift = (
 type MapRow = { id: string; place: PlaceId; kind: GiftKind };
 
 /**
- * The gifts to draw on the map: every one still to be found, and the last
- * few Pikku kept, where they were found.
+ * The gifts to draw on the map: every one still in the letterbox, and the
+ * last few Pikku kept, where they were found.
  */
 export const giftsOnMap = (sql: SqlStorage, kept: number): GiftOnMap[] => [
   ...sql
     .exec<MapRow>(
       `SELECT id, place, kind FROM gifts
-       WHERE status != 'judged' ORDER BY left_at`
+       WHERE ${IN_LETTERBOX} ORDER BY left_at`
     )
     .toArray()
     .map((row) => ({ ...row, state: "waiting" as const })),

@@ -622,6 +622,15 @@ export const offStands = (point: Point): number => {
   return least;
 };
 
+/**
+ * Where the letterbox stands: beside the paving at the Hollow, a few steps
+ * from the bed, and what it has its mouth towards, which is the camp.
+ */
+export const LETTERBOX_AT: Stand = {
+  at: { x: PLACES.hollow.x + 7, y: PLACES.hollow.y - 13 },
+  facing: { x: PLACES.hollow.x + 1, y: PLACES.hollow.y + 9 },
+};
+
 /** How far from a place the things visitors leave there lie, on the map. */
 const GIFT_STEP: Point = { x: 9, y: -9 };
 

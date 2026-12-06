@@ -9,6 +9,7 @@ import {
   WAKE_HOUR,
   dayStartAt,
 } from "../../world/clock.ts";
+import { LETTERBOX_PLACE } from "../../world/gifts.ts";
 import type { LandmarkId } from "../../world/landmarks.ts";
 import {
   LANDMARKS,
@@ -306,14 +307,15 @@ export const Studio = () => {
       events: [],
       gifts: setting.gifts
         ? [
-            { id: "a", kind: "note", place: setting.place, state: "waiting" },
+            { id: "a", kind: "note", place: LETTERBOX_PLACE, state: "waiting" },
             {
               id: "b",
               kind: "picture",
-              place: setting.place,
+              place: LETTERBOX_PLACE,
               state: "waiting",
             },
             { id: "c", kind: "note", place: setting.place, state: "kept" },
+            { id: "d", kind: "picture", place: setting.place, state: "kept" },
           ]
         : [],
       said: null,

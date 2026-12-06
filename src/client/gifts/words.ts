@@ -7,7 +7,7 @@ import type { GiftRefusal, KeptGift, OwnGift } from "../../world/pages.ts";
 export const REFUSALS: Readonly<Record<GiftRefusal, string>> = {
   closed: "Pikku is not taking gifts at the moment.",
   empty: `A note needs something in it, and no more than ${NOTE_MAX_LENGTH} characters.`,
-  full: "The island has all the gifts it can hold until Pikku finds a few. Try again later.",
+  full: "The letterbox is full until Pikku has been through it. Try again later.",
   limit: "You have left all you can for today. Come back tomorrow.",
   person: "The check that you are a person did not pass. Try again.",
   picture: "That picture could not be used. Try another one.",
@@ -31,20 +31,20 @@ export const describeOwn = (gift: OwnGift): string => {
     return FATES[gift.fate ?? "unfit"];
   }
 
-  return `Waiting at ${PLACES[gift.place].name} for Pikku to come by.`;
+  return `It went into the letterbox at ${PLACES[gift.place].name}. Pikku has not looked at it yet.`;
 };
 
 /** Who left something Pikku kept, and where Pikku found it. */
 export const describeKept = (gift: KeptGift): string =>
   `From ${gift.from}, found at ${PLACES[gift.place].name}`;
 
-/** How many gifts are waiting to be found, in a sentence. */
+/** How many gifts are in the letterbox, in a sentence. */
 export const describeWaiting = (waiting: number): string => {
   if (waiting === 0) {
-    return "Nothing is waiting on the island just now.";
+    return "The letterbox is empty just now.";
   }
 
   return waiting === 1
-    ? "One gift is waiting on the island for Pikku to find."
-    : `${waiting} gifts are waiting on the island for Pikku to find.`;
+    ? "One gift is in the letterbox, waiting for Pikku to look in."
+    : `${waiting} gifts are in the letterbox, waiting for Pikku to look in.`;
 };

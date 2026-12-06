@@ -138,7 +138,7 @@ What Pikku has kept, and what a browser needs to leave something.
 </ResponseField>
 
 <ResponseField name="waiting" type="integer">
-  How many gifts are on the island, still to be found.
+  How many gifts are in the letterbox, for Pikku to take out.
 </ResponseField>
 
 <ResponseField name="kept" type="object[]">
@@ -162,7 +162,7 @@ The gifts of the visitor who is asking, by their cookie, and how many more they 
     {
       "id": "0b9c2f0e-6c1e-4f0a-9d53-2f1f3a1c7e55",
       "kind": "note",
-      "place": "cove",
+      "place": "hollow",
       "leftAt": 1796480040000,
       "fate": null
     }
@@ -170,7 +170,7 @@ The gifts of the visitor who is asking, by their cookie, and how many more they 
 }
 ```
 
-`fate` is null until Pikku has come across the gift. Then it is `kept`, `gone` (Pikku let it go), `food`, `unfit` or `lost`.
+`place` is where the letterbox stands. `fate` is null until Pikku has looked at the gift. Then it is `kept`, `gone` (Pikku let it go), `food`, `unfit` or `lost`.
 
 ### `POST /api/gifts`
 
@@ -206,7 +206,7 @@ If it is taken, the answer is `{ "ok": true, "gift": … }`, with the gift as `/
 | `picture` | 400 | The picture was too big or could not be used |
 | `unfit` | 422 | It did not pass the check for what is fit to leave |
 | `limit` | 429 | This visitor has left all they may today |
-| `full` | 429 | The island has all the gifts it can hold |
+| `full` | 429 | The letterbox is full |
 
 ## The live connection
 
@@ -246,12 +246,12 @@ With no secret set they answer 404, as if nothing were there. With the wrong one
 
 It answers `{ "ok": true, "text": … }` with the sentence as it was kept, or with status 422 and `{ "ok": false, "why": … }`, where `why` is `empty` or `unfit`.
 
-`GET /api/admin/gifts` answers the latest twenty things that were left, newest first, and how many have ever been left. `?limit=` asks for another number, up to 100. Each gift comes with who it is from, what it says, where it landed, whether anyone else can see it and where it has got to:
+`GET /api/admin/gifts` answers the latest twenty things that were left, newest first, and how many have ever been left. `?limit=` asks for another number, up to 100. Each gift comes with who it is from, what it says, where it was left, whether anyone else can see it and where it has got to:
 
 | State | What it means |
 | --- | --- |
-| `waiting` | It is on the island, and Pikku has not found it |
-| `judging` | Pikku has found it, and it is being looked at |
+| `waiting` | It is in the letterbox, or Pikku has taken it out and not looked at it yet |
+| `judging` | It is being looked at |
 | `kept`, `gone`, `food`, `unfit`, `lost` | What became of it once it was looked at. See [Gifts](/docs/mind/gifts) |
 | `refused` | The check turned it away before it reached the island |
 | `removed` | An admin took it off the island |

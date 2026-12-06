@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import type { Activity } from "../../src/world/activities.ts";
+import type { GiftOnMap } from "../../src/world/gifts.ts";
 import {
+  LETTERBOX_PLACE,
   NAME_MAX_LENGTH,
   NOTE_MAX_LENGTH,
   NO_NAME,
-  landingPlace,
-  noticingAt,
+  atLetterbox,
+  isAwake,
   tidyName,
   tidyNote,
+  waitingIn,
 } from "../../src/world/gifts.ts";
 import { PLACE_IDS } from "../../src/world/map.ts";
 
@@ -42,55 +45,68 @@ describe("a note from a visitor", () => {
   });
 });
 
-describe("where a gift lands", () => {
-  it("is never where Pikku is standing", () => {
-    const landed = PLACE_IDS.flatMap((pikkuAt) =>
-      Array.from({ length: 40 }, (_unused, count) =>
-        landingPlace(pikkuAt, [], 7, count) === pikkuAt ? 1 : 0
-      )
-    );
-
-    expect(landed).not.toContain(1);
-  });
-
-  it("is a place with nothing waiting, while there is one", () => {
-    const taken = PLACE_IDS.filter(
-      (place) => place !== "cove" && place !== "hollow"
-    );
-
-    const landed = Array.from({ length: 40 }, (_unused, count) =>
-      landingPlace("hollow", taken, 7, count)
-    );
-
-    expect(new Set(landed)).toStrictEqual(new Set(["cove"]));
-  });
-
-  it("is anywhere else once every place has something", () => {
-    const landed = Array.from({ length: 200 }, (_unused, count) =>
-      landingPlace("hollow", PLACE_IDS, 7, count)
-    );
-
-    expect(new Set(landed).size).toBe(PLACE_IDS.length - 1);
-    expect(landingPlace("hollow", [], 7, 3)).toBe(
-      landingPlace("hollow", [], 7, 3)
-    );
-  });
-});
-
-const doing = (kind: Activity["kind"]): Activity => ({
+const doing = (
+  kind: Activity["kind"],
+  placeId: Activity["placeId"] = LETTERBOX_PLACE
+): Activity => ({
   endsAt: null,
   kind,
-  placeId: "cove",
+  placeId,
   startedAt: 0,
 });
 
-describe("where Pikku could come across a gift", () => {
-  it("is the place Pikku is at", () => {
-    expect(noticingAt(doing("idle"))).toBe("cove");
+/** Something a visitor left, as it is on the map. */
+const left = (state: GiftOnMap["state"], id: string): GiftOnMap => ({
+  id,
+  kind: "note",
+  place: LETTERBOX_PLACE,
+  state,
+});
+
+describe("the letterbox", () => {
+  it("stands where Pikku sleeps", () => {
+    expect(LETTERBOX_PLACE).toBe("hollow");
   });
 
-  it("is nowhere while Pikku is asleep or on the way somewhere", () => {
-    expect(noticingAt(doing("sleeping"))).toBeNull();
-    expect(noticingAt(doing("walking"))).toBeNull();
+  it("is emptied by a Pikku that is beside it and awake", () => {
+    expect(atLetterbox(doing("idle"))).toBeTruthy();
+    expect(atLetterbox(doing("thinking"))).toBeTruthy();
+    expect(atLetterbox(doing("watching"))).toBeTruthy();
+  });
+
+  it("is left alone by a Pikku that is anywhere else", () => {
+    const elsewhere = PLACE_IDS.filter((place) => place !== LETTERBOX_PLACE);
+
+    expect(
+      elsewhere.filter((place) => atLetterbox(doing("idle", place)))
+    ).toStrictEqual([]);
+    expect(
+      atLetterbox({ ...doing("inspecting"), landmark: "wall" })
+    ).toBeFalsy();
+  });
+
+  it("is left alone by a Pikku that is asleep or only passing through", () => {
+    expect(atLetterbox(doing("sleeping"))).toBeFalsy();
+    expect(atLetterbox(doing("nap"))).toBeFalsy();
+    expect(atLetterbox(doing("walking"))).toBeFalsy();
+  });
+
+  it("holds whatever on the map is still waiting", () => {
+    expect(waitingIn([])).toBe(0);
+    expect(
+      waitingIn([left("waiting", "a"), left("kept", "b"), left("waiting", "c")])
+    ).toBe(2);
+  });
+});
+
+describe("whether Pikku could look at something it has in hand", () => {
+  it("can whenever it is awake, wherever it is", () => {
+    expect(isAwake(doing("walking", "cove"))).toBeTruthy();
+    expect(isAwake(doing("eat", "patch"))).toBeTruthy();
+  });
+
+  it("cannot while it sleeps or naps", () => {
+    expect(isAwake(doing("sleeping"))).toBeFalsy();
+    expect(isAwake(doing("nap"))).toBeFalsy();
   });
 });

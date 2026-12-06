@@ -27,14 +27,14 @@ import {
   GIFTS_PER_VISITOR,
   GIFTS_SHOWN,
   GIFTS_WAITING,
+  LETTERBOX_PLACE,
   PICTURE_TYPE,
-  landingPlace,
-  noticingAt,
+  atLetterbox,
+  isAwake,
   tidyName,
   tidyNote,
 } from "../world/gifts.ts";
 import { MADE_RECALLED, MADE_TYPE } from "../world/made.ts";
-import type { PlaceId } from "../world/map.ts";
 import type {
   BrainPage,
   DiaryPage,
@@ -47,7 +47,7 @@ import type {
 } from "../world/pages.ts";
 import type { ClockMessage, ViewerState } from "../world/viewer.ts";
 import { CLOCK_MESSAGE, VIEWER_EVENTS } from "../world/viewer.ts";
-import type { World, WorldEvent } from "../world/world.ts";
+import type { WorldEvent } from "../world/world.ts";
 import { createWorld } from "../world/world.ts";
 import { happening, spendDays, tidyHappening } from "./admin.ts";
 import {
@@ -74,22 +74,24 @@ import {
   addGift,
   addRefused,
   beginJudging,
+  emptyLetterbox,
   endJudging,
   forgetPicture,
   giftById,
   giftCount,
   giftsOf,
   giftsOnMap,
+  inLetterbox,
   keptGifts,
   latestGifts,
   leftBy,
   markGiftTold,
+  nextToLookAt,
   removeGift,
   shownPicture,
   toldOfGift,
+  unseenCount,
   untoldGifts,
-  waitingAt,
-  waitingPlaces,
 } from "./db/gifts.ts";
 import type { MakeEnd } from "./db/makes.ts";
 import {
@@ -938,25 +940,13 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       return "limit";
     }
 
-    return waitingPlaces(this.#sql).length >= GIFTS_WAITING ? "full" : null;
-  }
-
-  /** Where the next gift lands: somewhere Pikku is not, and is not headed. */
-  #landing(world: World): PlaceId {
-    const { activity } = world.creature;
-
-    return landingPlace(
-      activity.route?.at(-1) ?? activity.placeId,
-      waitingPlaces(this.#sql),
-      world.seed,
-      giftCount(this.#sql)
-    );
+    return unseenCount(this.#sql) >= GIFTS_WAITING ? "full" : null;
   }
 
   /**
    * Takes something a visitor wants to leave for Pikku, if it passes every
-   * check, and puts it somewhere on the island to be found. The answer comes
-   * with a cookie for a visitor who had none.
+   * check, and puts it in the letterbox. The answer comes with a cookie for
+   * a visitor who had none.
    */
   async leaveGift(offer: Offer): Promise<{ answer: GiftAnswer } & Sealed> {
     const visitor = await this.#visitor(offer.cookie);
@@ -1027,7 +1017,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       return refuse(late);
     }
 
-    const place = this.#landing(loadWorld(this.#sql) ?? world);
+    const place = LETTERBOX_PLACE;
     addGift(this.#sql, {
       ...stamp,
       name: tidy.name,
@@ -1044,28 +1034,37 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Starts looking at a gift, if Pikku is somewhere one is waiting, and
-   * returns without waiting for it.
+   * Has Pikku take whatever is in the letterbox out of it, if Pikku is
+   * beside it and awake, and starts looking at the next thing Pikku has in
+   * hand, if Pikku is awake. It returns without waiting for the look, and
+   * says whether one was begun.
    */
   startJudging(at: number): boolean {
     const world = loadWorld(this.#sql);
+    const judge = world === null ? null : this.#judgeFor(world.seed);
 
-    const place =
-      world === null || this.#judging !== null
-        ? null
-        : noticingAt(world.creature.activity);
-
-    const found =
-      place === null ? null : waitingAt(this.#sql, place, at, JUDGE_RETRY_MS);
-
-    if (world === null || found === null) {
+    // Looking costs money, so the letterbox is left as it is once the day's
+    // is spent, and when there is nobody to do the looking.
+    if (
+      world === null ||
+      judge === null ||
+      this.#restUntil(Date.now()) !== null
+    ) {
       return false;
     }
 
-    const judge = this.#judgeFor(world.seed);
+    const { activity } = world.creature;
 
-    // It costs money, so the gift waits once the day's is spent.
-    if (judge === null || this.#restUntil(Date.now()) !== null) {
+    if (atLetterbox(activity) && emptyLetterbox(this.#sql, at) > 0) {
+      this.#publish();
+    }
+
+    const found =
+      this.#judging === null && isAwake(activity)
+        ? nextToLookAt(this.#sql, at, JUDGE_RETRY_MS)
+        : null;
+
+    if (found === null) {
       return false;
     }
 
@@ -1316,7 +1315,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         keptView(row, world.creature)
       ),
       open: this.#giftChecks() !== null && this.#judgeFor(world.seed) !== null,
-      waiting: waitingPlaces(this.#sql).length,
+      waiting: inLetterbox(this.#sql),
     };
   }
 

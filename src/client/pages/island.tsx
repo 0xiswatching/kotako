@@ -4,6 +4,7 @@ import { dayPhase } from "../../world/clock.ts";
 import { advanceCreature } from "../../world/creature.ts";
 import { placeOf } from "../../world/describe.ts";
 import { energyOf, moodOf } from "../../world/feelings.ts";
+import { waitingIn } from "../../world/gifts.ts";
 import type { ViewerState } from "../../world/viewer.ts";
 import { weatherAt } from "../../world/weather.ts";
 import { Boundary } from "../hud/boundary.tsx";
@@ -179,6 +180,10 @@ const World = ({
   );
 };
 
+/** How many gifts are in the letterbox, as far as is known yet. */
+const inLetterbox = (state: ViewerState | null): number =>
+  waitingIn(state?.gifts ?? []);
+
 interface IslandProps {
   /** The panel the address asked for, if it asked for one. */
   opened: PanelId | null;
@@ -247,7 +252,7 @@ export const Island = ({ opened }: IslandProps) => {
           className={`fixed top-(--edge-top) right-(--edge-right) data-open:max-sm:hidden ${TIPPED}`}
           data-open={panel === null ? undefined : ""}
         >
-          <Menu onOpen={open} open={panel} />
+          <Menu onOpen={open} open={panel} waiting={inLetterbox(state)} />
         </div>
       )}
       {/*

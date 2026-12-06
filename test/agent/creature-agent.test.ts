@@ -205,6 +205,51 @@ describe("a world stored before a need was renamed", () => {
   });
 });
 
+describe("a world stored before the letterbox went up", () => {
+  /** The change to the store that put it up. */
+  const LETTERBOX = 19;
+
+  it("has what was waiting about the island in the letterbox", async () => {
+    const gifts = await runInDurableObject(
+      env.CreatureAgent.getByName("posted"),
+      (_agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        migrate(sql, LETTERBOX - 1);
+
+        for (const [id, status, outcome, found] of [
+          ["waiting", "waiting", null, null],
+          ["tried", "waiting", null, 5],
+          ["kept", "judged", "kept", 5],
+        ] as const) {
+          sql.exec(
+            `INSERT INTO gifts (
+               id, visitor, name, kind, note, place, left_at, real_at, status,
+               outcome, found_at
+             ) VALUES (?, 'v', 'Sam', 'note', 'Hello.', 'cove', 1, 1, ?, ?, ?)`,
+            id,
+            status,
+            outcome,
+            found
+          );
+        }
+
+        migrate(sql);
+
+        return sql
+          .exec("SELECT id, place, found_at FROM gifts ORDER BY id")
+          .toArray();
+      }
+    );
+
+    expect(gifts).toStrictEqual([
+      // What Pikku had kept stays where it was found.
+      { found_at: 5, id: "kept", place: "cove" },
+      { found_at: null, id: "tried", place: "hollow" },
+      { found_at: null, id: "waiting", place: "hollow" },
+    ]);
+  });
+});
+
 describe("a world stored before the Milk Bar became the Cafe", () => {
   /** The change to the store that renamed it. */
   const RENAMED = 16;

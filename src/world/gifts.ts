@@ -1,12 +1,10 @@
 import type { Activity } from "./activities.ts";
 import type { PlaceId } from "./map.ts";
-import { PLACE_IDS } from "./map.ts";
-import { hashUnit } from "./random.ts";
 
 /**
  * What a visitor can leave on the island for Pikku: a short note or a
- * picture. A gift lands at one of the places and waits there until Pikku
- * comes across it. The house rule is notes and pictures only, never food.
+ * picture. A gift goes into the letterbox and waits there until Pikku looks
+ * in. The house rule is notes and pictures only, never food.
  */
 
 export type GiftKind = "note" | "picture";
@@ -32,8 +30,15 @@ export const PICTURE_MAX_SIDE = 2048;
 /** How many gifts one visitor may leave in a day. */
 export const GIFTS_PER_VISITOR = 3;
 
-/** How many gifts may be waiting on the island at once. */
+/** How many gifts the letterbox holds: no more than this may be waiting. */
 export const GIFTS_WAITING = 12;
+
+/**
+ * The place the letterbox stands at, which is where everything a visitor
+ * leaves goes. It is where Pikku sleeps, so Pikku is never away from it for
+ * long.
+ */
+export const LETTERBOX_PLACE: PlaceId = "hollow";
 
 /** How many gifts Pikku kept are still shown where they were found. */
 export const GIFTS_SHOWN = 6;
@@ -49,9 +54,13 @@ export interface GiftOnMap {
   id: string;
   place: PlaceId;
   kind: GiftKind;
-  /** Still waiting to be found, or found and kept. */
+  /** Still waiting in the letterbox, or found and kept. */
   state: "waiting" | "kept";
 }
+
+/** How many of the gifts on the map are still in the letterbox. */
+export const waitingIn = (gifts: readonly GiftOnMap[]): number =>
+  gifts.filter((gift) => gift.state === "waiting").length;
 
 /** Anything that is not a letter, a number, a mark, punctuation or a space. */
 const UNWANTED = /[^\p{L}\p{N}\p{M}\p{P}\p{S}\p{Zs}]/gu;
@@ -75,33 +84,20 @@ export const tidyNote = (raw: string): string | null => {
   return note === "" || [...note].length > NOTE_MAX_LENGTH ? null : note;
 };
 
-/**
- * Where a new gift lands. It is never where Pikku is standing, so it always
- * has to be come across, and a place with nothing waiting is taken before
- * one with something. Which of those it is depends on the roll alone.
- */
-export const landingPlace = (
-  pikkuAt: PlaceId,
-  taken: readonly PlaceId[],
-  seed: number,
-  count: number
-): PlaceId => {
-  const away = PLACE_IDS.filter((place) => place !== pikkuAt);
-  const empty = away.filter((place) => !taken.includes(place));
-  const options = empty.length > 0 ? empty : away;
-  const roll = hashUnit(seed, count);
+/** What Pikku does lying down with its eyes shut. */
+const ASLEEP: ReadonlySet<string> = new Set(["nap", "sleeping"]);
 
-  return options[Math.floor(roll * options.length)] ?? away[0] ?? pikkuAt;
-};
+/** Whether Pikku is awake, and so could look at something it has in hand. */
+export const isAwake = (activity: Activity): boolean =>
+  !ASLEEP.has(activity.kind);
 
 /**
- * Where Pikku could come across a gift at this moment: the place Pikku is
- * at, unless Pikku is asleep, only passing through, or off the track at a
- * landmark, where nothing is left.
+ * Whether Pikku could take what is in the letterbox out of it at this
+ * moment: Pikku is at the place it stands at, awake, and neither passing
+ * through nor off the track at a landmark.
  */
-export const noticingAt = (activity: Activity): PlaceId | null =>
-  activity.kind === "sleeping" ||
-  activity.kind === "walking" ||
-  activity.landmark !== undefined
-    ? null
-    : activity.placeId;
+export const atLetterbox = (activity: Activity): boolean =>
+  activity.placeId === LETTERBOX_PLACE &&
+  activity.kind !== "walking" &&
+  activity.landmark === undefined &&
+  isAwake(activity);

@@ -3,24 +3,28 @@ import {
   CanvasTexture,
   Color,
   Group,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   RingGeometry,
+  SRGBColorSpace,
   Sprite,
   SpriteMaterial,
 } from "three";
 import type { Material } from "three";
 
 import type { GiftOnMap } from "../../world/gifts.ts";
+import { waitingIn } from "../../world/gifts.ts";
 import { PLACES } from "../../world/map.ts";
 import { hashUnit } from "../../world/random.ts";
 import { buildFerry } from "./ferry.ts";
 import type { Ferry } from "./ferry.ts";
 import type { Ground } from "./ground.ts";
 import { toGround } from "./island.ts";
-import { beam, box, createForm, toGeometry, triangle } from "./kit.ts";
+import { add, beam, box, createForm, toGeometry, triangle } from "./kit.ts";
 import type { Form, Vec } from "./kit.ts";
-import { GIFTS_AT, PAPER_BOAT_AT, RADIO_AT } from "./layout.ts";
+import { GIFTS_AT, LETTERBOX_AT, PAPER_BOAT_AT, RADIO_AT } from "./layout.ts";
+import { LETTERBOX_TOP, letterboxForm } from "./letterbox.ts";
 import { TAU } from "./maths.ts";
 import {
   PAPER,
@@ -81,8 +85,9 @@ const paperBoat = (): Form => {
   return form;
 };
 
-/** How many of the things left at one place are drawn. */
-const DRAWN_PER_PLACE = 3;
+/** How many of the things Pikku kept at one place are drawn, in rows of three. */
+const DRAWN_PER_PLACE = 6;
+const IN_A_ROW = 3;
 
 /** A note in its envelope, or a picture in its frame, on the ground. */
 const giftForm = (into: Form, gift: GiftOnMap, at: Vec, turn: number): void => {
@@ -121,21 +126,51 @@ const giftForm = (into: Form, gift: GiftOnMap, at: Vec, turn: number): void => {
   beam(into, [x, y + 0.3, z], [lean[0], y, lean[2] + 0.12], 0.03, trim);
 };
 
-/** The gifts as one form, each lying near the place it was left at. */
+interface Stood {
+  at: Vec;
+  /** How far round the upright it is turned. */
+  turn: number;
+}
+
+/** Where the letterbox stands on the ground, and which way it is turned. */
+const letterboxOn = (ground: Ground): Stood => {
+  const { at, facing } = LETTERBOX_AT;
+  const spot = toGround(at);
+  const towards = toGround(facing);
+
+  return {
+    at: [spot.x, ground.heightAt(spot.x, spot.z), spot.z],
+    // A turn of nothing has its mouth towards +z.
+    turn: Math.atan2(towards.x - spot.x, towards.z - spot.z),
+  };
+};
+
+/**
+ * The gifts as one form: the letterbox with what is waiting in it, and what
+ * Pikku kept lying near the place it was found at.
+ */
 const giftsForm = (ground: Ground, gifts: readonly GiftOnMap[]): Form => {
   const form = createForm();
   const drawn = new Map<string, number>();
+  const stood = letterboxOn(ground);
+
+  add(
+    form,
+    letterboxForm(waitingIn(gifts)),
+    new Matrix4().makeRotationY(stood.turn).setPosition(...stood.at)
+  );
 
   for (const gift of gifts) {
     const count = drawn.get(gift.place) ?? 0;
-    drawn.set(gift.place, count + 1);
 
-    if (count < DRAWN_PER_PLACE) {
+    if (gift.state === "kept" && count < DRAWN_PER_PLACE) {
+      drawn.set(gift.place, count + 1);
       const base = GIFTS_AT[gift.place] ?? PLACES[gift.place];
+      const along = count % IN_A_ROW;
 
       const spot = toGround({
-        x: base.x + (count - 1) * 2.6,
-        y: base.y + (count % 2) * 2.2,
+        x: base.x + (along - 1) * 2.6,
+        y: base.y + (along % 2) * 2.2 + Math.floor(count / IN_A_ROW) * 3.4,
       });
 
       giftForm(
@@ -204,6 +239,105 @@ const glyphMaterial = (glyph: string): SpriteMaterial => {
 /** A place in the drawing order after everything else in the scene. */
 const OVER_ALL = 1000;
 
+/** How big the tag over the letterbox is drawn, in pixels, and in metres. */
+const TAG_PX = 128;
+const TAG_SIZE = 0.4;
+
+/** How far over the top of the letterbox the middle of the tag floats. */
+const TAG_OVER = 0.42;
+
+/** The interface's paper and ink, which the tag is cut from. */
+const TAG_PAPER = "#f8e2bb";
+const TAG_INK = "#482434";
+const TAG_SHADOW = "rgb(72 36 52 / 0.28)";
+
+/** One figure fills the tag, and two have to be smaller to fit. */
+const tagFont = (figures: number): string =>
+  `800 ${TAG_PX * (figures > 1 ? 0.5 : 0.64)}px "Allo", sans-serif`;
+
+interface Tag {
+  sprite: Sprite;
+  /** Shows how many things are in the letterbox, and nothing for none. */
+  show: (count: number) => void;
+}
+
+/**
+ * A round paper tag with a number on it, which always faces the camera: how
+ * many things are waiting in the letterbox. It is a sign to the visitor, so
+ * like the letters that drift up it is drawn over everything.
+ */
+const createTag = (): Tag => {
+  const canvas = document.createElement("canvas");
+  canvas.width = TAG_PX;
+  canvas.height = TAG_PX;
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  let shown = 0;
+
+  const draw = (): void => {
+    const context = canvas.getContext("2d");
+
+    if (!context) {
+      return;
+    }
+
+    const middle = TAG_PX / 2;
+    const written = String(shown);
+    context.clearRect(0, 0, TAG_PX, TAG_PX);
+    context.fillStyle = TAG_SHADOW;
+    context.beginPath();
+    context.arc(middle, middle + 5, middle - 8, 0, TAU);
+    context.fill();
+    context.fillStyle = TAG_PAPER;
+    context.beginPath();
+    context.arc(middle, middle - 2, middle - 8, 0, TAU);
+    context.fill();
+    context.font = tagFont(written.length);
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = TAG_INK;
+    context.fillText(written, middle, middle + 2);
+    texture.needsUpdate = true;
+  };
+
+  // As with the letters, it is drawn again once the page's own have arrived.
+  const arrived = async (): Promise<void> => {
+    await document.fonts.load(tagFont(1));
+    draw();
+  };
+
+  arrived().catch(() => {
+    // Without them the number stays as it was first drawn.
+  });
+
+  const sprite = new Sprite(
+    new SpriteMaterial({
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+      map: texture,
+      toneMapped: false,
+      transparent: true,
+    })
+  );
+
+  sprite.renderOrder = OVER_ALL;
+  sprite.scale.set(TAG_SIZE, TAG_SIZE, TAG_SIZE);
+  sprite.visible = false;
+
+  return {
+    show: (count) => {
+      sprite.visible = count > 0;
+
+      if (count > 0 && count !== shown) {
+        shown = count;
+        draw();
+      }
+    },
+    sprite,
+  };
+};
+
 /** How many letters drift up at once, and how long each takes. */
 const FLOATING = 3;
 const FLOAT_SECONDS = 2.6;
@@ -230,7 +364,9 @@ export const createLife = (ground: Ground, matte: Material): Life => {
   boat.castShadow = true;
   const boatHome = toGround(PAPER_BOAT_AT);
 
-  let giftsKey = "";
+  // The letterbox is there with nothing left at all, so it is built the
+  // first time round whatever there is.
+  let giftsKey: string | null = null;
   const gifts = new Mesh(new BufferGeometry(), matte);
   gifts.castShadow = true;
   gifts.receiveShadow = true;
@@ -261,7 +397,15 @@ export const createLife = (ground: Ground, matte: Material): Life => {
     return ring;
   });
 
-  group.add(ferry, boat, gifts, ...floating, ...ripples);
+  const tag = createTag();
+  const stood = letterboxOn(ground);
+  tag.sprite.position.set(
+    stood.at[0],
+    stood.at[1] + LETTERBOX_TOP + TAG_OVER,
+    stood.at[2]
+  );
+
+  group.add(ferry, boat, gifts, tag.sprite, ...floating, ...ripples);
 
   const moveFerry = (at: Ferry | null, seconds: number, sea: number): void => {
     ferry.visible = at !== null;
@@ -292,6 +436,7 @@ export const createLife = (ground: Ground, matte: Material): Life => {
       giftsKey = key;
       gifts.geometry.dispose();
       gifts.geometry = toGeometry(giftsForm(ground, left));
+      tag.show(waitingIn(left));
     }
   };
 

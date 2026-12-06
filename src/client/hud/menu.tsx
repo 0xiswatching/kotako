@@ -11,7 +11,7 @@ import type { LucideIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 
 import { DOCS, PANELS, SUPPORT } from "../routes.ts";
-import type { PanelId } from "../routes.ts";
+import type { Panel, PanelId } from "../routes.ts";
 import { FOCUS, ICON, PAPER, PRESSED } from "./surface.ts";
 import { Tip } from "./tip.tsx";
 import { isForBrowser } from "./use-panel.ts";
@@ -51,46 +51,87 @@ const Face = ({ icon: Icon }: FaceProps) => (
   </>
 );
 
+/** How many things are in the letterbox, on a dot at the button's corner. */
+const COUNT =
+  "paper paper-disc absolute -top-1.5 -right-1.5 grid h-5.5 min-w-5.5 place-items-center px-1.5 text-sm/5 font-extrabold text-paper-bright tabular-nums [--paper-colour:var(--color-brick)] [--paper-turn:9deg]";
+
+interface WayProps {
+  panel: Panel;
+  /** Where the button is along the row. */
+  place: number;
+  /** Whether this is the panel that is open. */
+  current: boolean;
+  /** A number to print at its corner, or nothing for none. */
+  count: number;
+  onOpen: (panel: PanelId | null) => void;
+}
+
+/** The way to one panel: a link to its own address, which opens it here. */
+const Way = ({ panel, place, current, count, onOpen }: WayProps) => (
+  <div className="group relative">
+    <a
+      aria-current={current ? "page" : undefined}
+      aria-label={
+        count > 0 ? `${panel.label}, ${count} in the letterbox` : panel.label
+      }
+      className={DISC}
+      href={panel.href}
+      style={turned(place)}
+      onClick={(event) => {
+        if (isForBrowser(event)) {
+          return;
+        }
+
+        event.preventDefault();
+        onOpen(current ? null : panel.id);
+      }}
+    >
+      <Face icon={ICONS[panel.id]} />
+      {count > 0 ? (
+        <span aria-hidden="true" className={COUNT}>
+          {count}
+        </span>
+      ) : null}
+    </a>
+    {current ? null : (
+      <div className="max-sm:hidden">
+        <Tip side="below">
+          {count > 0
+            ? `${panel.label}: ${count} in the letterbox`
+            : panel.label}
+        </Tip>
+      </div>
+    )}
+  </div>
+);
+
 interface MenuProps {
   /** The panel that is open, if one is. */
   open: PanelId | null;
   /** Asks for a panel to be opened, or for the open one to be shut. */
   onOpen: (panel: PanelId | null) => void;
+  /** How many gifts are in the letterbox, for Pikku to take out. */
+  waiting: number;
 }
 
 /**
  * The way to everything else there is to see about Pikku. Each is a link to
- * its own address, which opens it over the island. The last two are apart
- * from the island and open in a tab of their own: the docs, and the way to
- * help pay for Pikku's keep.
+ * its own address, which opens it over the island. The way to the gifts has
+ * how many are in the letterbox printed at its corner. The last two are
+ * apart from the island and open in a tab of their own: the docs, and the
+ * way to help pay for Pikku's keep.
  */
-export const Menu = ({ open, onOpen }: MenuProps) => (
+export const Menu = ({ open, onOpen, waiting }: MenuProps) => (
   <nav aria-label="More about Pikku" className="flex gap-2.5 max-sm:flex-col">
     {PANELS.map((panel, index) => (
-      <div className="group relative" key={panel.id}>
-        <a
-          aria-current={panel.id === open ? "page" : undefined}
-          aria-label={panel.label}
-          className={DISC}
-          href={panel.href}
-          style={turned(index)}
-          onClick={(event) => {
-            if (isForBrowser(event)) {
-              return;
-            }
-
-            event.preventDefault();
-            onOpen(panel.id === open ? null : panel.id);
-          }}
-        >
-          <Face icon={ICONS[panel.id]} />
-        </a>
-        {panel.id === open ? null : (
-          <div className="max-sm:hidden">
-            <Tip side="below">{panel.label}</Tip>
-          </div>
-        )}
-      </div>
+      <Way
+        count={panel.id === "gifts" ? waiting : 0}
+        current={panel.id === open}
+        key={panel.id}
+        onOpen={onOpen}
+        panel={panel}
+        place={index}
+      />
     ))}
     <div className="group relative">
       <a

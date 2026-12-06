@@ -148,9 +148,10 @@ export const Gifts = () => {
   return (
     <>
       <Intro stamp={envelope}>
-        Leave Pikku a short note or a picture. It lands somewhere on the island
-        and waits there until Pikku comes across it. Pikku keeps what Pikku
-        likes and lets the rest go. Notes and pictures only, never food.
+        Leave Pikku a short note or a picture. It goes into the letterbox at the
+        Hollow and waits there until Pikku is next home and awake. Pikku keeps
+        what Pikku likes and lets the rest go. Notes and pictures only, never
+        food.
       </Intro>
       {loaded.status === "loading" ? <Note>Looking&hellip;</Note> : null}
       {loaded.status === "failed" || loaded.status === "missing" ? (

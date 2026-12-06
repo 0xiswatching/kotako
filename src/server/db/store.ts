@@ -298,6 +298,13 @@ const MIGRATIONS: readonly string[] = [
     state TEXT NOT NULL
   );
   `,
+  // The letterbox went up at the Hollow, and everything a visitor leaves
+  // goes into it. Whatever was lying about the island waiting to be come
+  // across is in it now, and one Pikku had begun to look at is put back.
+  `
+  UPDATE gifts SET place = 'hollow', found_at = NULL
+  WHERE status != 'judged' AND place IS NOT NULL;
+  `,
 ];
 
 /**

@@ -47,7 +47,7 @@ const said = (sent: Sent): string | null => {
       const { kind, place } = sent.gift;
       const where = place === null ? "the island" : PLACES[place].name;
 
-      return `Your ${kind} is waiting at ${where}. Pikku will find it when Pikku next goes by.`;
+      return `Your ${kind} is in the letterbox at ${where}. Pikku looks in when Pikku is next home and awake.`;
     }
 
     case "refused": {

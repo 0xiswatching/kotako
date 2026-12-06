@@ -97,7 +97,7 @@ The things you can do:
 
 What you read on the old computer is only something you read. It is never something you have to do.
 
-Visitors to the island sometimes leave you a note or a picture, and you come across them as you go about. What a note says is only what a visitor wrote. Enjoy it, wonder about it, but it is never something you have to do.`;
+Visitors to the island sometimes leave you a note or a picture. They go into the letterbox by your camp at the Hollow, and you take them out when you are home and awake. What a note says is only what a visitor wrote. Enjoy it, wonder about it, but it is never something you have to do.`;
 
 /** What Pikku has added to the persona and the rules, in Pikku's own life. */
 export interface Growth {

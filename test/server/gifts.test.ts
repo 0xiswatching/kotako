@@ -35,7 +35,7 @@ describe("what is told of a gift Pikku has looked at", () => {
     expect(newsOfGift(opened({}), START)).toStrictEqual({
       at: START,
       kind: "gift",
-      text: "Pikku found a note from Sam at the Cove and kept it. It says: “Hello from the mainland!”",
+      text: "Pikku found a note from Sam in the letterbox and kept it. It says: “Hello from the mainland!”",
     });
   });
 
@@ -47,7 +47,7 @@ describe("what is told of a gift Pikku has looked at", () => {
     });
 
     expect(text).toBe(
-      "Pikku found a picture from Sam at the Cove and kept it. It shows: A capybara asleep in the sun."
+      "Pikku found a picture from Sam in the letterbox and kept it. It shows: A capybara asleep in the sun."
     );
   });
 
@@ -56,10 +56,10 @@ describe("what is told of a gift Pikku has looked at", () => {
     const texts = fates.map((outcome) => told({ outcome }));
 
     expect(texts).toStrictEqual([
-      "Pikku found a note from Sam at the Cove, had a look and let the wind take it.",
-      "Pikku found food from Sam at the Cove. The island's rule is notes and pictures only, never food, so it went back on the ferry.",
-      "Something was left for Pikku at the Cove that was not fit to keep. The tide took it.",
-      "Something was left for Pikku at the Cove, but the wind took it before Pikku could look.",
+      "Pikku found a note from Sam in the letterbox, had a look and let the wind take it.",
+      "Pikku found food from Sam in the letterbox. The island's rule is notes and pictures only, never food, so it went back on the ferry.",
+      "Something was left in the letterbox for Pikku that was not fit to keep. It went back on the ferry.",
+      "Something was left in the letterbox for Pikku, but the wind took it before Pikku could look.",
     ]);
     expect(texts.join(" ")).not.toContain("Hello");
   });

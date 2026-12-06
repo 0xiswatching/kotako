@@ -15,9 +15,12 @@ import type { Observation } from "../../src/server/mind/observation.ts";
 import { VISITOR_COOKIE } from "../../src/server/visitors.ts";
 import type { AdminGifts, GiftRemoval } from "../../src/world/admin.ts";
 import { MINUTE, nextDayAt } from "../../src/world/clock.ts";
-import { GIFTS_PER_VISITOR, GIFTS_WAITING } from "../../src/world/gifts.ts";
+import {
+  GIFTS_PER_VISITOR,
+  GIFTS_WAITING,
+  LETTERBOX_PLACE,
+} from "../../src/world/gifts.ts";
 import type { PlaceId } from "../../src/world/map.ts";
-import { PLACES } from "../../src/world/map.ts";
 import type { GiftAnswer } from "../../src/world/pages.ts";
 import { CREATURE_NAME } from "../../src/world/viewer.ts";
 import { tinyJpeg } from "../server/fixtures/tiny-jpeg.ts";
@@ -139,8 +142,9 @@ const cookieOf = (sealed: string | null): string =>
   `${VISITOR_COOKIE}=${sealed ?? ""}`;
 
 /**
- * Walks Pikku to a place the morning after, lets whatever is waiting there
- * be looked at and told, and gives the mind one more turn to hear of it.
+ * Walks Pikku to where it is pointed, lets it take out what is in the
+ * letterbox if that is where it is, has the first of it looked at and told,
+ * and gives the mind one more turn to hear of it.
  */
 const visit = async (agent: CreatureAgent, morning: number) => {
   await agent.beatAt(morning);
@@ -155,7 +159,7 @@ const visit = async (agent: CreatureAgent, morning: number) => {
 };
 
 describe("a note left for Pikku", () => {
-  it("waits where it lands until Pikku comes by, then is told as news", async () => {
+  it("waits in the letterbox until Pikku is home and awake, then is told as news", async () => {
     const seen: Observation[] = [];
     const shown: Offering[] = [];
 
@@ -163,16 +167,20 @@ describe("a note left for Pikku", () => {
       env.CreatureAgent.getByName("gifted"),
       async (agent: CreatureAgent, state) => {
         await agent.onStart();
-        const target: Target = { place: "hollow" };
+        // Pikku is off at the Cove when the note is left.
+        const target: Target = { place: "cove" };
         agent.useMind(seeker(seen, target));
         agent.useGiftChecks(TRUSTING);
         agent.useJudge(judging(KEEPS, shown));
-        const left = await agent.leaveGift(aNote("Hello from\nthe mainland!"));
-        target.place = placeOf(left.answer);
-        const waiting = agent.state?.gifts;
         const morning = nextDayAt(Date.now());
-        const early = agent.startJudging(morning);
-        const visited = await visit(agent, morning);
+        await agent.beatAt(morning);
+        const away = morning + WALK_MS;
+        await agent.beatAt(away);
+        const left = await agent.leaveGift(aNote("Hello from\nthe mainland!"));
+        const waiting = agent.state?.gifts;
+        const early = agent.startJudging(away + MINUTE);
+        target.place = placeOf(left.answer);
+        const visited = await visit(agent, away + 2 * MINUTE);
 
         return {
           again: agent.tellGifts(visited.there + 11_000),
@@ -191,14 +199,12 @@ describe("a note left for Pikku", () => {
       }
     );
 
-    const where = PLACES[result.place].name;
-
     expect(result).toMatchObject({
       again: false,
       early: false,
       visited: { started: true, told: true },
     });
-    expect(result.place).not.toBe("hollow");
+    expect(result.place).toBe(LETTERBOX_PLACE);
     expect(shown).toStrictEqual([
       {
         from: "Sam",
@@ -208,7 +214,7 @@ describe("a note left for Pikku", () => {
       },
     ]);
     expect(result.news).toContain(
-      `Pikku found a note from Sam at ${where} and kept it. It says: “Hello from the mainland!”`
+      "Pikku found a note from Sam in the letterbox and kept it. It says: “Hello from the mainland!”"
     );
     expect([result.waiting, result.kept, result.gifts]).toMatchObject([
       [{ kind: "note", place: result.place, state: "waiting" }],
@@ -256,6 +262,85 @@ describe("a note left for Pikku", () => {
   });
 });
 
+describe("a letterbox with several things in it", () => {
+  it("is emptied in one go, and what was in it looked at one thing at a time", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("popular"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        const target: Target = { place: LETTERBOX_PLACE };
+        agent.useMind(seeker([], target));
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging(KEEPS));
+
+        for (const note of ["One.", "Two.", "Three."]) {
+          // oxlint-disable-next-line no-await-in-loop -- one after another.
+          await agent.leaveGift(aNote(note));
+        }
+
+        const before = agent.readGifts()?.waiting;
+        const morning = nextDayAt(Date.now());
+        await agent.beatAt(morning);
+        const looks = [agent.startJudging(morning + 1000)];
+        const emptied = agent.readGifts()?.waiting;
+        const onMap = agent.state?.gifts;
+        await agent.whenJudged();
+        // Pikku sets off for the Cove with the rest still to look at.
+        target.place = "cove";
+        await agent.beatAt(morning + 2 * MINUTE);
+
+        for (const later of [3, 4, 5]) {
+          looks.push(agent.startJudging(morning + later * MINUTE));
+          // oxlint-disable-next-line no-await-in-loop -- one look after another.
+          await agent.whenJudged();
+        }
+
+        return {
+          before,
+          emptied,
+          looks,
+          onMap,
+          rows: state.storage.sql
+            .exec("SELECT status, outcome FROM gifts ORDER BY left_at")
+            .toArray(),
+          walking: agent.state?.creature.activity.kind,
+        };
+      }
+    );
+
+    expect(result).toMatchObject({ before: 3, emptied: 0, onMap: [] });
+    expect(result.walking).toBe("walking");
+    expect(result.looks).toStrictEqual([true, true, true, false]);
+    expect(result.rows).toStrictEqual(
+      Array.from({ length: 3 }, () => ({ outcome: "kept", status: "judged" }))
+    );
+  });
+
+  it("is left as it is while Pikku is asleep beside it", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("sound-asleep"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(seeker([], { place: LETTERBOX_PLACE }));
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging(KEEPS));
+        await agent.leaveGift(aNote("Sleep well."));
+        state.storage.sql.exec(
+          `UPDATE world
+           SET state = json_set(state, '$.creature.activity.kind', 'sleeping')`
+        );
+
+        return {
+          asleep: agent.startJudging(nextDayAt(Date.now())),
+          waiting: agent.readGifts()?.waiting,
+        };
+      }
+    );
+
+    expect(result).toStrictEqual({ asleep: false, waiting: 1 });
+  });
+});
+
 describe("what a visitor may leave", () => {
   it("is only so many things in a day, however they are judged", async () => {
     const answers = await runInDurableObject(
@@ -296,7 +381,7 @@ describe("what a visitor may leave", () => {
     expect(answers.forged).toBeTruthy();
   });
 
-  it("is nothing once the island has all it can hold", async () => {
+  it("is nothing once the letterbox is full", async () => {
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("crowded"),
       async (agent: CreatureAgent) => {
@@ -313,6 +398,7 @@ describe("what a visitor may leave", () => {
 
         return {
           places: new Set(agent.state?.gifts?.map((gift) => gift.place)),
+          waiting: agent.readGifts()?.waiting,
           whys: answers.map((answer) => whyOf(answer)),
         };
       }
@@ -322,9 +408,9 @@ describe("what a visitor may leave", () => {
       Array.from({ length: GIFTS_WAITING }, () => "ok")
     );
     expect(result.whys.at(-1)).toBe("full");
-    // Every place but the one Pikku is at has something before any has two.
-    expect(result.places.size).toBe(Object.keys(PLACES).length - 1);
-    expect(result.places.has("hollow")).toBeFalsy();
+    // Every one of them went into the letterbox, and is still in it.
+    expect(result.places).toStrictEqual(new Set([LETTERBOX_PLACE]));
+    expect(result.waiting).toBe(GIFTS_WAITING);
   });
 
   it("is not something that fails the check, of which nothing is kept", async () => {
@@ -580,7 +666,6 @@ describe("a picture left for Pikku", () => {
           before: before !== null,
           news: seen.at(-1)?.news.map((event) => event.text),
           onMap: agent.state?.gifts,
-          place: target.place,
           shown: agent.giftPicture(id),
         };
       }
@@ -589,7 +674,7 @@ describe("a picture left for Pikku", () => {
     expect(result).toMatchObject({ after: null, before: true, shown: null });
     expect(result.onMap).toStrictEqual([]);
     expect(result.news).toContain(
-      `Pikku found a picture from Sam at ${PLACES[result.place].name}, had a look and let the wind take it.`
+      "Pikku found a picture from Sam in the letterbox, had a look and let the wind take it."
     );
   });
 });
@@ -821,7 +906,6 @@ describe("a gift that cannot be looked at", () => {
           told,
           tooSoon,
           tries,
-          where: PLACES[target.place].name,
         };
       }
     );
@@ -842,7 +926,7 @@ describe("a gift that cannot be looked at", () => {
       },
     ]);
     expect(result.text).toBe(
-      `Something was left for Pikku at ${result.where}, but the wind took it before Pikku could look.`
+      "Something was left in the letterbox for Pikku, but the wind took it before Pikku could look."
     );
   });
 });
