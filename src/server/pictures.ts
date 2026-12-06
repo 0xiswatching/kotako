@@ -38,6 +38,12 @@ const FRAME_LAST = 0xcf;
 const NOT_FRAMES = new Set([0xc4, 0xc8, 0xcc]);
 const BYTE = 256;
 
+/**
+ * The shortest a frame header can be: its own length, how finely the picture
+ * is sampled, its height, its width, and one colour.
+ */
+const FRAME_MIN_LENGTH = 11;
+
 const bad = (why: string): Cleaned => ({ ok: false, why });
 
 /**
@@ -107,6 +113,8 @@ interface Walk {
   kept: Uint8Array[];
   width: number;
   height: number;
+  /** Whether the frame header, which says how big the picture is, was met. */
+  framed: boolean;
   ended: boolean;
 }
 
@@ -116,7 +124,14 @@ const isFault = (found: Walk | Parts | string): found is string =>
   typeof found === "string";
 
 const walk = (bytes: Uint8Array): Walk | string => {
-  const found: Walk = { ended: false, height: 0, kept: [], width: 0 };
+  const found: Walk = {
+    ended: false,
+    framed: false,
+    height: 0,
+    kept: [],
+    width: 0,
+  };
+
   let at = 2;
 
   while (at + 1 < bytes.length) {
@@ -140,6 +155,14 @@ const walk = (bytes: Uint8Array): Walk | string => {
     }
 
     if (isFrame(marker)) {
+      // A picture says how big it is once. With two headers, what reads it
+      // here and what draws it could each go by a different one, and with
+      // one too short to hold a size, the size read would be something else.
+      if (found.framed || length < FRAME_MIN_LENGTH) {
+        return "It is not put together like a JPEG.";
+      }
+
+      found.framed = true;
       found.height = (bytes[at + 5] ?? 0) * BYTE + (bytes[at + 6] ?? 0);
       found.width = (bytes[at + 7] ?? 0) * BYTE + (bytes[at + 8] ?? 0);
     }

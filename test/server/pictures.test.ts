@@ -45,6 +45,25 @@ const resized = (width: number, height: number): Uint8Array => {
   return bytes;
 };
 
+/** Where the picture's frame header starts, and where the next part does. */
+const frameOf = (bytes: Uint8Array) => {
+  const from = text(bytes).indexOf("ÿÀ");
+  const length = (bytes[from + 2] ?? 0) * 256 + (bytes[from + 3] ?? 0);
+
+  return { from, to: from + 2 + length };
+};
+
+/** The picture with something more put in at one place. */
+const withMore = (at: number, more: Uint8Array): Uint8Array => {
+  const bytes = tinyJpeg();
+
+  return Uint8Array.of(
+    ...bytes.subarray(0, at),
+    ...more,
+    ...bytes.subarray(at)
+  );
+};
+
 describe("a picture from a visitor", () => {
   it("is read for its size", () => {
     expect(cleanPicture(tinyJpeg())).toMatchObject({
@@ -166,6 +185,32 @@ describe("a picture from a visitor", () => {
     const muddled = Uint8Array.of(0xff, 0xd8, 0x00, 0x10, 0x4a, 0x46);
 
     expect(cleanPicture(muddled)).toStrictEqual({
+      ok: false,
+      why: "It is not put together like a JPEG.",
+    });
+  });
+
+  it("is turned away if it says how big it is twice, whichever is the small one", () => {
+    const { from, to } = frameOf(tinyJpeg());
+    const huge = resized(60_000, 60_000).subarray(from, to);
+    const small = tinyJpeg().subarray(from, to);
+
+    for (const twice of [withMore(from, huge), withMore(to, huge)]) {
+      expect(cleanPicture(twice)).toStrictEqual({
+        ok: false,
+        why: "It is not put together like a JPEG.",
+      });
+    }
+
+    expect(cleanPicture(withMore(to, small)).ok).toBeFalsy();
+  });
+
+  it("is turned away if what says how big it is has no room to", () => {
+    const { from } = frameOf(tinyJpeg());
+    // A frame header of nothing but its own length, ahead of the real one.
+    const empty = Uint8Array.of(0xff, 0xc1, 0x00, 0x02);
+
+    expect(cleanPicture(withMore(from, empty))).toStrictEqual({
       ok: false,
       why: "It is not put together like a JPEG.",
     });

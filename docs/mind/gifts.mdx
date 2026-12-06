@@ -48,7 +48,7 @@ The judge is given the name and the note as JSON writes them, so nothing in eith
 
 ## A picture is stripped
 
-The browser redraws a picture as a small JPEG before sending it, 1,024 pixels along its longest side. The server takes only JPEGs, of up to 1 MB and 2,048 pixels a side. It reads each one from end to end and keeps the picture alone, so where and when it was taken, and on what, are left out.
+The browser redraws a picture as a small JPEG before sending it, 1,024 pixels along its longest side. The server takes only JPEGs, of up to 1 MB and 2,048 pixels a side. It reads each one from end to end and keeps the picture alone, so where and when it was taken, and on what, are left out. A picture that says how big it is more than once is turned away, as what draws it might not go by the size that was checked.
 
 ## It goes into the letterbox
 
