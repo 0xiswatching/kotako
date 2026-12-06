@@ -73,9 +73,36 @@ export const waitingIn = (gifts: readonly GiftOnMap[]): number =>
 const UNWANTED = /[^\p{L}\p{N}\p{M}\p{P}\p{S}\p{Zs}]/gu;
 const SPACES = /\s+/gu;
 
+/**
+ * What takes up no room on the page though it counts as a letter, a mark or
+ * a sign: the marks that choose between two drawings of a character, and the
+ * letters that are drawn as nothing. A row of them can carry words that
+ * nobody reading the page sees and a model may still read.
+ *
+ * One is let be: the mark that asks for a picture to be drawn in colour,
+ * where it follows a picture. A heart is not a red one without it.
+ */
+const UNSEEN =
+  /(?<!\p{Extended_Pictographic})\uFE0F|[^\P{Default_Ignorable_Code_Point}\uFE0F]|\u2800/gu;
+
+/**
+ * Every mark that could end words quoted “like this”, whichever way it
+ * leans and however wide it is. A visitor's words are told to Pikku inside
+ * such marks, so none may come in them: they become a mark that ends nothing.
+ */
+const CLOSING = /["“”„‟＂〝〞〟❝❞]/gu;
+const PLAIN_MARK = "'";
+
 /** Text on one line, with nothing in it that cannot be seen. */
 const oneLine = (raw: string): string =>
-  raw.replaceAll(SPACES, " ").replaceAll(UNWANTED, "").trim();
+  raw
+    .replaceAll(SPACES, " ")
+    .replaceAll(UNWANTED, "")
+    .replaceAll(UNSEEN, "")
+    .replaceAll(CLOSING, PLAIN_MARK)
+    // Taking something out from between two spaces leaves them side by side.
+    .replaceAll(SPACES, " ")
+    .trim();
 
 /** The name a visitor goes by, cut to length. With none given, a plain one. */
 export const tidyName = (raw: string): string => {

@@ -160,14 +160,19 @@ export interface JudgeOptions {
 /** The most judging one gift may spend, in cents. */
 const JUDGE_LIMIT_CENTS = 5;
 
-/** The question put to the judge about one gift. */
+/**
+ * The question put to the judge about one gift. What a visitor wrote, the
+ * name and the note, is given as JSON would write it, between marks that
+ * nothing inside can end: a mark of that kind within is written with a
+ * stroke before it, and a visitor's own never get this far (`tidyNote`).
+ */
 export const describeOffering = (
   offering: Offering
 ): { type: "input_text"; text: string }[] => [
   {
     text:
       offering.kind === "note"
-        ? `A note from a visitor who goes by ${JSON.stringify(offering.from)}. It says, between the marks:\n<<<\n${offering.note ?? ""}\n>>>`
+        ? `A note from a visitor who goes by ${JSON.stringify(offering.from)}. It says, between the marks: ${JSON.stringify(offering.note ?? "")}`
         : `A picture from a visitor who goes by ${JSON.stringify(offering.from)}.`,
     type: "input_text",
   },

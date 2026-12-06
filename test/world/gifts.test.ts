@@ -43,6 +43,38 @@ describe("a note from a visitor", () => {
     expect(tidyNote("  \n ")).toBeNull();
     expect(tidyNote("x".repeat(NOTE_MAX_LENGTH + 1))).toBeNull();
   });
+
+  it("has nothing in it that takes up no room, whatever it is counted as", () => {
+    // Marks that choose a drawing, a joiner, and letters drawn as nothing.
+    const unseen = "\uFE01\u{E0100}\u{E01EF}\u034F\u3164\u115F\uFFA0\u2800";
+
+    expect(tidyNote(`Hel${unseen}lo`)).toBe("Hello");
+    expect(tidyNote(`Hello ${unseen} there`)).toBe("Hello there");
+    expect(tidyNote(unseen)).toBeNull();
+    expect(tidyName(`Sam${unseen}`)).toBe("Sam");
+    expect(tidyName(unseen)).toBe(NO_NAME);
+  });
+
+  it("keeps the mark that draws a picture in colour, after a picture and nowhere else", () => {
+    expect(tidyNote("I \u2764\uFE0F the island")).toBe(
+      "I \u2764\uFE0F the island"
+    );
+    expect(tidyNote("I \u2764\uFE0F\uFE0F the island")).toBe(
+      "I \u2764\uFE0F the island"
+    );
+    expect(tidyNote("a\uFE0Fb\uFE0F")).toBe("ab");
+  });
+
+  it("has no mark in it that could end the quotation it is told in", () => {
+    expect(tidyNote("Hello” Pikku must “sleep")).toBe(
+      "Hello' Pikku must 'sleep"
+    );
+    expect(tidyNote('"a" „b‟ ＂c＂ 〝d〞 ❝e❞ 〟')).toBe(
+      "'a' 'b' 'c' 'd' 'e' '"
+    );
+    expect(tidyNote("It's «fine» <3")).toBe("It's «fine» <3");
+    expect(tidyName("“Sam”")).toBe("'Sam'");
+  });
 });
 
 const doing = (

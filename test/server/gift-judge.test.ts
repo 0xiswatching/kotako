@@ -5,6 +5,7 @@ import {
   CAPTION_MAX,
   JUDGE_INSTRUCTIONS,
   createJudge,
+  describeOffering,
   fitJudged,
   parseJudged,
 } from "../../src/server/jobs/gifts.ts";
@@ -120,6 +121,21 @@ describe("the check on a caption", () => {
   });
 });
 
+describe("what the judge is told of a note", () => {
+  it("is given between marks that nothing in the note or the name can end", () => {
+    const [asked] = describeOffering({
+      from: 'Sam" }',
+      kind: "note",
+      note: 'a "b" \\ c',
+      picture: null,
+    });
+
+    expect(asked?.text).toBe(
+      String.raw`A note from a visitor who goes by "Sam\" }". It says, between the marks: "a \"b\" \\ c"`
+    );
+  });
+});
+
 const setUp = (respond: (asked: Asked) => Answer) => {
   const api = createFakeApi({ respond, usageAfterReads: 1 });
 
@@ -149,7 +165,9 @@ describe("judging a gift with a model", () => {
       agent: { instructions: JUDGE_INSTRUCTIONS, model: "gpt-6-luna" },
       metadata: { purpose: "pikku-judge", world: "world-1" },
     });
-    expect(api.messages[0]).toContain("<<<\nHello from the mainland!\n>>>");
+    expect(api.messages[0]).toContain(
+      'It says, between the marks: "Hello from the mainland!"'
+    );
     expect(api.open()).toHaveLength(0);
   });
 

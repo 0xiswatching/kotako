@@ -37,6 +37,15 @@ Before a gift is stored at all:
 
 Notes and pictures are sent to OpenAI to be checked and judged, and the form says so.
 
+### What is written is tidied first
+
+A note and a name are each put on one line, and two things are taken out of them before anything else is done:
+
+- **What cannot be seen.** Characters that take up no room on the page are removed, whatever they are counted as. A row of them can carry words that nobody reading the page sees, and a model may still read. The one let be is the mark that draws a picture in colour, where it follows a picture.
+- **Double quotation marks**, of every kind. Each becomes a plain single mark. A note Pikku keeps is told to Pikku inside double quotation marks, so no note can end its own quotation and go on as though the island were speaking.
+
+The judge is given the name and the note as JSON writes them, so nothing in either can end the marks it is given in.
+
 ## A picture is stripped
 
 The browser redraws a picture as a small JPEG before sending it, 1,024 pixels along its longest side. The server takes only JPEGs, of up to 1 MB and 2,048 pixels a side. It reads each one from end to end and keeps the picture alone, so where and when it was taken, and on what, are left out.

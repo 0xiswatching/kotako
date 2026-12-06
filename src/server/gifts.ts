@@ -5,7 +5,7 @@ import { dayIndex } from "../world/clock.ts";
 import type { Creature } from "../world/creature.ts";
 import { dayNumber } from "../world/creature.ts";
 import type { GiftFate, GiftKind } from "../world/gifts.ts";
-import { NO_NAME, PICTURE_TYPE } from "../world/gifts.ts";
+import { NO_NAME, PICTURE_TYPE, tidyName, tidyNote } from "../world/gifts.ts";
 import type { PlaceId } from "../world/map.ts";
 import type { KeptGift, OwnGift } from "../world/pages.ts";
 import type { WorldEvent } from "../world/world.ts";
@@ -100,13 +100,20 @@ export const pictureUrl = (
   type: string = PICTURE_TYPE
 ): string => `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;
 
+/**
+ * What a gift is told as. A visitor's words were tidied when they were left,
+ * and are tidied again here by the rules of today: whatever was left before
+ * a rule was made is told by it all the same, and the marks a note is quoted
+ * in are ones it cannot hold.
+ */
 const told = (opened: Opened): string => {
-  const { kind, name, outcome } = opened;
+  const { kind, outcome } = opened;
+  const name = tidyName(opened.name);
 
   switch (outcome) {
     case "kept": {
       return kind === "note"
-        ? `Pikku found a note from ${name} in the letterbox and kept it. It says: “${opened.note ?? ""}”`
+        ? `Pikku found a note from ${name} in the letterbox and kept it. It says: “${tidyNote(opened.note ?? "") ?? ""}”`
         : `Pikku found a picture from ${name} in the letterbox and kept it. It shows: ${opened.caption ?? ""}`;
     }
 
@@ -206,7 +213,7 @@ export const newsOfGift = (
   const news: WorldEvent = { at, kind: "gift", text: told(opened) };
 
   if (before !== null && NAMED.has(opened.outcome)) {
-    news.aside = again(opened.name, before, at);
+    news.aside = again(tidyName(opened.name), before, at);
   }
 
   return news;
