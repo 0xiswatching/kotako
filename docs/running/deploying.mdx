@@ -141,7 +141,12 @@ Under _Settings > Actions > General_, turn on **Allow GitHub Actions to create a
   </Step>
 </Steps>
 
-The workflows are `.github/workflows/release.yml` and `deploy.yml`.
+The workflows are `.github/workflows/release.yml` and `deploy.yml`. Each part of them holds only what it needs:
+
+- **The checks can write nothing.** They run as a job of their own, with leave to read the code and no more.
+- **Only the job that opens the pull request and tags the release can write to the repository**, and it runs nothing of this project's but Changesets.
+- **Only the last step of a deploy holds Cloudflare's token.** The build before it, which runs a great deal of other people's code, is given nothing that could deploy.
+- **Neither keeps a cache of packages.** What is released is built from what the lockfile names, fetched afresh.
 
 ## What a deploy does
 
