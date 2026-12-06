@@ -23,6 +23,7 @@ Make it long and random, such as the output of `openssl rand -base64 32`.
 
 - **A secret shorter than sixteen characters is treated as none at all**, so that a guessable one cannot open the page.
 - **With no secret there is no admin page.** Its requests are answered as if nothing were there.
+- **Locking the page forgets the secret at once.** An answer that was still on its way, to a pause say, is not shown when it comes.
 - **The page keeps the secret only while it is open.** It is held in the page's memory and written down nowhere: not in the tab's storage, the browser's or a cookie. Load the page again and it asks again, so keep the secret in a password manager, which can fill it in.
 
 ## What it shows

@@ -242,6 +242,37 @@ describe("the door of the admin page", () => {
     expect(asked).toHaveLength(1);
   });
 
+  it("asks the island again at once when the same secret is tried a second time", async () => {
+    const island = islandWith();
+    island.trouble = "away";
+    await begin(island);
+    await open(island, SECRET);
+    const away = door();
+    island.trouble = "none";
+    await open(island, SECRET);
+
+    expect(away).toStrictEqual({ status: "locked", why: "failed" });
+    expect(asked).toHaveLength(2);
+    expect(door()).toStrictEqual({ page: QUIET, status: "open" });
+    expect(rounds.map((round) => round.stopped)).toStrictEqual([true, false]);
+  });
+
+  it("stays locked when the answer to a pause comes after it is locked", async () => {
+    const island = islandWith();
+    await begin(island);
+    await open(island, SECRET);
+    const pausing = tools().pause();
+    await act(() => {
+      tools().lock();
+    });
+    await hear(island);
+    await pausing;
+
+    expect(island.page.paused).toStrictEqual({ since: NOW });
+    expect(door()).toStrictEqual(LOCKED);
+    expect(asked).toHaveLength(2);
+  });
+
   it("takes no notice of an answer that comes after it is locked", async () => {
     const island = islandWith();
     await begin(island);

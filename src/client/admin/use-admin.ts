@@ -70,6 +70,15 @@ const read = async (secret: string): Promise<AdminPage | Locked> => {
   return (await response.json()) as AdminPage;
 };
 
+/**
+ * A secret as it was given. Each giving is a try of its own, so the same
+ * secret given again is asked of the server again at once, and not when the
+ * page next comes round to asking.
+ */
+interface Given {
+  secret: string;
+}
+
 /** What the admin page is given to work with. */
 export interface AdminTools {
   door: Door;
@@ -93,18 +102,20 @@ export interface AdminTools {
  * again, and a password manager can fill it in.
  */
 export const useAdmin = (): AdminTools => {
-  const [secret, setSecret] = useState<string | null>(null);
+  const [given, setGiven] = useState<Given | null>(null);
   const [door, setDoor] = useState<Door>({ status: "locked", why: "none" });
+  const secret = given?.secret ?? null;
 
   useEffect(() => {
-    if (secret === null) {
+    if (given === null) {
       return;
     }
 
+    const tried = given.secret;
     let stopped = false;
 
     const load = async (): Promise<void> => {
-      const answer = await read(secret);
+      const answer = await read(tried);
 
       if (stopped) {
         return;
@@ -120,7 +131,7 @@ export const useAdmin = (): AdminTools => {
             : { status: "locked", why: "failed" }
         );
       } else {
-        setSecret(null);
+        setGiven(null);
         setDoor({ status: "locked", why: answer });
       }
     };
@@ -135,15 +146,15 @@ export const useAdmin = (): AdminTools => {
       stopped = true;
       clearInterval(timer);
     };
-  }, [secret]);
+  }, [given]);
 
-  const open = useCallback((given: string): void => {
+  const open = useCallback((tried: string): void => {
     setDoor({ status: "opening" });
-    setSecret(given);
+    setGiven({ secret: tried });
   }, []);
 
   const lock = useCallback((): void => {
-    setSecret(null);
+    setGiven(null);
     setDoor({ status: "locked", why: "none" });
   }, []);
 
@@ -155,7 +166,12 @@ export const useAdmin = (): AdminTools => {
       if (response?.ok) {
         // SAFETY: as in `read`. The server answers a change with the page.
         const page = (await response.json()) as AdminPage;
-        setDoor({ page, status: "open" });
+        // The page may have been locked while this was asked. An answer
+        // that comes after that is not shown: it would open the page again
+        // with no secret behind it.
+        setDoor((current) =>
+          current.status === "open" ? { page, status: "open" } : current
+        );
       }
     },
     [secret]
