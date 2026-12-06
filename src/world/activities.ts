@@ -28,6 +28,7 @@ export type ActivityKind =
   | "idle"
   | "walking"
   | "waiting"
+  | "thinking"
   | "inspecting"
   | "wandering"
   | "watching"
@@ -173,6 +174,15 @@ const INSPECT_GAIN = 0.08;
  * ground near a place, and back.
  */
 export const WANDER_SECONDS = 5 * MINUTES;
+
+/**
+ * Sitting down to think something through takes a while, and is not done
+ * again straight away. It feeds curiosity a little.
+ */
+export const THINK_SECONDS = 10 * MINUTES;
+export const THINK_COOLDOWN_SECONDS = 45 * MINUTES;
+const THINK_GAIN = 0.08;
+
 export const WANDER_COOLDOWN_SECONDS = 30 * MINUTES;
 const WANDER_GAIN = 0.1;
 
@@ -273,6 +283,10 @@ const activityRates = (activity: Activity): Needs => {
 
   if (activity.kind === "inspecting") {
     rates.curiosity = INSPECT_GAIN / INSPECT_SECONDS;
+  }
+
+  if (activity.kind === "thinking") {
+    rates.curiosity = THINK_GAIN / THINK_SECONDS;
   }
 
   if (activity.kind === "watching") {

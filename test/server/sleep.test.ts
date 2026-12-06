@@ -7,11 +7,13 @@ import {
   createSleeper,
   describeMemory,
   describeNight,
+  describeQuestions,
   fitOnly,
   parseProposal,
 } from "../../src/server/jobs/sleep.ts";
 import type { MemoryState } from "../../src/server/memory/memory.ts";
 import { emptyMemory } from "../../src/server/memory/memory.ts";
+import { emptyQuestions } from "../../src/server/memory/questions.ts";
 import { DAY_MS, MINUTE, dayStartAt } from "../../src/world/clock.ts";
 import { describeMood } from "../../src/world/describe.ts";
 import type { WorldEvent } from "../../src/world/world.ts";
@@ -156,9 +158,36 @@ describe("the sleeping model's answer", () => {
           { revises: null, text: "It rained all morning." },
           { revises: "m1", text: "The ferry is often late." },
         ],
+        musing: { asked: [], returned: [] },
         skills: [{ revises: null, text: "The Soak is close to home." }],
         trait: null,
       },
+    });
+  });
+
+  it("is read for what Pikku wondered about, and for nothing it does not say", () => {
+    const answer = JSON.stringify({
+      memories: [],
+      questions: {
+        asked: ["Where does the ferry go at night?", 7],
+        returned: [
+          { bears: "out", did: true, id: "q1", view: "It sleeps too." },
+          { bears: "sideways", did: "yes", id: "q2", view: null },
+          { bears: "against", did: false, view: "No id." },
+        ],
+      },
+      skills: [],
+      trait: null,
+    });
+
+    const read = parseProposal(answer);
+
+    expect(read.ok && read.value.musing).toStrictEqual({
+      asked: ["Where does the ferry go at night?"],
+      returned: [
+        { bears: "out", did: true, id: "q1", view: "It sleeps too." },
+        { bears: null, did: false, id: "q2", view: null },
+      ],
     });
   });
 
@@ -167,7 +196,12 @@ describe("the sleeping model's answer", () => {
       parseProposal('{"memories":[{"text":7},"x"],"trait":3}')
     ).toStrictEqual({
       ok: true,
-      value: { memories: [], skills: [], trait: null },
+      value: {
+        memories: [],
+        musing: { asked: [], returned: [] },
+        skills: [],
+        trait: null,
+      },
     });
   });
 
@@ -196,6 +230,7 @@ describe("checking what was proposed", () => {
 
     expect(fit.proposal).toStrictEqual({
       memories: [{ revises: null, text: "It rained all morning." }],
+      musing: { asked: [], returned: [] },
       skills: [],
       trait: "You like rain.",
     });
@@ -210,6 +245,7 @@ describe("checking what was proposed", () => {
 
     expect(fit.proposal).toStrictEqual({
       memories: [],
+      musing: { asked: [], returned: [] },
       skills: [],
       trait: null,
     });
@@ -219,6 +255,65 @@ describe("checking what was proposed", () => {
       "",
       "",
     ]);
+  });
+});
+
+describe("checking what Pikku wondered about", () => {
+  const wondering = {
+    memories: [],
+    musing: {
+      asked: ["Why is the sea salty?", "Something foul?"],
+      returned: [
+        { bears: "out" as const, did: true, id: "q1", view: "A foul view." },
+        { bears: null, did: false, id: "q2", view: "The tide brings it." },
+      ],
+    },
+    skills: [],
+    trait: null,
+  };
+
+  it("drops a question that is not fit to show, and a view with it", async () => {
+    const fit = await fitOnly(wondering, (text) =>
+      Promise.resolve(!text.toLowerCase().includes("foul"))
+    );
+
+    expect(fit.proposal.musing).toStrictEqual({
+      asked: ["Why is the sea salty?"],
+      returned: [
+        { bears: null, did: true, id: "q1", view: null },
+        { bears: null, did: false, id: "q2", view: "The tide brings it." },
+      ],
+    });
+  });
+});
+
+describe("what the sleeping model is shown of Pikku's wondering", () => {
+  it("lists each question with its id, how far along it is and any view", () => {
+    const text = describeQuestions({
+      ...emptyQuestions(),
+      questions: [
+        {
+          against: 0,
+          askedOn: 2,
+          borne: 1,
+          days: 4,
+          deeds: 1,
+          id: "q1",
+          lastOn: 6,
+          stage: "leaning",
+          text: "Where does the ferry go at night?",
+          view: "It ties up somewhere and sleeps.",
+          viewOn: 5,
+        },
+      ],
+    });
+
+    expect(text).toBe(
+      "What Pikku has wondered:\n- q1 (has a view): Where does the ferry go at night? Pikku's view: It ties up somewhere and sleeps."
+    );
+    expect(describeQuestions(emptyQuestions())).toBe(
+      "What Pikku has wondered:\nNothing yet."
+    );
   });
 });
 

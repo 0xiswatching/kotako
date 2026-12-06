@@ -417,6 +417,11 @@ const SLEEP_SPEND = {
 const dreamt: Slept = {
   proposal: {
     memories: [{ revises: null, text: "I went for a snack first thing." }],
+    // The first is about what Pikku thought that day. The second is not.
+    musing: {
+      asked: ["Is a snack better first thing?", "Where do the stars go?"],
+      returned: [],
+    },
     skills: [],
     trait: "You have grown fond of early starts.",
   },
@@ -480,6 +485,23 @@ describe("a night's sleep", () => {
     ]);
     expect(nights).toHaveLength(1);
     expect(nights[0]?.diary).toContain('"Off for a snack." Did: go_to patch.');
+  });
+
+  it("keeps a question Pikku asked, if the day's own thoughts were about it", async () => {
+    const brain = await runInDurableObject(
+      env.CreatureAgent.getByName("sleeper"),
+      (agent: CreatureAgent) => agent.readBrain()
+    );
+
+    expect(brain.wonders).toStrictEqual([
+      {
+        askedOn: 2,
+        stage: "passing",
+        text: "Is a snack better first thing?",
+        view: null,
+      },
+    ]);
+    expect(brain.views).toStrictEqual([]);
   });
 
   it("keeps what the rules allow, with a copy of memory as it was", async () => {

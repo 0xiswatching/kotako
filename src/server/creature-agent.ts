@@ -110,6 +110,7 @@ import {
   loadClock,
   loadLoop,
   loadMemory,
+  loadQuestions,
   loadMind,
   loadSeal,
   loadWorld,
@@ -121,6 +122,7 @@ import {
   saveClock,
   saveLoop,
   saveMemory,
+  saveQuestions,
   saveMind,
   saveSeal,
   saveWorld,
@@ -159,9 +161,15 @@ import type { Sleeper } from "./jobs/sleep.ts";
 import { composeDay, createSleeper, fitOnly } from "./jobs/sleep.ts";
 import type { Making } from "./makes.ts";
 import { madeKey, madeView, newsOfMake } from "./makes.ts";
-import { remember } from "./memory/cue.ts";
+import { remember, wonder } from "./memory/cue.ts";
 import { feed, keenest } from "./memory/interests.ts";
 import { SLOTS, consolidate, strengthOn } from "./memory/memory.ts";
+import {
+  NO_MUSING,
+  carriedOf,
+  reflect,
+  settledOf,
+} from "./memory/questions.ts";
 import { PERSONA } from "./mind/brief.ts";
 import { PRICES } from "./mind/cost.ts";
 import type { Mind, Spend } from "./mind/mind.ts";
@@ -1428,6 +1436,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           day,
           diary: composeDay(thoughts, events),
           memory: loadMemory(this.#sql),
+          questions: loadQuestions(this.#sql),
         },
         AbortSignal.timeout(SLEEP_LIMIT_MS)
       );
@@ -1439,12 +1448,26 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         snapshotMemory(this.#sql, day, Date.now(), memory);
         const { report, state } = consolidate(memory, fit.proposal, day);
         saveMemory(this.#sql, state);
+
+        // What Pikku wondered about is judged against Pikku's own thoughts.
+        const wondered = reflect(
+          loadQuestions(this.#sql),
+          fit.proposal.musing ?? NO_MUSING,
+          day,
+          thoughts.map((thought) => thought.text).join(" ")
+        );
+
+        saveQuestions(this.#sql, wondered.state);
         endSleep(this.#sql, day, {
           error: null,
           ms: Date.now() - startedAt,
           ok: true,
           proposal: fit.proposal,
-          report: { ...report, verdicts: [...fit.unfit, ...report.verdicts] },
+          report: {
+            ...report,
+            verdicts: [...fit.unfit, ...report.verdicts],
+            wondered: wondered.verdicts,
+          },
           spend,
         });
       });
@@ -1633,6 +1656,10 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         return {
           skills: skills.map((note) => note.text),
           traits: traits.map((note) => note.text),
+          // A settled view is told with the question it is a view on.
+          views: settledOf(loadQuestions(this.#sql)).map((question) =>
+            `${question.text} ${question.view ?? ""}`.trim()
+          ),
         };
       },
       memory: {
@@ -1734,8 +1761,17 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           saveMemory(this.#sql, found.state);
         }
 
+        // A question of Pikku's own may come back to mind as well.
+        const questions = loadQuestions(this.#sql);
+        const wondering = wonder(questions, observation);
+
+        if (wondering.state !== questions) {
+          saveQuestions(this.#sql, wondering.state);
+        }
+
         return {
           ...found.remembered,
+          ...wondering.remembered,
           curious: keenest(
             loadInterests(this.#sql),
             observation.day,
@@ -1841,11 +1877,31 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** Who Pikku is: the persona, and what Pikku has added to it. */
   readBrain(): BrainPage {
     const { skills, traits } = loadMemory(this.#sql);
+    const questions = loadQuestions(this.#sql);
+
+    const passing = questions.questions
+      .filter((question) => question.stage === "passing")
+      .toSorted((one, other) => other.lastOn - one.lastOn);
 
     return {
       persona: PERSONA,
       skills: skills.map(({ madeOn, text }) => ({ madeOn, text })),
       traits: traits.map(({ madeOn, text }) => ({ madeOn, text })),
+      views: settledOf(questions).map((question) => ({
+        about: question.text,
+        heldSince: question.viewOn ?? question.askedOn,
+        text: question.view ?? "",
+      })),
+      // The ones furthest along first: with a view, then carried, then new.
+      wonders: [
+        ...carriedOf(questions).toSorted(
+          (one, other) =>
+            Number(other.stage === "leaning") - Number(one.stage === "leaning")
+        ),
+        ...passing,
+      ].flatMap(({ askedOn, stage, text, view }) =>
+        stage === "settled" ? [] : [{ askedOn, stage, text, view }]
+      ),
     };
   }
 

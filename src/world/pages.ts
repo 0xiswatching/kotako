@@ -52,6 +52,29 @@ export interface NoteView {
   madeOn: number;
 }
 
+/** A question Pikku has asked and not settled, and how far along it is. */
+export interface WonderView {
+  /** The question, as Pikku asked it. */
+  text: string;
+  /**
+   * Asked once, come back on another day, or come to with a view that is
+   * being tried against the days.
+   */
+  stage: "passing" | "carried" | "leaning";
+  /** What Pikku thinks about it so far, once Pikku thinks anything. */
+  view: string | null;
+  /** The day Pikku first asked it. */
+  askedOn: number;
+}
+
+/** Something Pikku has come to think, and the question it began as. */
+export interface SettledView {
+  text: string;
+  about: string;
+  /** The day Pikku came to think so. */
+  heldSince: number;
+}
+
 export interface BrainPage {
   /** The persona Pikku began with, which never changes. */
   persona: string;
@@ -59,6 +82,10 @@ export interface BrainPage {
   traits: NoteView[];
   /** What Pikku has worked out. */
   skills: NoteView[];
+  /** What Pikku wonders about, the ones furthest along first. */
+  wonders: WonderView[];
+  /** What Pikku has come to think. */
+  views: SettledView[];
 }
 
 export interface MemoryView {

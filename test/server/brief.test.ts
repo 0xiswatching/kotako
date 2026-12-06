@@ -8,6 +8,7 @@ import {
   PERSONA,
   describeFound,
   describeObservation,
+  describeWonders,
   instructionsWith,
   parseAction,
   parseAnswer,
@@ -156,7 +157,9 @@ describe("what Pikku is told about leaving the track", () => {
     expect(text).toContain(
       "You are out at the old orchard, off the track from patch, idle."
     );
-    expect(text).toContain("\nLooking around: ready now.\n");
+    expect(text).toContain(
+      "\nLooking around: ready now. A long think (think): ready now.\n"
+    );
     expect(text).not.toContain("Using this place");
     expect(text).not.toContain("(wander)");
     expect(text).toMatch(/Walks from here: hollow .+?, patch \d+ seconds, /u);
@@ -183,6 +186,62 @@ describe("what Pikku is told about leaving the track", () => {
     expect(describeFound(none)).toBeNull();
     expect(describeFound(some)).toBe(
       "Off the tracks, you have come across: the old orchard (a wander from patch), the cairn (a wander from lookout)."
+    );
+  });
+});
+
+describe("what Pikku is told of its own wondering", () => {
+  const seen = observe(worldAt("hollow"), START, 1, []);
+
+  it("says when a long think can next be had", () => {
+    const thought = {
+      ...worldAt("hollow"),
+      cooldowns: { think: START + 20 * MINUTE },
+    };
+
+    expect(describeObservation(seen)).toContain(
+      "A long think (think): ready now."
+    );
+    expect(describeObservation(observe(thought, START, 1, []))).toContain(
+      "A long think (think): ready in 20 minutes."
+    );
+  });
+
+  it("brings back a question in Pikku's own words, with any view so far", () => {
+    const text = "Where does the ferry go at night?";
+
+    expect(describeObservation(seen)).not.toContain("wondered");
+    expect(
+      describeObservation({ ...seen, wondering: { text, view: null } })
+    ).toContain(`Something you have wondered about before: ${text}`);
+    expect(
+      describeObservation({
+        ...seen,
+        wondering: { text, view: "It ties up and sleeps." },
+      })
+    ).toContain(`${text} What you have thought so far: It ties up and sleeps.`);
+  });
+
+  it("tells a new session what Pikku has been carrying", () => {
+    expect(describeWonders(seen)).toBeNull();
+    expect(
+      describeWonders({ ...seen, wonders: ["Why is the sea salty?"] })
+    ).toBe("Lately you have been wondering: Why is the sea salty?");
+  });
+
+  it("puts what Pikku has come to think into the instructions, and nothing before then", () => {
+    const grown = instructionsWith({
+      skills: [],
+      traits: [],
+      views: ["Where does the ferry go at night? It ties up and sleeps."],
+    });
+
+    expect(INSTRUCTIONS).not.toContain("you have come to think");
+    expect(grown).toContain(
+      "Things you have wondered about, and what you have come to think:\n- Where does the ferry go at night? It ties up and sleeps."
+    );
+    expect(grown.indexOf("come to think")).toBeLessThan(
+      grown.indexOf("- go_to: ")
     );
   });
 });
@@ -501,6 +560,7 @@ describe("the form an answer must take", () => {
   it("makes each action carry the details it needs, and no others", () => {
     expect(moves().map((move) => move.required)).toStrictEqual([
       ["action", "place"],
+      ["action"],
       ["action"],
       ["action"],
       ["action"],

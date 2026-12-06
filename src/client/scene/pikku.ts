@@ -356,6 +356,16 @@ const standingFor = (kind: ActivityKind, seconds: number): Partial<Pose> => {
       };
     }
 
+    case "thinking": {
+      // Sat still with the head a little down, and now and then a tilt.
+      return {
+        ...SAT,
+        headPitch: SAT_HEAD - 0.12 + 0.03 * wave(seconds, 0.05),
+        headTilt: 0.16 * smoothstep(wave(seconds, 0.03, 0.2) * 3 - 1.4),
+        headYaw: 0.1 * lookAbout(seconds, 0.025),
+      };
+    }
+
     case "waiting": {
       // Sat quietly, with a slow look about now and then.
       return {

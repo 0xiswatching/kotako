@@ -426,7 +426,7 @@ export const shelterFor = (kind: ActivityKind, place: PlaceId): Seat | null => {
  * it is done at the place itself. Pikku waits sat down at the place's seat.
  */
 export const standFor = (kind: ActivityKind, place: PlaceId): Stand | null => {
-  if (kind === "waiting") {
+  if (kind === "waiting" || kind === "thinking") {
     return SEATS[place];
   }
 

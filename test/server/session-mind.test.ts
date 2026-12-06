@@ -40,6 +40,8 @@ interface TurnOptions {
   known?: string[];
   /** The landmarks Pikku has come across by this turn. */
   found?: LandmarkId[];
+  /** The questions Pikku carries, as they would be told to a new session. */
+  wonders?: string[];
   heartbeat?: number;
   signal?: AbortSignal;
   result?: ActionResult;
@@ -92,6 +94,7 @@ const setUp = (
         ...observe(world, at, beats, []),
         found: options.found ?? [],
         known: options.known ?? [],
+        wonders: options.wonders ?? [],
       },
       (call) => {
         calls.push(call);
@@ -315,6 +318,17 @@ describe("starting a new session", () => {
       "Off the tracks, you have come across: the cairn (a wander from lookout)."
     );
     expect(api.messages[1]).not.toContain("you have come across");
+  });
+
+  it("reminds a new session of what Pikku has been wondering about", async () => {
+    const { api, turn } = setUp();
+    await turn({ wonders: ["Where does the ferry go at night?"] });
+    await turn({ wonders: ["Where does the ferry go at night?"] });
+
+    expect(api.messages[0]).toContain(
+      "Lately you have been wondering: Where does the ferry go at night?"
+    );
+    expect(api.messages[1]).not.toContain("Lately you have been wondering");
   });
 
   it("does so after a turn that went wrong", async () => {

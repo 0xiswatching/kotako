@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { cueOf, remember } from "../../src/server/memory/cue.ts";
+import {
+  cueOf,
+  isQuiet,
+  remember,
+  wonder,
+} from "../../src/server/memory/cue.ts";
 import type { Memory, MemoryState } from "../../src/server/memory/memory.ts";
 import { emptyMemory } from "../../src/server/memory/memory.ts";
+import type { QuestionState } from "../../src/server/memory/questions.ts";
+import { emptyQuestions } from "../../src/server/memory/questions.ts";
 import { observe } from "../../src/server/mind/observation.ts";
 import { DAY_MS } from "../../src/world/clock.ts";
 import { createWorld } from "../../src/world/world.ts";
@@ -113,5 +120,62 @@ describe("what an observation brings to mind", () => {
 
     expect(remembered).toStrictEqual({ known: [], recalled: [] });
     expect(state).toBe(empty);
+  });
+});
+
+const carrying: QuestionState = {
+  ...emptyQuestions(),
+  questions: [
+    {
+      against: 0,
+      askedOn: 0,
+      borne: 0,
+      days: 2,
+      deeds: 0,
+      id: "q1",
+      lastOn: 0,
+      stage: "carried",
+      text: "Where does the ferry go at night?",
+      view: null,
+      viewOn: null,
+    },
+  ],
+};
+
+describe("a quiet moment", () => {
+  it("is one with no need low and nothing new but what Pikku did", () => {
+    const calm = atHome();
+    const hungry = { ...calm, needs: { ...calm.needs, belly: 0.3 } };
+
+    const startled = {
+      ...calm,
+      news: [{ at: START, kind: "gift" as const, text: "Something was left." }],
+    };
+
+    expect(isQuiet(calm)).toBeTruthy();
+    expect(isQuiet(atHome(["Pikku reached the Hollow."]))).toBeTruthy();
+    expect(isQuiet(hungry)).toBeFalsy();
+    expect(isQuiet(startled)).toBeFalsy();
+  });
+
+  it("is when a question Pikku carries comes back, once", () => {
+    const first = wonder(carrying, atHome());
+    const second = wonder(first.state, atHome());
+
+    expect(first.remembered.wondering).toStrictEqual({
+      text: "Where does the ferry go at night?",
+      view: null,
+    });
+    expect(first.remembered.wonders).toStrictEqual([
+      "Where does the ferry go at night?",
+    ]);
+    expect(second.remembered.wondering).toBeNull();
+    expect(second.state).toBe(first.state);
+  });
+
+  it("brings nothing back when Pikku is carrying nothing", () => {
+    const none = wonder(emptyQuestions(), atHome());
+
+    expect(none.remembered).toStrictEqual({ wondering: null, wonders: [] });
   });
 });

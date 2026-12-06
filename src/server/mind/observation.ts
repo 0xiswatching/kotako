@@ -2,6 +2,7 @@ import {
   BROWSE_KEY,
   MAKE_KEY,
   cooldownKeyFor,
+  THINK_KEY,
   inspectKeyFor,
   wanderKeyFor,
   watchKeyFor,
@@ -52,6 +53,15 @@ export interface Observation {
   use: { kind: UseKind; serves: NeedId; readyInSeconds: number };
   /** How long until looking around this place would turn up anything new. */
   lookReadyInSeconds: number;
+  /** How long until Pikku can sit down for another long think. */
+  thinkReadyInSeconds: number;
+  /**
+   * A question of Pikku's own that this moment brings back to mind, with
+   * what Pikku has come to think about it, if anything. Memory fills it in.
+   */
+  wondering: { text: string; view: string | null } | null;
+  /** The questions Pikku carries, for a session that has not heard them. */
+  wonders: string[];
   /** The animals that live beside this place, if any, and when they will sit for Pikku again. */
   animals: { kind: AnimalKind; readyInSeconds: number } | null;
   /** The old computer, if Pikku is where it is, and when it can be used. */
@@ -88,7 +98,7 @@ export interface Observation {
 
 /** What memory adds to an observation. */
 export type Remembered = Pick<Observation, "recalled" | "known"> &
-  Partial<Pick<Observation, "curious" | "made">>;
+  Partial<Pick<Observation, "curious" | "made" | "wondering" | "wonders">>;
 
 const toSeconds = (ms: number): number => Math.max(0, Math.ceil(ms / SECOND));
 
@@ -181,7 +191,10 @@ export const observe = (
                 }
               : null,
         },
+    thinkReadyInSeconds: toSeconds((world.cooldowns[THINK_KEY] ?? 0) - at),
     weather: weatherAt(at, world.seed),
+    wondering: null,
+    wonders: [],
     workbench:
       place === MAKE_PLACE && !away
         ? { readyInSeconds: toSeconds((world.cooldowns[MAKE_KEY] ?? 0) - at) }

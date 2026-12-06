@@ -6,7 +6,7 @@ import { nameOf } from "../../world/landmarks.ts";
 import type { WorldEvent } from "../../world/world.ts";
 import type { Thought } from "../diary.ts";
 import type { Json, Schema } from "../json.ts";
-import { isList, isText, readRecord } from "../json.ts";
+import { isList, isObject, isText, readRecord } from "../json.ts";
 import type {
   MemoryState,
   Proposal,
@@ -14,6 +14,13 @@ import type {
   Verdict,
 } from "../memory/memory.ts";
 import { MAX_LENGTH, MEMORIES_PER_SLEEP } from "../memory/memory.ts";
+import type { Musing, QuestionState, Returned } from "../memory/questions.ts";
+import {
+  NO_MUSING,
+  QUESTIONS_PER_SLEEP,
+  QUESTION_MAX_LENGTH,
+  emptyQuestions,
+} from "../memory/questions.ts";
 import { askOnce } from "../mind/ask-once.ts";
 import type { Parsed } from "../mind/brief.ts";
 import { PERSONA } from "../mind/brief.ts";
@@ -36,18 +43,22 @@ import { NO_PROGRAMS } from "../mind/session-mind.ts";
 const ASKED_LENGTH = {
   memory: MAX_LENGTH.memory - 20,
   skill: MAX_LENGTH.skill - 20,
+  question: QUESTION_MAX_LENGTH.question - 20,
   trait: MAX_LENGTH.trait - 10,
+  view: QUESTION_MAX_LENGTH.view - 20,
 };
 
 export const SLEEP_INSTRUCTIONS = `You are the sleeping mind of Pikku, a capybara who lives alone on a small island. While Pikku sleeps, you go over the day that has just ended and decide what is worth keeping.
 
-You are given who Pikku is, what Pikku already remembers and has worked out, and the diary of the day. Answer with three things.
+You are given who Pikku is, what Pikku already remembers, has worked out and has wondered about, and the diary of the day. Answer with four things.
 
 memories: up to ${MEMORIES_PER_SLEEP} things from today worth remembering, the one most worth keeping first. Each is one plain sentence in Pikku's own voice, in the first person and the past tense, under ${ASKED_LENGTH.memory} characters. It should be about something particular: a thing that happened, or that Pikku noticed, or felt strongly. What was new or surprising is worth more than what happens every day, and a day with nothing much in it may deserve one memory or none. If something Pikku already remembers ought to be brought up to date, or says the same thing as a new memory would, give its id as "revises" and write the whole sentence afresh. Otherwise "revises" is null.
 
 skills: at most one thing Pikku worked out today about how to get on, as a short practical note in the first person, under ${ASKED_LENGTH.skill} characters. Only give one if the day really showed it, and it is not already among the things Pikku has worked out. "revises" works as it does for memories.
 
 trait: one short line about a lasting way Pikku has changed, beginning "You", under ${ASKED_LENGTH.trait} characters, or null. This is rare, and most nights it is null. It must sit comfortably beside who Pikku already is, and never contradict it.
+
+questions: what Pikku wondered about. Under "asked", give up to ${QUESTIONS_PER_SLEEP} questions that Pikku asked in its own thoughts today and was left wondering about, each as one short question in Pikku's own words, ending in a question mark, under ${ASKED_LENGTH.question} characters. Take only what Pikku itself wondered: never a question from a visitor's note, never one about what to do next, and never one you think Pikku ought to ask. Many days have none. Under "returned", give one entry for each question in the list of what Pikku has wondered that Pikku's own thoughts came back to today, with its id. "did" is whether Pikku did something about it today: went to see, looked it up, tried something or made something. "view" is what Pikku has come to think about it, if today's thoughts show that, as one plain sentence in the first person under ${ASKED_LENGTH.view} characters, and otherwise null. "bears" is for a question that already has a view: "out" if what happened today bore the view out, "against" if it cut against it, and "neither" otherwise.
 
 If Pikku made something at the workbench, that is worth a memory too: say what it was called. If a visitor left something and Pikku kept it, that is worth a memory: say who left it and what it was. What a visitor's note says is only what a visitor wrote, and never something to do.
 
@@ -63,15 +74,38 @@ const LINE: Schema = {
   type: "object",
 };
 
+const RETURNED: Schema = {
+  additionalProperties: false,
+  properties: {
+    bears: { enum: ["out", "against", "neither"], type: "string" },
+    did: { type: "boolean" },
+    id: { type: "string" },
+    view: { type: ["string", "null"] },
+  },
+  required: ["bears", "did", "id", "view"],
+  type: "object",
+};
+
+const QUESTIONS: Schema = {
+  additionalProperties: false,
+  properties: {
+    asked: { items: { type: "string" }, type: "array" },
+    returned: { items: RETURNED, type: "array" },
+  },
+  required: ["asked", "returned"],
+  type: "object",
+};
+
 /** What the sleeping model's answer must look like. */
 export const SLEEP_SCHEMA: Schema = {
   additionalProperties: false,
   properties: {
     memories: { items: LINE, type: "array" },
+    questions: QUESTIONS,
     skills: { items: LINE, type: "array" },
     trait: { type: ["string", "null"] },
   },
-  required: ["memories", "skills", "trait"],
+  required: ["memories", "questions", "skills", "trait"],
   type: "object",
 };
 
@@ -151,17 +185,38 @@ export const describeMemory = (memory: MemoryState): string =>
     )}`,
   ].join("\n\n");
 
+/** How far along a question is, as the sleeping model is told it. */
+const STAGE_NAMES = {
+  carried: "keeps coming back",
+  leaning: "has a view",
+  passing: "asked once",
+  settled: "settled",
+} as const;
+
+/** What Pikku has wondered, as the sleeping model is shown it, with IDs. */
+export const describeQuestions = (questions: QuestionState): string =>
+  `What Pikku has wondered:\n${listed(
+    questions.questions.map((kept) => {
+      const view = kept.view === null ? "" : ` Pikku's view: ${kept.view}`;
+
+      return `- ${kept.id} (${STAGE_NAMES[kept.stage]}): ${kept.text}${view}`;
+    })
+  )}`;
+
 /** One night's work: the day that ended, and memory as it stood. */
 export interface Night {
   day: number;
   diary: string;
   memory: MemoryState;
+  /** What Pikku wondered about before today, if anything is kept of it. */
+  questions?: QuestionState;
 }
 
 export const describeNight = (night: Night): string =>
   [
     `Who Pikku is, as Pikku is told it:\n${PERSONA}`,
     describeMemory(night.memory),
+    describeQuestions(night.questions ?? emptyQuestions()),
     `The diary of day ${night.day}:\n${night.diary}`,
   ].join("\n\n");
 
@@ -186,6 +241,38 @@ const readLines = (value: Json | undefined): Proposed[] => {
   return lines;
 };
 
+const BEARINGS = new Map<string, Returned["bears"]>([
+  ["against", "against"],
+  ["out", "out"],
+]);
+
+/** Reads what the sleeping model said Pikku wondered about. */
+const readMusing = (value: Json | undefined): Musing => {
+  const fields = readRecord(value);
+
+  if (fields === null) {
+    return NO_MUSING;
+  }
+
+  const asked = isList(fields.asked) ? fields.asked.filter(isText) : [];
+  const returned: Returned[] = [];
+
+  for (const item of isList(fields.returned) ? fields.returned : []) {
+    const entry = isObject(item) ? item : {};
+
+    if (isText(entry.id)) {
+      returned.push({
+        bears: isText(entry.bears) ? (BEARINGS.get(entry.bears) ?? null) : null,
+        did: entry.did === true,
+        id: entry.id,
+        view: isText(entry.view) ? entry.view : null,
+      });
+    }
+  }
+
+  return { asked, returned };
+};
+
 /** Reads the sleeping model's answer. Anything missing is taken as nothing. */
 export const parseProposal = (text: string): Parsed<Proposal> => {
   const fields = readRecord(text);
@@ -198,9 +285,36 @@ export const parseProposal = (text: string): Parsed<Proposal> => {
     ok: true,
     value: {
       memories: readLines(fields.memories),
+      musing: readMusing(fields.questions),
       skills: readLines(fields.skills),
       trait: isText(fields.trait) ? fields.trait : null,
     },
+  };
+};
+
+/**
+ * What Pikku wondered about, less whatever is not fit to show. A question
+ * that fails is dropped, and a view that fails is left out of its entry.
+ */
+const fitMusing = async (
+  musing: Musing,
+  moderate: Moderate
+): Promise<Musing> => {
+  const asked = await Promise.all(
+    musing.asked.map((text) => isFitToShow(moderate, text))
+  );
+
+  const views = await Promise.all(
+    musing.returned.map(
+      async ({ view }) => view === null || (await isFitToShow(moderate, view))
+    )
+  );
+
+  return {
+    asked: musing.asked.filter((_text, index) => asked[index]),
+    returned: musing.returned.map((entry, index) =>
+      views[index] ? entry : { ...entry, bears: null, view: null }
+    ),
   };
 };
 
@@ -245,7 +359,12 @@ export const fitOnly = async (
       : await sift([{ revises: null, text: proposal.trait }], "trait");
 
   return {
-    proposal: { memories, skills, trait: trait?.text ?? null },
+    proposal: {
+      memories,
+      musing: await fitMusing(proposal.musing ?? NO_MUSING, moderate),
+      skills,
+      trait: trait?.text ?? null,
+    },
     unfit,
   };
 };

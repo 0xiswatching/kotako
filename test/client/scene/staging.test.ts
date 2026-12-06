@@ -172,6 +172,29 @@ describe("staging Pikku in the scene", () => {
     expect(stage(waiting, 5 * MINUTES - 1000).stance).toBe("walking");
   });
 
+  it("sits down to think where it would sit to wait, at a place or out at a landmark", () => {
+    const thinking = creatureDoing({
+      endsAt: 10 * MINUTES,
+      kind: "thinking",
+      placeId: "cafe",
+      startedAt: 0,
+    });
+
+    const away = creatureDoing({
+      endsAt: 10 * MINUTES,
+      kind: "thinking",
+      landmark: "bench",
+      placeId: "jetty",
+      startedAt: 0,
+    });
+
+    expect(stage(thinking, 5 * MINUTES).at).toStrictEqual(SEATS.cafe.at);
+    expect(stage(away, 5 * MINUTES)).toMatchObject({
+      at: LANDMARK_STANDS.bench.at,
+      stance: "sat",
+    });
+  });
+
   it("waits at the seat of whichever place it is at", () => {
     const sat = PLACE_IDS.map((placeId) => {
       const waiting = creatureDoing({

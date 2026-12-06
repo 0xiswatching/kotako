@@ -12,6 +12,8 @@ import {
   BROWSE_SECONDS,
   INSPECT_COOLDOWN_SECONDS,
   MAKE_SECONDS,
+  THINK_COOLDOWN_SECONDS,
+  THINK_SECONDS,
   USES,
   WANDER_COOLDOWN_SECONDS,
   WANDER_SECONDS,
@@ -281,6 +283,60 @@ describe("sitting with the animals", () => {
         done.at + MINUTE
       ).result.ok
     ).toBeTruthy();
+  });
+});
+
+describe("sitting down to think", () => {
+  it("takes a while, wherever Pikku is, and feeds curiosity a little", () => {
+    const before = worldAt("jetty");
+    const set = act(before, { type: "think" }, START);
+    const { activity } = set.world.creature;
+    const done = advanceWorld(set.world, activity.endsAt ?? START);
+
+    expect(set.result).toStrictEqual({
+      ok: true,
+      summary: "Sitting and thinking at the Jetty.",
+    });
+    expect((activity.endsAt ?? 0) - START).toBe(THINK_SECONDS * SECOND);
+    expect(done.events.map((event) => event.text)).toStrictEqual([
+      "Pikku sat and had a long think at the Jetty.",
+    ]);
+    expect(done.world.creature.needs.curiosity).toBeGreaterThan(
+      advanceWorld(before, activity.endsAt ?? START).world.creature.needs
+        .curiosity
+    );
+  });
+
+  it("is not done again straight away", () => {
+    const done = complete(
+      act(worldAt("jetty"), { type: "think" }, START).world,
+      START
+    );
+
+    const soon = act(done.world, { type: "think" }, done.at + MINUTE);
+
+    const later = act(
+      done.world,
+      { type: "think" },
+      done.at + THINK_COOLDOWN_SECONDS * SECOND
+    );
+
+    expect(soon.result).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("Give it another"),
+    });
+    expect(later.result.ok).toBeTruthy();
+  });
+
+  it("can be done out at a landmark, and leaves Pikku there", () => {
+    const set = act(worldOutAt("bench"), { type: "think" }, START);
+    const done = complete(set.world, START);
+
+    expect(set.result).toStrictEqual({
+      ok: true,
+      summary: "Sitting and thinking at the bench above the shore.",
+    });
+    expect(done.world.creature.activity.landmark).toBe("bench");
   });
 });
 

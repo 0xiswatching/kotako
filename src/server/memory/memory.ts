@@ -1,3 +1,4 @@
+import type { Musing, QuestionVerdict } from "./questions.ts";
 import { pairsOf, subjectsOf } from "./words.ts";
 
 /**
@@ -214,6 +215,8 @@ export interface Proposal {
   skills: Proposed[];
   /** One way Pikku has changed, if any. */
   trait: string | null;
+  /** What Pikku wondered about. The rules for it are in `questions.ts`. */
+  musing?: Musing;
 }
 
 /** What became of one proposed line. */
@@ -232,6 +235,8 @@ export interface Report {
   forgotten: Memory[];
   /** The IDs of recent memories that became lasting ones. */
   lasting: string[];
+  /** What became of what the sleep said Pikku wondered about. */
+  wondered?: QuestionVerdict[];
 }
 
 /** Memory as a sleep leaves it, and what the sleep did. */

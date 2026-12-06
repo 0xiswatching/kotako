@@ -9,6 +9,7 @@ import {
   INSTRUCTIONS,
   describeFound,
   describeObservation,
+  describeWonders,
   instructionsWith,
   parseAnswer,
 } from "./brief.ts";
@@ -298,6 +299,12 @@ const messageFor = (
 
   if (found !== null) {
     lines.push(found);
+  }
+
+  const wonders = fresh ? describeWonders(observation) : null;
+
+  if (wonders !== null) {
+    lines.push(wonders);
   }
 
   if (fresh && state.thoughts.length > 0) {

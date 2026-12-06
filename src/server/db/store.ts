@@ -9,6 +9,8 @@ import type { Reading } from "../jobs/reader.ts";
 import type { Interest } from "../memory/interests.ts";
 import type { MemoryState, Proposal, Report } from "../memory/memory.ts";
 import { emptyMemory } from "../memory/memory.ts";
+import type { QuestionState } from "../memory/questions.ts";
+import { emptyQuestions } from "../memory/questions.ts";
 import type { Settled, Spend } from "../mind/mind.ts";
 import type { SessionState } from "../mind/session-mind.ts";
 
@@ -289,6 +291,13 @@ const MIGRATIONS: readonly string[] = [
     real_at INTEGER NOT NULL
   );
   `,
+  // What Pikku wonders about, and what it has come to think.
+  `
+  CREATE TABLE questions (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    state TEXT NOT NULL
+  );
+  `,
 ];
 
 /**
@@ -328,6 +337,7 @@ interface Saved {
   loop: LoopState;
   memory: MemoryState;
   mind: SessionState;
+  questions: QuestionState;
   seal: string;
   world: World;
 }
@@ -411,6 +421,17 @@ export const loadMemory = (sql: SqlStorage): MemoryState => {
 
 export const saveMemory = (sql: SqlStorage, state: MemoryState): void => {
   saveState(sql, "memory", state);
+};
+
+/** What Pikku wonders about. Before the first sleep, that is nothing. */
+export const loadQuestions = (sql: SqlStorage): QuestionState => {
+  const stored: Partial<QuestionState> | null = loadState(sql, "questions");
+
+  return { ...emptyQuestions(), ...stored };
+};
+
+export const saveQuestions = (sql: SqlStorage, state: QuestionState): void => {
+  saveState(sql, "questions", state);
 };
 
 /** How many copies of memory are kept to go back to. */

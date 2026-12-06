@@ -21,6 +21,7 @@ import type { ViewerState } from "../../world/viewer.ts";
 import type { Weather } from "../../world/weather.ts";
 import { weatherAt } from "../../world/weather.ts";
 import { SoundSwitch } from "../hud/sound-switch.tsx";
+import { Thought } from "../hud/thought.tsx";
 import { IslandScene } from "../scene/island-scene.tsx";
 import type { Tier } from "../scene/quality.ts";
 import { PageHeading } from "../shell.tsx";
@@ -37,6 +38,7 @@ const KINDS: readonly ActivityKind[] = [
   "idle",
   "walking",
   "waiting",
+  "thinking",
   "inspecting",
   "wandering",
   "watching",
@@ -100,6 +102,8 @@ interface Setting {
   to: PlaceId;
   /** The landmark Pikku is out at, or is walking out to, if any. */
   landmark: LandmarkId | null;
+  /** Something for Pikku to be thinking, to see the bubble with. */
+  thought: string | null;
   hour: number;
   weather: Weather;
   /** How far into what Pikku is doing to begin, in seconds. */
@@ -126,6 +130,7 @@ const readSetting = (search: string): Setting => {
     tier: oneOf(TIERS, asked.get("tier"), "full"),
     place: oneOf(PLACE_IDS, asked.get("place"), "jetty"),
     since: numberOr(asked.get("since"), 60),
+    thought: asked.get("thought"),
     speed: numberOr(asked.get("speed"), 1),
     swing: numberOr(asked.get("swing"), 0),
     tip: numberOr(asked.get("tip"), 0),
@@ -253,7 +258,7 @@ export const Studio = () => {
         : [],
       said: null,
       seed,
-      thought: null,
+      thought: setting.thought,
     };
   }, [setting, start]);
 
@@ -271,6 +276,11 @@ export const Studio = () => {
         <IslandScene
           activePlace={setting.place}
           getNow={getNow}
+          overhead={
+            setting.thought === null ? null : (
+              <Thought open text={setting.thought} />
+            )
+          }
           shot={{ swing: setting.swing, tip: setting.tip, zoom: setting.zoom }}
           state={state}
           tier={setting.tier}

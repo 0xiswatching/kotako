@@ -1,4 +1,9 @@
-import type { BrainPage, NoteView } from "../../world/pages.ts";
+import type {
+  BrainPage,
+  NoteView,
+  SettledView,
+  WonderView,
+} from "../../world/pages.ts";
 import { usePage } from "../live/use-page.ts";
 import { Note } from "../shell.tsx";
 import { Heading, Intro, SMALL, Subheading } from "./page.tsx";
@@ -85,6 +90,70 @@ const Added = ({ id, title, none, notes }: AddedProps) => (
   </section>
 );
 
+/** How far along a question is, in a word or two. */
+const STAGES: Readonly<Record<WonderView["stage"], string>> = {
+  carried: "Keeps coming back",
+  leaning: "So far",
+  passing: "Asked once",
+};
+
+interface WondersProps {
+  wonders: readonly WonderView[];
+}
+
+const Wonders = ({ wonders }: WondersProps) => (
+  <section aria-labelledby="wonders" className="flex flex-col gap-1">
+    <Subheading id="wonders">What Pikku wonders about</Subheading>
+    {wonders.length === 0 ? (
+      <p className={`${SMALL} text-ink/85`}>
+        Pikku has not been left wondering about anything yet.
+      </p>
+    ) : (
+      <ul className="flex flex-col gap-2">
+        {wonders.map((wonder) => (
+          <li
+            className={`${SMALL} text-ink flex flex-col`}
+            key={`${wonder.askedOn}:${wonder.text}`}
+          >
+            <span>{wonder.text}</span>
+            <span className="text-ink/70">
+              {STAGES[wonder.stage]}
+              {wonder.view === null ? null : `: ${wonder.view}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+);
+
+interface ViewsProps {
+  views: readonly SettledView[];
+}
+
+const Views = ({ views }: ViewsProps) => (
+  <section aria-labelledby="views" className="flex flex-col gap-1">
+    <Subheading id="views">What Pikku has come to think</Subheading>
+    {views.length === 0 ? (
+      <p className={`${SMALL} text-ink/85`}>
+        Nothing has settled yet. A view has to stand for some days first.
+      </p>
+    ) : (
+      <ul className="flex flex-col gap-2">
+        {views.map((view) => (
+          <li
+            className={`${SMALL} text-ink flex flex-col`}
+            key={`${view.heldSince}:${view.text}`}
+          >
+            <span>{view.text}</span>
+            <span className="text-ink/70">It began as: {view.about}</span>
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+);
+
 interface MindProps {
   page: BrainPage;
 }
@@ -113,6 +182,8 @@ const Mind = ({ page }: MindProps) => (
         notes={page.skills}
         title="What Pikku has worked out"
       />
+      <Wonders wonders={page.wonders} />
+      <Views views={page.views} />
     </section>
   </div>
 );

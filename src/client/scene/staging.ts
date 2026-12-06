@@ -106,7 +106,7 @@ export const stage = (
       at: stand.at,
       heading: headingTo(stand.at, stand.facing),
       kind,
-      stance: kind === "waiting" ? "sat" : "standing",
+      stance: kind === "waiting" || kind === "thinking" ? "sat" : "standing",
     };
   }
 

@@ -10,6 +10,7 @@ import {
   BROWSE_SECONDS,
   MAKE_PLACE,
   MAKE_SECONDS,
+  THINK_SECONDS,
   USES,
   WANDER_SECONDS,
   WATCH_SECONDS,
@@ -85,7 +86,8 @@ The things you can do:
 - go_to: walk to another place, named by its id.
 - use_place: do the one thing the place you are at is for.
 - inspect: have a good look around where you are. You are told what there is to see: what stands there, how the light is and what the weather has left.
-- wander: leave the track and wander off from the place you are at, to see what is out there. Sometimes it is only a turn about the ground near by, which takes ${describeSpan(WANDER_SECONDS * SECOND)}. Sometimes you come across something that no track leads to, and after that a wander from the same place takes you back out to it. Out there you can look around, wait and talk. For anything else, walk back to a place. It is good for curiosity.
+- wander: leave the track and wander off from the place you are at, to see what is out there. Sometimes it is only a turn about the ground near by, which takes ${describeSpan(WANDER_SECONDS * SECOND)}. Sometimes you come across something that no track leads to, and after that a wander from the same place takes you back out to it. Out there you can look around, think, wait and talk. For anything else, walk back to a place. It is good for curiosity.
+- think: sit down and think something through, for when a thing is on your mind and wants more room than a passing thought. It takes ${describeSpan(THINK_SECONDS * SECOND)}, and for that one turn your thought can run long, to 60 words or so.
 - watch: sit a while with the animals that live beside the place you are at, where any do. It takes ${describeSpan(WATCH_SECONDS * SECOND)} and is good for social. They go shy if you come back too soon.
 - browse: look one thing up on the old computer, which is only at ${BROWSE_PLACE}. Say what you want to know about in a few words: anything you have wondered about is worth looking up. It takes ${describeSpan(BROWSE_SECONDS * SECOND)} and is good for curiosity, and you are told what you found when you get up.
 - make: make one thing at the workbench, which is only at ${MAKE_PLACE}. Say what it is in a few words. It can be anything you can picture, out of the wood, string, shells, wire, cloth and paint lying about: a toy, a tool, a model of something you saw or read about, a picture, a present for someone. It takes ${describeSpan(MAKE_SECONDS * SECOND)} and is good for curiosity, and you are told how it came out once it is done. You make one thing a day at the very most, and on plenty of days nothing at all: the workbench is for an idea you have been turning over and cannot leave alone, not for the first one that comes along. Never the same sort of thing as last time.
@@ -102,6 +104,8 @@ export interface Growth {
   traits: readonly string[];
   /** Things Pikku has worked out. */
   skills: readonly string[];
+  /** What Pikku has come to think, of the things Pikku has wondered about. */
+  views?: readonly string[];
 }
 
 const listed = (heading: string, lines: readonly string[]): string[] =>
@@ -120,6 +124,10 @@ export const instructionsWith = (growth: Growth): string =>
     ...listed(
       "Since you came to the island, you have also become:",
       growth.traits
+    ),
+    ...listed(
+      "Things you have wondered about, and what you have come to think:",
+      growth.views ?? []
     ),
     PLACE_LIST,
     RULES,
@@ -165,6 +173,23 @@ const describeWander = (wander: NonNullable<Observation["wander"]>): string =>
     ? `A wander off the track from here (wander): ${readiness(wander.readyInSeconds)}.`
     : `Off the track from here (wander): ${LANDMARKS[wander.to.landmark].name}, ${span(wander.to.walkSeconds)}.`;
 
+/**
+ * A question of Pikku's own, come back to mind, with what Pikku has thought
+ * about it so far. Both are Pikku's words from an earlier day.
+ */
+const describeWondering = (
+  wondering: NonNullable<Observation["wondering"]>
+): string =>
+  wondering.view === null
+    ? `Something you have wondered about before: ${wondering.text}`
+    : `Something you have wondered about before: ${wondering.text} What you have thought so far: ${wondering.view}`;
+
+/** The questions Pikku carries, for a session that has not heard them. */
+export const describeWonders = (observation: Observation): string | null =>
+  observation.wonders.length === 0
+    ? null
+    : `Lately you have been wondering: ${observation.wonders.join(" ")}`;
+
 /** The landmarks Pikku has come across, each with the place it is a wander from. */
 export const describeFound = (observation: Observation): string | null =>
   observation.found.length === 0
@@ -187,7 +212,7 @@ export const describeObservation = (observation: Observation): string => {
     .map(({ place, walkSeconds }) => `${place} ${span(walkSeconds)}`)
     .join(", ");
 
-  const looking = `Looking around: ${readiness(observation.lookReadyInSeconds)}.`;
+  const looking = `Looking around: ${readiness(observation.lookReadyInSeconds)}. A long think (think): ${readiness(observation.thinkReadyInSeconds)}.`;
 
   const lines = [
     `Day ${observation.day}, ${observation.clock} (${observation.phase}). ${describeWeather(observation)} Bedtime in ${span(observation.secondsUntilBedtime)}.`,
@@ -245,6 +270,10 @@ export const describeObservation = (observation: Observation): string => {
     lines.push(`This brings to mind: ${observation.recalled.join(" ")}`);
   }
 
+  if (observation.wondering !== null) {
+    lines.push(describeWondering(observation.wondering));
+  }
+
   return lines.join("\n");
 };
 
@@ -253,6 +282,7 @@ export const ACTION_NAMES = [
   "use_place",
   "inspect",
   "wander",
+  "think",
   "watch",
   "browse",
   "make",
@@ -293,6 +323,7 @@ export const ANSWER_SCHEMA: Schema = {
         move("use_place"),
         move("inspect"),
         move("wander"),
+        move("think"),
         move("watch"),
         move("browse", { topic: { type: "string" } }),
         move("make", { what: { type: "string" } }),
@@ -321,6 +352,7 @@ const BARE: ReadonlyMap<string, Action> = new Map<string, Action>([
   ["use_place", { type: "use_place" }],
   ["inspect", { type: "inspect" }],
   ["wander", { type: "wander" }],
+  ["think", { type: "think" }],
   ["watch", { type: "watch" }],
 ]);
 

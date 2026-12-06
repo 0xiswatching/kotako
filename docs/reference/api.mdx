@@ -98,6 +98,17 @@ Who Pikku is.
   What Pikku has worked out, in the same shape.
 </ResponseField>
 
+<ResponseField name="wonders" type="object[]">
+  What Pikku wonders about, the ones furthest along first. Each has its `text`,
+  its `stage` (`passing`, `carried` or `leaning`), the `view` Pikku has of it so
+  far or `null`, and the day it was `askedOn`.
+</ResponseField>
+
+<ResponseField name="views" type="object[]">
+  What Pikku has come to think. Each has its `text`, the question it is `about`,
+  and the day it has been `heldSince`.
+</ResponseField>
+
 ### `GET /api/gallery`
 
 What Pikku has made, newest first, as `things`. Each has an `id`, a `title`, a line saying what its picture `shows`, `what` Pikku set out to make, the picture's `width` and `height`, and the `at` and `day` it was finished.

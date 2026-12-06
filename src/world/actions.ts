@@ -7,6 +7,8 @@ import {
   INSPECT_SECONDS,
   MAKE_PLACE,
   MAKE_SECONDS,
+  THINK_COOLDOWN_SECONDS,
+  THINK_SECONDS,
   USES,
   WANDER_COOLDOWN_SECONDS,
   WANDER_SECONDS,
@@ -42,6 +44,7 @@ export type Action =
   | { type: "use_place" }
   | { type: "inspect" }
   | { type: "wander" }
+  | { type: "think" }
   | { type: "watch" }
   | { type: "browse"; topic: string }
   | { type: "make"; what: string }
@@ -71,6 +74,9 @@ export const WHAT_MAX_LENGTH = 80;
 
 /** The key that using the workbench goes by in the cooldowns. */
 export const MAKE_KEY = "make";
+
+/** The key that sitting down to think goes by in the cooldowns. */
+export const THINK_KEY = "think";
 const WAIT_MIN_MINUTES = 1;
 export const WAIT_MAX_MINUTES = 15;
 
@@ -627,6 +633,33 @@ const startWait = (world: World, minutes: number, at: number): Acted => {
 };
 
 /**
+ * Sits Pikku down to think something through, wherever Pikku is. What is
+ * thought is the mind's own: the world only gives it the time.
+ */
+const startThink = (world: World, at: number): Acted => {
+  const readyAt = world.cooldowns[THINK_KEY] ?? 0;
+
+  if (readyAt > at) {
+    return refuse(
+      world,
+      at,
+      `You had a long think not long ago. Give it another ${describeSpan(readyAt - at)}.`,
+      "Pikku sat down to think again, too soon after the last time."
+    );
+  }
+
+  const { landmark, placeId } = world.creature.activity;
+  const endsAt = at + THINK_SECONDS * SECOND;
+
+  return start(
+    world,
+    outAt({ endsAt, kind: "thinking", placeId, startedAt: at }, landmark),
+    null,
+    { key: THINK_KEY, until: endsAt + THINK_COOLDOWN_SECONDS * SECOND }
+  );
+};
+
+/**
  * Carries out one action at the given moment, or refuses it. A refusal
  * changes nothing except Pikku's mood, which takes a knock.
  */
@@ -655,6 +688,8 @@ export const act = (world: World, action: Action, at: number): Acted => {
     acted = startInspect(current, at);
   } else if (action.type === "wander") {
     acted = startWander(current, at);
+  } else if (action.type === "think") {
+    acted = startThink(current, at);
   } else if (action.type === "watch") {
     acted = startWatch(current, at);
   } else if (action.type === "browse") {

@@ -1,6 +1,6 @@
 ---
 title: Memory
-description: The diary, the small store of memories kept from it, and the rules that decide what gets in while Pikku sleeps.
+description: The diary, the small store of memories kept from it, the questions Pikku carries, and the rules that decide what gets in while Pikku sleeps.
 sidebar:
   icon: notebook-pen
 ---
@@ -21,7 +21,7 @@ Each night, once Pikku is asleep, a stronger model is shown the day's diary besi
 - **at most one thing worked out**: a short practical note about how to get on;
 - **rarely, one way Pikku has changed**: a line to sit beside the persona.
 
-It can also propose rewriting a memory Pikku already has, to bring it up to date.
+It can also propose rewriting a memory Pikku already has, to bring it up to date. And it says [what Pikku wondered about](#what-pikku-wonders-about): which questions Pikku asked that day, and which earlier ones Pikku's thoughts came back to.
 
 The model only proposes. Each line is cut to length and checked like anything else Pikku says, and then plain rules decide what gets in. The model's part is one call a night. The rules are plain code, and cannot be talked round.
 
@@ -59,14 +59,39 @@ The written persona comes first, whole, in every session. What Pikku has become 
 
 A new way of being has to sit comfortably beside who Pikku already is. It is added to the persona and never takes its place. Both lists are on [Who Pikku is](/brain), below the persona.
 
+## What Pikku wonders about
+
+Pikku asks questions in its thoughts all day, and most are gone by the next thought. A few are kept, and what becomes of them is decided by rules, as memories are. A question moves through four stages, and nothing moves quickly.
+
+| Stage | How a question gets there |
+| --- | --- |
+| **Passing** | Pikku asked it in a thought and was left wondering. Up to two are taken in a night, and eight are kept. One that does not come back within three days is let go |
+| **Carried** | It was on Pikku's mind again on another day. Pikku carries six at most, and one is let go after 14 days off Pikku's mind |
+| **With a view** | It has been on Pikku's mind on three days, Pikku has done something about it on at least one of them, and that day's thoughts show what Pikku has come to think |
+| **Settled** | The view has stood for five nights, the days have borne it out on two of them, and nothing has cut against it. One view settles in 14 days at most, and there is room for four |
+
+The model only reports. It says which questions Pikku asked, in Pikku's own words, and for each earlier question that came back: whether Pikku did something about it, what Pikku seems to think, and whether the day bore that out or cut against it. The rules do the rest, and they check the report against the diary. A question that none of Pikku's own thoughts that day were about is not counted, whatever the model says, so a question in a visitor's note does not become Pikku's by being asked. Questions and views are checked like anything else that is shown.
+
+A view can be lost as well as won. One that is still being tried gives way the first time something cuts against it: to a new view if Pikku has one, and otherwise back to a question. A settled view takes two knocks.
+
+Nobody writes a question for Pikku, and nothing tells Pikku what to wonder about. All this does is carry Pikku's own earlier words forward:
+
+- **A question comes back to mind** when what is going on has to do with it, or, for one Pikku carries, when a turn is quiet: no need is low and nothing has happened but what Pikku did. It is told to the mind as something Pikku has wondered before, with the view so far if there is one. Each comes back once a day at most, and six in a day at most.
+- **A new session is told** the three questions most lately on Pikku's mind.
+- **A settled view goes into the instructions**, after what Pikku has become, with the question it began as. It is the one stage that changes what every session starts with.
+
+All of it shows on [Who Pikku is](/brain), each question with how far along it is.
+
+Pikku can also [sit down to think](/docs/island/actions): ten minutes with nothing else to do, and room for a thought three times the usual length.
+
 ## What Pikku has been curious about
 
 One more small thing is kept: a short list of the subjects of the pages Pikku has [read on the web](/docs/mind/web). It holds up to 24 subjects, and each loses half its pull every three days. The three strongest are shown to the mind when Pikku is at the old computer, as a nudge.
 
 ## A night's work can be undone
 
-Memory is copied before each rewrite, and no turn is given while one is under way. A night that fails is tried once more, a minute later. If that fails too, the day is simply not remembered, and the diary still has it.
+Memory is copied before each rewrite, and no turn is given while one is under way. What Pikku wonders about is not copied, but what the rules did with each question is kept with the night's record. A night that fails is tried once more, a minute later. If that fails too, the day is simply not remembered, and the diary still has it.
 
 ## Where it is written
 
-`src/server/memory/memory.ts` holds the rules, as plain functions. `src/server/jobs/sleep.ts` is the model's part. `src/server/memory/cue.ts` and `words.ts` are recall.
+`src/server/memory/memory.ts` holds the rules for memories and `questions.ts` the rules for what Pikku wonders about, as plain functions. `src/server/jobs/sleep.ts` is the model's part. `src/server/memory/cue.ts` and `words.ts` are recall.
