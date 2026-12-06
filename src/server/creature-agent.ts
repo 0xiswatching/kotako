@@ -17,6 +17,7 @@ import {
   MINUTE,
   dayStartAt,
   isLastSleep,
+  isSleepTime,
   nextDayAt,
 } from "../world/clock.ts";
 import { dayBeganAt, dayNumber } from "../world/creature.ts";
@@ -49,7 +50,7 @@ import type {
 import type { ClockMessage, ViewerState } from "../world/viewer.ts";
 import { CLOCK_MESSAGE, VIEWER_EVENTS } from "../world/viewer.ts";
 import type { WorldEvent } from "../world/world.ts";
-import { createWorld } from "../world/world.ts";
+import { advanceWorld, createWorld } from "../world/world.ts";
 import { happening, spendDays, tidyHappening } from "./admin.ts";
 import {
   REAL_DAY_MS,
@@ -161,7 +162,7 @@ import {
   withoutNews,
 } from "./gifts.ts";
 import type { LoopState, Step } from "./heartbeat.ts";
-import { beat, createLoop } from "./heartbeat.ts";
+import { beat, createLoop, isGiftNews } from "./heartbeat.ts";
 import type { Judge, Judged } from "./jobs/gifts.ts";
 import { createJudge, fitJudged } from "./jobs/gifts.ts";
 import type { Checked, Maker } from "./jobs/maker.ts";
@@ -1049,10 +1050,24 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
+   * Whether there is a gift Pikku has looked at that the mind has yet to
+   * hear of. The next one is not looked at until it has, so that each is
+   * heard of on a turn of its own.
+   */
+  #giftUnheard(): boolean {
+    const loop = loadLoop(this.#sql);
+
+    return (
+      untoldGifts(this.#sql).length > 0 ||
+      (loop?.inbox.some((event) => isGiftNews(event)) ?? false)
+    );
+  }
+
+  /**
    * Has Pikku take whatever is in the letterbox out of it, if Pikku is
    * beside it and awake, and starts looking at the next thing Pikku has in
-   * hand, if Pikku is awake. It returns without waiting for the look, and
-   * says whether one was begun.
+   * hand, if Pikku is awake and has heard of the last. It returns without
+   * waiting for the look, and says whether one was begun.
    */
   startJudging(at: number): boolean {
     const world = loadWorld(this.#sql);
@@ -1068,14 +1083,19 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       return false;
     }
 
-    const { activity } = world.creature;
+    // Where Pikku has got to by now. The world is stored as the last
+    // heartbeat left it, and Pikku may have woken or walked home since, with
+    // the heartbeat that would say so held up by this very look. At bedtime
+    // Pikku is on the way to bed, and the post waits until Pikku is up.
+    const { activity } = advanceWorld(world, at).world.creature;
+    const up = isAwake(activity) && !isSleepTime(at);
 
-    if (atLetterbox(activity) && emptyLetterbox(this.#sql, at) > 0) {
+    if (up && atLetterbox(activity) && emptyLetterbox(this.#sql, at) > 0) {
       this.#publish();
     }
 
     const found =
-      this.#judging === null && isAwake(activity)
+      up && this.#judging === null && !this.#giftUnheard()
         ? nextToLookAt(this.#sql, at, JUDGE_RETRY_MS)
         : null;
 
@@ -1187,6 +1207,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       saveLoop(this.#sql, {
         ...loop,
         inbox: [...loop.inbox, ...told.map(({ news }) => news)],
+        // The mind is due a turn at once, to hear of it. Whether it gets one
+        // is the heartbeat's to say: a Pikku in the middle of something is
+        // left to finish it. A mind that is failing keeps to its own pace.
+        nextBeatAt:
+          loop.failures === 0 ? Math.min(loop.nextBeatAt, at) : loop.nextBeatAt,
       });
 
       for (const { id, news } of told) {
@@ -1359,8 +1384,15 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    */
   startBeat(at: number): boolean {
     // No turn is given while memory is being gone over: the mind would start
-    // its day with instructions that are about to change.
-    if (this.#beating !== null || this.#sleeping !== null || !this.#isDue(at)) {
+    // its day with instructions that are about to change. Nor while a gift is
+    // being looked at, which takes seconds: the turn waits to hear of it,
+    // where it would otherwise hear of it a turn late.
+    if (
+      this.#beating !== null ||
+      this.#sleeping !== null ||
+      this.#judging !== null ||
+      !this.#isDue(at)
+    ) {
       return false;
     }
 

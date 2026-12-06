@@ -347,15 +347,25 @@ describe("a letterbox with several things in it", () => {
         const emptied = agent.readGifts()?.waiting;
         const onMap = agent.state?.gifts;
         await agent.whenJudged();
-        // Pikku sets off for the Cove with the rest still to look at.
+        // The next is not looked at before the first is told, nor before
+        // Pikku has heard of it.
+        looks.push(agent.startJudging(morning + 2000));
+        agent.tellGifts(morning + 3000);
+        looks.push(agent.startJudging(morning + 4000));
+        // Pikku hears, and sets off for the Cove with the rest still in hand.
         target.place = "cove";
-        await agent.beatAt(morning + 2 * MINUTE);
-
-        for (const later of [3, 4, 5]) {
-          looks.push(agent.startJudging(morning + later * MINUTE));
-          // oxlint-disable-next-line no-await-in-loop -- one look after another.
-          await agent.whenJudged();
-        }
+        const setOff = morning + 2 * MINUTE;
+        await agent.beatAt(setOff);
+        looks.push(agent.startJudging(setOff + 1000));
+        await agent.whenJudged();
+        agent.tellGifts(setOff + 2000);
+        // A walk is not cut short for it, so the third waits for the Cove.
+        await agent.beatAt(setOff + 3000);
+        looks.push(agent.startJudging(setOff + 4000));
+        const walking = agent.state?.creature.activity.kind;
+        await agent.beatAt(setOff + WALK_MS);
+        looks.push(agent.startJudging(setOff + WALK_MS + 1000));
+        await agent.whenJudged();
 
         return {
           before,
@@ -365,17 +375,108 @@ describe("a letterbox with several things in it", () => {
           rows: state.storage.sql
             .exec("SELECT status, outcome FROM gifts ORDER BY left_at")
             .toArray(),
-          walking: agent.state?.creature.activity.kind,
+          walking,
         };
       }
     );
 
     expect(result).toMatchObject({ before: 3, emptied: 0, onMap: [] });
     expect(result.walking).toBe("walking");
-    expect(result.looks).toStrictEqual([true, true, true, false]);
+    expect(result.looks).toStrictEqual([true, false, false, true, false, true]);
     expect(result.rows).toStrictEqual(
       Array.from({ length: 3 }, () => ({ outcome: "kept", status: "judged" }))
     );
+  });
+
+  it("has the mind's turn wait for the look, so that Pikku hears at once", async () => {
+    const seen: Observation[] = [];
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("prompt"),
+      async (agent: CreatureAgent) => {
+        await agent.onStart();
+        agent.useMind(seeker(seen, { place: LETTERBOX_PLACE }));
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging(KEEPS));
+        const morning = nextDayAt(Date.now());
+        await agent.beatAt(morning);
+        await agent.leaveGift(aNote("Hello."));
+        // Pikku's minute of sitting is up, so a turn is due.
+        const due = morning + MINUTE;
+        const looking = agent.startJudging(due);
+        const held = agent.startBeat(due);
+        await agent.whenJudged();
+        agent.tellGifts(due + 1000);
+        const begun = agent.startBeat(due + 2000);
+        await agent.whenIdle();
+
+        return {
+          begun,
+          heard: seen.at(-1)?.news.map((event) => event.text),
+          held,
+          looking,
+          turns: seen.length,
+        };
+      }
+    );
+
+    expect(result).toMatchObject({ begun: true, held: false, looking: true });
+    expect(result.turns).toBe(2);
+    expect(result.heard).toStrictEqual([
+      "Pikku found a note from Sam in the letterbox and kept it. It says: “Hello.”",
+    ]);
+  });
+
+  it("cuts a sit short for the news of it", async () => {
+    const seen: Observation[] = [];
+
+    // A mind that sits for ten minutes at a time, whatever it is told.
+    const sitter: Mind = {
+      moderate: trustWords,
+      takeTurn: async (observation, act) => {
+        seen.push(observation);
+        await act({
+          action: { minutes: 10, type: "wait" },
+          id: `sitter-${observation.heartbeat}`,
+        });
+
+        return { thought: null };
+      },
+    };
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("sitting"),
+      async (agent: CreatureAgent) => {
+        await agent.onStart();
+        agent.useMind(sitter);
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging(KEEPS));
+        const morning = nextDayAt(Date.now());
+        await agent.beatAt(morning);
+        await agent.leaveGift(aNote("Hello."));
+        agent.startJudging(morning + MINUTE);
+        await agent.whenJudged();
+        // Nine minutes of the sit are still to go.
+        const early = agent.startBeat(morning + MINUTE + 1000);
+        agent.tellGifts(morning + MINUTE + 2000);
+        const roused = agent.startBeat(morning + MINUTE + 3000);
+        await agent.whenIdle();
+
+        return {
+          early,
+          heard: seen.at(-1)?.news.map((event) => event.kind),
+          roused,
+          turns: seen.length,
+        };
+      }
+    );
+
+    expect(result).toStrictEqual({
+      early: false,
+      heard: ["gift"],
+      roused: true,
+      turns: 2,
+    });
   });
 
   it("is left as it is while Pikku is asleep beside it", async () => {

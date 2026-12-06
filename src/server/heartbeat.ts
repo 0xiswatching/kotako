@@ -307,6 +307,12 @@ const withinTime = async (
 const MAX_ATTEMPTS = 3;
 
 /**
+ * News that will not wait for a sit to end: something a visitor left, which
+ * Pikku has just looked at.
+ */
+export const isGiftNews = (event: WorldEvent): boolean => event.kind === "gift";
+
+/**
  * The world with what Pikku last said taken down. What Pikku says is up for
  * as long as the thought of the same turn is, and goes when that does.
  */
@@ -376,9 +382,12 @@ const settle = (
   }
 
   // Part-way through something with nothing new to react to: leave Pikku be.
+  // A sit can be dropped, so it is cut short for news of a gift. Anything
+  // else is finished first, and the news is heard when it is.
   const { activity } = world.creature;
+  const roused = activity.kind === "waiting" && loop.inbox.some(isGiftNews);
 
-  if (isUnderWay(activity, at) && events.length === 0) {
+  if (isUnderWay(activity, at) && events.length === 0 && !roused) {
     return {
       events,
       loop: { ...loop, nextBeatAt: activity.endsAt ?? at },

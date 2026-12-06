@@ -21,7 +21,7 @@ import {
   isSleepTime,
 } from "../../src/world/clock.ts";
 import { isUncovered } from "../../src/world/landmarks.ts";
-import type { World } from "../../src/world/world.ts";
+import type { World, WorldEvent } from "../../src/world/world.ts";
 import { createWorld } from "../../src/world/world.ts";
 
 const SEED = 5;
@@ -518,6 +518,59 @@ describe("the pace", () => {
     expect(cold.loop.nextBeatAt - START).toBe(
       (warm.loop.nextBeatAt - START) * 4
     );
+  });
+});
+
+describe("news that comes while Pikku is in the middle of something", () => {
+  /** A few seconds into whatever Pikku began at the start. */
+  const SOON = START + 10 * SECOND;
+
+  const gift: WorldEvent = {
+    at: SOON,
+    kind: "gift",
+    text: "Pikku found a note from Sam in the letterbox and kept it.",
+  };
+
+  /** Pikku part-way through something, with news the mind has not heard. */
+  const midway = async (action: Action, news: WorldEvent) => {
+    const { world, loop } = fresh();
+    const began = await beat(world, loop, scripted([action]).mind, START);
+
+    return {
+      loop: { ...began.loop, inbox: [news], nextBeatAt: SOON },
+      world: began.world,
+    };
+  };
+
+  it("cuts a sit short for news of a gift", async () => {
+    const sitting = await midway({ minutes: 10, type: "wait" }, gift);
+    const { mind, seen } = scripted([{ place: "patch", type: "go_to" }]);
+    const next = await beat(sitting.world, sitting.loop, mind, SOON);
+
+    expect(seen[0]?.news).toStrictEqual([gift]);
+    // A sit can be dropped, so Pikku is free to do something about it.
+    expect(next.turn).toMatchObject({ accepted: true, action: "go_to patch" });
+    expect(next.loop.inbox).toHaveLength(0);
+  });
+
+  it("leaves anything else to be finished first", async () => {
+    const walking = await midway({ place: "patch", type: "go_to" }, gift);
+    const { mind, seen } = scripted([]);
+    const next = await beat(walking.world, walking.loop, mind, SOON);
+
+    expect(seen).toHaveLength(0);
+    expect(next.loop.inbox).toStrictEqual([gift]);
+    expect(next.loop.nextBeatAt).toBe(walking.world.creature.activity.endsAt);
+  });
+
+  it("does not cut a sit short for news of any other kind", async () => {
+    const read: WorldEvent = { ...gift, kind: "read", text: "Pikku read it." };
+    const sitting = await midway({ minutes: 10, type: "wait" }, read);
+    const { mind, seen } = scripted([]);
+    const next = await beat(sitting.world, sitting.loop, mind, SOON);
+
+    expect(seen).toHaveLength(0);
+    expect(next.loop.inbox).toStrictEqual([read]);
   });
 });
 
