@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import { beat, createLoop } from "../../src/server/heartbeat.ts";
 import { observe } from "../../src/server/mind/observation.ts";

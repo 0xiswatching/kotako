@@ -128,8 +128,10 @@ bun run test
 
 The tests are in `test/`, in folders that match `src/`.
 
-- **`test/world/`, `test/server/`, `test/client/`** are plain TypeScript and run in Node.
-- **`test/agent/`** tests the Durable Object, and runs inside the Workers runtime.
+- **`test/world/`, `test/server/`, `test/client/`** and the folders beside them are plain TypeScript and run with `bun test`, which also reports how much of the code the tests ran.
+- **`test/agent/`** tests the Durable Object. It needs the Workers runtime, so it runs after the rest, inside workerd, under Vitest.
+
+`bun test` runs the first lot alone, and `bunx vitest run` the second.
 
 Tests cost nothing. Anything that talks to OpenAI's Agents API is tested against a pretend one, in `test/fake-agents-api.ts`. The tests of the Durable Object pin the mind to the stand-in and the clock to real time, whatever your `.dev.vars` says, so that no test can spend money.
 

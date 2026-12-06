@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import { DAY_MS, HOUR, dayStartAt } from "../../src/world/clock.ts";
 import type { Creature } from "../../src/world/creature.ts";

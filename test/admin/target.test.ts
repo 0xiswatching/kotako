@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import type { Asked } from "../../scripts/admin/target.ts";
 import { fileFor, findTarget } from "../../scripts/admin/target.ts";

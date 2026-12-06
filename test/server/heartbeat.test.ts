@@ -1,6 +1,5 @@
+import { describe, expect, it } from "bun:test";
 import { setTimeout as sleep } from "node:timers/promises";
-
-import { describe, expect, it } from "vitest";
 
 import type { LoopState, Progress, Step } from "../../src/server/heartbeat.ts";
 import { beat, createLoop, paceOf } from "../../src/server/heartbeat.ts";
@@ -441,7 +440,7 @@ describe("the tide", () => {
     expect(seen).toHaveLength(0);
     expect(turned.turn).toBeNull();
     expect(walk).toMatchObject({ kind: "walking", leaving: "pools" });
-    expect(turned.loop.nextBeatAt).toBe(walk.endsAt);
+    expect(turned.loop.nextBeatAt).toBe<number | null>(walk.endsAt);
     expect(turned.events.map((event) => event.text)).toStrictEqual([
       "The tide came in over the rock pools, and Pikku went back up to the Cove.",
     ]);
@@ -560,7 +559,9 @@ describe("news that comes while Pikku is in the middle of something", () => {
 
     expect(seen).toHaveLength(0);
     expect(next.loop.inbox).toStrictEqual([gift]);
-    expect(next.loop.nextBeatAt).toBe(walking.world.creature.activity.endsAt);
+    expect(next.loop.nextBeatAt).toBe<number | null>(
+      walking.world.creature.activity.endsAt
+    );
   });
 
   it("does not cut a sit short for news of any other kind", async () => {

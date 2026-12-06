@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import { BED_AT } from "../../../src/client/scene/bed.ts";
 import {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import type { Thought } from "../../src/server/diary.ts";
 import { diaryOf, errandOf, withoutRepeats } from "../../src/server/diary.ts";
@@ -100,14 +100,16 @@ describe("a thought given again with the next try", () => {
   });
 
   it("is still one thought however many tries it takes", () => {
+    const first = had(7, "A model of the cairn.", 'make "a cairn"', 0);
+
     const tries = [
-      had(7, "A model of the cairn.", 'make "a cairn"', 0),
+      first,
       had(8, "A model of the cairn.", "think", 0),
       had(9, "A model of the cairn.", "go_to shed", 1),
     ];
 
     expect(withoutRepeats(tries)).toStrictEqual([
-      { ...tries[0], accepted: 1, action: "go_to shed" },
+      { ...first, accepted: 1, action: "go_to shed" },
     ]);
   });
 

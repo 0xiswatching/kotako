@@ -1,5 +1,6 @@
+import { describe, expect, it } from "bun:test";
+
 import type { AgentSessionEvent } from "openai/resources/beta/agents/agents";
-import { describe, expect, it } from "vitest";
 
 import type {
   ToolCall,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import { MONTHS, monthAt, yearAt, yearOf } from "../../src/world/year.ts";
 

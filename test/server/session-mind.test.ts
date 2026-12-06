@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import type { ActionCall, Turn } from "../../src/server/mind/mind.ts";
 import { observe } from "../../src/server/mind/observation.ts";

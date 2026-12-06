@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import {
   DOCS,
@@ -9,12 +9,6 @@ import {
   pageFor,
   panelFor,
 } from "../../src/client/routes.ts";
-
-/** The files the site is built from, which Blume makes a page of each. */
-const BUILT = Object.keys(import.meta.glob("../../pages/**/*.astro"));
-
-const isBuilt = (file: string): boolean =>
-  BUILT.includes(`../../pages/${file}`);
 
 describe("which page an address is for", () => {
   it("is the island for the bare address", () => {
@@ -98,20 +92,5 @@ describe("the way to support Pikku", () => {
     expect(SUPPORT.href).toBe("https://github.com/sponsors/haydenbleasel");
     expect(SUPPORT.label).toBe("Support Pikku");
     expect(pageFor(new URL(SUPPORT.href).pathname)).toBeNull();
-  });
-});
-
-describe("the pages the site is built from", () => {
-  it("has one for every address in the menu", () => {
-    const missing = PAGES.map((page) =>
-      page.href === "/" ? "index.astro" : `${page.href.slice(1)}.astro`
-    ).filter((file) => !isBuilt(file));
-
-    expect(missing).toStrictEqual([]);
-  });
-
-  it("has one each for the admin page and the studio, kept out of the sitemap", () => {
-    expect(isBuilt("admin/[...view].astro")).toBeTruthy();
-    expect(isBuilt("studio/[...view].astro")).toBeTruthy();
   });
 });

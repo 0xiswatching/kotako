@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import { PARTS, partOf } from "../../src/client/diary/parts.ts";
 import { describeDay } from "../../src/client/diary/words.ts";

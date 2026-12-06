@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import { TIDE_REACH, heightAt } from "../../../src/client/scene/ground.ts";
 import { createForm } from "../../../src/client/scene/kit.ts";

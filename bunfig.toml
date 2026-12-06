@@ -1,0 +1,10 @@
+[test]
+# The tests of the Durable Object need the Workers runtime, which Bun is
+# not. They stay under Vitest, in workerd: see vitest.config.ts.
+pathIgnorePatterns = ["test/agent/**"]
+
+# How much of what the tests load is run by them. The tests' own helpers
+# are not what is being measured.
+coverage = true
+coverageSkipTestFiles = true
+coveragePathIgnorePatterns = ["test/**"]

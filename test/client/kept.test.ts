@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 
 import { keep, kept } from "../../src/client/kept.ts";
 
@@ -36,13 +36,28 @@ const refusing = (): Storage => ({
   setItem: refuse,
 });
 
+/** What the browser has to keep things in, before a test puts its own there. */
+const OWN = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+
+/** Gives the page somewhere to keep things, for one test. */
+const keepIn = (storage: Storage): void => {
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: storage,
+  });
+};
+
 describe("what the browser keeps for the island", () => {
   afterEach(() => {
-    vi.unstubAllGlobals();
+    if (OWN) {
+      Object.defineProperty(globalThis, "localStorage", OWN);
+    } else {
+      Reflect.deleteProperty(globalThis, "localStorage");
+    }
   });
 
   it("is given back under the name it was kept under", () => {
-    vi.stubGlobal("localStorage", shelf());
+    keepIn(shelf());
     keep("pikku-sound", "on");
 
     expect(kept("pikku-sound")).toBe("on");
@@ -50,7 +65,7 @@ describe("what the browser keeps for the island", () => {
   });
 
   it("is let go of when nothing is kept in its place", () => {
-    vi.stubGlobal("localStorage", shelf());
+    keepIn(shelf());
     keep("pikku-sound", "on");
     keep("pikku-sound", null);
 
@@ -58,7 +73,7 @@ describe("what the browser keeps for the island", () => {
   });
 
   it("is nothing, and no trouble, where the browser will keep nothing", () => {
-    vi.stubGlobal("localStorage", refusing());
+    keepIn(refusing());
 
     expect(() => {
       keep("pikku-met", "yes");

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import { BEES_A_HIVE, beesAbout } from "../../../src/client/scene/critters.ts";
 import { createGround } from "../../../src/client/scene/ground.ts";

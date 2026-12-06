@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import { fitWithin } from "../../src/client/gifts/shrink.ts";
 import {

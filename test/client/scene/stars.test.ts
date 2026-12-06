@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import { MOON_SEEN, lightAt } from "../../../src/client/scene/light.ts";
 import {

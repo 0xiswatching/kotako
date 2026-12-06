@@ -29,15 +29,30 @@ export interface Layout {
   zone?: string;
 }
 
-/** A real time, as a date and a time of day. */
-const when = (realAt: number, layout: Layout): string =>
-  new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "short",
-    timeZone: layout.zone,
-  }).format(realAt);
+/**
+ * A real time, as a date and a time of day. It is put together by hand:
+ * what goes between the date and the time is each runtime's to choose, and
+ * Node and Bun do not choose the same.
+ */
+const when = (realAt: number, layout: Layout): string => {
+  const parts = new Map(
+    new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      hour: "2-digit",
+      hourCycle: "h23",
+      minute: "2-digit",
+      month: "short",
+      timeZone: layout.zone,
+    })
+      .formatToParts(realAt)
+      .map((part) => [part.type, part.value])
+  );
+
+  const part = (name: Intl.DateTimeFormatPartTypes): string =>
+    parts.get(name) ?? "";
+
+  return `${part("day")} ${part("month")}, ${part("hour")}:${part("minute")}`;
+};
 
 const STATES: ReadonlyMap<GiftState, string> = new Map([
   ["waiting", "Waiting to be found"],

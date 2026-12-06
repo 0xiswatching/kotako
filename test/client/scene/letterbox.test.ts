@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import { BED, METRES_PER_UNIT } from "../../../src/client/scene/island.ts";
 import {

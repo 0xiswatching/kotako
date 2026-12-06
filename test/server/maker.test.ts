@@ -1,5 +1,6 @@
+import { describe, expect, it } from "bun:test";
+
 import type { SessionCreateParams } from "openai/resources/beta/agents/sessions/sessions";
-import { describe, expect, it } from "vitest";
 
 import {
   CONTAINER_DOLLARS,

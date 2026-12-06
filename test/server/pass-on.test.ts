@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, mock } from "bun:test";
 
 import { passOn } from "../../src/server/pass-on.ts";
 
@@ -8,7 +8,7 @@ const WORLD = "http://localhost:8787";
 const worldAnswering = (answer: Response) => {
   const sent: { request: Request; init?: RequestInit }[] = [];
 
-  const send = vi.fn<typeof fetch>((input, init) => {
+  const send = mock<typeof fetch>((input, init) => {
     if (!(input instanceof Request)) {
       throw new TypeError("The world was sent an address, not a request.");
     }
@@ -106,7 +106,7 @@ describe("passing a request on to the world", () => {
   });
 
   it("says so when the world is not answering", async () => {
-    const send = vi.fn<typeof fetch>(() =>
+    const send = mock<typeof fetch>(() =>
       Promise.reject(new TypeError("fetch failed"))
     );
 

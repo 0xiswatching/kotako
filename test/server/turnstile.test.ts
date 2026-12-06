@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import type { JsonObject } from "../../src/server/json.ts";
 import { checkTurnstile, isLocalHost } from "../../src/server/turnstile.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import type { TurnKind } from "../../scripts/spike/brief.ts";
 import { createBudget } from "../../scripts/spike/budget.ts";

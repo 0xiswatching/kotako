@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import { cleanDrawing, cleanPicture } from "../../src/server/pictures.ts";
 import { PICTURE_MAX_BYTES, PICTURE_MAX_SIDE } from "../../src/world/gifts.ts";

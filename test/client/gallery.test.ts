@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import { countMade, describeMade } from "../../src/client/gallery/words.ts";
 import type { MadeThing } from "../../src/world/pages.ts";

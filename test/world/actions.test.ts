@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
+import type { ActionResult } from "../../src/world/actions.ts";
 import {
   HOME,
   SAY_MAX_LENGTH,
@@ -733,7 +734,7 @@ describe("out at a landmark", () => {
   it("has nothing to use, nobody to sit with and no further to go", () => {
     const out = worldOutAt("boat");
 
-    const away = {
+    const away: ActionResult = {
       ok: false,
       reason:
         "You are out at the beached boat. That can only be done back at the Cove.",

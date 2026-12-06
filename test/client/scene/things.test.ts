@@ -1,5 +1,6 @@
+import { describe, expect, it } from "bun:test";
+
 import { MeshLambertMaterial } from "three";
-import { describe, expect, it } from "vitest";
 
 import { createClouds } from "../../../src/client/scene/clouds.ts";
 import { inlandOf, nearestOnTracks } from "../../../src/client/scene/ground.ts";

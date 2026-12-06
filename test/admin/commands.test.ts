@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import type { Command, Context } from "../../scripts/admin/commands.ts";
 import { isCommand, run } from "../../scripts/admin/commands.ts";

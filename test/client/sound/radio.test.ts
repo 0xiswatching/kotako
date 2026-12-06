@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import { SECONDS, renderBed } from "../../../src/client/sound/beds.ts";
 import {

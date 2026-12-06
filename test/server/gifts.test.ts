@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import type { AdminRow, Earlier, Opened } from "../../src/server/gifts.ts";
 import {

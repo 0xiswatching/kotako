@@ -29,7 +29,7 @@ Pikku's source code is hosted on GitHub at [haydenbleasel/pikku](https://github.
 - `pages/` - The viewer's addresses, as pages of the site
 - `docs/` - The docs, in Markdown
 - `blume.config.ts` - The site's settings. The site is built with [Blume](https://useblume.dev).
-- `test/` - Tests for each of these, in matching folders. Those in `test/agent/` run inside workerd, the Workers runtime.
+- `test/` - Tests for each of these, in matching folders. They run with `bun test`, but for those in `test/agent/`, which run inside workerd, the Workers runtime, under Vitest.
 
 ## Getting Started
 

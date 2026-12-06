@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import type { Rehearsal } from "../../scripts/spike/rehearsal.ts";
 import type { Results } from "../../scripts/spike/report.ts";

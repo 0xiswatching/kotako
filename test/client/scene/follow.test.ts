@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import { follow } from "../../../src/client/scene/follow.ts";
 import type { Drawn } from "../../../src/client/scene/follow.ts";

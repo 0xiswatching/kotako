@@ -1,5 +1,6 @@
+import { describe, expect, it } from "bun:test";
+
 import { Box3 } from "three";
-import { describe, expect, it } from "vitest";
 
 import { BED_AT } from "../../../src/client/scene/bed.ts";
 import {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import { levelOf, percentOf, toneOf } from "../../src/client/hud/levels.ts";
 import {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import { madeIdOf, showMade } from "../../src/server/gallery-routes.ts";
 import type { PictureStore } from "../../src/server/gift-routes.ts";

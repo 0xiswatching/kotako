@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 import {
   TIDE_REACH,
@@ -279,7 +279,9 @@ describe("staging Pikku in the scene", () => {
       startedAt: 0,
     });
 
-    expect(stage(gazing, 5 * MINUTES).at).toStrictEqual(SPOTS.gaze?.at);
+    expect(stage(gazing, 5 * MINUTES).at).toStrictEqual<Point | undefined>(
+      SPOTS.gaze?.at
+    );
     expect(stage(gazing, 5 * MINUTES, true)).toMatchObject({
       at: SEATS.lookout.at,
       stance: "sat",
@@ -332,7 +334,7 @@ describe("staging Pikku in the scene", () => {
     const staged = stage(sleeping, 60 * MINUTES);
 
     expect(staged.stance).toBe("curled");
-    expect(staged.at).toStrictEqual(SPOTS.sleeping?.at);
+    expect(staged.at).toStrictEqual<Point | undefined>(SPOTS.sleeping?.at);
   });
 
   it("never spends more than a third of a short task getting there", () => {
@@ -343,7 +345,9 @@ describe("staging Pikku in the scene", () => {
       startedAt: 0,
     });
 
-    expect(stage(brief, 3001).at).toStrictEqual(SPOTS.paddle?.at);
+    expect(stage(brief, 3001).at).toStrictEqual<Point | undefined>(
+      SPOTS.paddle?.at
+    );
     expect(stage(brief, 5999).stance).toBe("standing");
   });
 });
