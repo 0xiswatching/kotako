@@ -165,7 +165,7 @@ const MOON: readonly [number, number, number] = [-0.45, 0.72, -0.53];
 const MOON_DRAWN_AT = (9 / 180) * Math.PI;
 
 /** Where the moon is drawn: the way its light comes from, but low. */
-const MOON_SEEN: readonly [number, number, number] = [
+export const MOON_SEEN: readonly [number, number, number] = [
   (MOON[0] / Math.hypot(MOON[0], MOON[2])) * Math.cos(MOON_DRAWN_AT),
   Math.sin(MOON_DRAWN_AT),
   (MOON[2] / Math.hypot(MOON[0], MOON[2])) * Math.cos(MOON_DRAWN_AT),

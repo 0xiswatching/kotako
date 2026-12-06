@@ -185,3 +185,15 @@ export const FISH_BLUE = hex("#1E4F7A");
 export const FISH_BLUE_PALE = hex("#6FA8C8");
 export const FISH_GOLD = hex("#E0A812");
 export const FISH_GOLD_PALE = hex("#F3D36B");
+
+/**
+ * The stars. Most are the white of a candle, and a few are cool, gold or
+ * faintly rose, as the real ones are.
+ */
+export const STAR_WARM = hex("#FFF6E0");
+export const STAR_COOL = hex("#CDDFFF");
+export const STAR_GOLD = hex("#FFDFA6");
+export const STAR_ROSE = hex("#FFCDBB");
+
+/** The glow of the river of stars, where they are too many to tell apart. */
+export const STAR_RIVER = hex("#8793CC");

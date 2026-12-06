@@ -389,12 +389,12 @@ export const createStage = (
     camera.updateProjectionMatrix();
   };
 
-  const light = (view: View): Light => {
+  const light = (view: View, seconds: number): Light => {
     const now = lightAt(view.hour, view.weather, view.moon);
     glow.color.setRGB(...now.sky);
     glow.groundColor.setRGB(...now.bounce);
     sun.color.setRGB(...now.sun);
-    sky.update(now);
+    sky.update(now, seconds);
     haze.color.setRGB(...now.horizon);
     haze.near = mix(HAZE_FROM, MIST_FROM, now.mist);
     haze.far = mix(HAZE_FULL, MIST_FULL, now.mist);
@@ -576,7 +576,7 @@ export const createStage = (
       moveOver(elapsed);
       placePikku(view, seconds, elapsed);
       frame(view, elapsed);
-      const now = light(view);
+      const now = light(view, seconds);
 
       const shine =
         (quality.mirrored ? SHINE : 0) *
