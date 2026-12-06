@@ -11,11 +11,16 @@ import type { Teller } from "../../src/server/watch.ts";
 import { FAILURES_TOLD, TEST_LINE, WELL } from "../../src/server/watch.ts";
 import type { AdminPage } from "../../src/world/admin.ts";
 import { HOUR, MINUTE, nextWakeAt } from "../../src/world/clock.ts";
+import { CREATURE_NAME } from "../../src/world/viewer.ts";
 
 const ORIGIN = "http://pikku.test";
 
 /** The secret the tests' configuration sets. */
 const SECRET = "a-secret-only-the-tests-know";
+
+/** What is sent when the day's money is spent, at the tests' limit of $10. */
+const SPENT =
+  "Pikku has spent the day's $10.00, and stays in bed until the first morning after the spending day ends, at midnight UTC.";
 
 /** A mind that cannot take a turn. */
 const broken: Mind = {
@@ -172,11 +177,8 @@ describe("the watch kept over Pikku", () => {
       }
     );
 
-    const told =
-      "Pikku has spent the day's $10.00, and stays in bed until the first morning after the spending day ends, at midnight UTC.";
-
-    expect(lines).toStrictEqual([told]);
-    expect(seen).toStrictEqual({ tells: true, trouble: told });
+    expect(lines).toStrictEqual([SPENT]);
+    expect(seen).toStrictEqual({ tells: true, trouble: SPENT });
   });
 
   it("sends a test line when asked, and says if it was taken", async () => {
@@ -206,7 +208,29 @@ describe("the watch kept over Pikku", () => {
 });
 
 describe("the Worker's cron", () => {
-  it("has the world looked over, and tells nobody where no address is set", async () => {
+  it("has the world look itself over, and send word of what it finds", async () => {
+    const { lines, teller } = listener();
+    // Before there is anywhere to send word, there is nothing to try.
+    const off = await asAdmin("/api/admin/alert", { method: "POST" });
+
+    await runInDurableObject(
+      env.CreatureAgent.getByName(CREATURE_NAME),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useTeller(teller);
+        const real = Date.now();
+        // A turn that cost more than a whole day is allowed.
+        state.storage.sql.exec(
+          `INSERT INTO turns (
+             heartbeat, at, real_at, ms, ok, input_tokens, cached_tokens,
+             output_tokens, reasoning_tokens, dollars
+           ) VALUES (0, ?, ?, 0, 1, 0, 0, 0, 0, 1000)`,
+          real,
+          real
+        );
+      }
+    );
+
     await worker.scheduled(
       createScheduledController({ cron: "*/5 * * * *" }),
       env
@@ -216,11 +240,9 @@ describe("the Worker's cron", () => {
     const shown = await asAdmin("/api/admin");
     const page = await shown.json<AdminPage>();
 
-    expect(tried.status).toBe(409);
-    await expect(tried.json()).resolves.toStrictEqual({
-      ok: false,
-      why: "off",
-    });
-    expect(page.watch).toStrictEqual({ tells: false, trouble: null });
+    expect([off.status, tried.status]).toStrictEqual([409, 200]);
+    await expect(off.json()).resolves.toStrictEqual({ ok: false, why: "off" });
+    expect(lines).toStrictEqual([SPENT, TEST_LINE]);
+    expect(page.watch).toStrictEqual({ tells: true, trouble: SPENT });
   });
 });
