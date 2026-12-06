@@ -181,4 +181,28 @@ describe("judging a gift with a model", () => {
     expect(failed.spend?.dollars).toBeGreaterThan(0);
     expect(api.open()).toHaveLength(0);
   });
+
+  it("fails, with why and what it cost, if the model's turn does", async () => {
+    const { api, judge } = setUp(() => ({ fail: "server_error", text: "" }));
+    const failed = await failureOf(judge(note));
+
+    expect(failed.message).toBe("server_error: It went wrong.");
+    expect(failed.spend?.dollars).toBeGreaterThan(0);
+    expect(api.open()).toHaveLength(0);
+  });
+
+  it("still judges a gift when what that cost cannot be found out", async () => {
+    const { api, judge } = setUp(() => ({ text: answer({}) }));
+
+    // The turn cannot be read back, as with no network.
+    Object.assign(api.client.beta.agents.sessions.turns, {
+      retrieve: () => Promise.reject(new Error("No route.")),
+    });
+
+    const { judged, spend } = await judge(note);
+
+    expect(judged).toStrictEqual({ caption: null, outcome: "kept" });
+    expect(spend).toBeNull();
+    expect(api.open()).toHaveLength(0);
+  });
 });

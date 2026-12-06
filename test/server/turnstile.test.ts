@@ -1,7 +1,12 @@
 import { describe, expect, it } from "bun:test";
 
 import type { JsonObject } from "../../src/server/json.ts";
-import { checkTurnstile, isLocalHost } from "../../src/server/turnstile.ts";
+import {
+  TEST_KEYS,
+  checkTurnstile,
+  isLocalHost,
+  keysFor,
+} from "../../src/server/turnstile.ts";
 
 const REAL_SECRET = "0x4AAAAAAA-not-a-real-secret";
 const TEST_SECRET = "1x0000000000000000000000000000000AA";
@@ -115,5 +120,26 @@ describe("a developer's own machine", () => {
         isLocalHost(host)
       )
     ).toStrictEqual([false, false, false]);
+  });
+});
+
+describe("the keys visitors are checked with", () => {
+  it("are the ones that were set, wherever the site is", () => {
+    const set = { secret: REAL_SECRET, site: "0x4AAAAAAA-site" };
+
+    expect(keysFor(set.site, set.secret, "pikku.world")).toStrictEqual(set);
+    expect(keysFor(set.site, set.secret, "localhost")).toStrictEqual(set);
+  });
+
+  it("are Cloudflare's testing keys on a developer's own machine with none set", () => {
+    expect(keysFor(undefined, undefined, "localhost")).toBe(TEST_KEYS);
+    expect(keysFor("0x4AAAAAAA-site", undefined, "pikku.test")).toBe(TEST_KEYS);
+    expect(TEST_KEYS.secret).toBe(TEST_SECRET);
+  });
+
+  it("are not there at all on a real site until both are set", () => {
+    expect(keysFor(undefined, undefined, "pikku.world")).toBeNull();
+    expect(keysFor("0x4AAAAAAA-site", "", "pikku.world")).toBeNull();
+    expect(keysFor(undefined, REAL_SECRET, "pikku.world")).toBeNull();
   });
 });

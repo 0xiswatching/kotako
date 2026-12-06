@@ -152,6 +152,25 @@ describe("a picture from a visitor", () => {
     expect(cleanPicture(new Uint8Array()).ok).toBeFalsy();
   });
 
+  it("is turned away if it ends before the picture does", () => {
+    // The same picture without the two bytes that say it is over.
+    const unended = tinyJpeg().subarray(0, -2);
+
+    expect(cleanPicture(unended)).toStrictEqual({
+      ok: false,
+      why: "It stops part of the way through.",
+    });
+  });
+
+  it("is turned away if what follows its start is not a part of a JPEG", () => {
+    const muddled = Uint8Array.of(0xff, 0xd8, 0x00, 0x10, 0x4a, 0x46);
+
+    expect(cleanPicture(muddled)).toStrictEqual({
+      ok: false,
+      why: "It is not put together like a JPEG.",
+    });
+  });
+
   it("is turned away if it is too big", () => {
     const heavy = new Uint8Array(PICTURE_MAX_BYTES + 1);
     heavy.set(tinyJpeg());
@@ -244,6 +263,27 @@ describe("a picture of something Pikku made", () => {
       why: "It stops part of the way through.",
     });
     expect(cleanDrawing(whole.subarray(0, 33))).toMatchObject({ ok: false });
+  });
+
+  it("is turned down if it stops in the middle of one of its parts", () => {
+    // The whole of the first part, and the start of the note after it.
+    const cut = tinyPng().subarray(0, 33 + 12);
+
+    expect(cleanDrawing(cut)).toStrictEqual({
+      ok: false,
+      why: "It stops part of the way through.",
+    });
+  });
+
+  it("is turned down if the part that gives its size is the wrong length", () => {
+    const short = tinyPng();
+    // The first part says how long it is in the four bytes before its name.
+    short.set([0, 0, 0, 12], 8);
+
+    expect(cleanDrawing(short)).toStrictEqual({
+      ok: false,
+      why: "It is not put together like a PNG.",
+    });
   });
 
   it("is turned down if it does not begin with its size", () => {

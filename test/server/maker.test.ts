@@ -22,7 +22,10 @@ interface Pretend {
   error: string | null;
   /** Each turn's status, and the tokens it read and wrote if it has said. */
   turns: { status: string; tokens: [number, number] | null }[];
-  answer: string;
+  /** Whether asking for its turns fails, as it would with no network. */
+  turnsLost?: boolean;
+  /** What it said last. Null if it never said a word. */
+  answer: string | null;
   artifacts: { path: string; size: number; bytes: Uint8Array<ArrayBuffer> }[];
 }
 
@@ -45,6 +48,13 @@ const listed = <T>(items: readonly T[]): AsyncIterable<T> => ({
   async *[Symbol.asyncIterator]() {
     yield* items;
   },
+});
+
+/** A list that cannot be had: asking for it fails as a request would. */
+const unlistable = (): AsyncIterable<never> => ({
+  [Symbol.asyncIterator]: () => ({
+    next: () => Promise.reject(new Error("No route.")),
+  }),
 });
 
 /** What a pretend Agents API was asked to do, by the session's ID. */
@@ -91,11 +101,15 @@ const pretend = (session: Pretend) => {
     items: {
       list: () =>
         listed([
-          {
-            content: [{ text: session.answer, type: "output_text" }],
-            role: "assistant",
-            type: "message",
-          },
+          ...(session.answer === null
+            ? []
+            : [
+                {
+                  content: [{ text: session.answer, type: "output_text" }],
+                  role: "assistant",
+                  type: "message",
+                },
+              ]),
           { type: "command_execution" },
         ]),
     },
@@ -104,20 +118,22 @@ const pretend = (session: Pretend) => {
       Promise.resolve({ error: session.error, id, status: session.status }),
     turns: {
       list: () =>
-        listed(
-          session.turns.map((turn) => ({
-            status: turn.status,
-            usage:
-              turn.tokens === null
-                ? null
-                : {
-                    input_tokens: turn.tokens[0],
-                    input_tokens_details: { cached_tokens: 0 },
-                    output_tokens: turn.tokens[1],
-                    output_tokens_details: { reasoning_tokens: 0 },
-                  },
-          }))
-        ),
+        session.turnsLost
+          ? unlistable()
+          : listed(
+              session.turns.map((turn) => ({
+                status: turn.status,
+                usage:
+                  turn.tokens === null
+                    ? null
+                    : {
+                        input_tokens: turn.tokens[0],
+                        input_tokens_details: { cached_tokens: 0 },
+                        output_tokens: turn.tokens[1],
+                        output_tokens_details: { reasoning_tokens: 0 },
+                      },
+              }))
+            ),
     },
   };
 
@@ -204,6 +220,14 @@ describe("what the maker says of what it made", () => {
     expect(parseMade(notMade)).toStrictEqual({ ok: true, value: null });
     expect(parseMade(unnamed)).toStrictEqual({ ok: true, value: null });
     expect(parseMade("A boat!")).toMatchObject({ ok: false });
+  });
+
+  it("counts for nothing if its name or its line is not words at all", () => {
+    const unnamed = JSON.stringify({ made: true, shows: "A boat.", title: 7 });
+    const unsaid = JSON.stringify({ made: true, shows: null, title: "Boat" });
+
+    expect(parseMade(unnamed)).toStrictEqual({ ok: true, value: null });
+    expect(parseMade(unsaid)).toStrictEqual({ ok: true, value: null });
   });
 
   it("is checked like anything else that is shown", async () => {
@@ -345,6 +369,23 @@ describe("looking in on what is being made", () => {
     expect(failed.asked.deleted).toStrictEqual(["sess_1"]);
   });
 
+  it("says why when what the session said cannot be read, or it said nothing", async () => {
+    const rambling = pretend(finished({ answer: "Here is your wind chime!" }));
+    const silent = pretend(finished({ answer: null }));
+
+    await expect(rambling.maker.check("sess_1")).resolves.toMatchObject({
+      made: null,
+      picture: null,
+      state: "over",
+      why: "The answer was not a JSON object.",
+    });
+    await expect(silent.maker.check("sess_1")).resolves.toMatchObject({
+      made: null,
+      why: "The answer was not a JSON object.",
+    });
+    expect(silent.asked.deleted).toStrictEqual(["sess_1"]);
+  });
+
   it("takes only the one picture it asked for, and not a huge one", async () => {
     const other = pretend(
       finished({
@@ -380,5 +421,22 @@ describe("giving up on what is being made", () => {
     expect(asked.deleted).toStrictEqual(["sess_1"]);
     expect(spend.dollars).toBeGreaterThanOrEqual(CONTAINER_DOLLARS);
     expect(spend.model).toBe("gpt-6-luna");
+  });
+
+  it("counts the computer alone when what the session used cannot be found out", async () => {
+    const { asked, maker } = pretend(
+      finished({ status: "in_progress", turnsLost: true })
+    );
+
+    const spend = await maker.stop("sess_1");
+
+    expect(spend.dollars).toBe(CONTAINER_DOLLARS);
+    expect(spend.usage).toStrictEqual({
+      cached: 0,
+      input: 0,
+      output: 0,
+      reasoning: 0,
+    });
+    expect(asked.deleted).toStrictEqual(["sess_1"]);
   });
 });

@@ -8,11 +8,13 @@ import type {
 } from "../../src/server/memory/questions.ts";
 import {
   AGAINST_TO_UNSETTLE,
+  BORNE_TO_SETTLE,
   CARRIED_SLOTS,
   DAYS_TO_LEAN,
   LAPSE_DAYS,
   NIGHTS_TO_SETTLE,
   PASSING_DAYS,
+  SETTLED_SLOTS,
   SETTLE_EVERY_DAYS,
   TOLD_PER_DAY,
   aboutOf,
@@ -69,6 +71,32 @@ const returning = (
 const leaning = returning(returning(asked, [2, 3], { did: true }), [4], {
   view: "It ties up somewhere and sleeps.",
 });
+
+/** A question Pikku carries, last on its mind on day 2, changed as given. */
+const kept = (id: string, more: Partial<Question> = {}): Question => ({
+  against: 0,
+  askedOn: 1,
+  borne: 0,
+  days: 2,
+  deeds: 0,
+  id,
+  lastOn: 2,
+  stage: "carried",
+  text: FERRY,
+  view: null,
+  viewOn: null,
+  ...more,
+});
+
+/** What Pikku wonders, when it is these questions and no others. */
+const wondering = (...questions: Question[]): QuestionState => ({
+  ...emptyQuestions(),
+  made: questions.length,
+  questions,
+});
+
+const idsOf = (questions: readonly Question[]): string[] =>
+  questions.map((question) => question.id);
 
 describe("a question Pikku asked", () => {
   it("is kept as a passing question, in Pikku's words", () => {
@@ -137,6 +165,26 @@ describe("a question Pikku asked", () => {
     expect(gone.questions).toStrictEqual([]);
   });
 
+  it("is kept once when a night gives it twice over", () => {
+    const night = reflect(
+      emptyQuestions(),
+      asking(FERRY, `  ${FERRY.toUpperCase()}`),
+      1,
+      OF_FERRY
+    );
+
+    expect(night.state.questions).toHaveLength(1);
+    expect(only(night.state)).toMatchObject({
+      days: 1,
+      stage: "passing",
+      text: FERRY,
+    });
+    expect(night.verdicts.map((verdict) => verdict.why)).toStrictEqual([
+      "Kept as a passing question.",
+      "Pikku has wondered that before.",
+    ]);
+  });
+
   it("is about what it names, not the words it is asked with", () => {
     expect(aboutOf(FERRY)).toStrictEqual(["ferry", "night"]);
     expect(aboutOf("I wonder why?")).toStrictEqual([]);
@@ -202,6 +250,20 @@ describe("a question that comes back", () => {
     expect(
       reflect(carried, quiet, 2 + LAPSE_DAYS, "").state.questions
     ).toStrictEqual([]);
+  });
+
+  it("is let go before one with a view, when there are too many", () => {
+    const viewed = Array.from({ length: CARRIED_SLOTS }, (_, index) =>
+      kept(`q${index + 1}`, { stage: "leaning", view: "A view.", viewOn: 2 })
+    );
+
+    // The one without a view was on Pikku's mind more lately than the rest.
+    const state = wondering(...viewed, kept("q9", { lastOn: 3 }));
+    const night = reflect(state, asking(), 4, "").state;
+
+    expect(idsOf(carriedOf(night)).toSorted()).toStrictEqual(
+      idsOf(viewed).toSorted()
+    );
   });
 
   it("makes room, when there are too many, by letting the oldest go", () => {
@@ -288,6 +350,38 @@ describe("a view that settles", () => {
     ]);
   });
 
+  it("is the one Pikku has held longest, when two have stood", () => {
+    const stood = { borne: BORNE_TO_SETTLE, stage: "leaning" as const };
+    const day = 4 + NIGHTS_TO_SETTLE;
+
+    const state = wondering(
+      kept("q1", { ...stood, view: "The tide brings it.", viewOn: 4 }),
+      kept("q2", { ...stood, view: "It sleeps by day.", viewOn: 2 })
+    );
+
+    const night = reflect(state, asking(), day, "").state;
+
+    expect(idsOf(settledOf(night))).toStrictEqual(["q2"]);
+    expect(idsOf(carriedOf(night))).toStrictEqual(["q1"]);
+    expect(night.settledOn).toBe(day);
+  });
+
+  it("is one of only so many, the longest held first, and the oldest goes", () => {
+    // The first is the newest view of them, and the last the oldest.
+    const settled = Array.from({ length: SETTLED_SLOTS + 1 }, (_, index) =>
+      kept(`q${index + 1}`, {
+        stage: "settled",
+        view: "A view.",
+        viewOn: 10 - index,
+      })
+    );
+
+    const night = reflect(wondering(...settled), asking(), 40, "").state;
+
+    expect(SETTLED_SLOTS).toBe(4);
+    expect(idsOf(settledOf(night))).toStrictEqual(["q4", "q3", "q2", "q1"]);
+  });
+
   it("is one in a fortnight at the most", () => {
     const day = 4 + NIGHTS_TO_SETTLE;
     const recent = { ...borne, settledOn: day - SETTLE_EVERY_DAYS + 1 };
@@ -333,6 +427,19 @@ describe("bringing a question back to mind", () => {
     expect(busy.question).toBeNull();
     expect(busy.state).toBe(two);
     expect(quiet.question?.text).toBe(FERRY);
+  });
+
+  it("brings up the one longest off Pikku's mind, when it carries several", () => {
+    const state = wondering(
+      kept("q1", { lastOn: 5 }),
+      kept("q2", { lastOn: 3, text: FROGS }),
+      kept("q3", { lastOn: 4 })
+    );
+
+    const brought = bringUp(state, "the Lookout. gaze. clear", true, 6);
+
+    expect(brought.question?.id).toBe("q2");
+    expect(brought.state.told).toStrictEqual({ day: 6, ids: ["q2"] });
   });
 
   it("brings each one up once a day at the most", () => {

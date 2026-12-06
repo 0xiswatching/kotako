@@ -1,4 +1,6 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
+
+import { APIError, APIUserAbortError } from "openai";
 
 import type { ActionCall, Turn } from "../../src/server/mind/mind.ts";
 import { observe } from "../../src/server/mind/observation.ts";
@@ -6,6 +8,7 @@ import type { SessionState } from "../../src/server/mind/session-mind.ts";
 import {
   callIdFor,
   createSessionMind,
+  describeError,
   earlierWith,
 } from "../../src/server/mind/session-mind.ts";
 import type { ActionResult } from "../../src/world/actions.ts";
@@ -145,6 +148,49 @@ const openStray = async (
   }
 };
 
+/** A pretend Pikku who reaches for a tool before saying where to go. */
+const reaching = (asked: Asked): Answer => ({
+  ...toThePatch(asked),
+  call: { args: { place: "patch" }, name: "go_to" },
+});
+
+/** A pretend Pikku who thinks the same thing every turn. */
+const ofOneMind = (): Answer => ({
+  text: JSON.stringify({
+    do: { action: "go_to", place: "patch" },
+    thought: "Grass again.",
+  }),
+});
+
+/** A request to the pretend API that fails as one would with no network. */
+const unreachable = (): Promise<never> =>
+  Promise.reject(new Error("No route."));
+
+/** A list of sessions that cannot be had, for the same reason. */
+const unlistable = (): AsyncIterable<never> => ({
+  [Symbol.asyncIterator]: () => ({ next: unreachable }),
+});
+
+/**
+ * Does some work with the console's warnings kept, not printed. The console
+ * is put back as it was whether or not the work ends well.
+ */
+const overhearing = async <Done>(
+  work: () => Promise<Done>
+): Promise<{ done: Done; warned: string[] }> => {
+  const warned: string[] = [];
+
+  const warn = spyOn(console, "warn").mockImplementation((line: string) => {
+    warned.push(line);
+  });
+
+  try {
+    return { done: await work(), warned };
+  } finally {
+    warn.mockRestore();
+  }
+};
+
 describe("a mind that is a session", () => {
   it("opens one session and gives it every turn", async () => {
     const { api, calls, turn } = setUp();
@@ -231,6 +277,23 @@ describe("a mind that is a session", () => {
     expect(third.settled?.map((settled) => settled.heartbeat)).toStrictEqual([
       1,
     ]);
+  });
+
+  it("turns down any tool the model reaches for, and still takes its answer", async () => {
+    const { api, calls, turn } = setUp({ respond: reaching });
+    const first = await turn();
+
+    expect(api.results).toStrictEqual([
+      {
+        call_id: "call_turn_sess_1_1",
+        error: "There are no tools here.",
+        success: false,
+        turn_id: "turn_sess_1_1",
+        type: "agent.session.input.tool_result",
+      },
+    ]);
+    expect(first.thought).toBe("Thought 1.");
+    expect(calls.map((call) => call.id)).toStrictEqual(["beat-1"]);
   });
 });
 
@@ -383,6 +446,16 @@ describe("starting a new session", () => {
     expect(next.settled?.map((settled) => settled.heartbeat)).toStrictEqual([
       1,
     ]);
+  });
+
+  it("passes a thought on once, however often Pikku has had it", async () => {
+    const { api, remembered, turn } = setUp({ respond: ofOneMind });
+    await turn();
+    await turn();
+    await turn({ day: 1 });
+
+    expect(remembered()?.thoughts).toStrictEqual(["Grass again."]);
+    expect(api.messages[2]?.split("Grass again.")).toHaveLength(2);
   });
 
   it("does so when the session has grown big", async () => {
@@ -623,5 +696,91 @@ describe("sessions nobody is using", () => {
     await turn();
 
     expect(api.deleted).toStrictEqual([]);
+  });
+
+  it("do not hold a turn up when one cannot be removed, which is noted", async () => {
+    const { api, lines, turn } = setUp();
+    Object.assign(api.client.beta.agents.sessions, { delete: unreachable });
+    await turn();
+    const next = await turn({ day: 1 });
+
+    expect(next.thought).toBe("Thought 2.");
+    expect(api.created.size).toBe(2);
+    expect(lines).toStrictEqual([
+      "Could not remove session sess_1: Error: No route.",
+    ]);
+  });
+
+  it("do not hold a turn up when they cannot be looked for, which is noted", async () => {
+    const { api, lines, turn } = setUp();
+    Object.assign(api.client.beta.agents.sessions, { list: unlistable });
+    const first = await turn();
+
+    expect(first.thought).toBe("Thought 1.");
+    expect(lines).toStrictEqual([
+      "Could not look for stray sessions: Error: No route.",
+    ]);
+  });
+
+  it("are noted on the console by a mind given nowhere else to note them", async () => {
+    const api = createFakeApi({ respond: toThePatch, usageAfterReads: 1 });
+    Object.assign(api.client.beta.agents.sessions, { list: unlistable });
+
+    const mind = createSessionMind({
+      client: api.client,
+      effort: "low",
+      memory: {
+        load: () => null,
+        save: () => {
+          // One turn has nothing to remember for the next.
+        },
+      },
+      model: "gpt-6-luna",
+      moderate: () => Promise.resolve(true),
+      price: PRICE,
+      world: WORLD,
+    });
+
+    const { done, warned } = await overhearing(() =>
+      mind.takeTurn(
+        observe(createWorld(1, START), START + SECOND, 1, []),
+        () => WORKED
+      )
+    );
+
+    expect(done.thought).toBe("Thought 1.");
+    expect(warned).toStrictEqual([
+      "Could not look for stray sessions: Error: No route.",
+    ]);
+  });
+});
+
+describe("why a request went wrong", () => {
+  it("is that it timed out, however the wait was called off", () => {
+    const late = new DOMException("The operation timed out.", "TimeoutError");
+
+    expect(describeError(new APIUserAbortError())).toBe("Timed out.");
+    expect(describeError(late)).toBe("Timed out.");
+  });
+
+  it("is the API's own code for it, and what the API said", () => {
+    const refused = APIError.generate(
+      429,
+      { error: { code: "rate_limited", message: "Slow down." } },
+      undefined,
+      new Headers()
+    );
+
+    expect(describeError(refused)).toBe("rate_limited: 429 Slow down.");
+  });
+
+  it("is the name of any other error, and what it says", () => {
+    expect(describeError(new TypeError("The socket closed."))).toBe(
+      "TypeError: The socket closed."
+    );
+  });
+
+  it("is whatever was thrown, if that was not an error at all", () => {
+    expect(describeError("Out of paper.")).toBe("Out of paper.");
   });
 });

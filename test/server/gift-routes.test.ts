@@ -217,6 +217,45 @@ describe("leaving something for Pikku", () => {
     expect(offers).toHaveLength(0);
   });
 
+  it("turns away a picture that is bigger than the form said it was", async () => {
+    const { door, offers } = setUp();
+
+    const heavy = form({
+      kind: "picture",
+      name: "Sam",
+      picture: new Blob([new Uint8Array(PICTURE_MAX_BYTES + 1)], {
+        type: "image/jpeg",
+      }),
+      [TOKEN_FIELD]: "a-token",
+    });
+
+    const response = await leaveGift(post(heavy), door);
+
+    expect(response.status).toBe(400);
+    await expect(whyOf(response)).resolves.toBe("picture");
+    expect(offers).toHaveLength(0);
+  });
+
+  it("turns away what is not a form at all", async () => {
+    const { door, offers } = setUp();
+
+    const scrawl = new Request(`${SITE}/api/gifts`, {
+      body: "kind=note",
+      headers: {
+        "Content-Length": "9",
+        "Content-Type": "text/plain",
+        Origin: SITE,
+      },
+      method: "POST",
+    });
+
+    const response = await leaveGift(scrawl, door);
+
+    expect(response.status).toBe(400);
+    await expect(whyOf(response)).resolves.toBe("empty");
+    expect(offers).toHaveLength(0);
+  });
+
   it("is closed when there is nothing to check visitors with", async () => {
     const { door, offers } = setUp({ keys: null });
     const response = await leaveGift(post(note()), door);
@@ -252,6 +291,15 @@ describe("the page of what Pikku has kept", () => {
       siteKey: null,
     });
     expect(JSON.stringify(TEST_KEYS)).not.toContain(KEYS.secret);
+  });
+
+  it("is not there before the world has begun", async () => {
+    const { door } = setUp();
+    door.world.readGifts = () => Promise.resolve(null);
+    const response = await showGifts(door);
+
+    expect(response.status).toBe(404);
+    await expect(response.text()).resolves.toBe("Not found");
   });
 
   it("shows a visitor their own gifts, and lets nothing keep a copy", async () => {

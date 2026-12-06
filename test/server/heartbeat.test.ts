@@ -982,6 +982,38 @@ describe("a turn that takes too long", () => {
     expect(next.world.creature.activity.kind).toBe("idle");
   });
 
+  it("is given up on at once if its time was up before it began", async () => {
+    const { world, loop } = fresh();
+    const { mind, signals } = slow(20);
+    const signal = AbortSignal.abort();
+    const next = await beat(world, loop, mind, START, { signal });
+
+    expect(signals).toStrictEqual([signal]);
+    expect(next.turn).toMatchObject({
+      error: "The turn took too long.",
+      ok: false,
+    });
+    expect(next.loop).toMatchObject({ failures: 1, pending: null });
+  });
+
+  it("says why the mind failed, if it failed with time to spare", async () => {
+    const { world, loop } = fresh();
+
+    const failing: Mind = {
+      moderate: trustWords,
+      takeTurn: () => Promise.reject(new TurnError("The line went dead.")),
+    };
+
+    const signal = AbortSignal.timeout(1000);
+    const next = await beat(world, loop, failing, START, { signal });
+
+    expect(next.turn).toMatchObject({
+      error: "The line went dead.",
+      ok: false,
+    });
+    expect(next.loop).toMatchObject({ failures: 1, pending: null });
+  });
+
   it("tells the mind when its time is up", async () => {
     const { world, loop } = fresh();
     const { mind, signals } = slow(1);

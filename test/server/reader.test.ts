@@ -12,6 +12,7 @@ import { TurnError } from "../../src/server/mind/mind.ts";
 import { clip } from "../../src/server/text.ts";
 import type { Answer } from "../fake-agents-api.ts";
 import { createFakeApi } from "../fake-agents-api.ts";
+import { failureOf } from "./failure.ts";
 
 const PRICE = { cached: 0.01, input: 0.1, output: 0.5 };
 
@@ -130,6 +131,17 @@ describe("what the reader answers", () => {
       reason: "The answer was not a JSON object.",
     });
   });
+
+  it("is kept without subjects if they were not given as a list", () => {
+    const parsed = parseReading(
+      JSON.stringify({ ...found, subjects: "tide pools, crabs" })
+    );
+
+    expect(parsed).toMatchObject({
+      ok: true,
+      value: { subjects: [], title: "What lives in a tide pool" },
+    });
+  });
 });
 
 describe("checking a reading", () => {
@@ -230,6 +242,30 @@ describe("looking something up with a model", () => {
   it("fails, and still removes the session, if the turn does", async () => {
     const { api, reader } = setUp(() => ({ fail: "server_error", text: "" }));
     await expect(reader("tide pools")).rejects.toBeInstanceOf(TurnError);
+    expect(api.open()).toStrictEqual([]);
+  });
+
+  it("fails, with what it cost, if the answer cannot be read", async () => {
+    const { api, reader } = setUp(() => ({ text: "I found a lovely page." }));
+    const failed = await failureOf(reader("tide pools"));
+
+    expect(failed.message).toBe("The answer was not a JSON object.");
+    expect(failed.spend?.dollars).toBeGreaterThan(0);
+    expect(api.open()).toStrictEqual([]);
+  });
+
+  it("still gives the reading when what it cost cannot be found out", async () => {
+    const { api, reader } = setUp(searching);
+
+    // The turn cannot be read back, as with no network.
+    Object.assign(api.client.beta.agents.sessions.turns, {
+      retrieve: () => Promise.reject(new Error("No route.")),
+    });
+
+    const read = await reader("tide pools");
+
+    expect(read.reading?.site).toBe("example.org");
+    expect(read.spend).toBeNull();
     expect(api.open()).toStrictEqual([]);
   });
 });

@@ -214,6 +214,30 @@ describe("what the admin page can ask for", () => {
     ]);
   });
 
+  it("takes a request that breaks off part-way as saying nothing", async () => {
+    const { asked, find } = pretend();
+    const path = "/api/admin/event";
+
+    const broken = new Request(`${ORIGIN}${path}`, {
+      body: new ReadableStream({
+        start: (controller) => {
+          controller.error(new Error("The line dropped."));
+        },
+      }),
+      headers: { Authorization: `Bearer ${SECRET}` },
+      method: "POST",
+    });
+
+    const refused = await answerAdmin(broken, path, SECRET, find);
+
+    expect(refused.status).toBe(422);
+    await expect(refused.json()).resolves.toStrictEqual({
+      ok: false,
+      why: "empty",
+    });
+    expect(asked).toStrictEqual(["event: "]);
+  });
+
   it("is for the latest gifts, twenty of them unless told how many", async () => {
     const path = "/api/admin/gifts";
 

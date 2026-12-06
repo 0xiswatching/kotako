@@ -123,6 +123,35 @@ describe("what the sleeping model is shown", () => {
     );
   });
 
+  it("lists how Pikku has changed, and tells a recent memory from a lasting one", () => {
+    const changed: MemoryState = {
+      ...held,
+      memories: [
+        ...held.memories,
+        {
+          id: "m4",
+          madeOn: 3,
+          recalls: 0,
+          strength: 0.5,
+          text: "It rained all morning.",
+          tier: "short",
+          touchedOn: 3,
+        },
+      ],
+      traits: [
+        { id: "t3", madeOn: 2, text: "You have grown fond of rainy mornings." },
+      ],
+    };
+
+    expect(describeMemory(changed)).toBe(
+      [
+        "What Pikku remembers:\n- m1 (lasting): The ferry was late.\n- m4 (recent): It rained all morning.",
+        "What Pikku has worked out:\n- s2: A nap only works when I am tired.",
+        "How Pikku has changed:\n- t3: You have grown fond of rainy mornings.",
+      ].join("\n\n")
+    );
+  });
+
   it("is who Pikku is, then memory, then the day", () => {
     const text = describeNight({
       day: 3,
@@ -463,6 +492,23 @@ describe("going over a night with a model", () => {
     const { api, sleeper } = setUp(() => ({ fail: "server_error", text: "" }));
 
     await expect(sleeper(night)).rejects.toThrow("server_error");
+    expect(api.open()).toStrictEqual([]);
+  });
+
+  it("still gives what was proposed when what asking cost cannot be found out", async () => {
+    const { api, sleeper } = setUp(dreaming);
+
+    // The turn cannot be read back, as with no network.
+    Object.assign(api.client.beta.agents.sessions.turns, {
+      retrieve: () => Promise.reject(new Error("No route.")),
+    });
+
+    const slept = await sleeper(night);
+
+    expect(slept.proposal.memories).toStrictEqual([
+      { revises: null, text: "It rained all morning." },
+    ]);
+    expect(slept.spend).toBeNull();
     expect(api.open()).toStrictEqual([]);
   });
 });

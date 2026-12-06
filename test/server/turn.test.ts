@@ -305,6 +305,142 @@ describe("following a turn", () => {
       "The event stream ended before the turn did."
     );
   });
+
+  it("takes no notice of what another turn says", async () => {
+    const other = event({
+      item: {
+        content: [{ text: "Not mine.", type: "output_text" }],
+        phase: "final_answer",
+        role: "assistant",
+        turn_id: "turn_0",
+        type: "message",
+      },
+      type: "agent.session.turn.item.done",
+    });
+
+    const { outcome } = follow(
+      [turnCreated, message("Mine.", "final_answer"), other, completed, idle],
+      "sess_1"
+    );
+
+    await expect(outcome).resolves.toMatchObject({
+      items: { message: 1 },
+      text: "Mine.",
+    });
+  });
+
+  it("answers nothing that is added to the turn but a tool call", async () => {
+    const searching = event({
+      item: {
+        id: "ws_1",
+        status: "in_progress",
+        turn_id: TURN,
+        type: "web_search_call",
+      },
+      type: "agent.session.turn.item.added",
+    });
+
+    const { calls, outcome, replies } = follow(
+      [turnCreated, searching, message("Found it.", null), completed, idle],
+      "sess_1"
+    );
+
+    const turn = await outcome;
+
+    expect(turn).toMatchObject({ calls: 0, text: "Found it." });
+    expect(turn.marks.firstCall).toBeNull();
+    expect(calls).toStrictEqual([]);
+    expect(replies).toStrictEqual([]);
+  });
+
+  it("stops when the session reaches its spending limit", async () => {
+    const spent = event({
+      session: { id: "sess_1" },
+      type: "agent.session.budget_reached",
+    });
+
+    const { outcome } = follow([turnCreated, spent], null);
+
+    await expect(outcome).resolves.toMatchObject({
+      error: "The session reached its spending limit.",
+      sessionId: "sess_1",
+      status: "failed",
+    });
+  });
+
+  it("keeps how a turn ended when the limit is reached after it", async () => {
+    const spent = event({
+      session: { id: "sess_1" },
+      type: "agent.session.budget_reached",
+    });
+
+    const { outcome } = follow(
+      [turnCreated, message("Done.", null), completed, spent],
+      "sess_1"
+    );
+
+    await expect(outcome).resolves.toMatchObject({
+      error: "The session reached its spending limit.",
+      status: "completed",
+      text: "Done.",
+    });
+  });
+
+  it("gives the reason a stream gave for a session that then failed", async () => {
+    const coded = event({
+      error: { code: "rate_limited", message: "Slow down.", type: "limit" },
+      type: "error",
+    });
+
+    const failed = event({
+      session: { error: "Something broke.", id: "sess_1" },
+      type: "agent.session.failed",
+    });
+
+    const { outcome } = follow([turnCreated, coded, failed], "sess_1");
+
+    await expect(outcome).resolves.toMatchObject({
+      error: "rate_limited: Slow down.",
+      status: "failed",
+    });
+  });
+
+  it("names the kind of error when the stream gives no code for it", async () => {
+    const uncoded = event({
+      error: { code: null, message: "No such thing.", type: "invalid_request" },
+      type: "error",
+    });
+
+    const failed = event({
+      session: { error: null, id: "sess_1" },
+      type: "agent.session.failed",
+    });
+
+    const { outcome } = follow([uncoded, failed], null);
+
+    await expect(outcome).resolves.toMatchObject({
+      error: "invalid_request: No such thing.",
+      sessionId: "sess_1",
+      turnId: null,
+    });
+  });
+
+  it("throws if a turn ends before the session has been named", async () => {
+    const { outcome } = follow([turnCreated, completed, idle], null);
+
+    await expect(outcome).rejects.toThrow(
+      "The stream ended a turn without naming its session."
+    );
+  });
+
+  it("throws if a tool is called before the session has been named", async () => {
+    const { calls, outcome } = follow([turnCreated, callAdded], null);
+
+    await expect(outcome).rejects.toThrow(
+      "A tool call arrived before the session was named."
+    );
+    expect(calls).toStrictEqual([]);
+  });
 });
 
 /** A turn as it comes off the stream, which never carries the usage. */

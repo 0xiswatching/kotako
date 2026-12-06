@@ -108,6 +108,19 @@ describe("what comes to mind", () => {
     expect(memories.map((found) => found.id)).toStrictEqual(["m2", "m1"]);
   });
 
+  it("is the firmer of two that are as close as each other", () => {
+    const tied = holding([
+      memory("m1", "The ferry was late.", { strength: 0.4 }),
+      memory("m2", "The ferry brought a crate.", { strength: 0.9 }),
+    ]);
+
+    const both = recall(tied, "The ferry is in.", DAY, 2);
+    const one = recall(tied, "The ferry is in.", DAY, 1);
+
+    expect(both.memories.map((found) => found.id)).toStrictEqual(["m2", "m1"]);
+    expect(one.memories.map((found) => found.id)).toStrictEqual(["m2"]);
+  });
+
   it("is nothing when nothing is shared", () => {
     const recalled = recall(state, "You are at cove, paddle.", DAY, 2);
 
@@ -320,6 +333,29 @@ describe("rewriting a memory", () => {
     expect(report.verdicts[0]?.why).toBe(
       'It took the place of "The ferry was late."'
     );
+  });
+});
+
+describe("rewriting one memory of several", () => {
+  it("leaves the others as they were", () => {
+    const frogs = memory("m2", "The frogs sang all night.");
+    const state = holding([memory("m1", "The ferry was late."), frogs]);
+
+    const { state: after } = consolidate(
+      state,
+      {
+        memories: [{ revises: "m1", text: "The ferry is often late." }],
+        skills: [],
+        trait: null,
+      },
+      DAY + 5
+    );
+
+    expect(textsOf(after)).toStrictEqual([
+      "The ferry is often late.",
+      "The frogs sang all night.",
+    ]);
+    expect(after.memories[1]).toStrictEqual(frogs);
   });
 });
 
