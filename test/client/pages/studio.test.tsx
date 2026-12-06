@@ -226,7 +226,8 @@ describe("what the studio's address asks for", () => {
     const route = findRoute("hollow", "cove");
     const { activity, at } = state.creature;
 
-    expect(activePlace).toBe("hollow");
+    // The place picked out by name is the one Pikku is heading for.
+    expect(activePlace).toBe("cove");
     expect(activity).toStrictEqual({
       endsAt: at + walkDuration({ route }),
       kind: "walking",
@@ -259,9 +260,13 @@ describe("what the studio's address asks for", () => {
   });
 
   it("is anything else done out at a landmark, which takes the place of the place", async () => {
-    const { state } = await open("?doing=gaze&landmark=bench&place=shed");
+    const { activePlace, state } = await open(
+      "?doing=gaze&landmark=bench&place=shed"
+    );
+
     const { activity, at } = state.creature;
 
+    expect(activePlace).toBe(LANDMARKS.bench.near);
     expect(activity).toStrictEqual({
       endsAt: at + 20 * MINUTE,
       kind: "gaze",

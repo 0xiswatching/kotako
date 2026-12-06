@@ -9,6 +9,7 @@ import {
   WAKE_HOUR,
   dayStartAt,
 } from "../../world/clock.ts";
+import { placeOf } from "../../world/describe.ts";
 import { LETTERBOX_PLACE } from "../../world/gifts.ts";
 import type { LandmarkId } from "../../world/landmarks.ts";
 import {
@@ -349,7 +350,7 @@ export const Studio = () => {
     <>
       <div className="aspect-4/3 overflow-hidden rounded-[min(2vw,16px)] outline -outline-offset-1 outline-stone-950/10 sm:aspect-video lg:aspect-21/9">
         <IslandScene
-          activePlace={setting.place}
+          activePlace={placeOf(state.creature.activity).id}
           getNow={getNow}
           held={held}
           month={setting.month ?? undefined}
