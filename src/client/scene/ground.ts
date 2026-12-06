@@ -40,6 +40,12 @@ export const inlandOf = (point: Point): number => {
   return isInside(SHORE, point) ? distance : -distance;
 };
 
+/**
+ * How far the sea rises above its middle height at the highest of the
+ * biggest tides, and falls below it at the lowest, in metres.
+ */
+export const TIDE_REACH = 0.4;
+
 /** How deep the sea gets, and how far under the water the shore's foot is. */
 const SEA_DEPTH = 5;
 const SHORE_FOOT = -0.3;

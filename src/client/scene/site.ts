@@ -22,10 +22,13 @@ export interface Site {
   growing: Growing;
   glass: Form;
   lamps: Vec[];
+  /** What floats, set out for a sea at its middle height. */
+  afloat: Form;
   dry: Form;
 }
 
 export const createSite = (ground: Ground): Site => ({
+  afloat: createForm(),
   dry: createForm(),
   glass: createForm(),
   ground,

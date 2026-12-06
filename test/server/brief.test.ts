@@ -191,6 +191,43 @@ describe("what Pikku is told about leaving the track", () => {
   });
 });
 
+describe("what Pikku is told of the tide", () => {
+  it("says how the tide is, in a few words, wherever the sea can be seen", () => {
+    const seen = observe(worldAt("cove"), START, 1, []);
+
+    expect(describeObservation({ ...seen, tide: "low" })).toContain(
+      "You are at cove, idle. The tide is low.\n"
+    );
+    expect(describeObservation({ ...seen, tide: "rising" })).toContain(
+      "The tide is coming in."
+    );
+    expect(describeObservation({ ...seen, tide: "high" })).toContain(
+      "The tide is high."
+    );
+    expect(describeObservation({ ...seen, tide: "falling" })).toContain(
+      "The tide is going out."
+    );
+  });
+
+  it("is told it at the shore and out by it, and nowhere else", () => {
+    const told = PLACE_IDS.filter(
+      (place) => observe(worldAt(place), START, 1, []).tide !== null
+    );
+
+    expect(told.toSorted()).toStrictEqual(["cove", "jetty"]);
+    expect(observe(worldOutAt("boat"), START, 1, []).tide).not.toBeNull();
+    expect(observe(worldOutAt("bench"), START, 1, []).tide).not.toBeNull();
+    expect(observe(worldOutAt("orchard"), START, 1, []).tide).toBeNull();
+    expect(
+      describeObservation(observe(worldAt("hollow"), START, 1, []))
+    ).not.toMatch(/tide/iu);
+  });
+
+  it("says nothing of tides in the instructions", () => {
+    expect(INSTRUCTIONS).not.toMatch(/\btides?\b|\bmoon\b/iu);
+  });
+});
+
 describe("what Pikku is told of its own wondering", () => {
   const seen = observe(worldAt("hollow"), START, 1, []);
 

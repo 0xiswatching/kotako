@@ -93,7 +93,7 @@ A real mind still takes a second or two to answer, so on a very fast clock Pikku
 
 ## The studio
 
-`/studio` shows the island with Pikku doing any one thing, at any hour and in any weather. It is there in development only, and the built site has no such address. It is the way to look at a change to the scene.
+`/studio` shows the island with Pikku doing any one thing, at any hour, in any weather, and with the tide and the moon wherever they are wanted. It is there in development only, and the built site has no such address. It is the way to look at a change to the scene.
 
 ```txt
 http://localhost:4321/studio?doing=sleeping&place=hollow&hour=22
@@ -108,6 +108,8 @@ http://localhost:4321/studio?doing=sleeping&place=hollow&hour=22
 | `thought` | Something for Pikku to be thinking, to see the bubble with | none |
 | `hour` | The hour on the island's clock, from 0 to 24 | `10` |
 | `weather` | `clear`, `breezy`, `rain` or `hot` | `clear` |
+| `tide` | How high the sea is held: `lowest`, `low`, `middle`, `high` or `highest`. `own` leaves it to the world's own tide at that hour | `own` |
+| `moon` | The moon to hold in the sky, by its phase: `new`, `waxing crescent`, `first quarter`, `waxing gibbous`, `full`, `waning gibbous`, `last quarter` or `waning crescent`. `own` leaves it to the moon of that night | `own` |
 | `since` | How many seconds into the activity to begin | `60` |
 | `speed` | How many times faster than life time passes | `1` |
 | `swing`, `tip` | How far round the camera is swung and how far up it is tipped, in degrees | `0` |

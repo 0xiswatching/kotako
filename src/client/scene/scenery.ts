@@ -31,6 +31,8 @@ export interface Scenery {
   glass: BufferGeometry;
   /** Where each lamp hangs. */
   lamps: readonly Vec[];
+  /** What floats: the moored boat and the buoys. It goes up and down with the sea. */
+  afloat: BufferGeometry;
   /** The lids over what floats, which the sea is not drawn through. */
   dry: BufferGeometry;
 }
@@ -51,6 +53,7 @@ export const buildScenery = (ground: Ground): Scenery => {
   fillIn(site);
 
   return {
+    afloat: toGeometry(site.afloat),
     dry: toGeometry(site.dry),
     glass: toGeometry(site.glass),
     growing: growingGeometry(site.growing),

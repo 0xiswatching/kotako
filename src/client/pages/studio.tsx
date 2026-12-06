@@ -17,12 +17,14 @@ import {
 } from "../../world/landmarks.ts";
 import type { PlaceId } from "../../world/map.ts";
 import { PLACE_IDS, findRoute } from "../../world/map.ts";
+import { MOON_PHASES } from "../../world/moon.ts";
 import type { ViewerState } from "../../world/viewer.ts";
 import type { Weather } from "../../world/weather.ts";
 import { weatherAt } from "../../world/weather.ts";
 import { SoundSwitch } from "../hud/sound-switch.tsx";
 import { Thought } from "../hud/thought.tsx";
 import { IslandScene } from "../scene/island-scene.tsx";
+import type { SeaSky } from "../scene/island-scene.tsx";
 import type { Tier } from "../scene/quality.ts";
 import { PageHeading } from "../shell.tsx";
 
@@ -96,6 +98,42 @@ const seedFor = (weather: Weather, at: number): number => {
   return 1;
 };
 
+/** The world's own tide or moon at the moment shown, whatever it is. */
+const OWN = "own";
+
+/** How high the sea is held for each tide that can be asked for. */
+const TIDES = {
+  high: 0.6,
+  highest: 1,
+  low: -0.6,
+  lowest: -1,
+  middle: 0,
+} as const;
+
+const TIDE_NAMES = [OWN, "lowest", "low", "middle", "high", "highest"] as const;
+const MOON_NAMES = [OWN, ...MOON_PHASES] as const;
+
+const TURN = Math.PI * 2;
+
+/** The sea and the moon to hold the scene at, where either was asked for. */
+const heldFor = (
+  tide: (typeof TIDE_NAMES)[number],
+  moon: (typeof MOON_NAMES)[number]
+): SeaSky => {
+  const held: SeaSky = {};
+
+  if (tide !== OWN) {
+    held.tide = TIDES[tide];
+  }
+
+  if (moon !== OWN) {
+    const age = MOON_PHASES.indexOf(moon) / MOON_PHASES.length;
+    held.moon = { lit: (1 - Math.cos(age * TURN)) / 2, waxing: age < 1 / 2 };
+  }
+
+  return held;
+};
+
 interface Setting {
   doing: ActivityKind;
   place: PlaceId;
@@ -106,6 +144,9 @@ interface Setting {
   thought: string | null;
   hour: number;
   weather: Weather;
+  /** The tide and the moon to hold the scene at, or the world's own. */
+  tide: (typeof TIDE_NAMES)[number];
+  moon: (typeof MOON_NAMES)[number];
   /** How far into what Pikku is doing to begin, in seconds. */
   since: number;
   /** How many times faster than life time passes. */
@@ -127,6 +168,8 @@ const readSetting = (search: string): Setting => {
     hour: numberOr(asked.get("hour"), 10),
     gifts: asked.get("gifts") === "on",
     landmark: LANDMARK_IDS.find((id) => id === asked.get("landmark")) ?? null,
+    moon: oneOf(MOON_NAMES, asked.get("moon"), OWN),
+    tide: oneOf(TIDE_NAMES, asked.get("tide"), OWN),
     tier: oneOf(TIERS, asked.get("tier"), "full"),
     place: oneOf(PLACE_IDS, asked.get("place"), "jetty"),
     since: numberOr(asked.get("since"), 60),
@@ -262,6 +305,11 @@ export const Studio = () => {
     };
   }, [setting, start]);
 
+  const held = useMemo(
+    () => heldFor(setting.tide, setting.moon),
+    [setting.tide, setting.moon]
+  );
+
   const getNow = useCallback(
     () =>
       start +
@@ -276,6 +324,7 @@ export const Studio = () => {
         <IslandScene
           activePlace={setting.place}
           getNow={getNow}
+          held={held}
           overhead={
             setting.thought === null ? null : (
               <Thought open text={setting.thought} />
@@ -320,6 +369,18 @@ export const Studio = () => {
           name="weather"
           options={WEATHERS}
           value={setting.weather}
+        />
+        <Choice
+          label="Tide"
+          name="tide"
+          options={TIDE_NAMES}
+          value={setting.tide}
+        />
+        <Choice
+          label="Moon"
+          name="moon"
+          options={MOON_NAMES}
+          value={setting.moon}
         />
         <Amount label="Hour" name="hour" value={setting.hour} />
         <Amount label="Seconds in" name="since" value={setting.since} />

@@ -23,6 +23,7 @@ import { LANDMARKS } from "../../world/landmarks.ts";
 import type { PlaceId } from "../../world/map.ts";
 import { PLACES, PLACE_IDS, isPlaceId } from "../../world/map.ts";
 import { NEED_IDS } from "../../world/needs.ts";
+import type { TideState } from "../../world/tide.ts";
 import { tellPikku } from "../../world/world.ts";
 import { isNumber, isText, readRecord } from "../json.ts";
 import type { Json, Schema, SchemaFields } from "../json.ts";
@@ -161,6 +162,14 @@ const describeWeather = (observation: Observation): string => {
   return `Weather: ${observation.weather}, and you are ${covered ? "under cover" : "out in the open"}.`;
 };
 
+/** The tide in a few words, as it is told wherever the sea can be seen. */
+const TIDES: Readonly<Record<TideState, string>> = {
+  falling: "The tide is going out.",
+  high: "The tide is high.",
+  low: "The tide is low.",
+  rising: "The tide is coming in.",
+};
+
 /** Where Pikku is: at a place, or out at a landmark off the track from it. */
 const whereabouts = (observation: Observation): string =>
   observation.landmark === null
@@ -222,7 +231,9 @@ export const describeObservation = (observation: Observation): string => {
 
   const lines = [
     `Day ${observation.day}, ${observation.clock} (${observation.phase}). ${describeWeather(observation)} Bedtime in ${span(observation.secondsUntilBedtime)}.`,
-    `You are ${whereabouts(observation)}, ${observation.activity}.`,
+    `You are ${whereabouts(observation)}, ${observation.activity}.${
+      observation.tide === null ? "" : ` ${TIDES[observation.tide]}`
+    }`,
     `Needs: ${needs}. Mood: ${describeMood(observation.mood).toLowerCase()}. Energy: ${describeEnergy(observation.energy).toLowerCase()}.`,
     // There is nothing to use out at a landmark: only to look at.
     observation.landmark === null

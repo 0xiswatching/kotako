@@ -20,7 +20,9 @@ import { POOL_WATER, SEA, SEA_DEEP, SEA_SHALLOW, blend } from "./palette.ts";
  * The sea, and the pool at the Soak. The water is a thin sheet of colour
  * that lets the seabed show through in the shallows and hides it out deep,
  * with a slow swell to break its surface into facets. The sea also shows
- * what stands over it, upside down, as still water does.
+ * what stands over it, upside down, as still water does. It rises and falls
+ * with the tide, and its colours and its foam go with it: they are worked
+ * out from how deep the water is where it stands now.
  */
 
 /** How many squares the sea is across. */
@@ -51,11 +53,46 @@ const colourAt = (depth: number): readonly [...Rgb, number] => {
   return [...colour, 0.5 + 0.28 * mid + 0.22 * deep];
 };
 
+/** A number as the graphics card wants it written, with its point. */
+const written = (value: number): string => value.toFixed(4);
+
+/** A colour as the graphics card wants it written. */
+const colourWritten = (colour: Rgb): string =>
+  `vec3(${colour.map(written).join(", ")})`;
+
+/**
+ * The same sum as `colourAt`, written for the graphics card, which does it
+ * afresh as the tide moves. `shoreAt` is how near the shore a depth is.
+ */
+const TIDAL = `
+  uniform float uTide;
+  attribute float depth;
+  float eased(float value) {
+    float t = clamp(value, 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+  }
+  vec4 seaAt(float deepness) {
+    float mid = eased(deepness / ${written(MID_DEPTH)});
+    float deep = eased(
+      (deepness - ${written(MID_DEPTH)}) / ${written(DEEP_DEPTH - MID_DEPTH)}
+    );
+    vec3 colour = mix(
+      mix(${colourWritten(SEA_SHALLOW)}, ${colourWritten(SEA)}, mid),
+      ${colourWritten(SEA_DEEP)},
+      deep
+    );
+    return vec4(colour, 0.5 + 0.28 * mid + 0.22 * deep);
+  }
+  float shoreAt(float deepness) {
+    return 1.0 - eased(deepness / ${written(FOAM_DEPTH)});
+  }
+`;
+
 const seaGeometry = (ground: Ground): BufferGeometry => {
   const across = SQUARES + 1;
   const positions = new Float32Array(across * across * 3);
   const colours = new Float32Array(across * across * 4);
-  const shores = new Float32Array(across * across);
+  const depths = new Float32Array(across * across);
 
   for (let row = 0; row < across; row += 1) {
     for (let column = 0; column < across; column += 1) {
@@ -64,8 +101,10 @@ const seaGeometry = (ground: Ground): BufferGeometry => {
       const index = row * across + column;
       positions.set([x, 0, z], index * 3);
       const depth = -ground.heightAt(x, z);
+      // Its colour at the middle of the tide, which the card works out
+      // again for where the tide is.
       colours.set(colourAt(depth), index * 4);
-      shores[index] = 1 - smoothstep(depth / FOAM_DEPTH);
+      depths[index] = depth;
     }
   }
 
@@ -84,7 +123,7 @@ const seaGeometry = (ground: Ground): BufferGeometry => {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(positions, 3));
   geometry.setAttribute("color", new BufferAttribute(colours, 4));
-  geometry.setAttribute("shore", new BufferAttribute(shores, 1));
+  geometry.setAttribute("depth", new BufferAttribute(depths, 1));
   geometry.setIndex(corners);
   geometry.computeVertexNormals();
 
@@ -159,7 +198,6 @@ const SWELL = `
 
 /** Where each point of the water is, and how near the shore. */
 const PLACED = `
-  attribute float shore;
   varying float vShore;
   varying vec3 vSeaAt;
 `;
@@ -240,6 +278,8 @@ const AFTER_DARK: Rgb = [0.4, 0.5, 0.74];
 export interface Tide {
   /** Drives the swell. It only ever needs to keep going up. */
   seconds: number;
+  /** How high the sea stands above its middle height, in metres. */
+  level: number;
   /** How dark it is, from 0 to 1, which dulls the water. */
   dark: number;
   /** How much the sea shows of what is over it, from 0 to 1. */
@@ -257,6 +297,7 @@ export interface Water {
 
 export const createWater = (ground: Ground, mirror: Mirror): Water => {
   const time = { value: 0 };
+  const tide = { value: 0 };
   const shine = { value: 0 };
   const sunWay = { value: new Vector3(0, 1, 0) };
   const glint = { value: new Color(0, 0, 0) };
@@ -278,7 +319,7 @@ export const createWater = (ground: Ground, mirror: Mirror): Water => {
           "#include <begin_vertex>",
           `#include <begin_vertex>
           transformed.y += swell(position.xz);
-          vShore = shore;
+          vShore = ${mirrored ? "shoreAt(depth + uTide)" : "0.0"};
           vSeaAt = (modelMatrix * vec4(transformed, 1.0)).xyz;`
         );
       shader.fragmentShader = shader.fragmentShader
@@ -299,11 +340,19 @@ export const createWater = (ground: Ground, mirror: Mirror): Water => {
       shader.uniforms.uMirror = { value: mirror.texture };
       shader.uniforms.uMirrorMatrix = { value: mirror.matrix };
       shader.uniforms.uShine = shine;
+      shader.uniforms.uTide = tide;
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", `#include <common>\n${MIRRORED_AT}`)
+        .replace(
+          "#include <common>",
+          `#include <common>\n${MIRRORED_AT}\n${TIDAL}`
+        )
+        .replace(
+          "#include <color_vertex>",
+          "#include <color_vertex>\nvColor = seaAt(depth + uTide);"
+        )
         .replace(
           "#include <begin_vertex>",
-          "#include <begin_vertex>\nvMirror = uMirrorMatrix * vec4(position, 1.0);"
+          "#include <begin_vertex>\nvMirror = uMirrorMatrix * modelMatrix * vec4(position, 1.0);"
         );
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", `#include <common>\n${MIRRORED}`)
@@ -335,8 +384,17 @@ export const createWater = (ground: Ground, mirror: Mirror): Water => {
   return {
     pool,
     sea,
-    update: ({ seconds, dark, shine: shown, towardsSun, glint: colour }) => {
+    update: ({
+      seconds,
+      level,
+      dark,
+      shine: shown,
+      towardsSun,
+      glint: colour,
+    }) => {
       time.value = seconds;
+      tide.value = level;
+      sea.position.y = level;
       shine.value = shown;
       sunWay.value.set(...towardsSun);
       glint.value.setRGB(...colour);

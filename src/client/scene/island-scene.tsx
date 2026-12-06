@@ -5,6 +5,8 @@ import { hourOfDay } from "../../world/clock.ts";
 import { advanceCreature } from "../../world/creature.ts";
 import type { PlaceId } from "../../world/map.ts";
 import { PLACES, PLACE_IDS } from "../../world/map.ts";
+import { moonAt } from "../../world/moon.ts";
+import { tideAt } from "../../world/tide.ts";
 import type { ViewerState } from "../../world/viewer.ts";
 import { weatherAt } from "../../world/weather.ts";
 import { hear } from "../sound/sound.ts";
@@ -13,6 +15,7 @@ import { follow } from "./follow.ts";
 import type { Drawn } from "./follow.ts";
 import { describeGifts } from "./gifts.ts";
 import { mixFor } from "./hearing.ts";
+import type { MoonFace } from "./light.ts";
 import { smoothstep } from "./maths.ts";
 import { hang } from "./overhead.ts";
 import { QUALITIES, below, createPace, tierFor } from "./quality.ts";
@@ -32,12 +35,34 @@ export interface Shot {
   zoom: number;
 }
 
+/**
+ * The sea and the sky held as they are asked for, whatever the hour. It is
+ * for looking at the island while building it: a world's own tide and moon
+ * come from its clock.
+ */
+export interface SeaSky {
+  /** How high the tide is, from -1 to 1. */
+  tide?: number;
+  moon?: MoonFace;
+}
+
+/** The tide and the moon at a moment: a world's own, or what is asked for. */
+const seaSkyAt = (
+  now: number,
+  seed: number,
+  held: SeaSky | undefined
+): Required<SeaSky> => ({
+  moon: held?.moon ?? moonAt(now),
+  tide: held?.tide ?? tideAt(now, seed).level,
+});
+
 interface IslandSceneProps {
   state: ViewerState;
   getNow: () => number;
   /** The place Pikku is at or heading for, which is picked out by name. */
   activePlace?: PlaceId;
   shot?: Shot;
+  held?: SeaSky;
   /** How much work goes into each frame. Left out, the device decides. */
   tier?: Tier;
   /**
@@ -262,6 +287,7 @@ export const IslandScene = ({
   getNow,
   activePlace,
   shot,
+  held,
   tier: asked,
   whole = false,
   overhead,
@@ -272,6 +298,7 @@ export const IslandScene = ({
   const names = useRef<HTMLUListElement>(null);
   const over = useRef<HTMLDivElement>(null);
   const latest = useRef(state);
+  const holding = useRef(held);
   const room = useRef(covered);
   const stage = useRef<Stage | null>(null);
   const able = useMemo(() => canDraw(), []);
@@ -279,6 +306,10 @@ export const IslandScene = ({
   useEffect(() => {
     latest.current = state;
   }, [state]);
+
+  useEffect(() => {
+    holding.current = held;
+  }, [held]);
 
   useEffect(() => {
     room.current = covered;
@@ -347,10 +378,11 @@ export const IslandScene = ({
       const current = advanceCreature(creature, now, seed).creature;
       const hour = hourOfDay(now);
       const weather = weatherAt(now, seed);
+      const seaSky = seaSkyAt(now, seed, holding.current);
 
       const pikku = follow(
         drawn,
-        stagePikku(current, now, weather === "rain"),
+        stagePikku(current, now, weather === "rain", seaSky.tide),
         now
       );
 
@@ -359,6 +391,7 @@ export const IslandScene = ({
         {
           ferry: ferryAt(current.activity, now),
           gifts: gifts ?? [],
+          ...seaSky,
           hour,
           pikku,
           weather,

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { heightAt, inlandOf } from "../../../src/client/scene/ground.ts";
+import {
+  TIDE_REACH,
+  heightAt,
+  inlandOf,
+} from "../../../src/client/scene/ground.ts";
 import { isOnJetty } from "../../../src/client/scene/island.ts";
 import {
   HAUNTS,
@@ -10,7 +14,10 @@ import {
   SHED,
   CAFE,
   SPOTS,
+  TIDE_RUN,
   WANDERS,
+  hauntAt,
+  hauntWatchedFrom,
 } from "../../../src/client/scene/layout.ts";
 import type { Building } from "../../../src/client/scene/layout.ts";
 import { stage } from "../../../src/client/scene/staging.ts";
@@ -456,6 +463,68 @@ describe("staging Pikku off the track", () => {
       expect(isIn(SHED, at)).toBeFalsy();
       expect(isIn(CAFE, at)).toBeFalsy();
     }
+  });
+});
+
+/** The tide from its lowest to its highest. */
+const TIDES = [-1, -0.5, 0, 0.5, 1];
+
+const doingAtCove = (kind: "paddle" | "watching"): Creature =>
+  creatureDoing({
+    endsAt: 30 * MINUTES,
+    kind,
+    placeId: "cove",
+    startedAt: 0,
+  });
+
+describe("staging Pikku at the water's edge", () => {
+  it("paddles as deep in the water wherever the tide has it", () => {
+    const depths = TIDES.map((tide) => {
+      const { at } = stage(doingAtCove("paddle"), 15 * MINUTES, false, tide);
+
+      return tide * TIDE_REACH - heightAt(at);
+    });
+
+    // Up to the belly at the most, and never out of its depth.
+    expect(Math.min(...depths)).toBeGreaterThan(0.3);
+    expect(Math.max(...depths)).toBeLessThan(0.55);
+  });
+
+  it("watches the fish from the water's edge wherever the tide has it", () => {
+    const over = TIDES.map((tide) => {
+      const { at } = stage(doingAtCove("watching"), 15 * MINUTES, false, tide);
+
+      return heightAt(at) - tide * TIDE_REACH;
+    });
+
+    // Within a hand of the water, either side of it.
+    expect(Math.min(...over)).toBeGreaterThan(-0.1);
+    expect(Math.max(...over)).toBeLessThan(0.15);
+  });
+
+  it("is further up the sand the higher the tide", () => {
+    const low = stage(doingAtCove("paddle"), 15 * MINUTES, false, -1).at;
+    const high = stage(doingAtCove("paddle"), 15 * MINUTES, false, 1).at;
+
+    expect(high.y).toBeCloseTo(low.y - TIDE_RUN * 2);
+    expect(high.x).toBeCloseTo(low.x);
+  });
+
+  it("leaves what is done away from the water where it is", () => {
+    const drinkingLow = stage(drinking, 15 * MINUTES, false, -1);
+    const drinkingHigh = stage(drinking, 15 * MINUTES, false, 1);
+
+    expect(drinkingHigh.at).toStrictEqual(drinkingLow.at);
+  });
+
+  it("knows the Cove's haunt by where the tide has it", () => {
+    const high = hauntAt("cove", 1);
+    const from = high?.from ?? PLACES.cove;
+
+    expect(hauntWatchedFrom(from, 1)?.place).toBe("cove");
+    expect(hauntWatchedFrom(from, -1)).toBeNull();
+    expect(hauntAt("soak", 1)).toBe(HAUNTS.soak);
+    expect(hauntAt("cove", 0)).toBe(HAUNTS.cove);
   });
 });
 

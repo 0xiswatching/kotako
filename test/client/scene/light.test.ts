@@ -13,6 +13,10 @@ import type { Rgb } from "../../../src/client/scene/palette.ts";
 
 const brightness = (colour: Rgb): number => colour[0] + colour[1] + colour[2];
 
+const FULL = { lit: 1, waxing: true };
+const HALF = { lit: 0.5, waxing: true };
+const NEW = { lit: 0, waxing: true };
+
 describe("the light over the island", () => {
   it("has the sun rise in the east, cross the south and set in the west", () => {
     const morning = lightAt(SUNRISE + 1, "clear").towardsSun;
@@ -52,8 +56,56 @@ describe("the light over the island", () => {
     const rain = lightAt(13, "rain");
 
     expect(brightness(rain.sun)).toBeLessThan(brightness(clear.sun) / 2);
-    expect(lightAt(23, "clear").stars).toBe(1);
-    expect(lightAt(23, "rain").stars).toBe(0);
+    expect(lightAt(23, "clear", NEW).stars).toBe(1);
+    expect(lightAt(23, "rain", NEW).stars).toBe(0);
+  });
+
+  it("is darker at night the less of the moon is lit", () => {
+    const full = lightAt(0, "clear", FULL);
+    const half = lightAt(0, "clear", HALF);
+    const dark = lightAt(0, "clear", NEW);
+
+    expect(brightness(half.sun)).toBeLessThan(brightness(full.sun));
+    expect(brightness(dark.sun)).toBeLessThan(brightness(half.sun) * 0.6);
+    expect(brightness(dark.sky)).toBeLessThan(brightness(full.sky));
+    // The darkest night is still one the island can be seen by.
+    expect(brightness(dark.sky)).toBeGreaterThan(brightness(full.sky) * 0.7);
+  });
+
+  it("is the same by day whatever the moon is doing", () => {
+    expect(lightAt(13, "clear", NEW).sun).toStrictEqual(
+      lightAt(13, "clear", FULL).sun
+    );
+    expect(lightAt(13, "clear", NEW).sky).toStrictEqual(
+      lightAt(13, "clear", FULL).sky
+    );
+  });
+
+  it("leaves fewer stars to be seen the brighter the moon is", () => {
+    expect(lightAt(23, "clear", FULL).stars).toBeLessThan(
+      lightAt(23, "clear", HALF).stars
+    );
+    expect(lightAt(23, "clear", FULL).stars).toBeGreaterThan(0.5);
+  });
+
+  it("shows the moon after dark, and not by day or through the rain", () => {
+    expect(lightAt(0, "clear", HALF).moonShown).toBe(1);
+    expect(lightAt(13, "clear", HALF).moonShown).toBe(0);
+    expect(lightAt(0, "rain", HALF).moonShown).toBe(0);
+    expect(lightAt(SUNSET + 0.5, "clear", HALF).moonShown).toBeGreaterThan(0);
+    expect(lightAt(SUNSET + 0.5, "clear", HALF).moonShown).toBeLessThan(1);
+  });
+
+  it("draws the moon low, the way its light comes from", () => {
+    const night = lightAt(0, "clear", HALF);
+    const [x, y, z] = night.towardsMoon;
+    const [lightX, , lightZ] = night.towardsSun;
+
+    expect(Math.hypot(x, y, z)).toBeCloseTo(1);
+    // Low enough to be in the picture from the ground.
+    expect(y).toBeLessThan(0.2);
+    expect(y).toBeGreaterThan(0.1);
+    expect(Math.atan2(z, x)).toBeCloseTo(Math.atan2(lightZ, lightX));
   });
 
   it("lights the lamps from dusk until dawn", () => {

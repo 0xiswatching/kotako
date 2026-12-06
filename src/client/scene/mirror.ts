@@ -22,11 +22,15 @@ export interface Mirror {
   matrix: Matrix4;
   /** Matches the picture to the size of the one it goes with, in pixels. */
   resize: (width: number, height: number) => void;
-  /** Draws the picture, for a camera that is above the water. */
+  /**
+   * Draws the picture, for a camera that is above the water. `level` is
+   * how high the sea stands, in metres.
+   */
   draw: (
     renderer: WebGLRenderer,
     scene: Scene,
-    camera: PerspectiveCamera
+    camera: PerspectiveCamera,
+    level: number
   ) => void;
   dispose: () => void;
 }
@@ -79,15 +83,15 @@ export const createMirror = (): Mirror => {
     dispose: () => {
       target.dispose();
     },
-    draw: (renderer, scene, camera) => {
+    draw: (renderer, scene, camera, level) => {
       // The camera's own reflection: as far under the water as it is over
       // it, looking up at what it looks down on, and upside down.
       const { x, y, z } = camera.position;
       camera.getWorldDirection(ahead);
-      under.position.set(x, -y, z);
+      under.position.set(x, 2 * level - y, z);
       under.up.copy(UP).applyQuaternion(camera.quaternion);
       under.up.y = -under.up.y;
-      under.lookAt(x + ahead.x, -(y + ahead.y), z + ahead.z);
+      under.lookAt(x + ahead.x, 2 * level - (y + ahead.y), z + ahead.z);
       under.updateMatrixWorld();
       under.projectionMatrix.copy(camera.projectionMatrix);
 
@@ -97,7 +101,7 @@ export const createMirror = (): Mirror => {
         .multiply(under.matrixWorldInverse);
 
       // Only what is above the water is in it.
-      surface.set(UP, 0).applyMatrix4(under.matrixWorldInverse);
+      surface.set(UP, -level).applyMatrix4(under.matrixWorldInverse);
       cutAt(under, surface);
 
       const before = renderer.getRenderTarget();

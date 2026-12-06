@@ -25,6 +25,8 @@ import { landmarkNear, walkDuration } from "../../world/landmarks.ts";
 import type { PlaceId } from "../../world/map.ts";
 import { PLACE_IDS, findRoute } from "../../world/map.ts";
 import type { NeedId, Needs } from "../../world/needs.ts";
+import { tideSeenFrom } from "../../world/surroundings.ts";
+import type { TideState } from "../../world/tide.ts";
 import type { Weather } from "../../world/weather.ts";
 import { weatherAt } from "../../world/weather.ts";
 import type { World, WorldEvent } from "../../world/world.ts";
@@ -41,6 +43,8 @@ export interface Observation {
   clock: string;
   phase: DayPhase;
   weather: Weather;
+  /** How the tide is, where Pikku is near enough to the sea to see it. */
+  tide: TideState | null;
   secondsUntilBedtime: number;
   place: PlaceId;
   /** The landmark Pikku is out at, off the track from the place, if any. */
@@ -111,6 +115,19 @@ const walkBack = (
   route: readonly PlaceId[],
   leaving: LandmarkId | undefined
 ): Walk => (leaving === undefined ? { route } : { leaving, route });
+
+/** How the tide is, if Pikku is near enough to the sea to see it. */
+const tideSeenBy = (world: World, at: number): TideState | null => {
+  const { landmark, placeId } = world.creature.activity;
+
+  const tide = tideSeenFrom(
+    landmark === undefined ? { placeId } : { landmark, placeId },
+    at,
+    world.seed
+  );
+
+  return tide === null ? null : tide.state;
+};
 
 /** Builds the observation for a world that has already been brought up to `at`. */
 export const observe = (
@@ -197,6 +214,7 @@ export const observe = (
               : null,
         },
     thinkReadyInSeconds: toSeconds((world.cooldowns[THINK_KEY] ?? 0) - at),
+    tide: tideSeenBy(world, at),
     weather: weatherAt(at, world.seed),
     wondering: null,
     wonders: [],

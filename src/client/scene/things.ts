@@ -704,12 +704,12 @@ export const setOut = (site: Site): void => {
   );
   const mooring = toGround(MOORED);
   const afloat: Vec = [mooring.x, -MOORED_DRAUGHT, mooring.z];
-  setAt(site.solid, boatForm(TERRACOTTA), afloat, MOORED_TURN);
+  setAt(site.afloat, boatForm(TERRACOTTA), afloat, MOORED_TURN);
   setAt(site.dry, boatLid(), afloat, MOORED_TURN);
 
   for (const buoy of BUOYS) {
     const spot = toGround(buoy);
-    setAt(site.solid, buoyForm(), [spot.x, 0, spot.z], 0);
+    setAt(site.afloat, buoyForm(), [spot.x, 0, spot.z], 0);
   }
 
   for (const [index, hive] of HIVES.entries()) {

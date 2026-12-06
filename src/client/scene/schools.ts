@@ -2,7 +2,7 @@ import type { Point } from "../../world/map.ts";
 import { hashUnit } from "../../world/random.ts";
 import { inlandOf } from "./ground.ts";
 import { METRES_PER_UNIT } from "./island.ts";
-import { HAUNTS } from "./layout.ts";
+import { HAUNTS, TIDE_RUN } from "./layout.ts";
 import { TAU, clamp, mix } from "./maths.ts";
 
 /**
@@ -80,6 +80,17 @@ export interface School {
   count: number;
   /** Which way round it goes: 1 or -1. */
   way: number;
+  /**
+   * How far in and out it follows the tide, in map units. Only where the
+   * bed shelves gently does the water a school keeps to move with the sea.
+   */
+  follows: number;
+  /**
+   * How far out it stands off while the tide is low, in map units. Where
+   * there is stone under the shallows, a falling sea leaves too little
+   * water over it to swim in.
+   */
+  ebbs: number;
   seed: number;
 }
 
@@ -163,6 +174,12 @@ const countOf = (kind: FishKind, seed: number): number => {
 
 const wayOf = (seed: number): number => (hashUnit(seed, 502) < 0.5 ? -1 : 1);
 
+/** How far out the schools round the island go to keep off the stone. */
+const EBBS_OUT = 20;
+
+/** How low the tide is, from -1 to 1, by the time they have gone that far. */
+const EBBED_BY = -0.5;
+
 const roundTheIsland = (): School[] =>
   BERTHS.map(({ kind, near, out }, index) => {
     const seed = index + 1;
@@ -171,6 +188,8 @@ const roundTheIsland = (): School[] =>
 
     return {
       count: countOf(kind, seed),
+      ebbs: EBBS_OUT,
+      follows: 0,
       home,
       kind,
       // The shore runs across the way inland.
@@ -193,6 +212,9 @@ const offTheCove = (): School[] => {
 
     return {
       count: countOf(kind, seed),
+      ebbs: 0,
+      // The Cove's sand shelves gently, so its shallows come and go.
+      follows: TIDE_RUN,
       home: haunt.at,
       kind,
       // The Cove looks south, so its shore runs east and west.
@@ -278,11 +300,13 @@ const leapOf = (
 /**
  * Where one fish of a school is at a moment. The fish of a school go round
  * the same water one behind another, the inner ones on a tighter turn.
+ * `tide` is how high the sea stands, from -1 to 1.
  */
 export const swimmerAt = (
   school: School,
   index: number,
-  seconds: number
+  seconds: number,
+  tide = 0
 ): Swimmer => {
   const habit = HABITS[school.kind];
   const own = school.seed * 53 + index;
@@ -300,7 +324,13 @@ export const swimmerAt = (
     TAU;
 
   const across = Math.cos(round) * along * inside;
-  const off = Math.sin(round) * out * inside;
+
+  // Out from the shore, and in or out again with the tide.
+  const off =
+    Math.sin(round) * out * inside +
+    clamp(tide / EBBED_BY, 0, 1) * school.ebbs -
+    tide * school.follows;
+
   const turned = -Math.sin(round) * along * inside * school.way;
   const gone = Math.cos(round) * out * inside * school.way;
   const cos = Math.cos(school.lie);
@@ -334,9 +364,9 @@ export const swimmerAt = (
 };
 
 /** Where every fish in the sea is at a moment, school by school. */
-export const swim = (seconds: number): Swimmer[] =>
+export const swim = (seconds: number, tide = 0): Swimmer[] =>
   SCHOOLS.flatMap((school) =>
     Array.from({ length: school.count }, (_, index) =>
-      swimmerAt(school, index, seconds)
+      swimmerAt(school, index, seconds, tide)
     )
   );

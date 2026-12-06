@@ -29,13 +29,13 @@ import { createCritters } from "./critters.ts";
 import type { Ferry } from "./ferry.ts";
 import { FISH_SEEN, createFish } from "./fish.ts";
 import { grassMaterial, growGrass } from "./grass.ts";
-import { createGround } from "./ground.ts";
+import { TIDE_REACH, createGround } from "./ground.ts";
 import type { Ear } from "./hearing.ts";
 import { METRES_PER_UNIT, toGround, toMap } from "./island.ts";
 import { hauntWatchedFrom } from "./layout.ts";
 import { createLife } from "./life.ts";
 import { heatAt, lightAt, shaftsAt } from "./light.ts";
-import type { Light } from "./light.ts";
+import type { Light, MoonFace } from "./light.ts";
 import { approach, clamp, mix, smoothstep, turnBetween } from "./maths.ts";
 import { createMirror } from "./mirror.ts";
 import { LAMP_GLASS } from "./palette.ts";
@@ -68,6 +68,10 @@ export interface View {
   ferry: Ferry | null;
   /** What visitors have left that is on the island now. */
   gifts: readonly GiftOnMap[];
+  /** How high the tide is, from -1 at the lowest there is to 1 at the highest. */
+  tide: number;
+  /** The moon as it is tonight. */
+  moon: MoonFace;
 }
 
 /** Where a point on the map shows in the picture. */
@@ -171,10 +175,10 @@ const TURN_RATE = 5;
 const SLOPE_REACH = 0.4;
 
 /** How far ahead of Pikku the animals Pikku is sat watching are, in metres. */
-const watchedAhead = (staged: Staged): number => {
+const watchedAhead = (staged: Staged, tide: number): number => {
   const watched =
     staged.kind === "watching" && staged.stance !== "walking"
-      ? hauntWatchedFrom(staged.at)
+      ? hauntWatchedFrom(staged.at, tide)
       : null;
 
   return watched
@@ -246,7 +250,12 @@ export const createStage = (
   );
 
   dry.renderOrder = 1;
-  scene.add(things, glass, dry, ...lamps);
+
+  // What floats is drawn apart from the rest, as it rides the tide.
+  const afloat = new Mesh(scenery.afloat, matte);
+  afloat.receiveShadow = true;
+  afloat.castShadow = true;
+  scene.add(things, glass, dry, afloat, ...lamps);
 
   // What grows is drawn apart from the rest, as it moves in the wind, and
   // so does the shadow it throws.
@@ -332,7 +341,7 @@ export const createStage = (
   let sharpest = Number.POSITIVE_INFINITY;
   const pixel = new Uint8Array(4);
   // What the last frame was drawn with, to draw it again.
-  let last: { shine: number; moment: Moment } | null = null;
+  let last: { shine: number; moment: Moment; sea: number } | null = null;
   let heading: number | null = null;
 
   let looking: Pick<Framing, "distance" | "target"> = {
@@ -379,7 +388,7 @@ export const createStage = (
   };
 
   const light = (view: View): Light => {
-    const now = lightAt(view.hour, view.weather);
+    const now = lightAt(view.hour, view.weather, view.moon);
     glow.color.setRGB(...now.sky);
     glow.groundColor.setRGB(...now.bounce);
     sun.color.setRGB(...now.sun);
@@ -443,7 +452,7 @@ export const createStage = (
 
     const framing = rig.frame(
       {
-        ahead: watchedAhead(view.pikku),
+        ahead: watchedAhead(view.pikku, view.tide),
         heading: view.pikku.heading,
         side: sideAt(
           view.pikku.at,
@@ -504,7 +513,7 @@ export const createStage = (
   };
 
   /** Draws what the sea shows: the world without its water or its sky. */
-  const reflect = (): void => {
+  const reflect = (sea: number): void => {
     grass.tufts.visible = false;
     grass.flowers.visible = false;
     water.sea.visible = false;
@@ -514,7 +523,7 @@ export const createStage = (
     fish.mesh.visible = false;
     scene.background = null;
     renderer.setClearAlpha(0);
-    mirror.draw(renderer, scene, camera);
+    mirror.draw(renderer, scene, camera, sea);
     renderer.setClearAlpha(1);
     scene.background = backdrop;
     fish.mesh.visible = true;
@@ -526,11 +535,11 @@ export const createStage = (
   };
 
   /** Puts the world, as it has been set out, on the screen. */
-  const draw = (shine: number, moment: Moment): void => {
+  const draw = (shine: number, moment: Moment, sea: number): void => {
     renderer.shadowMap.needsUpdate = true;
 
     if (shine > 0) {
-      reflect();
+      reflect(sea);
     }
 
     picture.draw(moment);
@@ -574,8 +583,14 @@ export const createStage = (
             (looking.distance - SHINE_FROM) / (SHINE_GONE - SHINE_FROM)
           ));
 
+      // Everything on the water or in it goes up and down with the tide.
+      const sea = view.tide * TIDE_REACH;
+      afloat.position.y = sea;
+      dry.position.y = sea;
+      fish.mesh.position.y = sea;
       water.update({
         dark: now.lamps,
+        level: sea,
         glint: [
           now.sun[0] * GLITTER * now.day,
           now.sun[1] * GLITTER * now.day,
@@ -612,9 +627,9 @@ export const createStage = (
         pikku: view.pikku,
         seconds,
       });
-      fish.update(seconds, now.lamps);
+      fish.update(seconds, now.lamps, view.tide);
       wind.update(view.weather, seconds, elapsed);
-      life.update(view, seconds);
+      life.update({ ...view, sea }, seconds);
       rain.update({
         distance: looking.distance,
         seconds,
@@ -628,9 +643,10 @@ export const createStage = (
           sun: now.sun,
           towardsSun: now.towardsSun,
         },
+        sea,
         shine,
       };
-      draw(last.shine, last.moment);
+      draw(last.shine, last.moment, last.sea);
     },
     overhead: () => {
       pikku.group.localToWorld(seen.set(HEAD_AHEAD, HEAD_CLEAR, 0));
@@ -661,14 +677,14 @@ export const createStage = (
       }
 
       for (let turn = 0; turn < WAKING; turn += 1) {
-        draw(last.shine, last.moment);
+        draw(last.shine, last.moment, last.sea);
       }
 
       settle();
       const began = performance.now();
 
       for (let turn = 0; turn < TIMED; turn += 1) {
-        draw(last.shine, last.moment);
+        draw(last.shine, last.moment, last.sea);
       }
 
       settle();

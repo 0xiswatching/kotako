@@ -15,8 +15,9 @@ const KNOWN_AT_ONCE = 6;
 
 /**
  * What is going on, in words a memory might share: where Pikku is, what can
- * be done there, the weather and the latest news. Out at a landmark it is
- * the landmark, where there is nothing to be done.
+ * be done there, the weather, the tide where it can be seen, and the latest
+ * news. Out at a landmark it is the landmark, where there is nothing to be
+ * done.
  */
 export const cueOf = (observation: Observation): string =>
   [
@@ -24,6 +25,7 @@ export const cueOf = (observation: Observation): string =>
       ? [PLACES[observation.place].name, observation.use.kind]
       : [LANDMARKS[observation.landmark].name]),
     observation.weather,
+    ...(observation.tide === null ? [] : [`${observation.tide} tide`]),
     ...observation.news.map(tellPikku),
   ].join(". ");
 

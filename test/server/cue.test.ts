@@ -73,6 +73,29 @@ describe("what is going on, as a memory might share it", () => {
     expect(cueOf(observation)).toBe(`the old wall. ${observation.weather}`);
   });
 
+  it("has the tide in it, where the sea can be seen", () => {
+    const world = createWorld(1, START);
+
+    const observation = observe(
+      {
+        ...world,
+        creature: {
+          ...world.creature,
+          activity: { ...world.creature.activity, placeId: "cove" },
+        },
+      },
+      START,
+      1,
+      []
+    );
+
+    expect(observation.tide).not.toBeNull();
+    expect(cueOf(observation)).toBe(
+      `the Cove. paddle. ${observation.weather}. ${observation.tide} tide`
+    );
+    expect(atHome().tide).toBeNull();
+  });
+
   it("has in it what only Pikku was there to see", () => {
     const observation = observe(createWorld(1, START), START, 1, [
       {

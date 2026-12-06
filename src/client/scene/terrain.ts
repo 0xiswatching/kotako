@@ -2,7 +2,12 @@ import type { BufferGeometry } from "three";
 
 import { hashUnit } from "../../world/random.ts";
 import type { Ground } from "./ground.ts";
-import { coveShare, nearestOnTracks, trackShare } from "./ground.ts";
+import {
+  TIDE_REACH,
+  coveShare,
+  nearestOnTracks,
+  trackShare,
+} from "./ground.ts";
 import { toMap } from "./island.ts";
 import { createForm, toGeometry, triangle } from "./kit.ts";
 import type { Vec } from "./kit.ts";
@@ -25,7 +30,11 @@ import {
 
 /** The ground's own colours: limestone, sand, a worn track, the seabed. */
 
-/** How far above the sea the sand stays dark from the wash, in metres. */
+/**
+ * How far above the highest tide the ground stays dark from the wash, in
+ * metres. Everything between there and the lowest tide is under the sea
+ * some of the day, and is as dark as the wash leaves it.
+ */
 const WASH = 0.22;
 
 /** How deep the seabed has to be to lose its sandy colour, in metres. */
@@ -77,13 +86,30 @@ const colourOf = (corners: readonly [Vec, Vec, Vec], roll: number): Rgb => {
   const y = (a[1] + b[1] + c[1]) / 3;
   const z = (a[2] + b[2] + c[2]) / 3;
 
+  if (y < -TIDE_REACH) {
+    return vary(
+      blend(SEABED, SEABED_DEEP, smoothstep((-y - TIDE_REACH) / SEABED_FADE)),
+      roll
+    );
+  }
+
+  // Between the tides the bed comes up out of the sea's colour into the
+  // wet sand's, by the time it is as high as the middle of the tide.
   if (y < 0) {
-    return vary(blend(SEABED, SEABED_DEEP, smoothstep(-y / SEABED_FADE)), roll);
+    return vary(
+      blend(SEABED, SAND_WET, smoothstep(1 + y / TIDE_REACH)),
+      roll,
+      0.06
+    );
   }
 
   const dry = dryColour(x, z, steepness(corners));
 
-  return vary(blend(SAND_WET, dry, smoothstep(y / WASH)), roll, 0.06);
+  return vary(
+    blend(SAND_WET, dry, smoothstep((y - TIDE_REACH) / WASH)),
+    roll,
+    0.06
+  );
 };
 
 /** The island and the seabed around it, as one mesh. */

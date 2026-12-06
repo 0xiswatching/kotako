@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { heightAt } from "../../../src/client/scene/ground.ts";
+import { TIDE_REACH, heightAt } from "../../../src/client/scene/ground.ts";
 import { onJetty } from "../../../src/client/scene/island.ts";
-import { FERRY_BERTH, HAUNTS } from "../../../src/client/scene/layout.ts";
+import {
+  FERRY_BERTH,
+  HAUNTS,
+  TIDE_RUN,
+  hauntAt,
+} from "../../../src/client/scene/layout.ts";
 import {
   COVE_SCHOOLS,
   FISH_COUNT,
@@ -89,6 +94,51 @@ const watch = (): Seen => {
 
 const SEEN = watch();
 
+/** The tide from its lowest to its highest, and how often it is looked at. */
+const TIDES = [-1, -0.75, -0.5, -0.25, 0.5, 1];
+const TIDE_EVERY = 1.9;
+
+/** The least room the fish have at any tide but the middle one. */
+interface Room {
+  /** The least water any had under it, and over the stone, in metres. */
+  scraping: number;
+  grazing: number;
+  /** How near any came to the jetty, its berth and the islets. */
+  jetty: number;
+  berth: number;
+  islets: number;
+}
+
+const watchTheTides = (): Room => {
+  const room: Room = {
+    berth: Number.POSITIVE_INFINITY,
+    grazing: Number.POSITIVE_INFINITY,
+    islets: Number.POSITIVE_INFINITY,
+    jetty: Number.POSITIVE_INFINITY,
+    scraping: Number.POSITIVE_INFINITY,
+  };
+
+  for (const tide of TIDES) {
+    const sea = tide * TIDE_REACH;
+
+    for (let seconds = 0; seconds < WATCHED; seconds += TIDE_EVERY) {
+      for (const fish of swim(seconds, tide)) {
+        const swimsAt = sea + Math.min(fish.lift, 0);
+        room.scraping = Math.min(room.scraping, swimsAt - heightAt(fish.at));
+        room.grazing = Math.min(room.grazing, swimsAt - stoneOver(fish.at));
+        room.berth = Math.min(room.berth, between(fish.at, FERRY_BERTH));
+        room.islets = Math.min(room.islets, offIslets(fish.at));
+
+        for (const plank of PLANKS) {
+          room.jetty = Math.min(room.jetty, between(fish.at, plank));
+        }
+      }
+    }
+  }
+
+  return room;
+};
+
 /** The furthest any fish gets in one frame, over a stretch of time. */
 const furthestInAFrame = (seconds: number): number => {
   const frame = 1 / 60;
@@ -153,6 +203,61 @@ describe("the schools of fish", () => {
     expect(COVE_SCHOOLS).toHaveLength(2);
     expect(new Set(COVE_SCHOOLS.map((school) => school.kind)).size).toBe(2);
     expect(furthest).toBeLessThanOrEqual(haunt.reach);
+  });
+});
+
+describe("the fish as the tide comes and goes", () => {
+  const room = watchTheTides();
+
+  it("have water under them and clear the stone at every tide", () => {
+    expect(room.scraping).toBeGreaterThan(0.1);
+    expect(room.grazing).toBeGreaterThan(0.15);
+  });
+
+  it("keep clear of the jetty, its berth and the islets at every tide", () => {
+    expect(room.jetty).toBeGreaterThan(20);
+    expect(room.berth).toBeGreaterThan(40);
+    expect(room.islets).toBeGreaterThan(40);
+  });
+
+  it("go up and down the Cove's sand with the water", () => {
+    const [school] = COVE_SCHOOLS;
+    const high = school ? swimmerAt(school, 0, 12, 1).at : null;
+    const low = school ? swimmerAt(school, 0, 12, -1).at : null;
+
+    expect(high?.y).toBeCloseTo((low?.y ?? 0) - TIDE_RUN * 2);
+    expect(high?.x).toBeCloseTo(low?.x ?? 0);
+  });
+
+  it("stay in the Cove's haunt wherever the tide has it", () => {
+    let furthest = 0;
+
+    for (const tide of [-1, 1]) {
+      const haunt = hauntAt("cove", tide) ?? { at: { x: 0, y: 0 }, reach: 0 };
+
+      for (const school of COVE_SCHOOLS) {
+        for (let seconds = 0; seconds < WATCHED; seconds += TIDE_EVERY) {
+          const fish = swimmerAt(school, 0, seconds, tide);
+          furthest = Math.max(
+            furthest,
+            between(fish.at, haunt.at) - haunt.reach
+          );
+        }
+      }
+    }
+
+    expect(furthest).toBeLessThanOrEqual(0);
+  });
+
+  it("stand off the shore round the island while the tide is low", () => {
+    const [school] = SCHOOLS;
+    const usual = school ? swimmerAt(school, 0, 12).at : { x: 0, y: 0 };
+    const ebbed = school ? swimmerAt(school, 0, 12, -1).at : { x: 0, y: 0 };
+    const flooded = school ? swimmerAt(school, 0, 12, 1).at : { x: 0, y: 0 };
+
+    expect(between(usual, ebbed)).toBeCloseTo(school?.ebbs ?? 0);
+    expect(heightAt(ebbed)).toBeLessThan(heightAt(usual));
+    expect(flooded).toStrictEqual(usual);
   });
 });
 

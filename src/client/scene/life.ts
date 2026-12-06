@@ -45,6 +45,8 @@ export interface Living {
   ferry: Ferry | null;
   /** What visitors have left that is on the island now. */
   gifts: readonly GiftOnMap[];
+  /** How high the sea stands above its middle height, in metres. */
+  sea: number;
 }
 
 export interface Life {
@@ -261,22 +263,22 @@ export const createLife = (ground: Ground, matte: Material): Life => {
 
   group.add(ferry, boat, gifts, ...floating, ...ripples);
 
-  const moveFerry = (at: Ferry | null, seconds: number): void => {
+  const moveFerry = (at: Ferry | null, seconds: number, sea: number): void => {
     ferry.visible = at !== null;
 
     if (at) {
       const spot = toGround(at);
-      ferry.position.set(spot.x, Math.sin(seconds * 1.3) * 0.04, spot.z);
+      ferry.position.set(spot.x, sea + Math.sin(seconds * 1.3) * 0.04, spot.z);
       // The scene turns the other way round the upright from the map.
       ferry.rotation.y = -at.heading;
       ferry.rotation.z = Math.sin(seconds * 0.9) * 0.012;
     }
   };
 
-  const moveBoat = (seconds: number): void => {
+  const moveBoat = (seconds: number, sea: number): void => {
     boat.position.set(
       boatHome.x + Math.cos(seconds / 9) * 0.7,
-      Math.sin(seconds * 1.7) * 0.02,
+      sea + Math.sin(seconds * 1.7) * 0.02,
       boatHome.z + Math.sin(seconds / 7) * 0.5
     );
     boat.rotation.y = seconds / 11;
@@ -337,13 +339,13 @@ export const createLife = (ground: Ground, matte: Material): Life => {
     }
   };
 
-  const spreadRipples = (pikku: Staged, seconds: number): void => {
+  const spreadRipples = (pikku: Staged, seconds: number, sea: number): void => {
     const spot = toGround(pikku.at);
 
     const wading =
       seconds > 0 &&
-      ground.heightAt(spot.x, spot.z) < -0.05 &&
-      ground.standingAt(spot.x, spot.z) < 0;
+      ground.heightAt(spot.x, spot.z) < sea - 0.05 &&
+      ground.standingAt(spot.x, spot.z) < sea;
 
     for (const [index, ring] of ripples.entries()) {
       ring.visible = wading;
@@ -351,7 +353,7 @@ export const createLife = (ground: Ground, matte: Material): Life => {
       if (wading) {
         const spread = (seconds / RIPPLE_SECONDS + index / RIPPLES) % 1;
         const size = 0.5 + spread * 1.1;
-        ring.position.set(spot.x, 0.02, spot.z);
+        ring.position.set(spot.x, sea + 0.02, spot.z);
         ring.scale.set(size, size, size);
         ring.material.opacity = (1 - spread) * 0.6;
       }
@@ -359,16 +361,16 @@ export const createLife = (ground: Ground, matte: Material): Life => {
   };
 
   // Stand everything where it starts.
-  moveBoat(0);
+  moveBoat(0, 0);
 
   return {
     group,
     update: (living, seconds) => {
-      moveFerry(living.ferry, seconds);
-      moveBoat(seconds);
+      moveFerry(living.ferry, seconds, living.sea);
+      moveBoat(seconds, living.sea);
       layGifts(living.gifts);
       floatGlyphs(living.pikku, seconds);
-      spreadRipples(living.pikku, seconds);
+      spreadRipples(living.pikku, seconds, living.sea);
     },
   };
 };

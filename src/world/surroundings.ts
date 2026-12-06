@@ -4,7 +4,11 @@ import type { DayPhase } from "./clock.ts";
 import { SECOND, dayPhase } from "./clock.ts";
 import type { LandmarkId } from "./landmarks.ts";
 import type { PlaceId } from "./map.ts";
+import type { MoonPhase } from "./moon.ts";
+import { moonAt } from "./moon.ts";
 import { createRandom, hash32 } from "./random.ts";
+import type { Tide, TideState } from "./tide.ts";
+import { tideAt } from "./tide.ts";
 import type { Weather } from "./weather.ts";
 import { WEATHER_SLOT_MS, weatherAt } from "./weather.ts";
 
@@ -13,6 +17,7 @@ import { WEATHER_SLOT_MS, weatherAt } from "./weather.ts";
  * is and what can be done there, and nothing of what the place looks like.
  * Having a look round tells it: a few of the things that stand there, how
  * the light is, what the weather has left and what the animals are up to.
+ * By the sea it tells how the tide is, and after dark how the moon is.
  *
  * All of it is worked out from the place, the time and the world's seed, so
  * it is true of the island as anyone watching sees it. These are plain
@@ -143,6 +148,36 @@ const LIGHT: Readonly<Record<DayPhase, string>> = {
   night: "It is dark, and the lamps are lit.",
 };
 
+/** The moon as it looks through its month, on a night it can be seen. */
+const MOON: Readonly<Record<MoonPhase, string>> = {
+  "first quarter": "Half of the moon is lit, and it is growing.",
+  full: "The moon is full, and the night is bright.",
+  "last quarter": "Half of the moon is lit, and it is shrinking.",
+  new: "There is no moon, and the night is very dark.",
+  "waning crescent": "The moon is down to a thin crescent.",
+  "waning gibbous": "The moon is a little past full.",
+  "waxing crescent": "The moon is a thin crescent, and growing.",
+  "waxing gibbous": "The moon is nearly full.",
+};
+
+/** How the sea looks at each part of a tide, from the shore. */
+const TIDE: Readonly<Record<TideState, string>> = {
+  falling: "The tide is going out.",
+  high: "The tide is high, and the water is well up the shore.",
+  low: "The tide is out, and the shore is wet a long way down.",
+  rising: "The tide is coming in.",
+};
+
+/** The same at the biggest tides, where they are any different to see. */
+const SPRING_TIDE: Readonly<Partial<Record<TideState, string>>> = {
+  high: "The tide is very high, higher up the shore than most days.",
+  low: "The tide is a long way out, further than most days.",
+};
+
+/** The places and the landmarks that the sea is near enough to be seen from. */
+const BY_THE_SEA: ReadonlySet<PlaceId> = new Set(["cove", "jetty"]);
+const OUT_BY_THE_SEA: ReadonlySet<LandmarkId> = new Set(["bench", "boat"]);
+
 /** What each kind of weather does to what can be seen. */
 const AIR: Readonly<Record<Weather, string | null>> = {
   breezy: "The wind is moving the grass and the trees.",
@@ -223,7 +258,10 @@ const animalsSeen = (place: PlaceId, phase: DayPhase): string | null => {
     : ABOUT[animals];
 };
 
-/** The sky and the weather as they are at a moment, and what they have left. */
+/**
+ * The sky and the weather as they are at a moment, and what they have left.
+ * On a night with no rain there are the stars, and the moon as it is.
+ */
 export const skySeen = (at: number, seed: number): string[] => {
   const phase = dayPhase(at);
   const weather = weatherAt(at, seed);
@@ -231,11 +269,43 @@ export const skySeen = (at: number, seed: number): string[] => {
 
   return [
     phase === "night" && clear
-      ? `${LIGHT.night} The stars are out.`
+      ? `${LIGHT.night} The stars are out. ${MOON[moonAt(at).phase]}`
       : LIGHT[phase],
     AIR[weather],
     leftBehind(at, seed),
   ].flatMap((line) => line ?? []);
+};
+
+/** Where a look is had from: a place, or a landmark off the track from it. */
+export interface Outlook {
+  placeId: PlaceId;
+  landmark?: LandmarkId;
+}
+
+/** Whether the sea is near enough to somewhere to see how the tide is. */
+export const isByTheSea = (from: Outlook): boolean =>
+  from.landmark === undefined
+    ? BY_THE_SEA.has(from.placeId)
+    : OUT_BY_THE_SEA.has(from.landmark);
+
+/** The tide where it can be seen from, or null where it cannot. */
+export const tideSeenFrom = (
+  from: Outlook,
+  at: number,
+  seed: number
+): Tide | null => (isByTheSea(from) ? tideAt(at, seed) : null);
+
+/** How the tide looks from the shore, in a sentence. */
+const tideSeen = (from: Outlook, at: number, seed: number): string | null => {
+  const tide = tideSeenFrom(from, at, seed);
+
+  if (tide === null) {
+    return null;
+  }
+
+  return (
+    (tide.spring ? SPRING_TIDE[tide.state] : undefined) ?? TIDE[tide.state]
+  );
 };
 
 /** A few of some things that stand somewhere, as one sentence. */
@@ -248,12 +318,6 @@ const standingSeen = (
 
   return `There is ${listed(some(standing, SEEN_AT_ONCE, moment))}.`;
 };
-
-/** Where a look is had from: a place, or a landmark off the track from it. */
-export interface Outlook {
-  placeId: PlaceId;
-  landmark?: LandmarkId;
-}
 
 /**
  * What Pikku sees on having a look round, at a place or out at a landmark.
@@ -270,6 +334,7 @@ export const lookAround = (from: Outlook, at: number, seed: number): string =>
       at,
       seed + LOOK_SALT
     ),
+    tideSeen(from, at, seed),
     ...skySeen(at, seed),
     from.landmark === undefined
       ? animalsSeen(from.placeId, dayPhase(at))
@@ -285,5 +350,8 @@ export const lookAround = (from: Outlook, at: number, seed: number): string =>
 export const lookAbout = (place: PlaceId, at: number, seed: number): string =>
   [
     standingSeen(STANDING[place], at, seed + WANDER_SALT),
+    tideSeen({ placeId: place }, at, seed),
     ...skySeen(at, seed),
-  ].join(" ");
+  ]
+    .flatMap((line) => line ?? [])
+    .join(" ");

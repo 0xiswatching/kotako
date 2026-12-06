@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { HOUR, dayStartOf } from "../../src/world/clock.ts";
+import { HOUR, MINUTE, dayStartOf } from "../../src/world/clock.ts";
 import { LANDMARKS, LANDMARK_IDS } from "../../src/world/landmarks.ts";
 import { PLACE_IDS } from "../../src/world/map.ts";
+import { MOON_MONTH_MS, moonAt } from "../../src/world/moon.ts";
 import {
+  isByTheSea,
   listed,
   lookAbout,
   lookAround,
   skySeen,
+  tideSeenFrom,
 } from "../../src/world/surroundings.ts";
+import type { Tide } from "../../src/world/tide.ts";
+import { TIDE_PERIOD_MS, tideAt } from "../../src/world/tide.ts";
 import type { Weather } from "../../src/world/weather.ts";
 import { WEATHER_SLOT_MS, weatherAt } from "../../src/world/weather.ts";
 
@@ -35,6 +40,34 @@ const turning = (from: Weather, to: Weather): number => {
 
   if (found === undefined) {
     throw new Error(`The weather never turns from ${from} to ${to}.`);
+  }
+
+  return found;
+};
+
+/** Ten at night on some night with no rain, and the moon as it is asked for. */
+const nightOf = (phase: string): number => {
+  const found = Array.from(
+    { length: 400 },
+    (_, day) => dayStartOf(20_000 + day) + 15 * HOUR
+  ).find((at) => moonAt(at).phase === phase && weatherAt(at, SEED) !== "rain");
+
+  if (found === undefined) {
+    throw new Error(`There is never a clear night with the moon ${phase}.`);
+  }
+
+  return found;
+};
+
+/** A moment by day when the tide is as asked. */
+const tideWhen = (wanted: (tide: Tide) => boolean): number => {
+  const found = Array.from(
+    { length: 4000 },
+    (_, step) => MID_MORNING + step * 10 * MINUTE
+  ).find((at) => wanted(tideAt(at, SEED)));
+
+  if (found === undefined) {
+    throw new Error("The tide is never as asked.");
   }
 
   return found;
@@ -133,6 +166,104 @@ describe("having a look round", () => {
     }
 
     expect(lookAbout("soak", LATE, SEED)).not.toMatch(/frogs/iu);
+  });
+
+  it("says how the moon is on a clear night", () => {
+    expect(skySeen(nightOf("full"), SEED)[0]).toBe(
+      "It is dark, and the lamps are lit. The stars are out. The moon is full, and the night is bright."
+    );
+    expect(skySeen(nightOf("new"), SEED)[0]).toContain(
+      "There is no moon, and the night is very dark."
+    );
+    expect(skySeen(nightOf("waxing crescent"), SEED)[0]).toContain(
+      "a thin crescent, and growing"
+    );
+    expect(skySeen(nightOf("last quarter"), SEED)[0]).toContain(
+      "Half of the moon is lit, and it is shrinking."
+    );
+  });
+
+  it("has a different moon to tell of a week later", () => {
+    const full = nightOf("full");
+
+    expect(moonAt(full + MOON_MONTH_MS / 4).phase).toBe("last quarter");
+    expect(moonAt(full + MOON_MONTH_MS / 2).phase).toBe("new");
+  });
+
+  it("says nothing of the moon by day, or on a night of rain", () => {
+    const wetNight = SLOTS.find(
+      (at) =>
+        weatherAt(at, SEED) === "rain" &&
+        skySeen(at, SEED)[0] === "It is dark, and the lamps are lit."
+    );
+
+    expect(skySeen(MID_MORNING, SEED).join(" ")).not.toMatch(/moon/iu);
+    expect(wetNight).toBeDefined();
+  });
+
+  it("says how the tide is wherever the sea is near", () => {
+    const low = tideWhen((tide) => tide.state === "low" && !tide.spring);
+    const rising = tideWhen((tide) => tide.state === "rising");
+
+    expect(lookAround({ placeId: "cove" }, low, SEED)).toContain(
+      "The tide is out, and the shore is wet a long way down."
+    );
+    expect(lookAround({ placeId: "jetty" }, rising, SEED)).toContain(
+      "The tide is coming in."
+    );
+    expect(
+      lookAround({ landmark: "boat", placeId: "cove" }, rising, SEED)
+    ).toContain("The tide is coming in.");
+    expect(lookAbout("cove", rising, SEED)).toContain("The tide is coming in.");
+  });
+
+  it("says when the tide is one of the big ones", () => {
+    const far = tideWhen((tide) => tide.state === "low" && tide.spring);
+    const up = tideWhen((tide) => tide.state === "high" && tide.spring);
+
+    expect(lookAround({ placeId: "cove" }, far, SEED)).toContain(
+      "The tide is a long way out, further than most days."
+    );
+    expect(lookAround({ placeId: "cove" }, up, SEED)).toContain(
+      "The tide is very high, higher up the shore than most days."
+    );
+  });
+
+  it("says nothing of the tide away from the sea", () => {
+    const inland = PLACE_IDS.filter((placeId) => !isByTheSea({ placeId }));
+
+    expect(inland.toSorted()).toStrictEqual([
+      "cafe",
+      "hollow",
+      "lookout",
+      "patch",
+      "shed",
+      "soak",
+    ]);
+
+    for (const placeId of inland) {
+      expect(lookAround({ placeId }, MID_MORNING, SEED)).not.toMatch(/tide/iu);
+    }
+
+    expect(tideSeenFrom({ placeId: "soak" }, MID_MORNING, SEED)).toBeNull();
+    expect(isByTheSea({ landmark: "bench", placeId: "jetty" })).toBeTruthy();
+    expect(isByTheSea({ landmark: "cairn", placeId: "lookout" })).toBeFalsy();
+  });
+
+  it("tells the tide as it turns, in order, over one tide", () => {
+    const high = tideWhen((tide) => tide.state === "high");
+
+    const told = Array.from({ length: 12 }, (_, part) =>
+      lookAround(
+        { placeId: "jetty" },
+        high + (part * TIDE_PERIOD_MS) / 12,
+        SEED
+      )
+    ).join(" ");
+
+    expect(told).toMatch(
+      /high.+going out.+tide is (?:out|a long way out).+coming in/u
+    );
   });
 
   it("puts a few things in a list as anyone would say them", () => {

@@ -6,7 +6,8 @@ import { blend, hex, shade } from "./palette.ts";
 /**
  * The light over the island at each hour on Pikku's clock. There is one sun.
  * It rises in the east, crosses the south and sets in the west, and after
- * dark a low moon stands in for it. The rest is the glow of the sky above
+ * dark the moon stands in for it, brighter the more of it is lit. The rest
+ * is the glow of the sky above
  * and of the ground below, which is most of the light there is: shadows on
  * the island are soft and pale, not black.
  */
@@ -27,9 +28,26 @@ export interface Light {
   stars: number;
   /** How much of a day it is: 1 while the sun is up, 0 under the moon. */
   day: number;
+  /** The moon as it is tonight: how much of it is lit, and on which side. */
+  moon: MoonFace;
+  /** The way to where the moon is drawn in the sky, as a unit vector. */
+  towardsMoon: readonly [number, number, number];
+  /** How much of the moon shows: none of it by day, or through the rain. */
+  moonShown: number;
   /** How thick the air is with mist, from 0 to 1. */
   mist: number;
 }
+
+/** As much of the moon as the scene needs to know. */
+export interface MoonFace {
+  /** How much of its face is lit, from 0 to 1. */
+  lit: number;
+  /** Whether it is growing towards full, which is which side of it is lit. */
+  waxing: boolean;
+}
+
+/** A full moon, which is the brightest a night gets. */
+export const FULL_MOON: MoonFace = { lit: 1, waxing: true };
 
 interface Moment {
   hour: number;
@@ -138,6 +156,20 @@ const LOWEST = (9 / 180) * Math.PI;
 
 /** Where the moon hangs: high in the north-west, all night. */
 const MOON: readonly [number, number, number] = [-0.45, 0.72, -0.53];
+
+/**
+ * How high the moon is drawn, which is lower than its light comes from.
+ * The camera looks along the ground, and a moon as high as its light would
+ * never be in the picture.
+ */
+const MOON_DRAWN_AT = (9 / 180) * Math.PI;
+
+/** Where the moon is drawn: the way its light comes from, but low. */
+const MOON_SEEN: readonly [number, number, number] = [
+  (MOON[0] / Math.hypot(MOON[0], MOON[2])) * Math.cos(MOON_DRAWN_AT),
+  Math.sin(MOON_DRAWN_AT),
+  (MOON[2] / Math.hypot(MOON[0], MOON[2])) * Math.cos(MOON_DRAWN_AT),
+];
 
 const sunAt = (hour: number): readonly [number, number, number] => {
   const day = (hour - SUNRISE) / (SUNSET - SUNRISE);
@@ -260,15 +292,59 @@ export const mistAt = (hour: number, weather: Weather): number => {
   return morning * (weather === "hot" ? 0.4 : 1);
 };
 
-export const lightAt = (hour: number, weather: Weather): Light => {
-  const moment = underWeather(momentAt(hour), weather);
+/** When the last of the day has gone, and when the first of it comes back. */
+const NIGHT_FROM = 21.4;
+const NIGHT_UNTIL = 4.6;
+
+/** How long the light takes to go from day to night, in hours. */
+const NIGHTFALL_HOURS = 1.2;
+
+/** How much of the night it is at an hour, from 0 by day to 1 in the dark. */
+const nightAt = (hour: number): number =>
+  hour < SUNRISE
+    ? 1 - smoothstep((hour - NIGHT_UNTIL) / (SUNRISE - NIGHT_UNTIL))
+    : smoothstep((hour - (NIGHT_FROM - NIGHTFALL_HOURS)) / NIGHTFALL_HOURS);
+
+/** How much of the moon's own light, and of the sky's, a dark moon leaves. */
+const MOONLESS_BEAM = 0.25;
+const MOONLESS_GLOW = 0.8;
+
+/** A night's light under the moon there is: darker the less of it is lit. */
+const underMoon = (
+  moment: Omit<Moment, "hour">,
+  hour: number,
+  moon: MoonFace
+): Omit<Moment, "hour"> => {
+  const dimmed = nightAt(hour) * (1 - moon.lit);
+  const glow = 1 - dimmed * (1 - MOONLESS_GLOW);
+
+  return {
+    ...moment,
+    bounce: shade(moment.bounce, glow),
+    sky: shade(moment.sky, glow),
+    sun: shade(moment.sun, 1 - dimmed * (1 - MOONLESS_BEAM)),
+  };
+};
+
+/** How much a full moon takes from the stars. */
+const MOON_HIDES = 0.4;
+
+export const lightAt = (
+  hour: number,
+  weather: Weather,
+  moon: MoonFace = FULL_MOON
+): Light => {
+  const moment = underMoon(underWeather(momentAt(hour), weather), hour, moon);
 
   return {
     ...moment,
     day: hour > SUNRISE && hour < SUNSET ? 1 : 0,
+    moon,
+    moonShown: weather === "rain" ? 0 : nightAt(hour),
     lamps: lampGlowAt(hour),
     mist: mistAt(hour, weather),
-    stars: starsAt(hour, weather),
+    stars: starsAt(hour, weather) * (1 - MOON_HIDES * moon.lit),
+    towardsMoon: MOON_SEEN,
     towardsSun: sunAt(hour),
   };
 };

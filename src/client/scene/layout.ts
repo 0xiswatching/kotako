@@ -380,15 +380,61 @@ export const outsideHaunts = (point: Point): number => {
   return least;
 };
 
+/**
+ * How far up the Cove's sand the water's edge comes between the middle of
+ * the tide and the highest there is, in map units. It goes as far down it
+ * at the lowest. The sand there shelves so gently that the edge moves a
+ * long way; everywhere else the shore is too steep for it to show.
+ */
+export const TIDE_RUN = 18;
+
+/** A point on the Cove's sand, moved up or down it as far as the tide is. */
+const withTide = (point: Point, tide: number): Point => ({
+  x: point.x,
+  y: point.y - tide * TIDE_RUN,
+});
+
+/**
+ * Where Pikku paddles at the Cove: as deep in the water wherever the tide
+ * has it. `tide` is how high the sea stands, from -1 to 1.
+ */
+const paddlingAt = (spot: Stand, tide: number): Stand =>
+  tide === 0
+    ? spot
+    : { at: withTide(spot.at, tide), facing: withTide(spot.facing, tide) };
+
+/**
+ * A place's haunt, with the tide where it is. The Cove's is the shallows
+ * and the water's edge they are watched from, and both go up and down the
+ * sand with the sea.
+ */
+export const hauntAt = (place: PlaceId, tide = 0): Haunt | undefined => {
+  const haunt = HAUNTS[place];
+
+  if (!haunt || place !== "cove" || tide === 0) {
+    return haunt;
+  }
+
+  return {
+    at: withTide(haunt.at, tide),
+    from: withTide(haunt.from, tide),
+    reach: haunt.reach,
+  };
+};
+
 /** How near to the spot it is watched from counts as being sat there. */
 const SAT_WITHIN = 3;
 
-/** The haunt Pikku is sat watching from a point on the map, if any. */
+/**
+ * The haunt Pikku is sat watching from a point on the map, if any. `tide`
+ * is how high the sea stands, from -1 to 1.
+ */
 export const hauntWatchedFrom = (
-  point: Point
+  point: Point,
+  tide = 0
 ): { place: PlaceId; haunt: Haunt } | null => {
   for (const place of PLACE_IDS) {
-    const haunt = HAUNTS[place];
+    const haunt = hauntAt(place, tide);
 
     if (
       haunt &&
@@ -424,10 +470,20 @@ export const shelterFor = (kind: ActivityKind, place: PlaceId): Seat | null => {
 /**
  * The spot Pikku steps over to for a thing done at a place, or null where
  * it is done at the place itself. Pikku waits sat down at the place's seat.
+ * `tide` is how high the sea stands, from -1 to 1: what is done at the
+ * water's edge follows it up and down the sand.
  */
-export const standFor = (kind: ActivityKind, place: PlaceId): Stand | null => {
+export const standFor = (
+  kind: ActivityKind,
+  place: PlaceId,
+  tide = 0
+): Stand | null => {
   if (kind === "waiting" || kind === "thinking") {
     return SEATS[place];
+  }
+
+  if (kind === "paddle" && SPOTS.paddle) {
+    return paddlingAt(SPOTS.paddle, tide);
   }
 
   if (kind === "wandering") {
@@ -438,7 +494,7 @@ export const standFor = (kind: ActivityKind, place: PlaceId): Stand | null => {
     return SPOTS[kind] ?? null;
   }
 
-  const haunt = HAUNTS[place];
+  const haunt = hauntAt(place, tide);
 
   return haunt ? { at: haunt.from, facing: haunt.at } : null;
 };

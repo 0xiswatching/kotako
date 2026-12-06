@@ -82,12 +82,14 @@ const walkTime = (from: Point, to: Point): number =>
 /**
  * Where Pikku is and which way round, at a moment. When it rains Pikku
  * comes in under cover, where the place has any, and sits down there for
- * what can be done sat down.
+ * what can be done sat down. `tide` is how high the sea stands, from -1 to
+ * 1, which is how far up the sand Pikku has to go to paddle in it.
  */
 export const stage = (
   creature: Creature,
   at: number,
-  raining = false
+  raining = false,
+  tide = 0
 ): Staged => {
   const walking = walkingAlong(creature, at);
 
@@ -113,7 +115,7 @@ export const stage = (
   const place = placeOf(creature);
   const home = PLACES[place];
   const shelter = raining ? shelterFor(kind, place) : null;
-  const spot = shelter ?? standFor(kind, place);
+  const spot = shelter ?? standFor(kind, place, tide);
 
   if (!spot) {
     return {

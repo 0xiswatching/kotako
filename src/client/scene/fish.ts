@@ -223,8 +223,11 @@ const face = (positions: Float32Array, normals: Float32Array): void => {
 
 export interface Fish {
   mesh: Mesh;
-  /** Moves every fish on. `dark` is how dark it is, from 0 to 1. */
-  update: (seconds: number, dark: number) => void;
+  /**
+   * Moves every fish on. `dark` is how dark it is, from 0 to 1, and `tide`
+   * how high the sea stands, from -1 to 1.
+   */
+  update: (seconds: number, dark: number, tide?: number) => void;
 }
 
 /** Builds the fish. Their material has to be one that can be seen through. */
@@ -263,14 +266,14 @@ export const createFish = (material: Material): Fish => {
   mesh.castShadow = true;
   mesh.renderOrder = AFTER_THE_SEA;
 
-  const update = (seconds: number, dark: number): void => {
+  const update = (seconds: number, dark: number, tide = 0): void => {
     material.opacity = mix(FISH_SEEN, FISH_SEEN_BY_NIGHT, dark);
 
     for (const fish of drawn) {
       const school = SCHOOLS[fish.school];
 
       if (school) {
-        place(fish, swimmerAt(school, fish.index, seconds), positions);
+        place(fish, swimmerAt(school, fish.index, seconds, tide), positions);
       }
     }
 
