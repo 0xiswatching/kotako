@@ -1,0 +1,186 @@
+import { afterEach, describe, expect, it } from "bun:test";
+
+import { SILENCE } from "../../../src/client/sound/mix.ts";
+import type { Mix } from "../../../src/client/sound/mix.ts";
+import { key, settle, withPage } from "../page.ts";
+import { openSound, played, withSound } from "../sound-stand-in.ts";
+import type { Played } from "../sound-stand-in.ts";
+
+withPage();
+
+withSound();
+
+/** The name the browser keeps under whether sound was wanted. */
+const KEPT = "pikku-sound";
+
+/** A test's own levels, like none the island gives: sea, and some rain. */
+const BY_THE_SEA: Mix = { ...SILENCE, rain: 0.25, surf: 0.75 };
+
+/** What is asked for when sound starts with nothing yet said of the island. */
+const STARTED: Played[] = [
+  { did: "open" },
+  { did: "start" },
+  { did: "mix", levels: SILENCE },
+];
+
+/** A finger put down on the page, or lifted from it. */
+const touch = (gesture: "pointerdown" | "pointerup"): void => {
+  document.body.dispatchEvent(new PointerEvent(gesture, { bubbles: true }));
+};
+
+describe("the island's sound", () => {
+  afterEach(() => {
+    localStorage.removeItem(KEPT);
+  });
+
+  it("is off until it is asked for, whatever is tapped or pressed", async () => {
+    const sound = await openSound();
+    touch("pointerdown");
+    touch("pointerup");
+    await key("a");
+    await settle();
+
+    expect(sound.isOn()).toBeFalsy();
+    expect(played).toStrictEqual([]);
+  });
+
+  it("opens the way out to the speakers at once when turned on, then starts", async () => {
+    const sound = await openSound();
+    sound.setSound(true);
+    const atOnce = [...played];
+    await settle();
+
+    expect(atOnce).toStrictEqual([{ did: "open" }]);
+    expect(played).toStrictEqual(STARTED);
+    expect(sound.isOn()).toBeTruthy();
+  });
+
+  it("starts at the levels the island was last said to be at", async () => {
+    const sound = await openSound();
+    sound.hear(BY_THE_SEA);
+    sound.setSound(true);
+    await settle();
+
+    expect(played.at(-1)).toStrictEqual({ did: "mix", levels: BY_THE_SEA });
+  });
+
+  it("passes on what the island sounds like, and each pop, while it is on", async () => {
+    const sound = await openSound();
+    sound.setSound(true);
+    await settle();
+    sound.hear(BY_THE_SEA);
+    sound.pop(true);
+    sound.pop(false);
+
+    expect(played.slice(STARTED.length)).toStrictEqual([
+      { did: "mix", levels: BY_THE_SEA },
+      { did: "pop", rising: true },
+      { did: "pop", rising: false },
+    ]);
+  });
+
+  it("makes nothing of a level or a pop while it is off", async () => {
+    const sound = await openSound();
+    sound.hear(BY_THE_SEA);
+    sound.pop(true);
+    await settle();
+
+    expect(played).toStrictEqual([]);
+  });
+
+  it("has the browser remember that it was wanted, and forget when it is not", async () => {
+    const sound = await openSound();
+    sound.setSound(true);
+    const wanted = localStorage.getItem(KEPT);
+    await settle();
+    sound.setSound(false);
+
+    expect(wanted).toBe("on");
+    expect(localStorage.getItem(KEPT)).toBeNull();
+  });
+
+  it("stops when it is turned off, and is silent from then on", async () => {
+    const sound = await openSound();
+    sound.setSound(true);
+    await settle();
+    sound.setSound(false);
+    sound.hear(BY_THE_SEA);
+    sound.pop(false);
+
+    expect(sound.isOn()).toBeFalsy();
+    expect(played).toStrictEqual([...STARTED, { did: "stop" }]);
+  });
+
+  it("does not start again when asked for while it is already on", async () => {
+    const sound = await openSound();
+    sound.setSound(true);
+    await settle();
+    sound.setSound(true);
+    await settle();
+
+    expect(played).toStrictEqual(STARTED);
+  });
+
+  it("does not start twice when a tap comes while it is still starting", async () => {
+    const sound = await openSound();
+    sound.setSound(true);
+    touch("pointerdown");
+    await settle();
+
+    expect(played).toStrictEqual(STARTED);
+  });
+
+  it("lets go of the speakers when it is turned off before it has started", async () => {
+    const sound = await openSound();
+    sound.setSound(true);
+    sound.setSound(false);
+    await settle();
+
+    expect(played).toStrictEqual([{ did: "open" }, { did: "shut" }]);
+  });
+
+  it("comes back at the first tap or key when it was left on last time", async () => {
+    localStorage.setItem(KEPT, "on");
+    const sound = await openSound();
+    await settle();
+    const untouched = [...played];
+    touch("pointerdown");
+    await settle();
+
+    expect(sound.isOn()).toBeTruthy();
+    expect(untouched).toStrictEqual([]);
+    expect(played).toStrictEqual(STARTED);
+  });
+
+  it("is let go at every later tap or key, in case the browser is holding it back", async () => {
+    const sound = await openSound();
+    sound.setSound(true);
+    await settle();
+    touch("pointerdown");
+    touch("pointerup");
+    await key("a");
+
+    expect(played.slice(STARTED.length)).toStrictEqual([
+      { did: "wake" },
+      { did: "wake" },
+      { did: "wake" },
+    ]);
+  });
+
+  it("tells whoever is listening when it is turned on or off, until they stop", async () => {
+    const sound = await openSound();
+    let told = 0;
+
+    const stop = sound.subscribe(() => {
+      told += 1;
+    });
+
+    sound.setSound(true);
+    sound.setSound(false);
+    stop();
+    sound.setSound(true);
+    await settle();
+
+    expect(told).toBe(2);
+  });
+});

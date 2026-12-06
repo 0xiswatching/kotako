@@ -5,14 +5,12 @@ import { isOn, setSound, subscribe } from "../sound/sound.ts";
 import { FOCUS, ICON, PAPER, PRESSED } from "./surface.ts";
 import { Tip } from "./tip.tsx";
 
-const never = (): boolean => false;
-
 /**
  * Turns the island's sound on and off. It starts off: a page that makes a
  * noise without being asked is a page that gets shut.
  */
 export const SoundSwitch = () => {
-  const on = useSyncExternalStore(subscribe, isOn, never);
+  const on = useSyncExternalStore(subscribe, isOn);
   const Icon = on ? Volume2 : VolumeX;
 
   return (
