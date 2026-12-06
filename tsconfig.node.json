@@ -21,6 +21,7 @@
     "test/spike",
     "test/admin",
     "test/pages",
+    "test/measure",
     "test/fake-agents-api.ts"
   ]
 }

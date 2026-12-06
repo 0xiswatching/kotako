@@ -133,7 +133,9 @@ The tests are in `test/`, in folders that match `src/`.
 
 `bun test` runs the first lot alone, and `bunx vitest run` the second.
 
-`bun run test` also measures how much of the code the first lot ran, and fails unless that is all of it: every line and every function of each file they load. The table it prints names any line that was missed. A file that no test loads is not in the table, so a new file needs a test before it is counted.
+`bun run test` also measures how much of the code the first lot ran, and fails unless that is all of it: every line and every function of each file they load. The table it prints names any line that was missed.
+
+Bun counts only the files its tests load, so one test, `test/measure/measured.test.ts`, loads every file of the code: a new file with no test of its own fails the run. That test also names the files left out, and why. They are the Durable Object and its storage, which are tested inside workerd, where nothing is measured; the parts of the viewer that need a browser, which are its components, what draws with the graphics card and what plays sound; and the scripts that begin work as soon as they are loaded.
 
 Run by itself, `bun test` measures nothing, so the tests in one file can be run alone: `bun test test/world/map.test.ts`.
 
