@@ -140,9 +140,11 @@ interface DoorProps {
 
 const Door = ({ page, left, onLeft }: DoorProps) => {
   // Asked again each time something is left, so the list is never behind.
+  // The address changes only to get past the browser's own copy of it.
   const mine = usePage<OwnGiftsPage>(
     `/api/gifts/mine?left=${left}`,
-    REFRESH_MS
+    REFRESH_MS,
+    "/api/gifts/mine"
   );
 
   return (
@@ -165,7 +167,12 @@ const Door = ({ page, left, onLeft }: DoorProps) => {
 /** Where a visitor leaves something for Pikku, and sees what Pikku kept. */
 export const Gifts = () => {
   const [left, setLeft] = useState(0);
-  const loaded = usePage<GiftsPage>(`/api/gifts?left=${left}`, REFRESH_MS);
+
+  const loaded = usePage<GiftsPage>(
+    `/api/gifts?left=${left}`,
+    REFRESH_MS,
+    "/api/gifts"
+  );
 
   const onLeft = useCallback(() => {
     setLeft((was) => was + 1);

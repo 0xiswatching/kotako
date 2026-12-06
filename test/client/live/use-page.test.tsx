@@ -26,11 +26,13 @@ const seen: Loaded<Tide>[] = [];
 interface ReaderProps {
   url: string;
   refreshMs?: number | null;
+  /** What is asked for, where the address says more than that. */
+  what?: string;
 }
 
 /** A page with nothing on it, which asks for the tide. */
-const Reader = ({ url, refreshMs }: ReaderProps): null => {
-  seen.push(usePage<Tide>(url, refreshMs));
+const Reader = ({ url, refreshMs, what }: ReaderProps): null => {
+  seen.push(usePage<Tide>(url, refreshMs, what));
 
   return null;
 };
@@ -148,6 +150,50 @@ describe("a page that asks the server for what it shows", () => {
       "http://localhost/api/tide/cove",
     ]);
     expect(seen.at(-1)).toStrictEqual({ data: { height: 5 }, status: "ready" });
+  });
+
+  it("shows what it last heard while it asks for something else", async () => {
+    serve((request) =>
+      request.url.endsWith("/api/tide") ? sending({ height: 2 }) : never()
+    );
+
+    const within = await draw(<Reader url="/api/tide" />);
+    await settle();
+    await draw(<Reader url="/api/tide/cove" />, within);
+    await settle();
+
+    expect(seen.at(-1)).toStrictEqual({ data: { height: 2 }, status: "ready" });
+  });
+
+  it("does not pass off what it last heard as something else that could not be asked for", async () => {
+    serve((request) =>
+      request.url.endsWith("/api/tide") ? sending({ height: 2 }) : refusing(500)
+    );
+
+    const within = await draw(<Reader url="/api/tide" />);
+    await settle();
+    await draw(<Reader url="/api/tide/cove" />, within);
+    await settle();
+
+    expect(seen.at(-1)).toStrictEqual({ status: "failed" });
+  });
+
+  it("keeps what it last heard of the same thing, asked for at another address", async () => {
+    serve(() => (asked.length === 1 ? sending({ height: 2 }) : refusing(500)));
+
+    const within = await draw(
+      <Reader url="/api/tide?again=0" what="/api/tide" />
+    );
+
+    await settle();
+    await draw(<Reader url="/api/tide?again=1" what="/api/tide" />, within);
+    await settle();
+
+    expect(asked.map((request) => request.url)).toStrictEqual([
+      "http://localhost/api/tide?again=0",
+      "http://localhost/api/tide?again=1",
+    ]);
+    expect(seen.at(-1)).toStrictEqual({ data: { height: 2 }, status: "ready" });
   });
 
   it("stops asking once the page has been put away", async () => {

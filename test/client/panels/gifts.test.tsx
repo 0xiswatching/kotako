@@ -406,6 +406,43 @@ describe("leaving a note for Pikku", () => {
     ]);
   });
 
+  it("keeps the page as it was when the island cannot be asked afresh", async () => {
+    let taken = false;
+
+    serve((request) => {
+      if (request.method === "POST") {
+        taken = true;
+
+        return sending({ gift: WAITING, ok: true } satisfies GiftAnswer);
+      }
+
+      if (taken) {
+        return refusing(500);
+      }
+
+      return sending(
+        addressOf(request) === MINE ? NOTHING_YET : { ...OPEN, waiting: 0 }
+      );
+    });
+
+    const within = await draw(<Gifts />);
+    await settle();
+    await type(field(within, "Your note"), "A test note.");
+    await press(button(within, "Leave it on the island"));
+    await settle();
+
+    expect(asked.map(addressOf).slice(3).toSorted()).toStrictEqual([
+      "/api/gifts/mine?left=1",
+      "/api/gifts?left=1",
+    ]);
+    expect(said(within, "form output")).toStrictEqual([
+      "Your note is in the letterbox at the Hollow. Pikku looks in when Pikku is next home and awake.",
+    ]);
+    expect(said(part(within, "What Pikku has kept"), "p")[0]).toBe(
+      "The letterbox is empty just now."
+    );
+  });
+
   it("shows the note among the visitor's own gifts, and in the letterbox", async () => {
     const within = await leaveNote();
 

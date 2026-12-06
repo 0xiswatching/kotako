@@ -25,15 +25,31 @@ const ask = async <T>(url: string, signal: AbortSignal): Promise<T | null> => {
   return (await response.json()) as T;
 };
 
+/** What the server last said, and what it was asked for. */
+interface Heard<T> {
+  what: string;
+  loaded: Loaded<T>;
+}
+
 /**
  * Asks the server for what a page shows, and asks again every so often if
- * told to. What was last heard stays on the page if a later ask fails.
+ * told to.
+ *
+ * What was last heard stays on the page while something else is asked for,
+ * and if a later ask for the same thing fails. It does not stay when asking
+ * for something else fails: yesterday's page is no answer to a request for
+ * the day before. `what` names the thing asked for, where the address says
+ * more than that, as one does that only changes to get past a cache.
  */
 export const usePage = <T>(
   url: string,
-  refreshMs: number | null = null
+  refreshMs: number | null = null,
+  what: string = url
 ): Loaded<T> => {
-  const [loaded, setLoaded] = useState<Loaded<T>>({ status: "loading" });
+  const [heard, setHeard] = useState<Heard<T>>({
+    loaded: { status: "loading" },
+    what,
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -41,13 +57,17 @@ export const usePage = <T>(
     const load = async (): Promise<void> => {
       try {
         const data = await ask<T>(url, controller.signal);
-        setLoaded(
-          data === null ? { status: "missing" } : { data, status: "ready" }
-        );
+        setHeard({
+          loaded:
+            data === null ? { status: "missing" } : { data, status: "ready" },
+          what,
+        });
       } catch {
         if (!controller.signal.aborted) {
-          setLoaded((current) =>
-            current.status === "ready" ? current : { status: "failed" }
+          setHeard((current) =>
+            current.what === what && current.loaded.status === "ready"
+              ? current
+              : { loaded: { status: "failed" }, what }
           );
         }
       }
@@ -69,7 +89,7 @@ export const usePage = <T>(
         clearInterval(timer);
       }
     };
-  }, [url, refreshMs]);
+  }, [url, refreshMs, what]);
 
-  return loaded;
+  return heard.loaded;
 };

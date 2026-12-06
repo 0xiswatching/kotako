@@ -9,14 +9,16 @@ import type { Action } from "../../../src/world/actions.ts";
 import { HOUR, MINUTE, dayStartAt } from "../../../src/world/clock.ts";
 import type { DiaryEntry, DiaryPage } from "../../../src/world/pages.ts";
 import type { WorldEvent } from "../../../src/world/world.ts";
-import { asked, draw, press, settle, withPage } from "../page.ts";
+import { asked, draw, press, serve, settle, withPage } from "../page.ts";
 import {
   addressOf,
   button,
   keep,
   keepFailing,
   keepWaiting,
+  refusing,
   said,
+  sending,
 } from "./almanac.ts";
 import { comeRound, rounds, withRounds } from "./rounds.ts";
 
@@ -442,6 +444,41 @@ describe("the days of the diary", () => {
       "/api/diary?day=2",
       "/api/diary",
     ]);
+  });
+});
+
+/** A server that has today's page, and trouble with every other day's. */
+const keepOnlyToday = (): void => {
+  serve((request) =>
+    addressOf(request) === "/api/diary" ? sending(dayOf(3)) : refusing(500)
+  );
+};
+
+describe("a day of the diary that could not be reached", () => {
+  it("is said to be out of reach, and today is not shown in its place", async () => {
+    keepOnlyToday();
+    const within = await draw(<Diary />);
+    await settle();
+    await choose(within, "Day before");
+
+    expect(said(within, "output")).toStrictEqual([
+      "That day could not be reached. Go to today.",
+    ]);
+    expect(dayOpen(within)).toStrictEqual([]);
+  });
+
+  it("leaves the way back to today, which is kept up to date again", async () => {
+    keepOnlyToday();
+    const within = await draw(<Diary />);
+    await settle();
+    await choose(within, "Day before");
+    const stopped = rounds();
+    await choose(within, "Go to today.");
+
+    expect(stopped).toStrictEqual([]);
+    expect(said(within, "output")).toStrictEqual([]);
+    expect(dayOpen(within)).toStrictEqual(["Today"]);
+    expect(rounds()).toStrictEqual([15_000]);
   });
 });
 

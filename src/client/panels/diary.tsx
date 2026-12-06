@@ -216,6 +216,24 @@ const Days = ({ page, onDay }: DaysProps) => (
   </nav>
 );
 
+interface TodayProps {
+  /** Asks for another day, or for today with null. */
+  onDay: (day: number | null) => void;
+}
+
+/** The way back to today, from a day that could not be shown. */
+const Today = ({ onDay }: TodayProps) => (
+  <button
+    className="hover:text-ink underline"
+    onClick={() => {
+      onDay(null);
+    }}
+    type="button"
+  >
+    Go to today.
+  </button>
+);
+
 /**
  * What Pikku thought and what happened, a day at a time, and kept apart:
  * the thoughts show first, and the events are a tab away.
@@ -239,21 +257,17 @@ export const Diary = () => {
       {loaded.status === "loading" ? (
         <Note>Opening the diary&hellip;</Note>
       ) : null}
-      {loaded.status === "failed" ? (
+      {loaded.status === "failed" && asked === null ? (
         <Note>The diary could not be reached. Try again in a moment.</Note>
+      ) : null}
+      {loaded.status === "failed" && asked !== null ? (
+        <Note>
+          That day could not be reached. <Today onDay={setAsked} />
+        </Note>
       ) : null}
       {loaded.status === "missing" ? (
         <Note>
-          There is no such day yet.{" "}
-          <button
-            className="hover:text-ink underline"
-            onClick={() => {
-              setAsked(null);
-            }}
-            type="button"
-          >
-            Go to today.
-          </button>
+          There is no such day yet. <Today onDay={setAsked} />
         </Note>
       ) : null}
       {loaded.status === "ready" ? (
