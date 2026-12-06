@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback } from "react";
+import { Suspense, lazy, useCallback, useState } from "react";
 
 import { dayPhase } from "../../world/clock.ts";
 import { advanceCreature } from "../../world/creature.ts";
@@ -8,6 +8,7 @@ import type { ViewerState } from "../../world/viewer.ts";
 import { weatherAt } from "../../world/weather.ts";
 import { Boundary } from "../hud/boundary.tsx";
 import { Gauges } from "../hud/gauges.tsx";
+import { InterfaceSwitch } from "../hud/interface-switch.tsx";
 import { Menu } from "../hud/menu.tsx";
 import { Panel } from "../hud/panel.tsx";
 import { SoundSwitch } from "../hud/sound-switch.tsx";
@@ -73,6 +74,8 @@ interface WorldProps {
   getNow: () => number;
   /** How much of the right of the screen a panel is covering, in pixels. */
   covered: number;
+  /** Whether everything laid over the island has been put away. */
+  bare: boolean;
   /** Opens the diary over the island. Null while the diary is open. */
   onDiary: (() => void) | null;
   /**
@@ -82,12 +85,18 @@ interface WorldProps {
   onMet: (() => void) | null;
 }
 
-/** The island filling the screen, with how Pikku is laid over it. */
+/**
+ * The island filling the screen, with how Pikku is laid over it. With that
+ * put away, two things stay. One is what Pikku is thinking, which is Pikku's
+ * and not the page's. The other is the word that touch with the island has
+ * been lost, since from then on the picture may not be what is so.
+ */
 const World = ({
   state,
   connected,
   getNow,
   covered,
+  bare,
   onDiary,
   onMet,
 }: WorldProps) => {
@@ -126,25 +135,29 @@ const World = ({
           />
         </Suspense>
       </div>
-      <div
-        className={`pointer-events-none fixed top-(--edge-top) left-(--edge-left) flex gap-2.5 *:pointer-events-auto ${TIPPED}`}
-      >
-        <Time
-          now={now}
-          phase={dayPhase(now)}
-          weather={weatherAt(now, state.seed)}
-        />
-        <SoundSwitch />
-      </div>
-      <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--edge-top)+--spacing(13))] z-10 flex flex-col items-center gap-2 px-16 *:pointer-events-auto sm:px-4 lg:top-(--edge-top) lg:px-64">
-        <Doing activity={creature.activity} />
-        <Asleep
-          activity={creature.activity}
-          clockScale={state.clockScale}
-          now={now}
-          onDiary={onDiary}
-        />
-      </div>
+      {bare ? null : (
+        <div
+          className={`pointer-events-none fixed top-(--edge-top) left-(--edge-left) flex gap-2.5 *:pointer-events-auto ${TIPPED}`}
+        >
+          <Time
+            now={now}
+            phase={dayPhase(now)}
+            weather={weatherAt(now, state.seed)}
+          />
+          <SoundSwitch />
+        </div>
+      )}
+      {bare ? null : (
+        <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--edge-top)+--spacing(13))] z-10 flex flex-col items-center gap-2 px-16 *:pointer-events-auto sm:px-4 lg:top-(--edge-top) lg:px-64">
+          <Doing activity={creature.activity} />
+          <Asleep
+            activity={creature.activity}
+            clockScale={state.clockScale}
+            now={now}
+            onDiary={onDiary}
+          />
+        </div>
+      )}
       <div
         className={`pointer-events-none fixed inset-x-0 bottom-(--edge-bottom) flex flex-col items-center gap-3 px-3 *:pointer-events-auto ${TIPPED}`}
       >
@@ -154,11 +167,13 @@ const World = ({
           </output>
         )}
         {onMet === null ? null : <Welcome onClose={onMet} />}
-        <Gauges
-          energy={energyOf(creature)}
-          mood={moodOf(creature)}
-          needs={creature.needs}
-        />
+        {bare ? null : (
+          <Gauges
+            energy={energyOf(creature)}
+            mood={moodOf(creature)}
+            needs={creature.needs}
+          />
+        )}
       </div>
     </>
   );
@@ -188,6 +203,14 @@ export const Island = ({ opened }: IslandProps) => {
 
   const beside = useBeside();
   const [unmet, meet] = useWelcome();
+
+  // An open page brings back what is laid over the island, to be read by.
+  const [hidden, setHidden] = useState(false);
+  const bare = hidden && panel === null;
+
+  // The note for a first visit lies where the switch goes, so the switch
+  // waits for it to be put away.
+  const noted = unmet && panel === null && !bare;
   const Contents = panel === null ? null : CONTENTS[panel];
   useTitle(panel === null ? null : TITLES[panel]);
 
@@ -200,6 +223,7 @@ export const Island = ({ opened }: IslandProps) => {
         </div>
       ) : (
         <World
+          bare={bare}
           connected={connected}
           covered={panel !== null && beside ? PANEL_COVERS : 0}
           getNow={getNow}
@@ -210,17 +234,47 @@ export const Island = ({ opened }: IslandProps) => {
                   open("diary");
                 }
           }
-          onMet={unmet && panel === null ? meet : null}
+          onMet={noted ? meet : null}
           state={state}
         />
       )}
       {/* On a narrow screen an open panel covers most of the menu. */}
-      <div
-        className={`fixed top-(--edge-top) right-(--edge-right) data-open:max-sm:hidden ${TIPPED}`}
-        data-open={panel === null ? undefined : ""}
-      >
-        <Menu onOpen={open} open={panel} />
-      </div>
+      {bare ? null : (
+        <div
+          className={`fixed top-(--edge-top) right-(--edge-right) data-open:max-sm:hidden ${TIPPED}`}
+          data-open={panel === null ? undefined : ""}
+        >
+          <Menu onOpen={open} open={panel} />
+        </div>
+      )}
+      {/*
+        In the bottom corner, level with the rings. Where there is no room
+        beside them it is just above them, and under an open panel. It does
+        not move when it is pressed, so it can be pressed again.
+      */}
+      {noted ? null : (
+        <div
+          className={`fixed bottom-[calc(var(--edge-bottom)+--spacing(13))] left-(--edge-left) data-open:max-sm:hidden sm:bottom-[calc(var(--edge-bottom)+--spacing(1.5))] ${TIPPED}`}
+          data-open={panel === null ? undefined : ""}
+        >
+          <InterfaceSwitch
+            bare={bare}
+            onSwitch={() => {
+              if (bare) {
+                setHidden(false);
+
+                return;
+              }
+
+              setHidden(true);
+
+              if (panel !== null) {
+                open(null);
+              }
+            }}
+          />
+        </div>
+      )}
       {panel === null || Contents === null ? null : (
         <Panel
           onClose={() => {
