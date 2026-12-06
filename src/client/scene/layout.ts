@@ -4,7 +4,7 @@ import { LANDMARKS, LANDMARK_IDS } from "../../world/landmarks.ts";
 import type { PlaceId, Point } from "../../world/map.ts";
 import { PLACES, PLACE_IDS } from "../../world/map.ts";
 import { BED_AT } from "./bed.ts";
-import { BED, PATCH, POOL, onJetty } from "./island.ts";
+import { BED, METRES_PER_UNIT, PATCH, POOL, onJetty } from "./island.ts";
 
 /**
  * Where things stand on the island, on the world's flat map: the buildings,
@@ -244,6 +244,29 @@ const BED_SPOT: Stand = {
   facing: PLACES.hollow,
 };
 
+/** Where Pikku stands to eat: a few steps into the leaves, with the fire beyond. */
+const EAT_SPOT: Stand = { at: { x: 386, y: 207 }, facing: PATCH };
+
+/** How far ahead of its feet Pikku's nose comes down to eat, in metres. */
+const NOSE_DOWN = 0.74;
+
+/** A point so far from where something stands, towards what it faces. */
+const aheadOf = ({ at, facing }: Stand, metres: number): Point => {
+  const far = Math.hypot(facing.x - at.x, facing.y - at.y);
+  const by = metres / METRES_PER_UNIT / far;
+
+  return {
+    x: at.x + (facing.x - at.x) * by,
+    y: at.y + (facing.y - at.y) * by,
+  };
+};
+
+/**
+ * Pikku's bowl: on the ground just where Pikku's nose comes down at the
+ * spot Pikku eats from, so that it is the bowl Pikku eats out of.
+ */
+export const BOWL_AT: Point = aheadOf(EAT_SPOT, NOSE_DOWN);
+
 /** The spot each thing Pikku does happens at, where it is not the place. */
 export const SPOTS: Readonly<Partial<Record<ActivityKind, Stand>>> = {
   browsing: {
@@ -251,7 +274,7 @@ export const SPOTS: Readonly<Partial<Record<ActivityKind, Stand>>> = {
     facing: COMPUTER_AT,
   },
   drink: { at: { x: 508, y: 405 }, facing: POOL },
-  eat: { at: { x: 386, y: 207 }, facing: PATCH },
+  eat: EAT_SPOT,
   gaze: { at: { x: 594, y: 114 }, facing: { x: 720, y: 96 } },
   greet: { at: onJetty(72, 0), facing: onJetty(72, -17) },
   listen: {

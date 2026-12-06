@@ -80,6 +80,7 @@ const STANDING: Readonly<Record<PlaceId, readonly string[]>> = {
     "berry bushes along the fence",
     "a row of cabbages in the bed",
     "a pot hung over a small fire, in a ring of stones",
+    "an enamel bowl heaped with berries, set down in the leaves",
     "a signpost where the tracks meet",
     "rows of orange trees a way off to the south",
   ],

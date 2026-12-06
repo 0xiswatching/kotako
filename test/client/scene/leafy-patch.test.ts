@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { nearestOnTracks } from "../../../src/client/scene/ground.ts";
-import { PATCH, reachIn } from "../../../src/client/scene/island.ts";
-import { HEARTH_AT, SPOTS } from "../../../src/client/scene/layout.ts";
+import {
+  METRES_PER_UNIT,
+  PATCH,
+  reachIn,
+} from "../../../src/client/scene/island.ts";
+import { BOWL_AT, HEARTH_AT, SPOTS } from "../../../src/client/scene/layout.ts";
 import { lushAt } from "../../../src/client/scene/meadow.ts";
 import { cameraFor } from "../../../src/client/scene/sight.ts";
 import type { Point } from "../../../src/world/map.ts";
@@ -35,5 +39,29 @@ describe("the fire at the Leafy Patch", () => {
     const toFire = camera && apart(camera, HEARTH_AT);
 
     expect(toFire).toBeGreaterThan(toPikku ?? Number.POSITIVE_INFINITY);
+  });
+});
+
+describe("Pikku's bowl at the Leafy Patch", () => {
+  it("is where Pikku's nose comes down at the spot Pikku eats from", () => {
+    const stop = SPOTS.eat;
+    const reach = stop && apart(stop.at, BOWL_AT);
+
+    const nearer =
+      stop && apart(stop.at, stop.facing) - apart(BOWL_AT, stop.facing);
+
+    expect((reach ?? 0) * METRES_PER_UNIT).toBeGreaterThan(0.6);
+    expect((reach ?? 0) * METRES_PER_UNIT).toBeLessThan(0.9);
+    // Straight ahead: every step to it is a step towards what Pikku faces.
+    expect(nearer).toBeCloseTo(reach ?? 0, 6);
+  });
+
+  it("is beyond Pikku on the way in from the track, and clear of the fire", () => {
+    const stop = SPOTS.eat;
+    const walked = stop && nearestOnTracks(stop.at).distance;
+
+    expect(nearestOnTracks(BOWL_AT).distance).toBeGreaterThan(walked ?? 0);
+    expect(apart(BOWL_AT, HEARTH_AT) * METRES_PER_UNIT).toBeGreaterThan(1.5);
+    expect(reachIn(PATCH, BOWL_AT)).toBeLessThan(1);
   });
 });

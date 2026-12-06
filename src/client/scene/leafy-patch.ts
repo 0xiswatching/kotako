@@ -13,13 +13,15 @@ import {
   loft,
   roundOutline,
   slab,
+  triangle,
 } from "./kit.ts";
 import type { Form, Vec } from "./kit.ts";
-import { HEARTH_AT } from "./layout.ts";
+import { BOWL_AT, HEARTH_AT, SPOTS } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import {
   BERRY,
   BERRY_DARK,
+  BOAT_BLUE,
   CABBAGE,
   CANVAS,
   CHARRED,
@@ -263,11 +265,15 @@ const LEAVES = 54;
 const OFF_HEARTH = 5.5;
 const OFF_CROPS = 2.4;
 
+/** How far they keep from Pikku's bowl, so that none grows through it. */
+const OFF_BOWL = 3;
+
 const CROPS: readonly Point[] = [...CABBAGE_ROW, ...GOURDS];
 
 /** Whether a leafy plant has room at a spot in the bed. */
 const roomForLeaves = (at: Point): boolean =>
   Math.hypot(at.x - HEARTH_AT.x, at.y - HEARTH_AT.y) > OFF_HEARTH &&
+  Math.hypot(at.x - BOWL_AT.x, at.y - BOWL_AT.y) > OFF_BOWL &&
   CROPS.every((crop) => Math.hypot(at.x - crop.x, at.y - crop.y) > OFF_CROPS);
 
 const growLeaves = (site: Site): void => {
@@ -424,40 +430,8 @@ const hangPot = (piece: Piece): void => {
 /** Where the stump stands: beside the fire, and clear of the view of it. */
 const STUMP: Vec = [-0.95, 0, -0.4];
 
-/** A basket of picked berries, and a stump to sit a bowl on. */
+/** A stump beside the fire, with a cup stood on it. */
 const setBeside = (piece: Piece): void => {
-  const basket: Vec = [1.05, 0, 0.05];
-  pot(piece.solid, basket, 0.24, STRAW, [
-    [0, 0.72],
-    [0.6, 1],
-    [0.72, 1.04],
-  ]);
-  slab(
-    piece.solid,
-    roundOutline([basket[0], basket[2]], 0.21, 6),
-    [0.05, 0.15],
-    {
-      side: BERRY,
-      top: BERRY,
-    }
-  );
-
-  for (let berry = 0; berry < 7; berry += 1) {
-    const round = hashUnit(berry, 51) * TAU;
-    const out = hashUnit(berry, 53) * 0.14;
-    box(
-      piece.solid,
-      [
-        basket[0] + Math.cos(round) * out,
-        0.13,
-        basket[2] + Math.sin(round) * out,
-      ],
-      [0.07, 0.07, 0.07],
-      vary(berry % 3 === 0 ? BERRY_DARK : BERRY, hashUnit(berry, 55), 0.1),
-      hashUnit(berry, 57) * TAU
-    );
-  }
-
   const stump = createForm();
   loft(
     stump,
@@ -482,10 +456,140 @@ const lightFire = (site: Site): void => {
   setDown(site, piece, onGround(site, HEARTH_AT), 0);
 };
 
+/**
+ * Pikku's bowl, from its foot up to the rim, over it and down inside:
+ * [height, reach] in metres. It is enamel, as a camp's bowls are: cream,
+ * with a painted rim.
+ */
+const BOWL: readonly (readonly [number, number])[] = [
+  [0, 0.115],
+  [0.02, 0.135],
+  [0.085, 0.22],
+  [0.118, 0.245],
+  [0.132, 0.245],
+  [0.132, 0.215],
+  [0.095, 0.19],
+];
+
+/** Which of the bands between those rings are the painted rim. */
+const BOWL_RIM_FROM = 3;
+const BOWL_SIDES = 9;
+
+/** How many berries are heaped in the bowl, and how big one is. */
+const HEAPED = 19;
+const BERRY_SIZE = 0.043;
+
+/**
+ * Where each berry lies in the bowl. They are laid in rings, the outer ones
+ * low and against the rim and the inner ones on top of them, which is how a
+ * heap of anything round settles.
+ */
+const heapedAt = (berry: number): Vec => {
+  const roll = (turn: number): number => hashUnit(berry + 611, turn);
+
+  if (berry < 10) {
+    const round = ((berry + roll(1) * 0.5) / 10) * TAU;
+
+    return [Math.cos(round) * 0.142, 0.118, Math.sin(round) * 0.142];
+  }
+
+  if (berry < 16) {
+    const round = ((berry + roll(1) * 0.5) / 6) * TAU;
+
+    return [Math.cos(round) * 0.078, 0.158, Math.sin(round) * 0.078];
+  }
+
+  const round = ((berry + roll(1) * 0.5) / 3) * TAU;
+
+  return [Math.cos(round) * 0.022, 0.19, Math.sin(round) * 0.022];
+};
+
+/** One berry: a little lump with broad facets, each a shade of its own. */
+const berryAt = (into: Form, at: Vec, seed: number): void => {
+  const colour = seed % 3 === 0 ? BERRY_DARK : BERRY;
+  const size = BERRY_SIZE * (0.86 + hashUnit(seed, 71) * 0.3);
+
+  blob(into, at, {
+    colour: (roll) => vary(colour, roll, 0.09),
+    radius: [size, size * 0.92, size],
+    roughness: 0.1,
+    seed: seed + 640,
+  });
+};
+
+/**
+ * The bowl Pikku eats from, heaped with berries, set down where Pikku's
+ * nose comes to. A sprig of leaves lies on the heap and two berries have
+ * rolled off it.
+ */
+const setBowl = (site: Site): void => {
+  const piece = createPiece();
+  const bowl = createForm();
+
+  loft(
+    bowl,
+    BOWL.map(([height, reach]) =>
+      levelRing([0, height, 0], reach, reach, { sides: BOWL_SIDES })
+    ),
+    {
+      end: shade(CANVAS, 0.72),
+      side: (ring, side) =>
+        vary(
+          ring >= BOWL_RIM_FROM && ring < BOWL_RIM_FROM + 2
+            ? BOAT_BLUE
+            : CANVAS,
+          hashUnit(ring + 1, side),
+          0.04
+        ),
+      start: shade(CANVAS, 0.6),
+    }
+  );
+  add(piece.solid, facingOut(bowl));
+
+  for (let berry = 0; berry < HEAPED; berry += 1) {
+    berryAt(piece.solid, heapedAt(berry), berry);
+  }
+
+  // The two that rolled off, on the ground on the side away from Pikku.
+  berryAt(piece.solid, [0.31, BERRY_SIZE * 0.8, 0.12], 31);
+  berryAt(piece.solid, [0.27, BERRY_SIZE * 0.8, -0.2], 33);
+
+  // A sprig: two leaves that meet at a stalk, laid on top of the heap.
+  for (const [turn, colour] of [
+    [0.5, LEAF],
+    [1.5, LEAF_DARK],
+  ] as const) {
+    const out: Vec = [Math.cos(turn) * 0.13, 0.205, Math.sin(turn) * 0.13];
+    const side: Vec = [-Math.sin(turn) * 0.04, 0, Math.cos(turn) * 0.04];
+    const stalk: Vec = [0.03, 0.225, 0.02];
+
+    const near: Vec = [out[0] * 0.5 + side[0], 0.235, out[2] * 0.5 + side[2]];
+    const far: Vec = [out[0] * 0.5 - side[0], 0.215, out[2] * 0.5 - side[2]];
+
+    // Each half is laid both ways up, as a leaf is seen from either side.
+    triangle(piece.solid, stalk, near, out, colour);
+    triangle(piece.solid, stalk, out, near, colour);
+    triangle(piece.solid, stalk, out, far, shade(colour, 0.86));
+    triangle(piece.solid, stalk, far, out, shade(colour, 0.86));
+  }
+
+  const eating = SPOTS.eat;
+
+  // Turned so that what rolled off lies beyond the bowl from Pikku. A turn
+  // about the upright takes east round towards the north.
+  const turn =
+    eating === undefined
+      ? 0
+      : Math.atan2(eating.at.y - BOWL_AT.y, BOWL_AT.x - eating.at.x);
+
+  setDown(site, piece, onGround(site, BOWL_AT), turn);
+};
+
 /** Plants the Leafy Patch, and lights the fire in it. */
 export const tendPatch = (site: Site): void => {
   growLeaves(site);
   growBushes(site);
   growCrops(site);
   lightFire(site);
+  setBowl(site);
 };
