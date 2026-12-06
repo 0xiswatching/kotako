@@ -1,17 +1,21 @@
 ---
 title: Keeping watch
-description: Knowing how a deployed Pikku is going. Cloudflare can count its visitors, and Pikku sends word when turns stop or the day's money is spent.
+description: Knowing how a deployed Pikku is going. Cloudflare counts its visitors, and Pikku sends word when turns stop or the day's money is spent.
 sidebar:
   icon: bell
 ---
 
-To a visitor, a Pikku that has stopped looks like a Pikku having a quiet day. So there are two things worth setting up once Pikku is [deployed](/docs/running/deploying): a count of who comes, and word when something is wrong.
+To a visitor, a Pikku that has stopped looks like a Pikku having a quiet day. So there are two things worth knowing once Pikku is [deployed](/docs/running/deploying): where its visitors are counted, and how to be sent word when something is wrong.
 
 ## Counting visitors
 
 Pikku itself counts nobody. Nothing in it keeps track of who came to look.
 
-[Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/) can count them, and on a domain of your own it needs nothing in the repo:
+Cloudflare already does, for a domain of your own. The domain's **Analytics** page in the dashboard counts requests and visits as Cloudflare serves them, with nothing added to your pages and nothing to set up. Those counts take in crawlers as well as people.
+
+That is enough to see whether anyone comes.
+
+[Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/) is a second count, also free, taken in the visitor's browser by a small script. It leaves out whatever does not run scripts, as most crawlers do not, and it says how fast your pages loaded. It needs nothing in the repo. To add it:
 
 <Steps>
   <Step title="Open Web Analytics">
@@ -36,7 +40,7 @@ Visits then show under Web Analytics. **Manage site** has the choices: to leave 
 Two things to know:
 
 - **Do not add Blume's `cloudflare()` analytics as well.** Every page of the docs would be counted twice.
-- **A `workers.dev` address has no domain to choose.** There the script has to be added by hand: to the head of `pages/_viewer.astro` for the island's pages, and with `analytics` in `blume.config.ts` for the docs.
+- **A `workers.dev` address has no domain of its own.** The Worker's own **Metrics** page counts its requests. For Web Analytics there is no hostname to choose, so the script has to be added by hand: to the head of `pages/_viewer.astro` for the island's pages, and with `analytics` in `blume.config.ts` for the docs.
 
 ## Being told when something is wrong
 
