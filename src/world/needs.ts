@@ -29,11 +29,12 @@ const SECONDS_PER_HOUR = 3600;
 /**
  * How many hours each need takes to run from content to desperate while Pikku
  * is awake and not doing anything about it. A need starts to weigh on Pikku
- * at about half way. Curiosity and hunger come round soonest, and tiredness
- * builds slowly over the whole day.
+ * at about half way. Curiosity and hunger come round soonest. Tiredness
+ * builds slowly, and never gets half way between one sleep and the next:
+ * five and a half hours awake take a little over a quarter of it.
  *
  * These are long on purpose. Looking after all five takes a few hours of a
- * sixteen-hour day, and the rest of the day is Pikku's own.
+ * day, and the rest of the day is Pikku's own.
  */
 export const HOURS_TO_EMPTY: Readonly<Needs> = {
   belly: 6,

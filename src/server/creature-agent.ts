@@ -12,7 +12,13 @@ import type {
   TestTold,
 } from "../world/admin.ts";
 import { FAILURES_SHOWN, SPEND_DAYS_SHOWN } from "../world/admin.ts";
-import { DAY_MS, MINUTE, dayStartAt, isSleepTime } from "../world/clock.ts";
+import {
+  DAY_MS,
+  MINUTE,
+  dayStartAt,
+  isLastSleep,
+  nextDayAt,
+} from "../world/clock.ts";
 import { dayBeganAt, dayNumber } from "../world/creature.ts";
 import { describeDoing } from "../world/describe.ts";
 import { energyOf, moodOf } from "../world/feelings.ts";
@@ -361,6 +367,13 @@ const newsOf = (looked: Looked, at: number): WorldEvent => {
 /** A day that could not be gone over is tried once more, after a pause. */
 const SLEEP_ATTEMPTS = 2;
 const SLEEP_RETRY_MS = 60_000;
+
+/**
+ * With this little of the day's last sleep left, the day is gone over even
+ * if Pikku has not got to bed. The sleep is only half an hour, and something
+ * long begun just before it can take the whole of it.
+ */
+const LAST_CALL_MS = 5 * MINUTE;
 
 const UINT32_RANGE = 4_294_967_296;
 
@@ -1358,17 +1371,26 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Starts going over the day, if Pikku has gone to bed for the night and it
-   * has not been gone over, and returns without waiting.
+   * Starts going over the day, if Pikku is in the last sleep of it and it
+   * has not been gone over, and returns without waiting. The day's three
+   * other sleeps are only sleeps.
+   *
+   * A Pikku that is still not in bed as that sleep ends has its day gone
+   * over all the same. No turn is asked for in sleep time, so with no
+   * heartbeat running the day's thoughts are all in.
    */
   startSleep(at: number): boolean {
-    if (this.#sleeping !== null || !isSleepTime(at)) {
+    if (this.#sleeping !== null || !isLastSleep(at)) {
       return false;
     }
 
     const world = loadWorld(this.#sql);
+    const asleep = world?.creature.activity.kind === "sleeping";
 
-    if (world === null || world.creature.activity.kind !== "sleeping") {
+    const lastCall =
+      this.#beating === null && nextDayAt(at) - at <= LAST_CALL_MS;
+
+    if (world === null || !(asleep || lastCall)) {
       return false;
     }
 
@@ -1991,8 +2013,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Resumes Pikku, and wakes a Pikku who was sent to bed: at once by day,
-   * and in the morning by night. One whose money is spent stays in bed.
+   * Resumes Pikku, and wakes a Pikku who was sent to bed: at once, unless
+   * it is one of the day's times for sleep, when Pikku wakes at the end of
+   * it. One whose money is spent stays in bed.
    *
    * It goes by real time, which is given so that the tests can choose it.
    */

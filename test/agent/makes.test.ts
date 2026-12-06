@@ -11,7 +11,7 @@ import type { Mind } from "../../src/server/mind/mind.ts";
 import { trustWords } from "../../src/server/mind/moderation.ts";
 import type { Observation } from "../../src/server/mind/observation.ts";
 import type { Action } from "../../src/world/actions.ts";
-import { MINUTE, nextWakeAt } from "../../src/world/clock.ts";
+import { MINUTE, nextDayAt } from "../../src/world/clock.ts";
 import type { GalleryPage } from "../../src/world/pages.ts";
 import { CREATURE_NAME } from "../../src/world/viewer.ts";
 import { tinyJpeg } from "../server/fixtures/tiny-jpeg.ts";
@@ -116,7 +116,7 @@ const setToWork = async (
     agent.useMaker(maker);
   }
 
-  const morning = nextWakeAt(Date.now());
+  const morning = nextDayAt(Date.now());
   await agent.beatAt(morning);
   await agent.beatAt(morning + WALK_MS);
 

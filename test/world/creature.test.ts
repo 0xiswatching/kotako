@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { USES } from "../../src/world/activities.ts";
 import {
+  AWAKE_MS,
   DAY_MS,
   HOUR,
   MINUTE,
@@ -167,7 +168,7 @@ describe("creature", () => {
     expect(later.moodBump).toBe(0);
   });
 
-  it("restores rest overnight", () => {
+  it("restores rest in a half-hour sleep", () => {
     const asleep = idleAt({
       activity: {
         endsAt: START + SLEEP_MS,
@@ -180,7 +181,7 @@ describe("creature", () => {
         comfort: 0.5,
         social: 0.5,
         curiosity: 0.5,
-        rest: 0.2,
+        rest: 0.5,
       },
     });
 
@@ -191,11 +192,44 @@ describe("creature", () => {
     );
 
     expect(creature.needs.rest).toBe(1);
+    expect(creature.needs.comfort).toBeCloseTo(0.75);
     expect(creature.needs.social).toBe(0.5);
-    expect(creature.needs.belly).toBeGreaterThan(0.3);
+    expect(creature.needs.belly).toBeGreaterThan(0.58);
     expect(finished.map((activity) => activity.kind)).toStrictEqual([
       "sleeping",
     ]);
+  });
+
+  it("gets back in each sleep more rest than the time up before it took", () => {
+    const sleepAt = START + AWAKE_MS;
+    const rested = { belly: 1, comfort: 1, social: 1, curiosity: 1, rest: 1 };
+    const up = idleAt({ needs: rested });
+    const tired = advanceCreature(up, sleepAt, SEED).creature;
+
+    const asleep: Creature = {
+      ...tired,
+      activity: {
+        endsAt: sleepAt + SLEEP_MS,
+        kind: "sleeping",
+        placeId: "hollow",
+        startedAt: sleepAt,
+      },
+    };
+
+    // Ten minutes late to bed, and so only twenty minutes asleep.
+    const late: Creature = {
+      ...asleep,
+      activity: { ...asleep.activity, startedAt: sleepAt + 10 * MINUTE },
+      at: sleepAt + 10 * MINUTE,
+    };
+
+    const woken = advanceCreature(asleep, sleepAt + SLEEP_MS, SEED).creature;
+    const wokenLate = advanceCreature(late, sleepAt + SLEEP_MS, SEED).creature;
+
+    // Rest never gets as far as half way, where it would start to weigh.
+    expect(tired.needs.rest).toBeGreaterThan(0.7);
+    expect(woken.needs.rest).toBe(1);
+    expect(wokenLate.needs.rest).toBe(1);
   });
 
   it("counts the days of Pikku's life from one", () => {

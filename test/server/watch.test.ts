@@ -91,8 +91,8 @@ describe("what the watch says is wrong", () => {
       describeTrouble("spent", vitals({ spent: true })),
       describeTrouble("spent", vitals({ budget: 2.5, spent: true })),
     ]).toStrictEqual([
-      "Pikku has spent the day's $10.00, and stays in bed until the first morning after the spending day ends, at midnight UTC.",
-      "Pikku has spent the day's $2.50, and stays in bed until the first morning after the spending day ends, at midnight UTC.",
+      "Pikku has spent the day's $10.00, and stays in bed until the first waking after the spending day ends, at midnight UTC.",
+      "Pikku has spent the day's $2.50, and stays in bed until the first waking after the spending day ends, at midnight UTC.",
     ]);
   });
 

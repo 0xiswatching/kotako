@@ -24,6 +24,7 @@ import {
   dayIndex,
   describeSpan,
   isSleepTime,
+  nextDayAt,
   nextWakeAt,
 } from "./clock.ts";
 import { REFUSAL_HIT, clampMoodBump } from "./creature.ts";
@@ -624,8 +625,8 @@ const startMake = (world: World, what: string, at: number): Acted => {
     // Making a thing is its own reward, however it comes out.
     { endsAt, kind: "making", placeId: here, rewarding: true, startedAt: at },
     MAKE_KEY,
-    // One thing a day: the bench is not Pikku's again until Pikku next wakes.
-    { key: MAKE_KEY, until: nextWakeAt(at) }
+    // One thing a day: the bench is not Pikku's again until the next day.
+    { key: MAKE_KEY, until: nextDayAt(at) }
   );
 };
 
@@ -754,10 +755,10 @@ export const act = (world: World, action: Action, at: number): Acted => {
 
 /**
  * Sends Pikku to bed. Safe to call again and again: it lets whatever Pikku is
- * doing finish, then walks home, then sleeps until the next day starts.
+ * doing finish, then walks home, then sleeps until the next waking.
  *
  * Pikku can be kept in bed for longer by giving a later moment as `until`:
- * the sleep then lasts to the first morning after it.
+ * the sleep then lasts to the first waking after it.
  */
 export const putToBed = (
   world: World,
@@ -837,10 +838,10 @@ export const turnBack = (world: World, at: number): AdvancedWorld | null => {
 };
 
 /**
- * Lets Pikku up from a sleep that was to last longer than a night, such as
- * one Pikku was kept in. By day Pikku wakes at once. By night Pikku sleeps on
- * until the morning, as on any other night. It changes nothing if Pikku is
- * not asleep.
+ * Lets Pikku up from a sleep that was to last longer than the half hour,
+ * such as one Pikku was kept in. Pikku wakes at once, unless it is one of
+ * the day's four times for sleep, when Pikku sleeps on to the end of it as
+ * at any other. It changes nothing if Pikku is not asleep.
  */
 export const rouse = (world: World, at: number): AdvancedWorld => {
   const advanced = advanceWorld(world, at);

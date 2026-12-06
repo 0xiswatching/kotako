@@ -228,15 +228,18 @@ const WALKING_REST_FACTOR = 2;
 const MS_PER_SECOND = 1000;
 
 /**
- * While asleep, rest comes back and everything else slows or pauses. A night
- * is eight hours, so Pikku wakes rested and comfortable, and a bit peckish.
+ * While asleep, rest comes back and everything else slows or pauses. A sleep
+ * is half an hour, four times a day, so it has to do a lot in a little: one
+ * brings back half of all the rest there is, which is nearly twice what the
+ * five and a half hours before it took, and a quarter of all the comfort.
+ * A Pikku that gets to bed ten minutes late still wakes rested.
  */
 const SLEEPING_RATES: Readonly<Needs> = {
   belly: -BASE_DRAIN.belly * 0.2,
-  comfort: 1 / (6 * HOURS),
+  comfort: 1 / (2 * HOURS),
   social: 0,
   curiosity: 0,
-  rest: 1 / (5 * HOURS),
+  rest: 1 / HOURS,
 };
 
 /** How much faster comfort runs down in each kind of weather. */

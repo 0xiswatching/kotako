@@ -10,6 +10,8 @@ import {
   DAY_MS,
   MINUTE,
   SECOND,
+  SLEEPS_A_DAY,
+  SLEEP_MS,
   bedtimeAt,
   dayStartAt,
   isSleepTime,
@@ -41,6 +43,8 @@ const live = async (seed: number) => {
 
   let moodTotal = 0;
   let samples = 0;
+  let leastRest = 1;
+  const restOnWaking: number[] = [];
 
   for (let at = START; at < START + DAYS * DAY_MS; at += TICK) {
     if (at >= loop.nextBeatAt) {
@@ -48,6 +52,10 @@ const live = async (seed: number) => {
       const next = await beat(world, loop, mind, at);
       ({ world, loop } = next);
       events.push(...next.events);
+
+      if (next.events.some((event) => event.kind === "woke")) {
+        restOnWaking.push(world.creature.needs.rest);
+      }
 
       const thought = next.turn?.thought ?? null;
 
@@ -68,6 +76,7 @@ const live = async (seed: number) => {
       const { creature } = advanceWorld(world, at).world;
       samples += 1;
       moodTotal += moodOf(creature);
+      leastRest = Math.min(leastRest, creature.needs.rest);
 
       for (const id of NEED_IDS) {
         needTotals.set(id, (needTotals.get(id) ?? 0) + creature.needs[id]);
@@ -79,6 +88,8 @@ const live = async (seed: number) => {
     averageMood: moodTotal / samples,
     averageNeeds: NEED_IDS.map((id) => (needTotals.get(id) ?? 0) / samples),
     events,
+    leastRest,
+    restOnWaking,
     thoughts,
     turns: loop.turns,
     uses,
@@ -166,19 +177,27 @@ describe.each([1, 2, 3])("the wanderer, seed %i", (seed) => {
     expect(thoughts).toHaveLength(0);
   });
 
-  it("goes to bed every night, close to bedtime, and gets up again", async () => {
+  it("goes to bed four times a day, missing no sleep, and gets up again", async () => {
     const { events } = await lived;
     const bedtimes = events.filter((event) => event.kind === "slept");
+    const late = bedtimes.map((event) => event.at - bedtimeAt(event.at));
+    const lateInAll = late.reduce((sum, ms) => sum + ms, 0);
 
-    const latest = Math.max(
-      ...bedtimes.map((event) => event.at - bedtimeAt(event.at))
-    );
-
-    expect(bedtimes).toHaveLength(DAYS);
-    expect(latest).toBeLessThan(3 * MINUTE);
+    expect(bedtimes).toHaveLength(SLEEPS_A_DAY * DAYS);
+    // It is in bed within a few minutes as a rule, and always before the
+    // half hour is up, however long the thing it was in the middle of.
+    expect(lateInAll / late.length).toBeLessThan(5 * MINUTE);
+    expect(Math.max(...late)).toBeLessThan(SLEEP_MS);
     expect(events.filter((event) => event.kind === "woke")).toHaveLength(
-      DAYS - 1
+      SLEEPS_A_DAY * DAYS - 1
     );
+  });
+
+  it("wakes rested from every sleep, and is never worn out between them", async () => {
+    const { leastRest, restOnWaking } = await lived;
+
+    expect(Math.min(...restOnWaking)).toBeGreaterThan(0.9);
+    expect(leastRest).toBeGreaterThan(0.5);
   });
 
   it("makes use of every place on the island", async () => {
@@ -212,7 +231,7 @@ describe.each([1, 2, 3])("the wanderer, seed %i", (seed) => {
 
   it("takes a turn every few minutes", async () => {
     const { turns } = await lived;
-    expect(turns / DAYS).toBeGreaterThan(80);
-    expect(turns / DAYS).toBeLessThan(300);
+    expect(turns / DAYS).toBeGreaterThan(110);
+    expect(turns / DAYS).toBeLessThan(400);
   });
 });

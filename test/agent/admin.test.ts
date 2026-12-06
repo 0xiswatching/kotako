@@ -13,7 +13,8 @@ import {
   DAY_MS,
   HOUR,
   MINUTE,
-  nextWakeAt,
+  SLEEP_MS,
+  nextDayAt,
 } from "../../src/world/clock.ts";
 import { CREATURE_NAME } from "../../src/world/viewer.ts";
 
@@ -72,7 +73,7 @@ describe("a paused Pikku", () => {
         await agent.onStart();
         agent.useMind(idler(seen));
         agent.useMaker(noting(begun));
-        const morning = nextWakeAt(Date.now());
+        const morning = nextDayAt(Date.now());
         await agent.beatAt(morning);
         const before = seen.length;
         const paused = agent.pause();
@@ -123,7 +124,7 @@ describe("a paused Pikku", () => {
       env.CreatureAgent.getByName("paused"),
       async (agent: CreatureAgent) => {
         agent.useMind(idler(seen));
-        const midmorning = nextWakeAt(Date.now()) + 2 * HOUR;
+        const midmorning = nextDayAt(Date.now()) + 2 * HOUR;
         const page = await agent.resume(midmorning);
         const woken = agent.state?.creature.activity;
         await agent.beatAt(midmorning);
@@ -140,17 +141,17 @@ describe("a paused Pikku", () => {
     );
   });
 
-  it("sleeps on until morning when resumed by night", async () => {
+  it("sleeps on to the end of a sleep, when resumed in the middle of one", async () => {
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("paused-overnight"),
       async (agent: CreatureAgent) => {
         await agent.onStart();
         agent.useMind(idler([]));
-        const morning = nextWakeAt(Date.now());
+        const morning = nextDayAt(Date.now());
         agent.pause();
         await agent.beatAt(morning);
         const kept = agent.state?.creature.activity.endsAt;
-        await agent.resume(morning + AWAKE_MS + HOUR);
+        await agent.resume(morning + AWAKE_MS + 10 * MINUTE);
 
         return { activity: agent.state?.creature.activity, kept, morning };
       }
@@ -158,7 +159,7 @@ describe("a paused Pikku", () => {
 
     expect(result.kept).toBeGreaterThan(result.morning + 20 * DAY_MS);
     expect(result.activity).toMatchObject({
-      endsAt: result.morning + DAY_MS,
+      endsAt: result.morning + AWAKE_MS + SLEEP_MS,
       kind: "sleeping",
     });
   });
@@ -179,7 +180,7 @@ describe("something an admin makes happen", () => {
         );
 
         const shown = agent.state?.events.at(-1);
-        await agent.beatAt(nextWakeAt(Date.now()));
+        await agent.beatAt(nextDayAt(Date.now()));
 
         return { answer, shown };
       }
@@ -306,7 +307,7 @@ describe("the admin page", () => {
       async (agent: CreatureAgent) => {
         await agent.onStart();
         agent.useMind(idler([]));
-        await agent.beatAt(nextWakeAt(Date.now()));
+        await agent.beatAt(nextDayAt(Date.now()));
       }
     );
     const shown = await asAdmin("/api/admin");

@@ -15,7 +15,10 @@ import {
   DAY_MS,
   MINUTE,
   SECOND,
+  SLEEP_MS,
+  WAKE_EVERY_MS,
   dayStartAt,
+  isSleepTime,
 } from "../../src/world/clock.ts";
 import { isUncovered } from "../../src/world/landmarks.ts";
 import type { World } from "../../src/world/world.ts";
@@ -209,20 +212,44 @@ describe("heartbeat", () => {
     const asleep = await beat(world, loop, mind, bedtime);
     expect(seen).toHaveLength(0);
     expect(asleep.world.creature.activity.kind).toBe("sleeping");
-    expect(asleep.loop.nextBeatAt).toBe(START + DAY_MS);
+    expect(asleep.loop.nextBeatAt).toBe(bedtime + SLEEP_MS);
     expect(asleep.loop.thought).toBeNull();
   });
 
-  it("wakes the mind in the morning with the night's news", async () => {
+  it("wakes the mind half an hour on with the news of the sleep", async () => {
     const bedtime = START + AWAKE_MS;
     const { world, loop } = fresh(bedtime);
     const { mind, seen } = scripted([{ place: "cove", type: "go_to" }]);
 
     const asleep = await beat(world, loop, mind, bedtime);
-    const morning = await beat(asleep.world, asleep.loop, mind, START + DAY_MS);
+
+    const woken = await beat(
+      asleep.world,
+      asleep.loop,
+      mind,
+      bedtime + SLEEP_MS
+    );
+
     expect(seen).toHaveLength(1);
     expect(seen[0]?.news).toMatchObject([{ kind: "slept" }, { kind: "woke" }]);
-    expect(morning.world.creature.activity.kind).toBe("walking");
+    expect(woken.world.creature.activity.kind).toBe("walking");
+  });
+
+  it("sends Pikku to bed four times in a day", async () => {
+    const { mind, seen } = scripted([]);
+    const beds: string[] = [];
+
+    for (let nth = 1; nth <= 4; nth += 1) {
+      const bedtime = START + nth * WAKE_EVERY_MS - SLEEP_MS;
+      const { world, loop } = fresh(bedtime);
+      // oxlint-disable-next-line no-await-in-loop -- one sleep after another.
+      const asleep = await beat(world, loop, mind, bedtime);
+      const wakes = (asleep.loop.nextBeatAt ?? 0) - bedtime;
+      beds.push(`${asleep.world.creature.activity.kind} ${wakes / MINUTE}`);
+    }
+
+    expect(seen).toHaveLength(0);
+    expect(beds).toStrictEqual(Array.from({ length: 4 }, () => "sleeping 30"));
   });
 
   it("backs off further each time the mind fails, then recovers", async () => {
@@ -373,7 +400,9 @@ const caught = (): Fresh & { at: number } => {
   const at = Array.from(
     { length: 60 },
     (_, step) => START + MINUTE + step * 10 * MINUTE
-  ).find((moment) => !isUncovered("pools", moment, SEED));
+  ).find(
+    (moment) => !(isSleepTime(moment) || isUncovered("pools", moment, SEED))
+  );
 
   if (at === undefined) {
     throw new Error("The sea is never over the rock pools.");
@@ -441,7 +470,8 @@ describe("resting", () => {
 
     expect(seen).toHaveLength(0);
     expect(next.world.creature.activity.kind).toBe("sleeping");
-    expect(next.loop.nextBeatAt).toBe(START + 3 * DAY_MS);
+    // The first waking after the rest is over.
+    expect(next.loop.nextBeatAt).toBe(START + 2.5 * DAY_MS + WAKE_EVERY_MS);
     expect(next.events).toMatchObject([
       { text: "Pikku was worn out and turned in early." },
     ]);

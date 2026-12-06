@@ -7,6 +7,7 @@ import {
   MINUTE,
   SECOND,
   SLEEP_MS,
+  WAKE_EVERY_MS,
   bedtimeAt,
   dayIndex,
   dayPhase,
@@ -14,7 +15,9 @@ import {
   describeSpan,
   formatClock,
   hourOfDay,
+  isLastSleep,
   isSleepTime,
+  nextDayAt,
   nextWakeAt,
   toWorldTime,
   utcOffsetAt,
@@ -63,14 +66,54 @@ describe("clock", () => {
     ]);
   });
 
-  it("sleeps from ten at night until six", () => {
+  it("sleeps for half an hour, from half past eleven until twelve", () => {
     const bedtime = MORNING + AWAKE_MS;
 
-    expect(formatClock(bedtime)).toBe("10:00 pm");
+    expect(formatClock(bedtime)).toBe("11:30 am");
     expect(bedtimeAt(MORNING + MINUTE)).toBe(bedtime);
     expect(isSleepTime(bedtime - 1)).toBeFalsy();
     expect(isSleepTime(bedtime)).toBeTruthy();
     expect(nextWakeAt(bedtime)).toBe(bedtime + SLEEP_MS);
+  });
+
+  it("sleeps four times a day, six hours apart, and is up between", () => {
+    const sleeps = [0, 1, 2, 3].map((nth) => {
+      const bedtime = bedtimeAt(MORNING + nth * WAKE_EVERY_MS);
+
+      return [
+        formatClock(bedtime),
+        formatClock(nextWakeAt(bedtime)),
+        isSleepTime(bedtime + SLEEP_MS - 1),
+        isSleepTime(bedtime + SLEEP_MS),
+      ];
+    });
+
+    expect(sleeps).toStrictEqual([
+      ["11:30 am", "12:00 pm", true, false],
+      ["5:30 pm", "6:00 pm", true, false],
+      ["11:30 pm", "12:00 am", true, false],
+      ["5:30 am", "6:00 am", true, false],
+    ]);
+  });
+
+  it("is asleep for two hours of a day in all", () => {
+    let asleep = 0;
+
+    for (let at = MORNING; at < MORNING + DAY_MS; at += MINUTE) {
+      asleep += isSleepTime(at) ? MINUTE : 0;
+    }
+
+    expect(asleep).toBe(2 * HOUR);
+  });
+
+  it("ends the day with the last of the four sleeps", () => {
+    const last = MORNING + DAY_MS - SLEEP_MS;
+
+    expect(nextDayAt(MORNING)).toBe(MORNING + DAY_MS);
+    expect(nextDayAt(last)).toBe(MORNING + DAY_MS);
+    expect(isLastSleep(last - 1)).toBeFalsy();
+    expect(isLastSleep(last)).toBeTruthy();
+    expect(isLastSleep(MORNING + AWAKE_MS)).toBeFalsy();
   });
 
   it("speeds world time up by the clock scale", () => {
@@ -88,24 +131,26 @@ describe("the island's clock, which is California's", () => {
     expect(bedtimeAt(SUMMER_MORNING)).toBe(SUMMER_MORNING + AWAKE_MS);
   });
 
-  it("goes forward an hour in March, on a night an hour short", () => {
-    const bedtime = bedtimeAt(FORWARD - 6 * HOUR);
+  it("goes forward an hour in March, with an hour less up before six", () => {
+    const midnight = nextWakeAt(FORWARD - 6 * HOUR);
+    const bedtime = bedtimeAt(midnight);
 
     expect(formatClock(FORWARD - MINUTE)).toBe("1:59 am");
     expect(formatClock(FORWARD)).toBe("3:00 am");
-    expect(formatClock(bedtime)).toBe("10:00 pm");
-    expect(nextWakeAt(bedtime)).toBe(bedtime + SLEEP_MS - HOUR);
-    expect(formatClock(nextWakeAt(bedtime))).toBe("6:00 am");
+    expect(formatClock(midnight)).toBe("12:00 am");
+    expect(bedtime).toBe(midnight + AWAKE_MS - HOUR);
+    expect(formatClock(bedtime)).toBe("5:30 am");
   });
 
-  it("goes back an hour in November, on a night an hour long", () => {
-    const bedtime = bedtimeAt(BACK - 6 * HOUR);
+  it("goes back an hour in November, with an hour more up before six", () => {
+    const midnight = nextWakeAt(BACK - 6 * HOUR);
+    const bedtime = bedtimeAt(midnight);
 
     expect(formatClock(BACK - MINUTE)).toBe("1:59 am");
     expect(formatClock(BACK)).toBe("1:00 am");
-    expect(formatClock(bedtime)).toBe("10:00 pm");
-    expect(nextWakeAt(bedtime)).toBe(bedtime + SLEEP_MS + HOUR);
-    expect(formatClock(nextWakeAt(bedtime))).toBe("6:00 am");
+    expect(formatClock(midnight)).toBe("12:00 am");
+    expect(bedtime).toBe(midnight + AWAKE_MS + HOUR);
+    expect(formatClock(bedtime)).toBe("5:30 am");
   });
 
   it("keeps a night whole, whichever way the clocks went in it", () => {
@@ -116,13 +161,13 @@ describe("the island's clock, which is California's", () => {
         dayIndex(change) - before,
         dayIndex(change + 2 * HOUR) - before,
         isSleepTime(change),
-        dayPhase(change),
+        formatClock(nextWakeAt(change)),
       ];
     });
 
     expect(nights).toStrictEqual([
-      [0, 0, true, "night"],
-      [0, 0, true, "night"],
+      [0, 0, false, "6:00 am"],
+      [0, 0, false, "6:00 am"],
     ]);
   });
 
@@ -132,7 +177,7 @@ describe("the island's clock, which is California's", () => {
     let at = newYear;
 
     for (let day = 0; day < 365; day += 1) {
-      const next = nextWakeAt(at + HOUR);
+      const next = nextDayAt(at + HOUR);
 
       const counted =
         dayIndex(next) === dayIndex(at) + 1 &&
@@ -148,6 +193,27 @@ describe("the island's clock, which is California's", () => {
     expect(wrong).toStrictEqual([]);
     expect(at).toBe(Date.UTC(2028, 0, 1, 14));
     expect(dayStartAt(at + 9 * HOUR)).toBe(at);
+  });
+});
+
+describe("waking through a year", () => {
+  it("wakes Pikku at six and at twelve, four times every day", () => {
+    const newYear = Date.UTC(2027, 0, 1, 14);
+    const hours = new Set<string>();
+    let wakings = 0;
+
+    for (let at = newYear; at < Date.UTC(2028, 0, 1, 14); wakings += 1) {
+      at = nextWakeAt(at);
+      hours.add(formatClock(at));
+    }
+
+    expect(wakings).toBe(365 * 4);
+    expect([...hours].toSorted()).toStrictEqual([
+      "12:00 am",
+      "12:00 pm",
+      "6:00 am",
+      "6:00 pm",
+    ]);
   });
 });
 

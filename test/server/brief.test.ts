@@ -49,7 +49,7 @@ describe("what the model is told", () => {
     const text = describeObservation(observe(world, START, 1, news));
 
     expect(text).toContain("6:00 am (dawn). Weather: ");
-    expect(text).toContain("Bedtime in 16 hours.");
+    expect(text).toContain("Next sleep in 5.5 hours.");
     expect(text).toContain("You are at hollow, idle.");
     expect(text).toContain("belly 80, rest 80, social 80");
     expect(text).toContain("Since you last looked: Pikku woke up.");
@@ -448,10 +448,10 @@ describe("what Pikku is told about the weather", () => {
 
   it("is whether Pikku is out in it, when there is any to speak of", () => {
     expect(seen("lookout", "rain")).toContain(
-      "Weather: rain, and you are under cover. Bedtime"
+      "Weather: rain, and you are under cover. Next sleep"
     );
     expect(seen("soak", "rain")).toContain(
-      "Weather: rain, and you are out in the open. Bedtime"
+      "Weather: rain, and you are out in the open. Next sleep"
     );
     expect(seen("soak", "hot")).toContain(
       "Weather: hot, and you are out in the open."
@@ -459,7 +459,7 @@ describe("what Pikku is told about the weather", () => {
     expect(seen("lookout", "rain", "walking")).toContain(
       "Weather: rain, and you are out in the open."
     );
-    expect(seen("soak", "clear")).toContain("Weather: clear. Bedtime");
+    expect(seen("soak", "clear")).toContain("Weather: clear. Next sleep");
   });
 });
 
@@ -474,6 +474,19 @@ describe("what Pikku is told about its own time", () => {
 
   it("calls a day of doing one thing at each place a dull one", () => {
     expect(PERSONA).toContain("is a dull day");
+  });
+
+  it("is told of four short sleeps a day, and not to wait about for one", () => {
+    expect(PERSONA).toContain(
+      "You sleep four times a day, for half an hour each time"
+    );
+    expect(PERSONA).toContain(
+      "at half past five and at half past eleven, morning and night"
+    );
+    expect(PERSONA).toContain(
+      "there is no need to head home early or to wait about for it"
+    );
+    expect(PERSONA).not.toContain("asleep by ten");
   });
 
   it("does not ask for every thought to say what comes next", () => {

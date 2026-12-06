@@ -14,7 +14,7 @@ import { trustWords } from "../../src/server/mind/moderation.ts";
 import type { Observation } from "../../src/server/mind/observation.ts";
 import { VISITOR_COOKIE } from "../../src/server/visitors.ts";
 import type { AdminGifts, GiftRemoval } from "../../src/world/admin.ts";
-import { MINUTE, nextWakeAt } from "../../src/world/clock.ts";
+import { MINUTE, nextDayAt } from "../../src/world/clock.ts";
 import { GIFTS_PER_VISITOR, GIFTS_WAITING } from "../../src/world/gifts.ts";
 import type { PlaceId } from "../../src/world/map.ts";
 import { PLACES } from "../../src/world/map.ts";
@@ -170,7 +170,7 @@ describe("a note left for Pikku", () => {
         const left = await agent.leaveGift(aNote("Hello from\nthe mainland!"));
         target.place = placeOf(left.answer);
         const waiting = agent.state?.gifts;
-        const morning = nextWakeAt(Date.now());
+        const morning = nextDayAt(Date.now());
         const early = agent.startJudging(morning);
         const visited = await visit(agent, morning);
 
@@ -431,7 +431,7 @@ describe("a picture left for Pikku", () => {
         const before = agent.giftPicture(id);
         const stored = await env.PICTURES.get(`gifts/${id}.jpg`);
         const bytes = new Uint8Array((await stored?.arrayBuffer()) ?? []);
-        const visited = await visit(agent, nextWakeAt(Date.now()));
+        const visited = await visit(agent, nextDayAt(Date.now()));
 
         return {
           after: agent.giftPicture(id),
@@ -573,7 +573,7 @@ describe("a picture left for Pikku", () => {
         target.place = placeOf(left.answer);
         const id = left.answer.ok ? left.answer.gift.id : "";
         const before = await env.PICTURES.head(`gifts/${id}.jpg`);
-        await visit(agent, nextWakeAt(Date.now()));
+        await visit(agent, nextDayAt(Date.now()));
 
         return {
           after: await env.PICTURES.head(`gifts/${id}.jpg`),
@@ -609,7 +609,7 @@ describe("a gift an admin takes off the island", () => {
         const left = await agent.leaveGift(aNote("Something unkind."));
         target.place = placeOf(left.answer);
         const id = left.answer.ok ? left.answer.gift.id : "";
-        const morning = nextWakeAt(Date.now());
+        const morning = nextDayAt(Date.now());
         await agent.beatAt(morning);
         const there = morning + WALK_MS;
         await agent.beatAt(there);
@@ -691,7 +691,7 @@ describe("a gift an admin takes off the island", () => {
         const id = left.answer.ok ? left.answer.gift.id : "";
         const waiting = agent.state?.gifts?.length;
         const removal = await agent.removeGift(id);
-        const visited = await visit(agent, nextWakeAt(Date.now()));
+        const visited = await visit(agent, nextDayAt(Date.now()));
 
         return {
           listed: agent.listGifts(5),
@@ -742,7 +742,7 @@ describe("a gift that is removed while Pikku is looking at it", () => {
         const left = await agent.leaveGift(aNote("Caught in the act."));
         target.place = placeOf(left.answer);
         const id = left.answer.ok ? left.answer.gift.id : "";
-        const morning = nextWakeAt(Date.now());
+        const morning = nextDayAt(Date.now());
         await agent.beatAt(morning);
         const there = morning + WALK_MS;
         await agent.beatAt(there);
@@ -800,7 +800,7 @@ describe("a gift that cannot be looked at", () => {
         );
         const left = await agent.leaveGift(aNote("Hello?"));
         target.place = placeOf(left.answer);
-        const first = await visit(agent, nextWakeAt(Date.now()));
+        const first = await visit(agent, nextDayAt(Date.now()));
         const tooSoon = agent.startJudging(first.there + MINUTE);
         const tries: boolean[] = [];
 

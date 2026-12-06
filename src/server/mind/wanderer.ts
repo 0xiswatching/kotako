@@ -25,14 +25,12 @@ import type { Observation } from "./observation.ts";
 const ACT_BELOW = 0.45;
 
 /**
- * Start for home when bedtime is this close. It is longer than anything
- * Pikku might be in the middle of, plus the longest walk home.
+ * Start for home when the next sleep is this close: a little longer than
+ * the longest walk home. A sleep is only half an hour, four times a day, so
+ * it is no time to be far from bed, and no reason to give up the hour
+ * before it either.
  */
-const HOME_MARGIN_SECONDS = 30 * 60;
-
-/** With bedtime this close, a belly less full than this wants supper. */
-const SUPPER_MARGIN_SECONDS = 60 * 60;
-const SUPPER_BELOW = 0.7;
+const HOME_MARGIN_SECONDS = 5 * 60;
 
 type Random = () => number;
 
@@ -130,6 +128,18 @@ const WAIT_SPREAD_MINUTES = 8;
 /** How often, with nothing else to do, it leaves the track for a wander. */
 const OFF_TRACK_CHANCE = 0.08;
 
+/**
+ * A nap is only taken for the pleasure of it with less rest than this.
+ * Pikku sleeps four times a day as it is, and wakes from each one rested.
+ */
+const NAP_BELOW = 0.8;
+
+/** Whether the thing this place is for is worth doing with nothing pressing. */
+const wouldEnjoy = ({ landmark, needs, use }: Observation): boolean =>
+  landmark === null &&
+  use.readyInSeconds === 0 &&
+  (use.kind !== "nap" || needs.rest < NAP_BELOW);
+
 /** Whether there is cover from the weather where Pikku is. */
 const isCovered = (observation: Observation): boolean =>
   observation.landmark === null && PLACES[observation.place].sheltered;
@@ -164,11 +174,7 @@ const passTheTime = (observation: Observation, random: Random): Action => {
     return { place: somewhere.place, type: "go_to" };
   }
 
-  if (
-    roll < ROAM_CHANCE + ENJOY_CHANCE &&
-    observation.landmark === null &&
-    observation.use.readyInSeconds === 0
-  ) {
+  if (roll < ROAM_CHANCE + ENJOY_CHANCE && wouldEnjoy(observation)) {
     return { type: "use_place" };
   }
 
@@ -196,17 +202,8 @@ const passTheTime = (observation: Observation, random: Random): Action => {
   };
 };
 
-/** Close to bedtime, have something to eat if there's room for it. */
-const wantsSupper = (observation: Observation): boolean =>
-  observation.secondsUntilBedtime < SUPPER_MARGIN_SECONDS &&
-  observation.needs.belly < SUPPER_BELOW;
-
 /** The need most worth doing something about right now, if there is one. */
 const pressingNeed = (observation: Observation): NeedId | null => {
-  if (wantsSupper(observation)) {
-    return "belly";
-  }
-
   const lowest = lowestNeed(observation);
 
   return observation.needs[lowest] < ACT_BELOW ? lowest : null;

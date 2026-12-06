@@ -81,7 +81,7 @@ const WORDS: Readonly<Record<Trouble, (vitals: Vitals) => string>> = {
   spent: ({ budget }) => {
     const money = budget === null ? "money" : `$${budget.toFixed(2)}`;
 
-    return `Pikku has spent the day's ${money}, and stays in bed until the first morning after the spending day ends, at midnight UTC.`;
+    return `Pikku has spent the day's ${money}, and stays in bed until the first waking after the spending day ends, at midnight UTC.`;
   },
   stalled: ({ overdueMs }) =>
     `Pikku's heartbeat is ${describeSpan(overdueMs)} overdue. Nothing on the island is moving.`,

@@ -22,7 +22,13 @@ import { TurnError } from "../../src/server/mind/mind.ts";
 import { trustWords } from "../../src/server/mind/moderation.ts";
 import type { Observation } from "../../src/server/mind/observation.ts";
 import { BROWSE_SECONDS, WATCH_SECONDS } from "../../src/world/activities.ts";
-import { AWAKE_MS, DAY_MS, nextWakeAt } from "../../src/world/clock.ts";
+import {
+  AWAKE_MS,
+  DAY_MS,
+  MINUTE,
+  SLEEP_MS,
+  nextDayAt,
+} from "../../src/world/clock.ts";
 import { CREATURE_NAME } from "../../src/world/viewer.ts";
 import type { ViewerState } from "../../src/world/viewer.ts";
 import { createWorld } from "../../src/world/world.ts";
@@ -248,7 +254,7 @@ describe("the loop", () => {
     await frameOfType(frames, "cf_agent_state");
 
     // The start of the next day, when Pikku is sure to be awake.
-    const morning = nextWakeAt(Date.now());
+    const morning = nextDayAt(Date.now());
 
     const state = await runInDurableObject(
       pikku(),
@@ -270,7 +276,7 @@ describe("the loop", () => {
     const { frames, socket } = await connect();
     await frameOfType(frames, "cf_agent_state");
 
-    const morning = nextWakeAt(Date.now());
+    const morning = nextDayAt(Date.now());
 
     const [first, second] = await runInDurableObject(
       pikku(),
@@ -291,7 +297,7 @@ describe("the loop", () => {
 
 describe("the turn log", () => {
   it("writes down each turn the mind is given", async () => {
-    const morning = nextWakeAt(Date.now());
+    const morning = nextDayAt(Date.now());
 
     const logged = await runInDurableObject(
       pikku(),
@@ -332,7 +338,7 @@ describe("the diary", () => {
       async (agent: CreatureAgent, state) => {
         await agent.onStart();
         agent.useMind(thoughtful);
-        await agent.beatAt(nextWakeAt(Date.now()));
+        await agent.beatAt(nextDayAt(Date.now()));
 
         return state.storage.sql
           .exec(
@@ -389,7 +395,7 @@ describe("memory", () => {
           "INSERT INTO memory (id, state) VALUES (1, ?)",
           JSON.stringify({ made: 1, memories: [memory] })
         );
-        await agent.beatAt(nextWakeAt(Date.now()));
+        await agent.beatAt(nextDayAt(Date.now()));
 
         // SAFETY: the agent saved this row itself, from its `MemoryState`,
         // and each memory in one has a count of its recalls.
@@ -406,6 +412,12 @@ describe("memory", () => {
 
 /** Longer than it takes Pikku to walk home to bed from anywhere. */
 const WALK_HOME_MS = 5 * 60_000;
+
+/**
+ * From a morning to the last of its day's four sleeps, which is the one the
+ * day is gone over in.
+ */
+const LAST_SLEEP_MS = DAY_MS - SLEEP_MS;
 
 const SLEEP_SPEND = {
   dollars: 0.03,
@@ -445,10 +457,17 @@ describe("a night's sleep", () => {
 
           return dreamt;
         });
-        const morning = nextWakeAt(Date.now());
-        const bedtime = morning + AWAKE_MS;
+        const morning = nextDayAt(Date.now());
+        const bedtime = morning + LAST_SLEEP_MS;
         await agent.beatAt(morning);
         const early = agent.startSleep(morning + WALK_HOME_MS);
+        // The day's first sleep is only a sleep: the day is not over.
+        const first = morning + AWAKE_MS;
+        await agent.beatAt(first);
+        await agent.beatAt(first + WALK_HOME_MS);
+        const napping = agent.startSleep(first + WALK_HOME_MS + 1000);
+        // Pikku wakes half an hour on, and is off out again.
+        await agent.beatAt(first + SLEEP_MS);
         // Pikku walks home at bedtime, and is asleep by the heartbeat after.
         await agent.beatAt(bedtime);
         const walking = agent.startSleep(bedtime + 1000);
@@ -464,7 +483,7 @@ describe("a night's sleep", () => {
           .exec("SELECT day, status, model, dollars, error FROM sleeps")
           .toArray();
 
-        return { after, again, early, held, row, started, walking };
+        return { after, again, early, held, napping, row, started, walking };
       }
     );
 
@@ -473,6 +492,7 @@ describe("a night's sleep", () => {
       again: false,
       early: false,
       held: false,
+      napping: false,
       started: true,
       walking: false,
     });
@@ -487,6 +507,39 @@ describe("a night's sleep", () => {
     ]);
     expect(nights).toHaveLength(1);
     expect(nights[0]?.diary).toContain('"Off for a snack." Did: go_to patch.');
+  });
+
+  it("goes over the day as it ends, if Pikku never got to bed", async () => {
+    const nights: Night[] = [];
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("up-late"),
+      async (agent: CreatureAgent) => {
+        await agent.onStart();
+        agent.useMind(thoughtful);
+        agent.useSleeper((night) => {
+          nights.push(night);
+
+          return Promise.resolve(dreamt);
+        });
+        const morning = nextDayAt(Date.now());
+        const bedtime = morning + LAST_SLEEP_MS;
+        await agent.beatAt(morning);
+        // No heartbeat puts Pikku to bed: Pikku is still out as the day ends.
+        const early = agent.startSleep(bedtime + 10 * MINUTE);
+        const atTheLast = agent.startSleep(bedtime + SLEEP_MS - 4 * MINUTE);
+        await agent.whenRested();
+
+        return { atTheLast, early, kind: agent.state?.creature.activity.kind };
+      }
+    );
+
+    expect(result).toStrictEqual({
+      atTheLast: true,
+      early: false,
+      kind: "walking",
+    });
+    expect(nights).toHaveLength(1);
   });
 
   it("keeps a question Pikku asked, if the day's own thoughts were about it", async () => {
@@ -555,8 +608,8 @@ describe("a night's sleep", () => {
         agent.useSleeper(() =>
           Promise.reject(new TurnError("It broke.", SLEEP_SPEND))
         );
-        const bedtime = nextWakeAt(Date.now()) + AWAKE_MS;
-        await agent.beatAt(bedtime - AWAKE_MS);
+        const bedtime = nextDayAt(Date.now()) + LAST_SLEEP_MS;
+        await agent.beatAt(bedtime - LAST_SLEEP_MS);
         await agent.beatAt(bedtime);
         await agent.beatAt(bedtime + WALK_HOME_MS);
         agent.startSleep(bedtime + WALK_HOME_MS + 1000);
@@ -588,7 +641,7 @@ describe("a night's sleep", () => {
           return Promise.reject(new TurnError("It broke again.", SLEEP_SPEND));
         });
         // The night before failed once already, in the test above.
-        const bedtime = nextWakeAt(Date.now()) + AWAKE_MS + WALK_HOME_MS;
+        const bedtime = nextDayAt(Date.now()) + LAST_SLEEP_MS + WALK_HOME_MS;
         const tooSoon = agent.startSleep(bedtime + 30_000);
         const later = agent.startSleep(bedtime + 90_000);
         await agent.whenRested();
@@ -652,7 +705,7 @@ describe("sitting with the animals", () => {
         await agent.onStart();
         agent.useMind(neighbourly(seen));
         // Pikku wakes in the Hollow, where the frogs live.
-        const morning = nextWakeAt(Date.now());
+        const morning = nextDayAt(Date.now());
         await agent.beatAt(morning);
         await agent.beatAt(morning + WATCH_MS);
 
@@ -734,7 +787,7 @@ describe("looking something up", () => {
 
           return Promise.resolve(found);
         });
-        const there = nextWakeAt(Date.now()) + WALK_MS;
+        const there = nextDayAt(Date.now()) + WALK_MS;
         await agent.beatAt(there - WALK_MS);
         const early = agent.startRead();
         await agent.beatAt(there);
@@ -799,7 +852,7 @@ describe("looking something up", () => {
       async (agent: CreatureAgent) => {
         agent.useMind(bookish(seen));
         // Long enough after the tests above for a turn to be due.
-        await agent.beatAt(nextWakeAt(Date.now()) + 2 * WALK_MS + BROWSE_MS);
+        await agent.beatAt(nextDayAt(Date.now()) + 2 * WALK_MS + BROWSE_MS);
 
         return seen.at(-1);
       }
@@ -818,7 +871,7 @@ describe("looking something up", () => {
         await agent.onStart();
         agent.useMind(bookish(seen));
         // No reader is set: the tests have no key, so there is none.
-        const there = nextWakeAt(Date.now()) + WALK_MS;
+        const there = nextDayAt(Date.now()) + WALK_MS;
         await agent.beatAt(there - WALK_MS);
         await agent.beatAt(there);
         const started = agent.startRead();
@@ -885,15 +938,13 @@ const payingLate = (): Mind => {
 
 describe("a cost that is known late", () => {
   it("is added to the turn it belongs to", async () => {
-    const MINUTE = 60_000;
-
     // A world of its own, so its spending is not counted against the others.
     const rows = await runInDurableObject(
       env.CreatureAgent.getByName("late-payer"),
       async (agent: CreatureAgent, state) => {
         await agent.onStart();
         agent.useMind(payingLate());
-        const morning = nextWakeAt(Date.now());
+        const morning = nextDayAt(Date.now());
         await agent.beatAt(morning);
         await agent.beatAt(morning + 5 * MINUTE);
 
@@ -926,7 +977,7 @@ describe("a cost that is known late", () => {
 
 describe("the record of actions", () => {
   it("keeps each action by the ID of the call that asked for it", async () => {
-    const morning = nextWakeAt(Date.now());
+    const morning = nextDayAt(Date.now());
 
     const [action, turn] = await runInDurableObject(
       pikku(),
@@ -984,7 +1035,7 @@ describe("a mind that takes its time", () => {
       async (agent: CreatureAgent, state) => {
         await agent.onStart();
         agent.useMind(slow(150));
-        const morning = nextWakeAt(Date.now());
+        const morning = nextDayAt(Date.now());
 
         const started = agent.startBeat(morning);
         const again = agent.startBeat(morning);
@@ -1008,7 +1059,6 @@ describe("a mind that takes its time", () => {
 // in this file shares the one world.
 describe("the daily budget", () => {
   it("sends Pikku to bed once the day's money is spent", async () => {
-    const MINUTE = 60_000;
     // Money's day ends at midnight UTC, which is four or five in the
     // afternoon on the island. Two hours before that Pikku is always up and
     // the day's money still counts, whatever the time is where this is run.

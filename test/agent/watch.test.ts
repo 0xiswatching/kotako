@@ -10,7 +10,7 @@ import { trustWords } from "../../src/server/mind/moderation.ts";
 import type { Teller } from "../../src/server/watch.ts";
 import { FAILURES_TOLD, TEST_LINE, WELL } from "../../src/server/watch.ts";
 import type { AdminPage } from "../../src/world/admin.ts";
-import { HOUR, MINUTE, nextWakeAt } from "../../src/world/clock.ts";
+import { HOUR, MINUTE, nextDayAt } from "../../src/world/clock.ts";
 import { CREATURE_NAME } from "../../src/world/viewer.ts";
 
 const ORIGIN = "http://pikku.test";
@@ -20,7 +20,7 @@ const SECRET = "a-secret-only-the-tests-know";
 
 /** What is sent when the day's money is spent, at the tests' limit of $10. */
 const SPENT =
-  "Pikku has spent the day's $10.00, and stays in bed until the first morning after the spending day ends, at midnight UTC.";
+  "Pikku has spent the day's $10.00, and stays in bed until the first waking after the spending day ends, at midnight UTC.";
 
 /** A mind that cannot take a turn. */
 const broken: Mind = {
@@ -74,7 +74,7 @@ describe("the watch kept over Pikku", () => {
         const { sql } = state.storage;
         agent.useTeller(teller);
         agent.useMind(broken);
-        const morning = nextWakeAt(Date.now());
+        const morning = nextDayAt(Date.now());
 
         /** Beats when the next beat is due, until this many turns have failed. */
         const failUntil = async (failures: number): Promise<void> => {

@@ -18,7 +18,7 @@ These are in `vars`, in `wrangler.jsonc`. Each is a string.
 | Setting | Default | What it is |
 | --- | --- | --- |
 | `CLOCK_SCALE` | `1` | How many of the island's milliseconds pass for each real one. Set it higher in `.dev.vars` to watch a day go by in less than a day. See [A faster clock](/docs/running/development#a-faster-clock) |
-| `DAILY_BUDGET_DOLLARS` | `10` | The most that may be spent on models in a day, in US dollars. Once it is spent Pikku goes to bed early and sleeps until the next day begins, at midnight UTC |
+| `DAILY_BUDGET_DOLLARS` | `10` | The most that may be spent on models in a day, in US dollars. Once it is spent Pikku goes to bed and sleeps until the first waking after the next day of spending begins, at midnight UTC |
 | `MIND_MODEL` | `gpt-6-luna` | The model Pikku's mind runs on. `none` runs the stand-in, which costs nothing |
 | `SLEEP_MODEL` | `gpt-6.1-terra` | The model that goes over each day while Pikku sleeps and proposes what to remember |
 | `READER_MODEL` | `gpt-6-luna` | The model that searches the web when Pikku looks something up |

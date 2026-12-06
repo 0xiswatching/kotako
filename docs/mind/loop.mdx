@@ -24,7 +24,7 @@ flowchart TD
 
 A heartbeat first brings the world up to the present: needs drift, the weather may have turned, and whatever Pikku was doing may have ended. Then it settles one of three ways.
 
-- **It is bedtime, or Pikku is asleep.** The world puts Pikku to bed. The mind is not asked.
+- **It is bedtime, or Pikku is asleep.** The world puts Pikku to bed, as it does [four times a day](/docs/island/a-day#four-short-sleeps). The mind is not asked.
 - **Pikku is busy and nothing new has happened.** Pikku is left to it until the activity ends.
 - **Otherwise the mind is due a turn.** See [How Pikku decides](/docs/mind/turns).
 
@@ -63,7 +63,7 @@ The same is true of every other line a model writes that is shown to anyone: a m
 
 What each turn costs is logged, worked out from the tokens it used and the model's price.
 
-- **A daily limit.** Once the day's total reaches `DAILY_BUDGET_DOLLARS`, Pikku goes to bed early and sleeps until the next spending day begins. Money is real, so its day is a real one: midnight to midnight UTC, however fast the island's clock is running.
+- **A daily limit.** Once the day's total reaches `DAILY_BUDGET_DOLLARS`, Pikku goes to bed and sleeps until the first waking after the next spending day begins. Money is real, so its day is a real one: midnight to midnight UTC, however fast the island's clock is running.
 - **A limit on every session.** Each session the server opens carries a spending limit of its own, enforced by the API: a dollar for the mind's session, fifty cents for a night's remembering, twenty-five cents for making a thing, ten cents for a look at the web and five cents for judging a gift. A session normally spends a small fraction of its limit.
 - **A slower pace when the cache stops helping.** Input that is not read from the prompt cache costs many times more. The loop keeps a running tally of how much recent input was cached, and if that falls well short of what is expected, the gaps between turns grow, up to four times as long.
 

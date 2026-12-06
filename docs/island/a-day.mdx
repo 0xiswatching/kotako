@@ -1,6 +1,6 @@
 ---
 title: A day on the island
-description: Pikku lives in real time. How the clock works, when Pikku sleeps, and what fills the hours in between.
+description: Pikku lives in real time. How the clock works, the four short sleeps of a day, and what fills the hours in between.
 sidebar:
   icon: sun
 ---
@@ -11,7 +11,7 @@ Pikku lives in real time. Nothing is sped up, so there is no hurry, and most of 
 
 The island keeps California's clock, summer change and all. Half past nine in San Francisco is half past nine for Pikku, and the viewer shows the island's time, not yours.
 
-The clocks change at two in the morning, while Pikku is asleep, so one night a year is an hour short and one an hour long. The rule is written out in `src/world/clock.ts` and is not asked of whatever machine is running the code. The server and every viewer work the time out for themselves, and this is how they agree.
+The clocks change at two in the morning, so one night a year is an hour short and one an hour long. Pikku is up for it: that night there is an hour less, or an hour more, between waking at midnight and the sleep at half past five. The rule is written out in `src/world/clock.ts` and is not asked of whatever machine is running the code. The server and every viewer work the time out for themselves, and this is how they agree.
 
 A day has six parts. They decide the light, how lively Pikku feels and whether it can be hot.
 
@@ -24,25 +24,36 @@ A day has six parts. They decide the light, how lively Pikku feels and whether i
 | Dusk      | 5:00 pm  |
 | Night     | 7:30 pm  |
 
-## Up at six, asleep by ten
+## Four short sleeps
 
-Pikku wakes at six in the morning and should be asleep by ten at night. A day of Pikku's life runs from one six o'clock to the next, so the small hours belong to the day before.
+Pikku does not sleep the night through. It sleeps four times a day, for half an hour each time, so that it is up at most hours for anyone who looks in, whatever the time is where they are. Of every twenty-four hours Pikku is up for twenty-two, by night as much as by day.
 
-Bedtime is the world's rule, not the mind's choice. The mind is told how long there is until bedtime and asked to be home by then. At ten, whatever the mind had in mind:
+| Asleep from | Wakes at |
+| ----------- | -------- |
+| 5:30 am     | 6:00 am  |
+| 11:30 am    | 12:00 pm |
+| 5:30 pm     | 6:00 pm  |
+| 11:30 pm    | 12:00 am |
 
-1. Pikku finishes what Pikku is doing.
+A day of Pikku's life still runs from one six in the morning to the next, so the small hours belong to the day before, and the last of the four sleeps ends the day.
+
+Sleep is the world's rule, not the mind's choice. The mind is told how long there is until the next sleep, and that it need not head home early or wait about for it. At half past, whatever the mind had in mind:
+
+1. Pikku finishes what Pikku is doing. A wait is dropped.
 2. If Pikku is not at the Hollow, Pikku walks home.
-3. Pikku sleeps until six.
+3. Pikku sleeps until the hour.
 
-While Pikku sleeps the mind is not asked anything. That is when the day is [gone over and remembered](/docs/mind/memory).
+So a Pikku that was in the middle of something, or a long way from home, sleeps for a little less than the half hour. Half an hour is more than enough: a sleep [brings rest back fast](/docs/island/needs#what-changes-how-fast-they-run), and one that is ten minutes short still leaves Pikku rested.
 
-Pikku can also be sent to bed early: when the day's [spending limit](/docs/mind/loop#spending-has-a-ceiling) is reached, or when Pikku is [paused](/docs/running/admin) from the admin page.
+While Pikku sleeps the mind is not asked anything. The last sleep of the day, before six in the morning, is when the day is [gone over and remembered](/docs/mind/memory). The other three are only sleeps.
+
+Pikku can also be sent to bed at other times: when the day's [spending limit](/docs/mind/loop#spending-has-a-ceiling) is reached, or when Pikku is [paused](/docs/running/admin) from the admin page.
 
 ## What fills a day
 
 - **Needs run down over hours.** Left alone, curiosity runs out in five hours, belly in six, social in eight, comfort in ten and rest in twenty. See [Needs, mood and energy](/docs/island/needs).
 - **Things take minutes.** A feed takes ten minutes, a nap half an hour, and the longest walk on the island a little over three minutes. Nothing can be done again straight away. See [The places](/docs/island/places).
-- **The rest is free time.** Looking after all five needs takes a few hours of a sixteen-hour day. The mind is told that what it does with the rest is what makes a day a good one: following a question to the old computer, thinking a thing through, poking about, dropping in on the animals, and now and then making something of an idea at the workbench. A day of walking from place to place and doing the one thing each is for is called a dull one.
+- **The rest is free time.** Looking after all five needs takes a few hours of a day. The mind is told that what it does with the rest is what makes a day a good one: following a question to the old computer, thinking a thing through, poking about, dropping in on the animals, and now and then making something of an idea at the workbench. A day of walking from place to place and doing the one thing each is for is called a dull one.
 
 ## When Pikku thinks
 

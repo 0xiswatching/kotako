@@ -1,8 +1,10 @@
 /**
  * Pikku's clock. World time is a count of milliseconds, and it is real time:
- * a day for Pikku is a day for everyone else. Pikku wakes at six in the
- * morning and goes to bed at ten at night, by the island's own clock, which
- * is California's.
+ * a day for Pikku is a day for everyone else. A day starts at six in the
+ * morning by the island's own clock, which is California's. Pikku does not
+ * sleep the night through: it sleeps four times a day, half an hour each
+ * time, so that it is up at most hours for anyone looking in, wherever they
+ * are.
  */
 
 export const SECOND = 1000;
@@ -19,16 +21,23 @@ const SECONDS_PER_MINUTE = 60;
  */
 export const DAY_MS = HOURS_PER_DAY * HOUR;
 
-/** The hour on the island's clock when Pikku wakes and a day starts. */
+/** The hour on the island's clock when a day starts, with Pikku waking. */
 export const WAKE_HOUR = 6;
 
-/** The hour when Pikku should be asleep. */
-export const BED_HOUR = 22;
+/** How many times a day Pikku sleeps. */
+export const SLEEPS_A_DAY = 4;
 
-export const AWAKE_MS = (BED_HOUR - WAKE_HOUR) * HOUR;
+/** How long each sleep is. */
+export const SLEEP_MS = 30 * MINUTE;
 
-/** A night's sleep, on any night but the two when the clocks change. */
-export const SLEEP_MS = DAY_MS - AWAKE_MS;
+/**
+ * From one waking to the next: Pikku wakes at six and at twelve, morning
+ * and night.
+ */
+export const WAKE_EVERY_MS = DAY_MS / SLEEPS_A_DAY;
+
+/** How long Pikku is up between a waking and the next sleep. */
+export const AWAKE_MS = WAKE_EVERY_MS - SLEEP_MS;
 
 /** How long after midnight on the island's clock a day starts. */
 const WAKE_MS = WAKE_HOUR * HOUR;
@@ -140,7 +149,7 @@ export const dayIndex = (at: number): number =>
 
 /**
  * When a day began, by its index: six in the morning on the island's clock,
- * which is when Pikku wakes.
+ * which is when Pikku wakes from the last sleep of the day before.
  */
 export const dayStartOf = (day: number): number => {
   const onTheClock = day * DAY_MS + WAKE_MS;
@@ -150,16 +159,39 @@ export const dayStartOf = (day: number): number => {
   return onTheClock - utcOffsetAt(onTheClock - WINTER_OFFSET_MS);
 };
 
-/** When the day containing `at` began, which is when Pikku woke up. */
+/** When the day containing `at` began. */
 export const dayStartAt = (at: number): number => dayStartOf(dayIndex(at));
 
-/** When Pikku should be asleep by on the day containing `at`. */
-export const bedtimeAt = (at: number): number => dayStartAt(at) + AWAKE_MS;
-
 /** When the day after the one containing `at` begins. */
-export const nextWakeAt = (at: number): number => dayStartOf(dayIndex(at) + 1);
+export const nextDayAt = (at: number): number => dayStartOf(dayIndex(at) + 1);
+
+/**
+ * When Pikku next wakes after `at`: six hours, twelve and eighteen into the
+ * day, and when the next day begins. The clocks change between the last two,
+ * so the last stretch of a day is an hour short or long twice a year, and
+ * the others never are.
+ */
+export const nextWakeAt = (at: number): number => {
+  const began = dayStartAt(at);
+  const waking = Math.floor((at - began) / WAKE_EVERY_MS) + 1;
+
+  return waking < SLEEPS_A_DAY ? began + waking * WAKE_EVERY_MS : nextDayAt(at);
+};
+
+/**
+ * When Pikku should next be asleep by: half an hour before the next waking.
+ * During a sleep it is when that sleep began.
+ */
+export const bedtimeAt = (at: number): number => nextWakeAt(at) - SLEEP_MS;
 
 export const isSleepTime = (at: number): boolean => at >= bedtimeAt(at);
+
+/**
+ * Whether it is the last sleep of the day, which ends as the next day
+ * begins. It is the one in which the day is gone over.
+ */
+export const isLastSleep = (at: number): boolean =>
+  at >= nextDayAt(at) - SLEEP_MS;
 
 /** The hour on Pikku's 24-hour clock, as a fraction: 13.5 is half past one. */
 export const hourOfDay = (at: number): number => sinceMidnight(at) / HOUR;

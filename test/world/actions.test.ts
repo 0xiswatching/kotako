@@ -25,10 +25,14 @@ import {
 import {
   AWAKE_MS,
   DAY_MS,
+  HOUR,
   MINUTE,
   SECOND,
+  SLEEP_MS,
+  WAKE_EVERY_MS,
   dayIndex,
   dayStartAt,
+  isSleepTime,
 } from "../../src/world/clock.ts";
 import { REFUSAL_HIT } from "../../src/world/creature.ts";
 import type { LandmarkId } from "../../src/world/landmarks.ts";
@@ -522,13 +526,11 @@ describe("wandering off the track", () => {
   });
 });
 
-/** Every five minutes of the days after the first, while Pikku is up. */
-const WAKING = Array.from({ length: 4 }, (_, day) =>
-  Array.from(
-    { length: AWAKE_MS / (5 * MINUTE) },
-    (__, step) => START + day * DAY_MS + step * 5 * MINUTE
-  )
-).flat();
+/** Every five minutes of four days, while Pikku is up. */
+const WAKING = Array.from(
+  { length: (4 * DAY_MS) / (5 * MINUTE) },
+  (_, step) => START + step * 5 * MINUTE
+).filter((at) => !isSleepTime(at));
 
 /** A waking moment when the rock pools are as asked. */
 const poolsWhen = (wanted: (dryMs: number) => boolean): number => {
@@ -903,7 +905,7 @@ describe("looking something up", () => {
 describe("bedtime", () => {
   const bedtime = START + AWAKE_MS;
 
-  it("walks Pikku home, then sleeps until the next day", () => {
+  it("walks Pikku home, then sleeps until the next waking", () => {
     const walkingHome = putToBed(worldAt("soak", bedtime), bedtime).world;
     expect(walkingHome.creature.activity).toMatchObject({
       kind: "walking",
@@ -913,7 +915,7 @@ describe("bedtime", () => {
     const arrival = walkingHome.creature.activity.endsAt ?? 0;
     const asleep = putToBed(walkingHome, arrival);
     expect(asleep.world.creature.activity).toStrictEqual({
-      endsAt: START + DAY_MS,
+      endsAt: bedtime + SLEEP_MS,
       kind: "sleeping",
       placeId: HOME,
       startedAt: arrival,
@@ -941,26 +943,30 @@ describe("bedtime", () => {
     ).toBe("eat");
   });
 
-  it("wakes Pikku when the next day starts", () => {
+  it("wakes Pikku half an hour on", () => {
     const asleep = putToBed(worldAt(HOME, bedtime), bedtime).world;
-    const { world, events } = advanceWorld(asleep, START + DAY_MS);
+    const { world, events } = advanceWorld(asleep, bedtime + SLEEP_MS);
     expect(world.creature.activity.kind).toBe("idle");
     expect(events).toMatchObject([{ kind: "woke", text: "Pikku woke up." }]);
   });
 
-  it("keeps Pikku in bed for as long as asked, waking on a morning", () => {
-    const until = bedtime + 2.5 * DAY_MS;
+  it("keeps Pikku in bed for as long as asked, to the first waking after", () => {
+    const until = START + 2 * DAY_MS + HOUR;
     const asleep = putToBed(worldAt(HOME, bedtime), bedtime, until).world;
 
-    expect(asleep.creature.activity.endsAt).toBe(START + 4 * DAY_MS);
+    expect(asleep.creature.activity.endsAt).toBe(
+      START + 2 * DAY_MS + WAKE_EVERY_MS
+    );
   });
 
-  it("lets Pikku up at once from a long sleep, if it is day", () => {
+  it("lets Pikku up at once from a long sleep, if it is no time for sleep", () => {
     const midday = START + AWAKE_MS / 2;
     const kept = putToBed(worldAt(HOME, START), START, START + 9 * DAY_MS);
     const { world, events } = rouse(kept.world, midday);
 
-    expect(kept.world.creature.activity.endsAt).toBe(START + 10 * DAY_MS);
+    expect(kept.world.creature.activity.endsAt).toBe(
+      START + 9 * DAY_MS + WAKE_EVERY_MS
+    );
     expect(world.creature.activity).toMatchObject({
       kind: "idle",
       placeId: HOME,
@@ -970,19 +976,19 @@ describe("bedtime", () => {
     ]);
   });
 
-  it("lets a long sleep end on the coming morning, if it is night", () => {
-    const night = bedtime + 2 * 60 * MINUTE;
+  it("lets a long sleep end with the sleep that is under way", () => {
+    const sleeping = bedtime + 10 * MINUTE;
     const kept = putToBed(worldAt(HOME, START), START, START + 9 * DAY_MS);
-    const { world, events } = rouse(kept.world, night);
+    const { world, events } = rouse(kept.world, sleeping);
 
     expect(world.creature.activity).toMatchObject({
-      endsAt: START + DAY_MS,
+      endsAt: bedtime + SLEEP_MS,
       kind: "sleeping",
     });
     expect(events).toStrictEqual([]);
   });
 
-  it("leaves an ordinary night's sleep, and a Pikku who is up, alone", () => {
+  it("leaves an ordinary sleep, and a Pikku who is up, alone", () => {
     const asleep = putToBed(worldAt(HOME, bedtime), bedtime).world;
     const up = worldAt("cove", START);
 

@@ -26,12 +26,12 @@ Each job has its own setting in `wrangler.jsonc`, so each can be given a model t
 | Setting | The job | Default | How often | About what it costs |
 | --- | --- | --- | --- | --- |
 | `MIND_MODEL` | [Pikku's turns](/docs/mind/turns) | `gpt-6-luna` | A few hundred times a day | A few cents a day in all |
-| `SLEEP_MODEL` | [Going over the day](/docs/mind/memory) | `gpt-6.1-terra` | Once a night | One call on the day's diary |
-| `READER_MODEL` | [Reading the web](/docs/mind/web) | `gpt-6-luna` | A dozen times a day at most | A cent or two a look |
+| `SLEEP_MODEL` | [Going over the day](/docs/mind/memory) | `gpt-6.1-terra` | Once a day | One call on the day's diary |
+| `READER_MODEL` | [Reading the web](/docs/mind/web) | `gpt-6-luna` | Twenty times a day at most | A cent or two a look |
 | `JUDGE_MODEL` | [Judging a gift](/docs/mind/gifts) | `gpt-6-luna` | Once for each gift Pikku finds | A small fraction of a cent |
 | `MAKER_MODEL` | [Making a thing](/docs/mind/making) | `gpt-6-luna` | Once a day at most | About three cents |
 
-The night's work can afford a stronger model, as it runs once a day. The judge has to be a model that can see pictures. For making, a bigger model draws no better and costs far more: nearly all of the three cents is the hosted container, which is three cents each time one is started.
+Going over the day can afford a stronger model, as it runs once a day. The judge has to be a model that can see pictures. For making, a bigger model draws no better and costs far more: nearly all of the three cents is the hosted container, which is three cents each time one is started.
 
 OpenAI makes no charge for the moderation endpoint, and none is counted.
 
@@ -46,7 +46,7 @@ Two things would change that:
 
 ## What keeps the bill small
 
-- **A daily limit.** `DAILY_BUDGET_DOLLARS` is the most that may be spent in a day, and is 10 by default. Once it is reached Pikku goes to bed early and sleeps until the next day begins, at midnight UTC.
+- **A daily limit.** `DAILY_BUDGET_DOLLARS` is the most that may be spent in a day, and is 10 by default. Once it is reached Pikku goes to bed and sleeps until the first waking after the next day of spending begins, at midnight UTC.
 - **A limit on every session.** Each session carries a spending limit that the API itself enforces, from five cents for judging a gift to a dollar for a day of turns.
 - **A slower pace when the cache stops helping.** See [The loop](/docs/mind/loop#spending-has-a-ceiling).
 - **A pause.** From [the admin page](/docs/running/admin), Pikku can be put to bed until resumed. Nothing that costs money is started while Pikku is paused.
