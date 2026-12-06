@@ -2,12 +2,22 @@
  * Finishes a build of the site, which `blume build` leaves two things short
  * of a Worker that can be run and deployed. Run by `bun run build`.
  *
- * The Durable Object's class. Blume ends a build by writing a small Worker
- * of its own in front of this project's (dist/server/blume-worker.mjs). It
- * answers a few things itself, such as a docs page asked for as Markdown,
- * and hands the rest on. But it passes on only what the Worker answers, not
- * what else the Worker exports, and Cloudflare looks for a Durable Object's
- * class on the entry it is given. Without it a deploy is refused.
+ * The Worker's entry. Blume ends a build by writing a small Worker of its
+ * own in front of this project's (dist/server/blume-worker.mjs). It answers
+ * a few things itself, such as a docs page asked for as Markdown, and hands
+ * the rest on. But it hands on only requests. Cloudflare looks on the entry
+ * it is given for everything else a Worker has, and two things were not
+ * there:
+ *
+ * - The Durable Object's class. Without it a deploy is refused.
+ * - What answers the cron. Without it a deploy goes through and the cron
+ *   finds nothing to run, so the watch kept over Pikku is never kept and no
+ *   word of trouble is ever sent.
+ *
+ * So an entry is written here to go in front of Blume's
+ * (dist/server/pikku-worker.mjs), and the built config is pointed at it. It
+ * is Blume's Worker with everything this project's Worker answers that
+ * Blume's does not, and the class.
  *
  * The settings for this machine. A build copies `.dev.vars` beside the built
  * Worker, where `bun run preview` reads it, but copies only the secrets. The
@@ -20,6 +30,7 @@ import { copyFile, readFile, writeFile } from "node:fs/promises";
 const BUILT = "dist/server";
 const CONFIG = `${BUILT}/wrangler.json`;
 const WRAPPER = "blume-worker.mjs";
+const ENTRY = "pikku-worker.mjs";
 const CLASS = "CreatureAgent";
 const SETTINGS = ".dev.vars";
 
@@ -28,7 +39,28 @@ const BRINGS_IN = /^import server from (?<from>"[^"\n]+");$/mu;
 
 const config: { main?: string } = JSON.parse(await readFile(CONFIG, "utf-8"));
 
+/**
+ * The entry that goes in front of Blume's. What Blume's Worker answers comes
+ * last, so a request still goes to it first, and whatever it does not answer
+ * is this project's Worker's own.
+ */
+const entryFor = (from: string): string =>
+  [
+    "// Written by scripts/finish-build.ts, which says why.",
+    `import site from "./${WRAPPER}";`,
+    `import worker from ${from};`,
+    "",
+    `export { ${CLASS} } from ${from};`,
+    "",
+    "export default { ...worker, ...site };",
+    "",
+  ].join("\n");
+
 const exportWorld = async (): Promise<string> => {
+  if (config.main === ENTRY) {
+    return `The built Worker's entry is ${ENTRY} already.`;
+  }
+
   if (config.main !== WRAPPER) {
     // Blume wrote no Worker of its own, so the entry is this project's.
     return `The built Worker's entry is ${config.main ?? "not set"}: nothing to add.`;
@@ -40,19 +72,14 @@ const exportWorld = async (): Promise<string> => {
 
   if (from === undefined) {
     throw new Error(
-      `${path} no longer brings the Worker in as it did, so ${CLASS} cannot be exported from it. Read it, and bring scripts/finish-build.ts up to date.`
+      `${path} no longer brings the Worker in as it did, so an entry cannot be written to go in front of it. Read it, and bring scripts/finish-build.ts up to date.`
     );
   }
 
-  const line = `export { ${CLASS} } from ${from};`;
+  await writeFile(`${BUILT}/${ENTRY}`, entryFor(from), "utf-8");
+  await writeFile(CONFIG, JSON.stringify({ ...config, main: ENTRY }), "utf-8");
 
-  if (source.includes(line)) {
-    return `${path} already exports ${CLASS}.`;
-  }
-
-  await writeFile(path, `${source.trimEnd()}\n\n${line}\n`, "utf-8");
-
-  return `Exported ${CLASS} from ${path}.`;
+  return `Wrote ${BUILT}/${ENTRY} as the built Worker's entry: ${WRAPPER}, with the cron and ${CLASS}.`;
 };
 
 const carrySettings = async (): Promise<string> => {
