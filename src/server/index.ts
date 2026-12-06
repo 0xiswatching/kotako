@@ -12,6 +12,7 @@ import {
   showPicture,
 } from "./gift-routes.ts";
 import { guarded } from "./headers.ts";
+import { isTooMany, tooMany } from "./limits.ts";
 import { keysFor } from "./turnstile.ts";
 import { lookIn, tellerFor } from "./watch.ts";
 
@@ -124,9 +125,22 @@ const isAllowed = (request: Request, url: URL): boolean =>
   request.method === "GET" ||
   (request.method === "POST" && url.pathname === "/api/gifts");
 
+/**
+ * Whether a request could change something, or tries the admin secret. There
+ * are few of these from anyone who means well, so far fewer are let through.
+ */
+const isChange = (request: Request, url: URL): boolean =>
+  request.method !== "GET" || isAdminPath(url.pathname);
+
 /** Answers a request, whichever part of the world it is for. */
 const respond = async (request: Request, env: Env): Promise<Response> => {
   const url = new URL(request.url);
+  const counter = isChange(request, url) ? env.CHANGING : env.ASKING;
+
+  // Before anything is asked of the world, which has Pikku's turns to give.
+  if (await isTooMany(request, counter)) {
+    return tooMany();
+  }
 
   if (isAdminPath(url.pathname)) {
     // Declared as always there, but in development it may not have been set.

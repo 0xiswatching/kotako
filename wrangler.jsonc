@@ -84,6 +84,31 @@
   // ADMIN_SECRET opens the admin page, where Pikku can be paused. Make it
   // long and random: one shorter than sixteen characters opens nothing.
   "secrets": { "required": ["OPENAI_API_KEY", "ADMIN_SECRET"] },
+  // How often one address may ask the world for anything. The world is one
+  // Durable Object, which answers one thing at a time and gives Pikku's mind
+  // its turns in between, so asking without end from one place would crowd
+  // out everybody else, and Pikku. Cloudflare keeps the count where a
+  // request arrives, and the Worker turns away what is over it before
+  // anything is asked of the object (src/server/limits.ts).
+  //
+  // ASKING counts the requests that only read: ten a second is far more than
+  // a roomful of viewers behind one address makes. CHANGING counts the few
+  // that could change something or that try the admin secret: leaving a
+  // gift, and everything under /api/admin. A period is 10 or 60 seconds, and
+  // each `namespace_id` is any whole number no other limit on the account
+  // has.
+  "ratelimits": [
+    {
+      "name": "ASKING",
+      "namespace_id": "7301",
+      "simple": { "limit": 600, "period": 60 },
+    },
+    {
+      "name": "CHANGING",
+      "namespace_id": "7302",
+      "simple": { "limit": 30, "period": 60 },
+    },
+  ],
   // Every five minutes the world is asked to look itself over. If turns
   // have stopped, or the day's money is spent, it sends word to the address
   // set with `wrangler secret put ALERT_WEBHOOK_URL`, and again once all is

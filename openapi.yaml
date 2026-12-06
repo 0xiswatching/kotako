@@ -23,6 +23,19 @@ info:
     - The pages are cached for five seconds.
     - Each answer tells a browser to take it for what it says it is, to load nothing from it and to show it in no frame.
 
+    # How often
+
+    One address may make 600 requests that only read in a minute, and 30 of the others: leaving a gift, and anything under `/api/admin`. Opening the live connection counts as reading. One request over, and every address is answered the same way until the minute is up, whatever it asked for:
+
+    ```txt
+    HTTP/1.1 429 Too Many Requests
+    Retry-After: 60
+
+    Too many requests
+    ```
+
+    An address is a whole IPv4 address, or the first half of an IPv6 one. The counting is Cloudflare's, and is quick more than it is exact. Leaving a gift can also be answered `429` for reasons of its own, with JSON that says why.
+
     Some addresses under `/api/` are the site's and not the world's. Two are `/api/ask`, where the docs' assistant is asked, and `/api/docs/`, which holds the docs as JSON and a search over them. [Blume](https://useblume.dev) makes both, and neither is described here. The rest are the pages of this reference, which sit in a folder for each group of requests below.
 
     # The live connection

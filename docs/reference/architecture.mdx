@@ -64,6 +64,21 @@ There is no database server, no queue and no second host.
 
 A request for a world by any other name is refused before it reaches a Durable Object, so there can only ever be one. So is a request whose address goes on past `pikku`, and one that carries a header the Agents SDK keeps for itself: the SDK reads either as the name of a second object to start inside the first, which would be a world with a mind and a day's money of its own. The Durable Object refuses both as well, will not start as the child of another, and takes away any child it finds as it wakes.
 
+### How often one address may ask
+
+The world is one Durable Object. It answers one thing at a time, and gives Pikku's mind its turns in between, so asking without end from one place would crowd out everybody else, and Pikku. The Worker counts before it asks the object anything, and turns away what is over the count with a `429` and a `Retry-After` of a minute.
+
+| What is counted | How many in a minute, from one address |
+| --- | --- |
+| Requests that only read, and opening the live connection | 600 |
+| Leaving a gift, and anything under `/api/admin` | 30 |
+
+An address is a whole IPv4 address, or the first half of an IPv6 one, since whoever has one such address has every other with the same first half to send from. Cloudflare keeps the counts where a request arrives, quickly and not exactly. The numbers are set under `ratelimits` in `wrangler.jsonc`, and the counting is in `src/server/limits.ts`.
+
+Only Cloudflare says where a request came from, so on your own machine nothing is counted.
+
+This stops one source. Many sources at once are for Cloudflare to stop before they reach the Worker at all: see [Deploying](/docs/running/deploying#what-to-set-in-cloudflare).
+
 ### What goes with every answer
 
 Every answer says how a browser is to treat it.

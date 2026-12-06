@@ -243,6 +243,70 @@ const read = async (path: string, method = "GET") => {
   return { body, status: response.status };
 };
 
+/** Asks from an address, as Cloudflare would say a request had come from it. */
+const askFrom = async (address: string, path: string): Promise<number> => {
+  const response = await exports.default.fetch(
+    new Request(`${ORIGIN}${path}`, {
+      headers: { "CF-Connecting-IP": address },
+    })
+  );
+
+  return response.status;
+};
+
+/** Asks from one address again and again, until an answer is not the one expected. */
+const askUntilNot = async (
+  expected: number,
+  address: string,
+  path: string
+): Promise<{ answered: number; last: number }> => {
+  // More than twice the count, in case the minute turns over part way.
+  for (let answered = 0; answered < 70; answered += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- they are counted in turn
+    const status = await askFrom(address, path);
+
+    if (status !== expected) {
+      return { answered, last: status };
+    }
+  }
+
+  return { answered: 70, last: expected };
+};
+
+describe("asking too often from one address", () => {
+  it("turns away what could change something after a few tries, and nobody else", async () => {
+    // Nothing opens the admin page without its secret, so each is refused.
+    const tried = await askUntilNot(401, "203.0.113.7", "/api/admin");
+    const neighbour = await askFrom("203.0.113.8", "/api/admin");
+    const reading = await askFrom("203.0.113.7", "/api/diary");
+
+    expect(tried.last).toBe(429);
+    expect(tried.answered).toBeGreaterThanOrEqual(30);
+    expect(neighbour).toBe(401);
+    expect(reading).toBe(200);
+  });
+
+  it("lets far more through of what only reads", async () => {
+    const asked = await askUntilNot(200, "203.0.113.9", "/api/memories");
+
+    expect(asked).toStrictEqual({ answered: 70, last: 200 });
+  });
+
+  it("says when to ask again", async () => {
+    await askUntilNot(401, "203.0.113.10", "/api/admin");
+
+    const response = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin`, {
+        headers: { "CF-Connecting-IP": "203.0.113.10" },
+      })
+    );
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("60");
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  });
+});
+
 describe("everything the Worker answers", () => {
   it("tells a browser to take it for what it is, and to frame and run nothing", async () => {
     const answers = await Promise.all(

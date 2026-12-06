@@ -54,6 +54,8 @@ Keep keys out of the repo. `.dev.vars` and every `.env` file are ignored by git.
 | --- | --- | --- |
 | `CreatureAgent` | Durable Object, with SQLite storage | The world |
 | `PICTURES` | R2 bucket, `pikku-pictures` | Pictures Pikku has made, and pictures from visitors that Pikku kept |
+| `ASKING` | Rate limit, 600 in 60 seconds | How often one address may make requests that only read. See [How often one address may ask](/docs/reference/architecture#how-often-one-address-may-ask) |
+| `CHANGING` | Rate limit, 30 in 60 seconds | How often one address may leave a gift or ask anything under `/api/admin` |
 
 ## Routing
 

@@ -160,9 +160,10 @@ The Durable Object is asked to live in eastern North America, near the model it 
 
 ## What to set in Cloudflare
 
-The Worker says with every answer [how a browser is to treat it](/docs/reference/architecture#what-goes-with-every-answer). One thing more is better done on the domain, in Cloudflare's dashboard. It is not set by this project.
+The Worker guards itself: it [counts how often one address asks](/docs/reference/architecture#how-often-one-address-may-ask), and says with every answer [how a browser is to treat it](/docs/reference/architecture#what-goes-with-every-answer). Two things are better done on the domain, in Cloudflare's dashboard, where they act before a request reaches the Worker at all. Neither is set by this project.
 
 - **HTTPS only.** Turn on Always Use HTTPS for the domain. Then, once everything on the domain is served over HTTPS, turn on HSTS, which tells browsers never to try plain HTTP. HSTS is a promise about the whole domain that browsers hold it to for as long as it says, so it is yours to make.
+- **A rate limiting rule.** A request the Worker turns away has still reached it, and the Worker counts one address at a time. A rule in the domain's security settings stops a flood at Cloudflare's edge: for instance, block an address for a while once it has made more than a hundred requests in ten seconds to paths that begin with `/api/` or `/agents/`. A viewer makes a handful a minute.
 
 ## Starting again
 
