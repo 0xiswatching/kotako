@@ -6,7 +6,7 @@ import { openai } from "blume/ai";
 import { cloudflare } from "blume/deploy";
 import { cloudflare as cloudflareRateLimit } from "blume/ratelimit";
 import { openapi } from "blume/reference";
-import { filesystem } from "blume/sources";
+import { filesystem, githubReleases } from "blume/sources";
 
 /**
  * While the site is being worked on, the world runs beside it under
@@ -73,7 +73,9 @@ const startWorld = (): void => {
   });
 };
 
-const REPO = "https://github.com/haydenbleasel/pikku";
+const OWNER = "haydenbleasel";
+const REPOSITORY = "pikku";
+const REPO = `https://github.com/${OWNER}/${REPOSITORY}`;
 
 export default defineConfig({
   agents: {
@@ -106,10 +108,29 @@ export default defineConfig({
     },
   },
 
+  // What heads the changelog's page, and describes it where it is shared.
+  changelog: {
+    description:
+      "Every release of Pikku, newest first: what changed on the island and in the code that runs it, from the release notes on GitHub.",
+  },
+
   content: {
-    // The docs, under docs/, are served at /docs. The island is a page of
-    // its own (pages/index.astro) and owns "/".
-    sources: [filesystem({ prefix: "docs", root: "docs" })],
+    sources: [
+      // The docs, under docs/, are served at /docs. The island is a page of
+      // its own (pages/index.astro) and owns "/".
+      filesystem({ prefix: "docs", root: "docs" }),
+      // The changelog, at /changelog: each release on GitHub is an entry of
+      // it, so the notes a release is published with are written once. While
+      // the repository is private a build needs GITHUB_TOKEN to read them,
+      // and without one the changelog is empty.
+      githubReleases({
+        // Every release, and not only the newest hundred.
+        limit: 1000,
+        owner: OWNER,
+        prefix: "changelog",
+        repo: REPOSITORY,
+      }),
+    ],
   },
 
   // A server build for Cloudflare Workers. Every page is still a plain
@@ -138,8 +159,8 @@ export default defineConfig({
   // The repository link in the docs' footer, and each page's link to its
   // source.
   github: {
-    owner: "haydenbleasel",
-    repo: "pikku",
+    owner: OWNER,
+    repo: REPOSITORY,
   },
 
   integrations: [

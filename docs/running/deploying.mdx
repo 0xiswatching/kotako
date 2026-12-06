@@ -26,7 +26,7 @@ Four things in the repo point at `pikku.world`. Change them before you deploy.
 | `blume.config.ts` | `deployment.site` | Your site's address, which canonical links, the sitemap and share cards are built from |
 | `openapi.yaml` | `servers` | Your site's address, which the examples in [the API's reference](/api) are written with |
 
-You may also want another `name` for the Worker in `wrangler.jsonc`, and to point `github`, the `footer` and the names under `seo` in `blume.config.ts` at your own.
+You may also want another `name` for the Worker in `wrangler.jsonc`, and to point `github`, the `footer` and the names under `seo` in `blume.config.ts` at your own. [The changelog](/changelog) is read from the releases of the repository that `OWNER` and `REPOSITORY` name in `blume.config.ts`, so until those are yours it shows Pikku's.
 
 ## Deploy
 
@@ -112,7 +112,7 @@ A release goes like this:
 
 1. A change that belongs in the changelog comes with a changeset, which is a small file saying what changed. `bun changeset` writes one.
 2. On every push to `main`, the Release workflow runs the checks. While there are changesets, it opens a pull request named **Version Packages**, or brings it up to date. That pull request bumps the version and writes `CHANGELOG.md`.
-3. Merging that pull request cuts the release. The workflow tags the version, writes the release on GitHub and runs the Deploy workflow, which builds the site and deploys the Worker.
+3. Merging that pull request cuts the release. The workflow tags the version, writes the release on GitHub and runs the Deploy workflow, which builds the site and deploys the Worker. The build reads the releases back from GitHub, the new one among them, and they are [the changelog](/changelog).
 
 A push to `main` that is not that merge deploys nothing. The Deploy workflow can also be run by hand, from the repo's Actions tab.
 

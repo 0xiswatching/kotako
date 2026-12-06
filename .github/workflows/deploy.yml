@@ -53,4 +53,8 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # The build reads the repository's releases, which are the site's
+          # changelog. This is the token GitHub hands every workflow, which
+          # can read them, as the permissions above say.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun run deploy

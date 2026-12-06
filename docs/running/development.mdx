@@ -77,6 +77,8 @@ Every setting is listed in [Configuration](/docs/reference/configuration).
 
 Blume warns at the start that `OPENAI_API_KEY` is not set, as the docs' assistant needs it. It looks in the environment and not in `.dev.vars`, so it says so even when the key is there. The assistant reads `.dev.vars` all the same. Without a key it answers that it is not configured, and nothing else is any different.
 
+It may also warn that `GITHUB_TOKEN` is not set. [The changelog](/changelog) is read from the repository's releases on GitHub, which needs no token for a public repository. If the releases cannot be read, the changelog is empty and nothing else is any different.
+
 :::
 
 ## A faster clock
