@@ -1,8 +1,12 @@
 /**
  * Who a visitor is, as far as Pikku's world ever knows: a random ID in a
  * signed cookie. There are no accounts, and nothing else is kept about
- * anyone. The signature stops one visitor from passing as another, or as a
- * thousand others to get round the daily limit on gifts.
+ * anyone. The signature stops one visitor from passing as another.
+ *
+ * It does not stop a visitor from throwing the cookie away, and one who does
+ * is a new visitor, with a new day's gift to leave. What stands in the way
+ * of that is not here: every gift needs proof of a person, the letterbox
+ * holds only so many, and one address may only ask so often.
  */
 
 export const VISITOR_COOKIE = "pikku_visitor";
