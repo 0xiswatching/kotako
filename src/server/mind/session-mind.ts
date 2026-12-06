@@ -3,6 +3,9 @@ import { APIError, APIUserAbortError } from "openai";
 import type { SessionCreateParams } from "openai/resources/beta/agents/sessions/sessions";
 
 import type { Action, ActionResult } from "../../world/actions.ts";
+import { formatClock } from "../../world/clock.ts";
+import type { WorldEvent, WorldEventKind } from "../../world/world.ts";
+import { tellPikku } from "../../world/world.ts";
 import type { Growth } from "./brief.ts";
 import {
   ANSWER_SCHEMA,
@@ -57,6 +60,18 @@ interface Decided {
  * What the mind has to remember between turns, and across a restart of the
  * server it runs on.
  */
+/** Something that happened earlier in the day, as Pikku was told it. */
+export interface Earlier {
+  at: number;
+  text: string;
+  /**
+   * What it is the newest telling of, for something only Pikku saw: a second
+   * look round a place takes the place of the first. Null for a thing that
+   * is kept for itself.
+   */
+  latestOf: string | null;
+}
+
 export interface SessionState {
   /** The session in use, if there is one. */
   sessionId: string | null;
@@ -74,6 +89,8 @@ export interface SessionState {
   inputs: number[];
   /** Pikku's last few thoughts, to hand on to a new session. */
   thoughts: string[];
+  /** What the day has held so far, to hand on to a new session. */
+  today: Earlier[];
   /** How the last move went, to be told at the start of the next turn. */
   lastMove: string | null;
   owed: Owed[];
@@ -90,6 +107,7 @@ const NEW_STATE: SessionState = {
   settings: null,
   stale: false,
   thoughts: [],
+  today: [],
 };
 
 /** Where the mind keeps its state. */
@@ -281,6 +299,50 @@ export const noTools = (): ToolReply => ({
   ok: false,
 });
 
+/** The news that is kept whole, each for itself, for the rest of the day. */
+const KEPT_WHOLE: ReadonlySet<WorldEventKind> = new Set([
+  "gift",
+  "happened",
+  "made",
+  "read",
+]);
+
+/** The most of a day that is handed on to a new session. */
+const EARLIER_KEPT = 30;
+
+/**
+ * What the day has held so far, with the news of one more turn. What Pikku
+ * read, made, was given and had happen is kept, and so is the last of each
+ * thing only Pikku saw: what a look round a place showed, what was come
+ * across off the track, what the animals were up to.
+ */
+export const earlierWith = (
+  earlier: readonly Earlier[],
+  news: readonly WorldEvent[]
+): Earlier[] => {
+  let kept = [...earlier];
+
+  for (const event of news) {
+    const whole = KEPT_WHOLE.has(event.kind);
+
+    // News that a failed turn did not take in is told again, and kept once.
+    const already = kept.some(
+      (one) => one.at === event.at && one.text === event.text
+    );
+
+    if (whole && !already) {
+      kept.push({ at: event.at, latestOf: null, text: event.text });
+    }
+
+    if (!whole && event.aside !== undefined) {
+      kept = kept.filter((one) => one.latestOf !== event.text);
+      kept.push({ at: event.at, latestOf: event.text, text: tellPikku(event) });
+    }
+  }
+
+  return kept.slice(-EARLIER_KEPT);
+};
+
 const isFull = (inputs: readonly number[], limit: number): boolean =>
   inputs.length >= INPUTS_KEPT && Math.min(...inputs) > limit;
 
@@ -288,7 +350,8 @@ const isFull = (inputs: readonly number[], limit: number): boolean =>
 const messageFor = (
   state: SessionState,
   observation: Observation,
-  fresh: boolean
+  fresh: boolean,
+  earlier: readonly Earlier[]
 ): string => {
   const lines: string[] = [];
 
@@ -312,6 +375,13 @@ const messageFor = (
 
   if (wonders !== null) {
     lines.push(wonders);
+  }
+
+  if (fresh && earlier.length > 0) {
+    lines.push(
+      "Earlier today:",
+      ...earlier.map((one) => `- ${formatClock(one.at)}: ${one.text}`)
+    );
   }
 
   if (fresh && state.thoughts.length > 0) {
@@ -557,7 +627,10 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
       isFull(state.inputs, rotateAt);
 
     const old = fresh ? state.sessionId : null;
-    const text = messageFor(state, observation, fresh);
+    // A new day begins with nothing earlier in it.
+    const earlier = newDay ? [] : state.today;
+    const text = messageFor(state, observation, fresh, earlier);
+    const today = earlierWith(earlier, observation.news);
 
     // Costs are read, and the old session cleared away, while this turn runs,
     // so neither holds it up.
@@ -572,8 +645,9 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
             sessionId: null,
             settings,
             stale: true,
+            today,
           }
-        : { stale: true }
+        : { stale: true, today }
     );
 
     /** Finishes the bookkeeping for a turn, however it went. */

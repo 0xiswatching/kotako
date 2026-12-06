@@ -6,10 +6,12 @@ import type { SessionState } from "../../src/server/mind/session-mind.ts";
 import {
   callIdFor,
   createSessionMind,
+  earlierWith,
 } from "../../src/server/mind/session-mind.ts";
 import type { ActionResult } from "../../src/world/actions.ts";
-import { DAY_MS, SECOND } from "../../src/world/clock.ts";
+import { DAY_MS, HOUR, SECOND } from "../../src/world/clock.ts";
 import type { LandmarkId } from "../../src/world/landmarks.ts";
+import type { WorldEvent } from "../../src/world/world.ts";
 import { createWorld } from "../../src/world/world.ts";
 import type { Answer, Asked, FakeOptions } from "../fake-agents-api.ts";
 import { createFakeApi } from "../fake-agents-api.ts";
@@ -44,6 +46,8 @@ interface TurnOptions {
   wonders?: string[];
   /** What Pikku keeps coming back to. */
   lasting?: string[];
+  /** What has happened since the mind last looked. */
+  news?: WorldEvent[];
   heartbeat?: number;
   signal?: AbortSignal;
   result?: ActionResult;
@@ -93,7 +97,7 @@ const setUp = (
 
     return await mind.takeTurn(
       {
-        ...observe(world, at, beats, []),
+        ...observe(world, at, beats, options.news ?? []),
         found: options.found ?? [],
         known: options.known ?? [],
         lasting: options.lasting ?? [],
@@ -230,7 +234,133 @@ describe("a mind that is a session", () => {
   });
 });
 
+/** Six in the morning on the island, on the day the tests begin. */
+const SIX = START + 13 * HOUR;
+
+const FOUND: WorldEvent = {
+  aside: "An old orchard: orange trees in rows.",
+  at: SIX,
+  kind: "finished",
+  text: "Pikku wandered off the track from the Leafy Patch and came across the old orchard.",
+};
+
+const MADE: WorldEvent = {
+  at: SIX + HOUR,
+  kind: "made",
+  text: "Pikku made \u201Ca wooden wheel\u201D at the workbench in the Shed.",
+};
+
+/** A look round the Leafy Patch, and what it showed. */
+const looked = (at: number, aside: string): WorldEvent => ({
+  aside,
+  at,
+  kind: "finished",
+  text: "Pikku had a good look around the Leafy Patch.",
+});
+
+describe("what the day has held so far", () => {
+  it("keeps what Pikku made, read and came across, as Pikku was told it", () => {
+    const read: WorldEvent = {
+      at: SIX + 2 * HOUR,
+      kind: "read",
+      text: "Pikku read \u201COranges\u201D on a site: They ripen in winter.",
+    };
+
+    expect(earlierWith([], [FOUND, MADE, read])).toStrictEqual([
+      {
+        at: SIX,
+        latestOf: FOUND.text,
+        text: `${FOUND.text} An old orchard: orange trees in rows.`,
+      },
+      { at: MADE.at, latestOf: null, text: MADE.text },
+      { at: read.at, latestOf: null, text: read.text },
+    ]);
+  });
+
+  it("leaves out the comings and goings of an ordinary day", () => {
+    const reached: WorldEvent = {
+      at: SIX,
+      kind: "arrived",
+      text: "Pikku reached the Leafy Patch.",
+    };
+
+    const fed: WorldEvent = {
+      at: SIX + HOUR,
+      kind: "finished",
+      text: "Pikku had a feed at the Leafy Patch.",
+    };
+
+    expect(earlierWith([], [reached, fed])).toStrictEqual([]);
+  });
+
+  it("keeps only the last look round a place", () => {
+    const first = looked(SIX, "There are no berries on the bushes.");
+    const second = looked(SIX + HOUR, "The rabbits have gone to ground.");
+    const kept = earlierWith(earlierWith([], [first, MADE]), [second]);
+
+    expect(kept.map((one) => one.at)).toStrictEqual([MADE.at, second.at]);
+    expect(kept.at(-1)?.text).toBe(
+      "Pikku had a good look around the Leafy Patch. The rabbits have gone to ground."
+    );
+  });
+
+  it("keeps a thing once, however often it is told", () => {
+    expect(earlierWith(earlierWith([], [MADE]), [MADE])).toHaveLength(1);
+  });
+
+  it("does not grow without end", () => {
+    const many = Array.from({ length: 80 }, (_, index) => ({
+      ...MADE,
+      at: SIX + index * SECOND,
+    }));
+
+    const kept = earlierWith([], many);
+
+    expect(kept).toHaveLength(30);
+    expect(kept.at(-1)?.at).toBe(many.at(-1)?.at);
+  });
+});
+
 describe("starting a new session", () => {
+  it("tells one started in the middle of a day what the day has held", async () => {
+    const { alter, api, turn } = setUp();
+    await turn({ news: [FOUND] });
+    await turn({ news: [MADE] });
+    alter({ inputs: [21_000, 24_000, 22_000] });
+    await turn();
+
+    expect(api.created.size).toBe(2);
+    expect(api.messages[1]).not.toContain("Earlier today");
+    expect(api.messages[2]).toContain(
+      [
+        "Earlier today:",
+        `- 6:00 am: ${FOUND.text} An old orchard: orange trees in rows.`,
+        `- 7:00 am: ${MADE.text}`,
+      ].join("\n")
+    );
+  });
+
+  it("does not tell it what it is being told as news this turn", async () => {
+    const { alter, api, turn } = setUp();
+    await turn({ news: [FOUND] });
+    alter({ inputs: [21_000, 24_000, 22_000] });
+    await turn({ news: [MADE] });
+    const [, second] = api.messages;
+
+    expect(second).toContain("Earlier today:\n- 6:00 am: Pikku wandered off");
+    expect(second?.split("a wooden wheel")).toHaveLength(2);
+  });
+
+  it("begins each morning with nothing earlier in the day", async () => {
+    const { api, remembered, turn } = setUp();
+    await turn({ news: [FOUND, MADE] });
+    await turn({ day: 1 });
+
+    expect(api.created.size).toBe(2);
+    expect(api.messages[1]).not.toContain("Earlier today");
+    expect(remembered()?.today).toStrictEqual([]);
+  });
+
   it("does so each morning, and passes on what Pikku was thinking", async () => {
     const { api, turn } = setUp();
     await turn();
