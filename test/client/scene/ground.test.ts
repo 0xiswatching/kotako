@@ -234,6 +234,15 @@ describe("the ground as it is drawn", () => {
     expect(above - below).toBeGreaterThan(1);
   });
 
+  it("folds no triangle over to face down, however far its corners are jostled", () => {
+    const folded = ground.triangles.filter(
+      ([a, b, c]) => (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z) <= 0
+    );
+
+    expect(ground.triangles.length).toBeGreaterThan(40_000);
+    expect(folded).toStrictEqual([]);
+  });
+
   it("is the open seabed far past the edge of the map", () => {
     expect(ground.heightAt(5000, 5000)).toBeLessThan(-4);
   });

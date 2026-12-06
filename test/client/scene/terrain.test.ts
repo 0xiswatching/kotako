@@ -253,11 +253,9 @@ describe("the island's ground as it is drawn", () => {
     expect(FACETS.filter(({ flat }) => !flat)).toHaveLength(0);
   });
 
-  it("faces the sky wherever it is out of the sea", () => {
-    const land = FACETS.filter(({ at }) => at[1] >= -TIDE_REACH);
-
-    expect(land.length).toBeGreaterThan(10_000);
-    expect(land.filter(({ up }) => !up)).toHaveLength(0);
+  it("faces the sky everywhere, from the hilltop down to the seabed", () => {
+    expect(FACETS.length).toBeGreaterThan(40_000);
+    expect(FACETS.filter(({ up }) => !up)).toHaveLength(0);
   });
 
   it("reaches as far as the ground does, for telling when it is in sight", () => {

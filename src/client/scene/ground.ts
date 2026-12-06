@@ -302,6 +302,10 @@ const heightIn = ([a, b, c]: Triangle, x: number, z: number): number | null => {
     : u * a.y + v * b.y + w * c.y;
 };
 
+/** Whether a triangle lies face up, and is not folded over by the jostling. */
+const facesUp = ([a, b, c]: Triangle): boolean =>
+  (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z) > 0;
+
 /**
  * Lays the ground out as a mesh of triangles. Its corners are jostled so
  * that it reads as hand-cut facets, not as a grid.
@@ -318,22 +322,31 @@ export const createGround = (): Ground => {
   const corner = (column: number, row: number): Corner =>
     corners[row * (COLUMNS + 1) + column] ?? { x: 0, y: 0, z: 0 };
 
-  /** The two triangles of a square. Which way it is cut alternates. */
+  /**
+   * The two triangles of a square. Which way it is cut alternates, but for
+   * a square jostled so far out of true that the cut would fold one of its
+   * triangles over to face down. Cut the other way, neither folds.
+   */
   const squareAt = (column: number, row: number): Triangle[] => {
     const a = corner(column, row);
     const b = corner(column + 1, row);
     const c = corner(column + 1, row + 1);
     const d = corner(column, row + 1);
 
-    return (column + row) % 2 === 0
-      ? [
-          [a, d, b],
-          [b, d, c],
-        ]
-      : [
-          [a, d, c],
-          [a, c, b],
-        ];
+    const across: Triangle[] = [
+      [a, d, b],
+      [b, d, c],
+    ];
+
+    const along: Triangle[] = [
+      [a, d, c],
+      [a, c, b],
+    ];
+
+    const [usual, other] =
+      (column + row) % 2 === 0 ? [across, along] : [along, across];
+
+    return usual.every(facesUp) ? usual : other;
   };
 
   const triangles: Triangle[] = [];
