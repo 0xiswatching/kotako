@@ -401,6 +401,8 @@ export const IslandScene = ({
       drawn = { at: pikku.at, when: now };
       built.render(
         {
+          // Read afresh each frame, as it can be changed while the page is up.
+          calm: stillness.matches,
           ferry: ferryAt(current.activity, now),
           gifts: gifts ?? [],
           ...seaSky,
@@ -408,9 +410,7 @@ export const IslandScene = ({
           pikku,
           weather,
         },
-        // Holding the scene's own clock still stops the walk, the sea and
-        // the rest, while Pikku still moves from place to place.
-        stillness.matches ? 0 : time / MS_PER_SECOND,
+        time / MS_PER_SECOND,
         elapsed
       );
 

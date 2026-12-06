@@ -73,6 +73,15 @@ export interface View {
   tide: number;
   /** The moon as it is tonight. */
   moon: MoonFace;
+  /**
+   * Whether the visitor's system asks for less motion. What is alive moves
+   * all the same, since that is what there is to see, and a Pikku that
+   * slides along with its legs still looks broken. What is held is what
+   * moves all over the picture only to give the place its air: nothing
+   * sways in the wind, the heat does not shimmer, the stars do not twinkle
+   * and the camera does not drift back by itself.
+   */
+  calm: boolean;
 }
 
 /** Where a point on the map shows in the picture. */
@@ -103,9 +112,10 @@ export interface Stage {
    */
   time: () => number;
   /**
-   * Draws one frame. `seconds` drives everything that moves on its own, so
-   * holding it still holds the sea, the walk and the rest still. `elapsed`
-   * is how long it has been since the last frame.
+   * Draws one frame. `seconds` drives everything that moves on its own, and
+   * has to keep going: held still, it stops the walk and shuts Pikku's eyes
+   * for as long as it is held. `elapsed` is how long it has been since the
+   * last frame.
    */
   render: (view: View, seconds: number, elapsed: number) => void;
   /** The camera, for a visitor to move. */
@@ -394,7 +404,7 @@ export const createStage = (
     glow.color.setRGB(...now.sky);
     glow.groundColor.setRGB(...now.bounce);
     sun.color.setRGB(...now.sun);
-    sky.update(now, seconds);
+    sky.update(now, view.calm ? 0 : seconds);
     haze.color.setRGB(...now.horizon);
     haze.near = mix(HAZE_FROM, MIST_FROM, now.mist);
     haze.far = mix(HAZE_FULL, MIST_FULL, now.mist);
@@ -461,6 +471,7 @@ export const createStage = (
           view.pikku.heading,
           view.pikku.stance === "walking"
         ),
+        kept: view.calm,
         x: at.x,
         y: at.y,
         z: at.z,
@@ -630,7 +641,7 @@ export const createStage = (
         seconds,
       });
       fish.update(seconds, now.lamps, view.tide);
-      wind.update(view.weather, seconds, elapsed);
+      wind.update(view.weather, seconds, elapsed, view.calm);
       life.update({ ...view, sea }, seconds);
       rain.update({
         distance: looking.distance,
@@ -639,7 +650,7 @@ export const createStage = (
       });
       last = {
         moment: {
-          heat: view.weather === "hot" ? heatAt(view.hour) : 0,
+          heat: view.weather === "hot" && !view.calm ? heatAt(view.hour) : 0,
           seconds,
           shafts: shaftsAt(view.hour, view.weather),
           sun: now.sun,

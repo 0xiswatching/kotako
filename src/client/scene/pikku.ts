@@ -407,6 +407,12 @@ const standingFor = (kind: ActivityKind, seconds: number): Partial<Pose> => {
 const BLINK_EVERY = 4.3;
 const BLINK_LASTS = 0.13;
 
+/**
+ * How far into the time between two blinks the scene's clock begins, so
+ * that a clock at nothing has Pikku's eyes open.
+ */
+const BLINK_BEGINS = BLINK_EVERY / 2;
+
 const poseFor = (stance: Stance, kind: ActivityKind, seconds: number): Pose => {
   if (stance === "curled") {
     return CURLED;
@@ -414,7 +420,7 @@ const poseFor = (stance: Stance, kind: ActivityKind, seconds: number): Pose => {
 
   const awake: Pose = {
     ...STANDING,
-    eyes: 1 - nowAndThen(seconds, BLINK_EVERY, BLINK_LASTS),
+    eyes: 1 - nowAndThen(seconds + BLINK_BEGINS, BLINK_EVERY, BLINK_LASTS),
   };
 
   if (stance === "walking") {

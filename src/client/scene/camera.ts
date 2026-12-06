@@ -176,6 +176,11 @@ export interface Subject {
    * it is something near. The camera looks far enough ahead to take it in.
    */
   ahead?: number;
+  /**
+   * Whether the camera stays where a visitor swung it and does not drift
+   * back by itself, which is the whole picture going round unasked.
+   */
+  kept?: boolean;
 }
 
 export interface Rig {
@@ -211,7 +216,7 @@ export const createRig = (): Rig => {
     frame: (subject, elapsed, heightAt) => {
       idle += elapsed;
 
-      if (idle > HOLD_SECONDS && !held) {
+      if (idle > HOLD_SECONDS && !held && subject.kept !== true) {
         const drift = approach(0.7, elapsed);
         swung = mix(swung, 0, drift);
         tipped = mix(tipped, 0, drift);

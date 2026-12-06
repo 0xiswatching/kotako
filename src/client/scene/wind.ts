@@ -72,8 +72,16 @@ const ROOTED = `
 export interface Wind {
   /** Has a material move with the wind whatever it is drawn on. */
   sway: <Kind extends Material>(material: Kind) => Kind;
-  /** Moves the wind on. `seconds` only ever needs to keep going up. */
-  update: (weather: Weather, seconds: number, elapsed: number) => void;
+  /**
+   * Moves the wind on. `seconds` only ever needs to keep going up. With
+   * `still`, the wind drops whatever the weather, and nothing sways.
+   */
+  update: (
+    weather: Weather,
+    seconds: number,
+    elapsed: number,
+    still: boolean
+  ) => void;
 }
 
 export const createWind = (): Wind => {
@@ -102,8 +110,8 @@ export const createWind = (): Wind => {
 
       return material;
     },
-    update: (weather, seconds, elapsed) => {
-      const wanted = STRENGTH[weather];
+    update: (weather, seconds, elapsed, still) => {
+      const wanted = still ? 0 : STRENGTH[weather];
       strength =
         strength === null || elapsed <= 0
           ? wanted

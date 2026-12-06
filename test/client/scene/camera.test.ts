@@ -143,6 +143,25 @@ describe("the camera", () => {
     );
   });
 
+  it("stays where a visitor swung it when it is to be kept there", () => {
+    const rig = createRig();
+    const kept = { ...SUBJECT, kept: true };
+    const untouched = rig.frame(kept, 0, FLAT);
+    rig.swing(90 * DEGREES, 0);
+
+    const swung = rig.frame(kept, 0.1, FLAT);
+    let later = swung;
+
+    for (let step = 0; step < 300; step += 1) {
+      later = rig.frame(kept, 0.1, FLAT);
+    }
+
+    expect(distanceBetween(swung.position, untouched.position)).toBeGreaterThan(
+      5
+    );
+    expect(distanceBetween(later.position, swung.position)).toBeLessThan(0.01);
+  });
+
   it("drifts back the short way after being spun round many times", () => {
     const spun = createRig();
     const turned = createRig();
