@@ -201,10 +201,6 @@ const dress = (into: Form, middle: Vec, rock: Rock, seed: number): void => {
   const clear = Math.max(rock.pool + 0.08, rock.radius * 0.3);
   const edge = rock.radius * 0.72;
 
-  if (edge <= clear) {
-    return;
-  }
-
   for (let index = 0; index < 3; index += 1) {
     const round = hashUnit(seed, 30 + index) * TAU;
 

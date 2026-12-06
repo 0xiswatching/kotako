@@ -18,13 +18,9 @@ export const roundedLoop = (corners: readonly Point[]): Point[] => {
   const loop: Point[] = [];
 
   for (const [index, corner] of corners.entries()) {
-    const previous = corners.at(index - 1);
-    const next = corners[(index + 1) % corners.length];
-
-    if (!(previous && next)) {
-      continue;
-    }
-
+    // The corners go round, so each has one before it and one after.
+    const previous = corners.at(index - 1) ?? corner;
+    const next = corners[(index + 1) % corners.length] ?? corner;
     const from = midpoint(previous, corner);
     const to = midpoint(corner, next);
 
@@ -48,12 +44,8 @@ export const isInside = (loop: readonly Point[], point: Point): boolean => {
   let inside = false;
 
   for (const [index, a] of loop.entries()) {
-    const b = loop.at(index - 1);
-
-    if (!b) {
-      continue;
-    }
-
+    // The loop is closed, so the point before the first is the last.
+    const b = loop.at(index - 1) ?? a;
     const straddles = a.y > point.y !== b.y > point.y;
 
     if (
@@ -102,14 +94,3 @@ export const distanceToLine = (
 
   return nearest;
 };
-
-/** Whether a point is inside an oval. */
-export const isInOval = (
-  point: Point,
-  centre: Point,
-  radiusX: number,
-  radiusY: number
-): boolean =>
-  ((point.x - centre.x) / radiusX) ** 2 +
-    ((point.y - centre.y) / radiusY) ** 2 <=
-  1;

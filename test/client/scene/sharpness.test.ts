@@ -73,6 +73,17 @@ const run = (
   return ran;
 };
 
+/**
+ * A picture on a quick card that has been timed, found as sharp as its
+ * screen and left alone, with the time it is left for after that gone by.
+ */
+const settled = (): Tuner => {
+  const tuner = createTuner(RETINA, 2);
+  run(tuner, cardOf(4), 0, 10);
+
+  return tuner;
+};
+
 describe("how many pixels a frame is worth", () => {
   it("draws fewer when a frame took too long", () => {
     const next = sharpnessFor(BUDGET * 2, 2, RETINA);
@@ -182,6 +193,44 @@ describe("tuning a picture to its graphics card", () => {
 
     expect(tuner.sharpness()).toBe(2);
     expect(timings).toBeLessThan(20);
+  });
+
+  it("times a picture again once its frames have kept coming late", () => {
+    const tuner = settled();
+
+    // A minute in which every frame takes two turns of the screen.
+    for (let at = 40; at < 100; at += FRAME * 2) {
+      tuner.frame(FRAME * 2, at);
+    }
+
+    expect(tuner.due(100)).toBeTruthy();
+  });
+
+  it("does not take a stall, such as a tab left, for a late frame", () => {
+    const tuner = settled();
+
+    // A minute in which a frame comes only once a second.
+    for (let at = 40; at < 100; at += 1) {
+      tuner.frame(1, at);
+    }
+
+    expect(tuner.due(100)).toBeFalsy();
+  });
+
+  it("does not count a frame that took no time as one that came on time", () => {
+    const tuner = settled();
+
+    // Late frames, each among twenty that the clock did not move for. Were
+    // those counted, the late ones would be too few of them to matter.
+    for (let at = 40; at < 100; at += FRAME * 2) {
+      tuner.frame(FRAME * 2, at);
+
+      for (let again = 0; again < 20; again += 1) {
+        tuner.frame(0, at);
+      }
+    }
+
+    expect(tuner.due(100)).toBeTruthy();
   });
 
   it("asks for less work when even the fewest pixels are too slow", () => {

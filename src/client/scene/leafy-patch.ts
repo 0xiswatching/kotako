@@ -573,14 +573,13 @@ const setBowl = (site: Site): void => {
     triangle(piece.solid, stalk, far, out, shade(colour, 0.86));
   }
 
-  const eating = SPOTS.eat;
+  // With nowhere to eat from, it is as if Pikku ate from where the bowl is,
+  // and the bowl is not turned at all.
+  const eatenFrom = SPOTS.eat?.at ?? BOWL_AT;
 
   // Turned so that what rolled off lies beyond the bowl from Pikku. A turn
   // about the upright takes east round towards the north.
-  const turn =
-    eating === undefined
-      ? 0
-      : Math.atan2(eating.at.y - BOWL_AT.y, BOWL_AT.x - eating.at.x);
+  const turn = Math.atan2(eatenFrom.y - BOWL_AT.y, BOWL_AT.x - eatenFrom.x);
 
   setDown(site, piece, onGround(site, BOWL_AT), turn);
 };

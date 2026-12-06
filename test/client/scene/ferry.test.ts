@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import {
   FERRY_LENGTH,
+  buildFerry,
   ferryAt,
   ferryDistance,
   ferryOn,
@@ -14,11 +15,19 @@ import {
   alongJetty,
   isOnJetty,
 } from "../../../src/client/scene/island.ts";
+import { createForm } from "../../../src/client/scene/kit.ts";
+import type { Form } from "../../../src/client/scene/kit.ts";
 import {
   FERRY_BERTH,
   FERRY_OFFING,
   SPOTS,
 } from "../../../src/client/scene/layout.ts";
+import {
+  INDOORS,
+  TERRACOTTA,
+  TERRACOTTA_DARK,
+} from "../../../src/client/scene/palette.ts";
+import type { Rgb } from "../../../src/client/scene/palette.ts";
 import { offIslets } from "../../../src/client/scene/shoreline.ts";
 import type { Activity } from "../../../src/world/activities.ts";
 import type { Point } from "../../../src/world/map.ts";
@@ -224,5 +233,173 @@ describe("the ferry", () => {
 
     // No tighter than a circle twenty-four metres across, three of its lengths.
     expect(sharpest).toBeLessThan(1 / 60);
+  });
+});
+
+/** The ferry as it is built: all of it that is not glass, and its glass. */
+const built = () => {
+  const hull = createForm();
+  const glass = createForm();
+  buildFerry(hull, glass);
+
+  return { glass, hull };
+};
+
+/** A corner of a facet: how far towards the bow, up, and to starboard. */
+interface Corner {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** One facet of a form: its three corners, and its colour. */
+interface Facet {
+  corners: readonly [Corner, Corner, Corner];
+  colour: Rgb;
+}
+
+const CORNER = 3;
+const FACET = CORNER * 3;
+
+const cornerAt = (positions: readonly number[], index: number): Corner => ({
+  x: positions[index] ?? 0,
+  y: positions[index + 1] ?? 0,
+  z: positions[index + 2] ?? 0,
+});
+
+const facetsOf = ({ colours, positions }: Form): Facet[] => {
+  const facets: Facet[] = [];
+
+  for (let index = 0; index < positions.length; index += FACET) {
+    const [red = 0, green = 0, blue = 0] = colours.slice(index, index + CORNER);
+
+    facets.push({
+      colour: [red, green, blue],
+      corners: [
+        cornerAt(positions, index),
+        cornerAt(positions, index + CORNER),
+        cornerAt(positions, index + CORNER * 2),
+      ],
+    });
+  }
+
+  return facets;
+};
+
+const cornersOf = (form: Form): Corner[] =>
+  facetsOf(form).flatMap((facet) => facet.corners);
+
+/** The least and the most of a row of numbers. */
+const spanOf = (values: readonly number[]): readonly [number, number] => [
+  Math.min(...values),
+  Math.max(...values),
+];
+
+/** Which way a facet standing along the ferry faces: to port, or starboard. */
+const facingOf = ({ corners: [a, b, c] }: Facet): number =>
+  Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+
+/** Whether a facet is painted one colour of the island's exactly. */
+const isPainted = ({ colour }: Facet, paint: Rgb): boolean =>
+  colour.join(",") === paint.join(",");
+
+describe("the ferry as it is built", () => {
+  it("is built about its own middle, a little longer at the rail than it is said to be", () => {
+    const corners = cornersOf(built().hull);
+    const [stern, bow] = spanOf(corners.map(({ x }) => x));
+    const [port, starboard] = spanOf(corners.map(({ z }) => z));
+
+    expect(bow).toBeCloseTo(-stern);
+    expect(starboard).toBeCloseTo(-port);
+    expect(bow - stern).toBeGreaterThan(FERRY_LENGTH);
+    expect(bow - stern).toBeLessThan(FERRY_LENGTH * 1.05);
+    // About a third as wide as it is long.
+    expect((starboard - port) / (bow - stern)).toBeCloseTo(1 / 3, 1);
+  });
+
+  it("has a blunt bow towards x, and a square stern", () => {
+    const corners = cornersOf(built().hull);
+    const [stern, bow] = spanOf(corners.map(({ x }) => x));
+    const [port, starboard] = spanOf(corners.map(({ z }) => z));
+
+    const atBow = corners.filter(({ x }) => x > bow - 0.01);
+    const atStern = corners.filter(({ x }) => x < stern + 0.01);
+    const [, bowHalf] = spanOf(atBow.map(({ z }) => Math.abs(z)));
+    const [, sternHalf] = spanOf(atStern.map(({ z }) => Math.abs(z)));
+
+    expect(bowHalf).toBe(0);
+    expect(sternHalf * 2).toBeGreaterThan((starboard - port) * 0.85);
+    expect(sternHalf * 2).toBeLessThan(starboard - port);
+  });
+
+  it("sits in the water to its waterline, with its hull the dark of terracotta", () => {
+    const { hull } = built();
+    const [keel] = spanOf(cornersOf(hull).map(({ y }) => y));
+
+    const under = facetsOf(hull).filter(({ corners }) =>
+      corners.some(({ y }) => y < 0)
+    );
+
+    expect(keel).toBeLessThan(-0.3);
+    expect(keel).toBeGreaterThan(-0.5);
+    expect(under.length).toBeGreaterThan(0);
+    expect(
+      under.filter((facet) => !isPainted(facet, TERRACOTTA_DARK))
+    ).toStrictEqual([]);
+  });
+
+  it("carries a mast on its cabin roof, aft, and nothing else so high", () => {
+    const corners = cornersOf(built().hull);
+    const [, masthead] = spanOf(corners.map(({ y }) => y));
+    const aloft = corners.filter(({ y }) => y > 2.1);
+
+    expect(masthead).toBeGreaterThan(3);
+    expect(aloft.length).toBeGreaterThan(0);
+    expect(Math.max(...aloft.map(({ x }) => x))).toBeLessThan(-1.5);
+    expect(Math.max(...aloft.map(({ z }) => Math.abs(z)))).toBeLessThan(0.1);
+  });
+
+  it("flies a pennant from the mast that shows from either side", () => {
+    const flat = facetsOf(built().hull).filter(({ corners }) =>
+      corners.every(({ z }) => z === 0)
+    );
+
+    const [one, other] = flat;
+
+    expect(flat).toHaveLength(2);
+    expect(flat.filter((facet) => !isPainted(facet, TERRACOTTA))).toStrictEqual(
+      []
+    );
+    expect(one && Math.abs(facingOf(one))).toBe(1);
+    expect(one && other && facingOf(one) + facingOf(other)).toBe(0);
+    // It streams aft of the mast, as it would under way.
+    expect(
+      Math.min(...flat.flatMap(({ corners }) => corners.map(({ x }) => x)))
+    ).toBeLessThan(-2);
+  });
+
+  it("keeps its windows apart from the rest of it, as glass", () => {
+    const { glass, hull } = built();
+    const panes = facetsOf(glass);
+
+    expect(panes.length).toBeGreaterThan(0);
+    expect(panes.filter((pane) => !isPainted(pane, INDOORS))).toStrictEqual([]);
+    expect(
+      facetsOf(hull).filter((facet) => isPainted(facet, INDOORS))
+    ).toStrictEqual([]);
+  });
+
+  it("has a window down each side of its cabin, and one looking ahead", () => {
+    const panes = cornersOf(built().glass);
+    const [low, high] = spanOf(panes.map(({ y }) => y));
+    const [port, starboard] = spanOf(panes.map(({ z }) => z));
+    const ahead = panes.filter(({ x, z }) => x > 0.75 && Math.abs(z) < 0.7);
+
+    // Between the deck and the cabin's roof, and out at the cabin's walls.
+    expect(low).toBeGreaterThan(0.72);
+    expect(high).toBeLessThan(1.92);
+    expect(starboard).toBeGreaterThan(0.8);
+    expect(port).toBeCloseTo(-starboard);
+    expect(ahead.length).toBeGreaterThan(0);
   });
 });

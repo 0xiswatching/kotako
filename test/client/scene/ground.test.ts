@@ -6,6 +6,7 @@ import {
   createGround,
   heightAt,
   inlandOf,
+  nearestOnTracks,
 } from "../../../src/client/scene/ground.ts";
 import {
   JETTY,
@@ -15,6 +16,7 @@ import {
   toGround,
   toMap,
 } from "../../../src/client/scene/island.ts";
+import { SHELTER, fromBuilding } from "../../../src/client/scene/layout.ts";
 import { PLACES, PLACE_IDS, TRACK_LINES } from "../../../src/world/map.ts";
 
 /** A track is never steeper than this, as rise over run. */
@@ -65,6 +67,61 @@ describe("the lie of the land", () => {
 
     expect(heightAt(PLACES.lookout)).toBe(Math.max(...heights));
     expect(heightAt(PLACES.lookout)).toBeGreaterThan(6);
+  });
+});
+
+describe("the tracks across the land", () => {
+  it("run right up to every place", () => {
+    const short = PLACE_IDS.map((id) => {
+      const { at, distance } = nearestOnTracks(PLACES[id]);
+
+      return Math.max(
+        distance,
+        Math.hypot(at.x - PLACES[id].x, at.y - PLACES[id].y)
+      );
+    });
+
+    expect(Math.max(...short)).toBeCloseTo(0);
+  });
+
+  it("are as far from a point as the nearest spot on any of them is", () => {
+    const adrift = { x: -120, y: 80 };
+    const nearest = nearestOnTracks(adrift);
+
+    const others = TRACK_LINES.flatMap((track) =>
+      track.points.map((point) =>
+        Math.hypot(point.x - adrift.x, point.y - adrift.y)
+      )
+    );
+
+    expect(nearest.distance).toBeCloseTo(
+      Math.hypot(nearest.at.x - adrift.x, nearest.at.y - adrift.y)
+    );
+    expect(nearest.distance).toBeGreaterThan(100);
+    expect(nearest.distance).toBeLessThanOrEqual(Math.min(...others));
+    expect(nearestOnTracks(nearest.at).distance).toBeCloseTo(0);
+  });
+
+  it("are met square on from a point beside the middle of a stretch", () => {
+    const [track] = TRACK_LINES;
+    const [from, to] = track?.points ?? [];
+    const start = from ?? { x: 0, y: 0 };
+    const end = to ?? { x: 1, y: 0 };
+    const long = Math.hypot(end.x - start.x, end.y - start.y);
+    const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+
+    // A step to one side of the middle of the first stretch of a track.
+    const beside = {
+      x: middle.x - ((end.y - start.y) / long) * 0.5,
+      y: middle.y + ((end.x - start.x) / long) * 0.5,
+    };
+
+    const nearest = nearestOnTracks(beside);
+
+    expect(long).toBeGreaterThan(0);
+    expect(nearest.distance).toBeCloseTo(0.5);
+    expect(nearest.at.x).toBeCloseTo(middle.x);
+    expect(nearest.at.y).toBeCloseTo(middle.y);
   });
 });
 
@@ -126,6 +183,24 @@ describe("the ground as it is drawn", () => {
     expect(ground.standingAt(beside.x, beside.z)).toBe(
       ground.heightAt(beside.x, beside.z)
     );
+  });
+
+  it("has Pikku step up to the shelter's floor at the Lookout from the lower ground beside it", () => {
+    const inside = toGround(SHELTER.at);
+    const near = toGround(fromBuilding(SHELTER, 0, -(SHELTER.width / 2 + 1)));
+
+    const further = toGround(
+      fromBuilding(SHELTER, 0, -(SHELTER.width / 2 + 2))
+    );
+
+    const floor = ground.standingAt(inside.x, inside.z);
+    const step = ground.standingAt(near.x, near.z);
+
+    expect(floor).toBeGreaterThan(ground.heightAt(near.x, near.z) + 0.2);
+    // One unit of the map out from its edge, Pikku is part of the way up.
+    expect(step).toBeGreaterThan(ground.heightAt(near.x, near.z) + 0.1);
+    expect(step).toBeLessThan(floor - 0.1);
+    expect(ground.standingAt(further.x, further.z)).toBeLessThan(step);
   });
 
   it("is the open seabed far past the edge of the map", () => {

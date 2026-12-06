@@ -3,6 +3,7 @@ import { hashUnit } from "../../world/random.ts";
 import { inlandOf } from "./ground.ts";
 import { METRES_PER_UNIT } from "./island.ts";
 import { HAUNTS, TIDE_RUN } from "./layout.ts";
+import type { Haunt } from "./layout.ts";
 import { TAU, clamp, mix } from "./maths.ts";
 
 /**
@@ -200,14 +201,9 @@ const roundTheIsland = (): School[] =>
     };
   });
 
-const offTheCove = (): School[] => {
-  const haunt = HAUNTS.cove;
-
-  if (!haunt) {
-    return [];
-  }
-
-  return AT_THE_COVE.map((kind, index) => {
+/** The schools that keep to the Cove's haunt. */
+const keepingTo = (haunt: Haunt): School[] =>
+  AT_THE_COVE.map((kind, index) => {
     const seed = 101 + index;
 
     return {
@@ -225,6 +221,11 @@ const offTheCove = (): School[] => {
       way: index % 2 === 0 ? 1 : -1,
     };
   });
+
+const offTheCove = (): School[] => {
+  const haunt = HAUNTS.cove;
+
+  return haunt ? keepingTo(haunt) : [];
 };
 
 /** The schools Pikku sits with at the Cove, which are in its haunt. */

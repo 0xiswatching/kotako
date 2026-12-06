@@ -36,7 +36,7 @@ import {
  * and a long blunt head whose muzzle is one unbroken surface, with a dark
  * bead of an eye high on each side. Pikku is built facing along x, standing
  * on the ground at the origin, and is a little under a metre and a half
- * long before being sized.
+ * long once it has been sized.
  */
 
 /** How much smaller than built Pikku is drawn. */

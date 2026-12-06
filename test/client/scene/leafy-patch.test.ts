@@ -1,18 +1,82 @@
 import { describe, expect, it } from "bun:test";
 
-import { nearestOnTracks } from "../../../src/client/scene/ground.ts";
+import {
+  createGround,
+  nearestOnTracks,
+} from "../../../src/client/scene/ground.ts";
 import {
   METRES_PER_UNIT,
   PATCH,
   reachIn,
+  toGround,
 } from "../../../src/client/scene/island.ts";
 import { BOWL_AT, HEARTH_AT, SPOTS } from "../../../src/client/scene/layout.ts";
+import { tendPatch } from "../../../src/client/scene/leafy-patch.ts";
 import { lushAt } from "../../../src/client/scene/meadow.ts";
+import { BERRY, BERRY_DARK } from "../../../src/client/scene/palette.ts";
+import type { Rgb } from "../../../src/client/scene/palette.ts";
 import { cameraFor } from "../../../src/client/scene/sight.ts";
+import { createSite } from "../../../src/client/scene/site.ts";
 import type { Point } from "../../../src/world/map.ts";
+import { yearOf } from "../../../src/world/year.ts";
 
 const apart = (one: Point, other: Point): number =>
   Math.hypot(one.x - other.x, one.y - other.y);
+
+/** Whether a colour is another made a little lighter or darker, or itself. */
+const isShadeOf = (colour: readonly number[], of: Rgb): boolean => {
+  const [red = 0, green = 0, blue = 0] = colour;
+  const by = red / of[0];
+
+  return (
+    Math.abs(by - 1) < 0.1 &&
+    Math.abs(green - of[1] * by) < 1e-9 &&
+    Math.abs(blue - of[2] * by) < 1e-9
+  );
+};
+
+/** How far the rim of the bowl is from its middle, in metres. */
+const RIM = 0.245;
+
+/** One corner of a berry, as where it is from the middle of the bowl. */
+interface BerryCorner {
+  /** How far from the bowl's middle it is, in metres. */
+  out: number;
+  /** How much of that is away from where Pikku eats. */
+  beyond: number;
+}
+
+/** Every corner of every berry in the bowl and on the ground about it. */
+const berriesAboutTheBowl = (): BerryCorner[] => {
+  const site = createSite(createGround(), yearOf(0));
+  tendPatch(site);
+
+  const { colours, positions } = site.solid;
+  const bowl = toGround(BOWL_AT);
+  const pikku = toGround(SPOTS.eat?.at ?? BOWL_AT);
+  const reach = Math.hypot(bowl.x - pikku.x, bowl.z - pikku.z);
+  const berries: BerryCorner[] = [];
+
+  for (let index = 0; index < positions.length; index += 3) {
+    const colour = colours.slice(index, index + 3);
+    const east = (positions[index] ?? 0) - bowl.x;
+    const south = (positions[index + 2] ?? 0) - bowl.z;
+    const out = Math.hypot(east, south);
+
+    if (
+      out < 1 &&
+      (isShadeOf(colour, BERRY) || isShadeOf(colour, BERRY_DARK))
+    ) {
+      berries.push({
+        beyond:
+          (east * (bowl.x - pikku.x) + south * (bowl.z - pikku.z)) / reach,
+        out,
+      });
+    }
+  }
+
+  return berries;
+};
 
 describe("the fire at the Leafy Patch", () => {
   it("burns among the leaves, off the tracks, with nothing growing in it", () => {
@@ -63,5 +127,19 @@ describe("Pikku's bowl at the Leafy Patch", () => {
     expect(nearestOnTracks(BOWL_AT).distance).toBeGreaterThan(walked ?? 0);
     expect(apart(BOWL_AT, HEARTH_AT) * METRES_PER_UNIT).toBeGreaterThan(1.5);
     expect(reachIn(PATCH, BOWL_AT)).toBeLessThan(1);
+  });
+
+  it("is heaped with berries, and two have rolled off it on the side away from Pikku", () => {
+    const berries = berriesAboutTheBowl();
+    const heaped = berries.filter(({ out }) => out <= RIM);
+    const rolledOff = berries.filter(({ out }) => out > RIM);
+
+    // A berry has twenty facets, of three corners each.
+    expect(heaped).toHaveLength(19 * 60);
+    expect(rolledOff).toHaveLength(2 * 60);
+    expect(Math.min(...rolledOff.map(({ beyond }) => beyond))).toBeGreaterThan(
+      0.15
+    );
+    expect(Math.max(...rolledOff.map(({ out }) => out))).toBeLessThan(0.45);
   });
 });

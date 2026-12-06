@@ -60,6 +60,39 @@ describe("the light over the island", () => {
     expect(lightAt(23, "rain", NEW).stars).toBe(0);
   });
 
+  it("hazes the horizon and yellows the sun on a hot day, and leaves the sky be", () => {
+    const clear = lightAt(13, "clear");
+    const hot = lightAt(13, "hot");
+
+    // Sandier down at the horizon: more red in it, and less blue.
+    expect(hot.horizon[0]).toBeGreaterThan(clear.horizon[0]);
+    expect(hot.horizon[2]).toBeLessThan(clear.horizon[2]);
+    expect(hot.sun[2] / hot.sun[0]).toBeLessThan(clear.sun[2] / clear.sun[0]);
+    expect(hot.zenith).toStrictEqual(clear.zenith);
+    expect(hot.sky).toStrictEqual(clear.sky);
+  });
+
+  it("keeps nearly all of the sun on a hot day, where rain takes most of it", () => {
+    const clear = lightAt(13, "clear");
+    const hot = lightAt(13, "hot");
+    const rain = lightAt(13, "rain");
+
+    expect(brightness(hot.sun)).toBeGreaterThan(brightness(clear.sun) * 0.9);
+    expect(brightness(hot.sun)).toBeGreaterThan(brightness(rain.sun) * 2);
+    expect(hot.bounce).toStrictEqual(clear.bounce);
+  });
+
+  it("takes an hour past the end of the clock for the middle of the night", () => {
+    const midnight = lightAt(0, "clear");
+    const past = lightAt(25, "clear");
+
+    expect(past.sun).toStrictEqual(midnight.sun);
+    expect(past.sky).toStrictEqual(midnight.sky);
+    expect(past.zenith).toStrictEqual(midnight.zenith);
+    expect(past.horizon).toStrictEqual(midnight.horizon);
+    expect(past.day).toBe(0);
+  });
+
   it("is darker at night the less of the moon is lit", () => {
     const full = lightAt(0, "clear", FULL);
     const half = lightAt(0, "clear", HALF);

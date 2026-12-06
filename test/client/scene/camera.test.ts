@@ -44,6 +44,23 @@ describe("which side the camera stands on", () => {
   });
 });
 
+describe("which side the camera stands on as Pikku turns", () => {
+  it("goes round to Pikku's other side when Pikku turns about, to keep the side the place likes", () => {
+    const facingSouth = 90 * DEGREES;
+    const facingNorth = -90 * DEGREES;
+    const fromSouth = sideAt(PLACES.cove, facingSouth, false);
+    const fromNorth = sideAt(PLACES.cove, facingNorth, false);
+
+    // East of Pikku both times, along the sand, which is one side of Pikku
+    // facing south and the other facing north.
+    expect(Math.cos(fromSouth)).toBeGreaterThan(0);
+    expect(Math.cos(fromNorth)).toBeGreaterThan(0);
+    expect(
+      turnBetween(facingSouth, fromSouth) * turnBetween(facingNorth, fromNorth)
+    ).toBeLessThan(0);
+  });
+});
+
 describe("the camera", () => {
   it("looks at Pikku from close by, about level with Pikku's eye", () => {
     const framing = createRig().frame(SUBJECT, 0, FLAT);
@@ -160,6 +177,33 @@ describe("the camera", () => {
       5
     );
     expect(distanceBetween(later.position, swung.position)).toBeLessThan(0.01);
+  });
+
+  it("stays where a visitor swung it for good once it is held there", () => {
+    const held = createRig();
+    const free = createRig();
+    const untouched = held.frame(SUBJECT, 0, FLAT);
+    free.frame(SUBJECT, 0, FLAT);
+    held.swing(90 * DEGREES, 0);
+    free.swing(90 * DEGREES, 0);
+    held.hold();
+
+    const swung = held.frame(SUBJECT, 0.1, FLAT);
+    let later = swung;
+    let drifted = free.frame(SUBJECT, 0.1, FLAT);
+
+    for (let step = 0; step < 300; step += 1) {
+      later = held.frame(SUBJECT, 0.1, FLAT);
+      drifted = free.frame(SUBJECT, 0.1, FLAT);
+    }
+
+    expect(distanceBetween(swung.position, untouched.position)).toBeGreaterThan(
+      5
+    );
+    expect(distanceBetween(later.position, swung.position)).toBeLessThan(0.01);
+    expect(distanceBetween(drifted.position, swung.position)).toBeGreaterThan(
+      5
+    );
   });
 
   it("drifts back the short way after being spun round many times", () => {

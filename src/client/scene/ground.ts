@@ -114,11 +114,10 @@ interface Nearest {
 const nearestOnSegment = (point: Point, a: Point, b: Point): Nearest => {
   const lengthSquared = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
 
+  // A stretch with no length is only its start, and the sum over it nothing.
   const along =
-    lengthSquared === 0
-      ? 0
-      : ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) /
-        lengthSquared;
+    ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) /
+    (lengthSquared || 1);
 
   const t = Math.min(1, Math.max(0, along));
   const at = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
@@ -282,17 +281,13 @@ const cornerAt = (column: number, row: number): Corner => {
 /** Where a spot sits in a triangle, or null if it is outside it. */
 const heightIn = ([a, b, c]: Triangle, x: number, z: number): number | null => {
   const whole = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
-
-  if (whole === 0) {
-    return null;
-  }
-
   const u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / whole;
   const v = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / whole;
   const w = 1 - u - v;
   const SLACK = -1e-6;
 
-  return u < SLACK || v < SLACK || w < SLACK
+  // A triangle with no area to it has nothing inside it.
+  return whole === 0 || u < SLACK || v < SLACK || w < SLACK
     ? null
     : u * a.y + v * b.y + w * c.y;
 };
