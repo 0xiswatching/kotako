@@ -198,6 +198,19 @@ export default defineConfig({
     code: { theme: { dark: "vitesse-dark", light: "vitesse-light" } },
   },
 
+  // The tabs across the top of the docs. The island's own pages have no such
+  // header, so "World" is the way back to them. A tab also keeps its
+  // section's pages to itself: the docs' sidebar lists neither the API's
+  // requests nor the releases.
+  navigation: {
+    tabs: [
+      { label: "World", path: "/" },
+      { label: "Docs", path: "/docs" },
+      { label: "API", path: "/api" },
+      { label: "Changelog", path: "/changelog" },
+    ],
+  },
+
   // The assistant spends the key each time it is asked something, and
   // anyone can ask. Cloudflare counts each reader's questions, and stops at
   // ten a minute.
@@ -221,6 +234,20 @@ export default defineConfig({
   reference: [
     openapi({ playground: false, route: "/api", spec: "./openapi.yaml" }),
   ],
+
+  // What the search box offers before anything is typed. Left to itself it
+  // offers the first pages of the first sidebar, which with tabs is the
+  // API's, on every page. These are the docs' own first pages, as before.
+  search: {
+    popular: [
+      { href: "/docs", label: "Docs" },
+      { href: "/docs/quickstart", label: "Quickstart" },
+      { href: "/docs/island/a-day", label: "A day on the island" },
+      { href: "/docs/island/places", label: "The places" },
+      { href: "/docs/island/needs", label: "Needs, mood and energy" },
+      { href: "/docs/island/actions", label: "What Pikku can do" },
+    ],
+  },
 
   seo: {
     og: {
