@@ -6,6 +6,7 @@ import {
   REFUSALS,
   describeKept,
   describeOwn,
+  describeLeft,
   describeWaiting,
   nameOfKind,
 } from "../gifts/words.ts";
@@ -56,7 +57,7 @@ const Own = ({ mine }: OwnProps) => {
     <section aria-labelledby="yours" className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-4">
         <Heading id="yours">Your gifts</Heading>
-        {page === null ? null : <Count>{page.left} more today</Count>}
+        {page === null ? null : <Count>{describeLeft(page.left)}</Count>}
       </div>
       {page === null || page.gifts.length === 0 ? (
         <p className={`${LINE} text-ink/85`}>You have not left anything yet.</p>
@@ -99,6 +100,37 @@ const Shelf = ({ page }: ShelfProps) => (
   </section>
 );
 
+interface LeavingProps {
+  page: GiftsPage;
+  mine: Loaded<OwnGiftsPage>;
+  onLeft: () => void;
+}
+
+/**
+ * The form to leave something with, or why there is none. It is held back
+ * until it is known whether the visitor has anything left to leave today, so
+ * that nobody writes a note only to have it turned away.
+ */
+const Leaving = ({ page, mine, onLeft }: LeavingProps) => {
+  if (!page.open || page.siteKey === null) {
+    return <p className={`${LINE} text-ink/85`}>{REFUSALS.closed}</p>;
+  }
+
+  if (mine.status === "loading") {
+    return null;
+  }
+
+  if (mine.status === "ready" && mine.data.left === 0) {
+    return <p className={`${LINE} text-ink/85`}>{REFUSALS.limit}</p>;
+  }
+
+  return (
+    <div className="pt-2">
+      <LeaveForm onLeft={onLeft} siteKey={page.siteKey} />
+    </div>
+  );
+};
+
 interface DoorProps {
   page: GiftsPage;
   /** How many things have been left from this page since it was opened. */
@@ -121,13 +153,7 @@ const Door = ({ page, left, onLeft }: DoorProps) => {
         className="border-coral flex flex-col gap-2 rounded-r-lg border-l-[3px] bg-[#f9e6c5] px-4 py-3.5"
       >
         <Heading id="leave">Leave something</Heading>
-        {page.open && page.siteKey !== null ? (
-          <div className="pt-2">
-            <LeaveForm onLeft={onLeft} siteKey={page.siteKey} />
-          </div>
-        ) : (
-          <p className={`${LINE} text-ink/85`}>{REFUSALS.closed}</p>
-        )}
+        <Leaving mine={mine} onLeft={onLeft} page={page} />
       </section>
       <Own mine={mine} />
       <Rule />
@@ -148,10 +174,10 @@ export const Gifts = () => {
   return (
     <>
       <Intro stamp={envelope}>
-        Leave Pikku a short note or a picture. It goes into the letterbox at the
-        Hollow and waits there until Pikku is next home and awake. Pikku keeps
-        what Pikku likes and lets the rest go. Notes and pictures only, never
-        food.
+        Leave Pikku a short note or a picture, one thing a day. It goes into the
+        letterbox at the Hollow and waits there until Pikku is next home and
+        awake. Pikku keeps what Pikku likes and lets the rest go. Notes and
+        pictures only, never food.
       </Intro>
       {loaded.status === "loading" ? <Note>Looking&hellip;</Note> : null}
       {loaded.status === "failed" || loaded.status === "missing" ? (

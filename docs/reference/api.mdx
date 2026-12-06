@@ -157,7 +157,7 @@ The gifts of the visitor who is asking, by their cookie, and how many more they 
 
 ```json
 {
-  "left": 2,
+  "left": 0,
   "gifts": [
     {
       "id": "0b9c2f0e-6c1e-4f0a-9d53-2f1f3a1c7e55",
@@ -205,7 +205,7 @@ If it is taken, the answer is `{ "ok": true, "gift": … }`, with the gift as `/
 | `empty` | 400 | There was nothing in it, or the note was too long |
 | `picture` | 400 | The picture was too big or could not be used |
 | `unfit` | 422 | It did not pass the check for what is fit to leave |
-| `limit` | 429 | This visitor has left all they may today |
+| `limit` | 429 | This visitor has left the day's gift, or has used up the day's tries |
 | `full` | 429 | The letterbox is full |
 
 ## The live connection

@@ -48,7 +48,7 @@ export const addGift = (sql: SqlStorage, gift: NewGift): void => {
 /**
  * Notes that a visitor tried to leave something that did not pass the check.
  * Nothing of what it was is kept: only that it happened, so that it counts
- * towards how many things that visitor may leave in a day.
+ * towards how many times that visitor may try in a day.
  */
 export const addRefused = (
   sql: SqlStorage,
@@ -71,7 +71,7 @@ const count = (sql: SqlStorage, query: string, ...values: unknown[]): number =>
   sql.exec<{ total: number }>(query, ...values).one().total;
 
 /** How many things one visitor has left, or tried to, since a real time. */
-export const leftBy = (
+export const triedBy = (
   sql: SqlStorage,
   visitor: string,
   sinceRealAt: number
@@ -79,6 +79,31 @@ export const leftBy = (
   count(
     sql,
     "SELECT COUNT(*) AS total FROM gifts WHERE visitor = ? AND real_at >= ?",
+    visitor,
+    sinceRealAt
+  );
+
+/**
+ * A try that was turned away at the door. It was judged without ever being
+ * found, as nothing else is but a gift an admin took off the island before
+ * Pikku got to it, and that one was left.
+ */
+const TURNED_AWAY =
+  "status = 'judged' AND found_at IS NULL AND removed_at IS NULL";
+
+/**
+ * How many things one visitor has left since a real time. A try that was
+ * turned away at the door left nothing, so it is not one of them.
+ */
+export const leftBy = (
+  sql: SqlStorage,
+  visitor: string,
+  sinceRealAt: number
+): number =>
+  count(
+    sql,
+    `SELECT COUNT(*) AS total FROM gifts
+     WHERE visitor = ? AND real_at >= ? AND NOT (${TURNED_AWAY})`,
     visitor,
     sinceRealAt
   );

@@ -17,6 +17,7 @@ import type { AdminGifts, GiftRemoval } from "../../src/world/admin.ts";
 import { MINUTE, nextDayAt } from "../../src/world/clock.ts";
 import {
   GIFTS_PER_VISITOR,
+  TRIES_PER_VISITOR,
   GIFTS_WAITING,
   LETTERBOX_PLACE,
 } from "../../src/world/gifts.ts";
@@ -448,10 +449,63 @@ describe("what a visitor may leave", () => {
     expect(result.rows).toStrictEqual([
       { name: "", note: null, outcome: "unfit", place: null, status: "judged" },
     ]);
+    // Nothing was left, so the day's gift is still to leave.
     expect(result.mine).toMatchObject({
       gifts: [{ fate: "unfit", place: null }],
-      left: GIFTS_PER_VISITOR - 1,
+      left: GIFTS_PER_VISITOR,
     });
+  });
+
+  it("is still to leave after a try that failed the check, a few times over", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("second-thoughts"),
+      async (agent: CreatureAgent) => {
+        await agent.onStart();
+        agent.useJudge(judging(KEEPS));
+        // A check that minds one word, and nothing else.
+        agent.useGiftChecks({
+          picture: trustWords,
+          words: (text) => Promise.resolve(!text.includes("horrid")),
+        });
+        const first = await agent.leaveGift(aNote("Something horrid."));
+        const cookie = cookieOf(first.sealed);
+        const better = await agent.leaveGift(aNote("Something kind.", cookie));
+        const after = await agent.readOwnGifts(cookie);
+        const again = await agent.leaveGift(aNote("And another.", cookie));
+
+        // Somebody else, who only ever tries what fails the check.
+        const rude = await agent.leaveGift(aNote("A horrid thing."));
+        const theirs = cookieOf(rude.sealed);
+        const tries: string[] = [whyOf(rude.answer)];
+
+        for (let tried = 1; tried <= TRIES_PER_VISITOR; tried += 1) {
+          // oxlint-disable-next-line no-await-in-loop -- one after another, as a visitor would.
+          const next = await agent.leaveGift(aNote("Still horrid.", theirs));
+          tries.push(whyOf(next.answer));
+        }
+
+        const spent = await agent.readOwnGifts(theirs);
+
+        return {
+          after: after.left,
+          again: whyOf(again.answer),
+          better: whyOf(better.answer),
+          first: whyOf(first.answer),
+          spent: spent.left,
+          tries,
+        };
+      }
+    );
+
+    expect([result.first, result.better]).toStrictEqual(["unfit", "ok"]);
+    // The one that was let in is the day's gift.
+    expect([result.after, result.again]).toStrictEqual([0, "limit"]);
+    // There are only so many tries in a day, and then there is nothing left.
+    expect(result.tries).toStrictEqual([
+      ...Array.from({ length: TRIES_PER_VISITOR }, () => "unfit"),
+      "limit",
+    ]);
+    expect(result.spent).toBe(0);
   });
 
   it("is nothing at all when there is nothing to check it with", async () => {

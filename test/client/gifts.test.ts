@@ -4,6 +4,7 @@ import { fitWithin } from "../../src/client/gifts/shrink.ts";
 import {
   REFUSALS,
   describeKept,
+  describeLeft,
   describeOwn,
   describeWaiting,
   nameOfKind,
@@ -48,6 +49,14 @@ describe("what a visitor is told about their own gift", () => {
 
     expect(sentences).toHaveLength(7);
     expect(sentences.every((sentence) => sentence.endsWith("."))).toBeTruthy();
+  });
+
+  it("says how many more things can be left today", () => {
+    expect([0, 1, 2].map((left) => describeLeft(left))).toStrictEqual([
+      "No more today",
+      "One more today",
+      "2 more today",
+    ]);
   });
 });
 

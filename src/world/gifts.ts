@@ -28,7 +28,14 @@ export const PICTURE_MAX_BYTES = 1_000_000;
 export const PICTURE_MAX_SIDE = 2048;
 
 /** How many gifts one visitor may leave in a day. */
-export const GIFTS_PER_VISITOR = 3;
+export const GIFTS_PER_VISITOR = 1;
+
+/**
+ * How many times one visitor may try to in a day. A try that is turned away
+ * at the door for what it says or shows is not a gift, so it does not use
+ * the day's gift up, but there are only so many of them.
+ */
+export const TRIES_PER_VISITOR = 3;
 
 /** How many gifts the letterbox holds: no more than this may be waiting. */
 export const GIFTS_WAITING = 12;

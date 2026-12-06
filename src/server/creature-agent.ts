@@ -25,6 +25,7 @@ import { energyOf, moodOf } from "../world/feelings.ts";
 import type { GiftKind } from "../world/gifts.ts";
 import {
   GIFTS_PER_VISITOR,
+  TRIES_PER_VISITOR,
   GIFTS_SHOWN,
   GIFTS_WAITING,
   LETTERBOX_PLACE,
@@ -86,6 +87,7 @@ import {
   latestGifts,
   leftBy,
   markGiftTold,
+  triedBy,
   nextToLookAt,
   removeGift,
   shownPicture,
@@ -934,9 +936,21 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     return await visitorOf(secret, cookie);
   }
 
+  /**
+   * How many more things a visitor may leave just now. It is none once the
+   * day's gift has been left, and none once the day's tries are used up.
+   */
+  #mayLeave(visitor: string, realAt: number): number {
+    const since = realAt - DAY_MS;
+
+    return triedBy(this.#sql, visitor, since) >= TRIES_PER_VISITOR
+      ? 0
+      : Math.max(0, GIFTS_PER_VISITOR - leftBy(this.#sql, visitor, since));
+  }
+
   /** Why a visitor may leave nothing just now, or null if they may. */
   #turnedAway(visitor: string, realAt: number): GiftRefusal | null {
-    if (leftBy(this.#sql, visitor, realAt - DAY_MS) >= GIFTS_PER_VISITOR) {
+    if (this.#mayLeave(visitor, realAt) === 0) {
       return "limit";
     }
 
@@ -1322,16 +1336,12 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** A visitor's own gifts, by their cookie, and how many more they may leave. */
   async readOwnGifts(cookie: string | null): Promise<OwnGiftsPage> {
     const visitor = await this.#visitor(cookie);
-    const since = Date.now() - DAY_MS;
 
     return {
       gifts: giftsOf(this.#sql, visitor.id, OWN_SHOWN).map((row) =>
         ownView(row)
       ),
-      left: Math.max(
-        0,
-        GIFTS_PER_VISITOR - leftBy(this.#sql, visitor.id, since)
-      ),
+      left: this.#mayLeave(visitor.id, Date.now()),
     };
   }
 
