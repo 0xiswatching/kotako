@@ -29,6 +29,7 @@ export const SECONDS: Readonly<Record<Bed, number>> = {
   crickets: 7,
   frogs: 17,
   leaves: 13,
+  munching: 6,
   radio: RADIO_SECONDS,
   rain: 7,
   surf: 19,
@@ -421,11 +422,96 @@ const birds = (random: Random): Sound => {
   return fitted(sheet.left, sheet.right);
 };
 
+/**
+ * Pikku eating: a few chews, a breath, and a few more. Each is given as
+ * how many chews there are and when the first one comes, in seconds. The
+ * last is over well before the sound comes round, so it starts on nothing.
+ */
+const BOUTS: readonly (readonly [chews: number, from: number])[] = [
+  [6, 0.12],
+  [5, 3.2],
+];
+
+/** Pikku chews this many times a second, as its head bobs over the bowl. */
+const CHEWS_A_SECOND = 2.4;
+
+/** How far from its beat a chew may come, in seconds. */
+const CHEW_STRAYS = 0.03;
+
+/** One part of a chew: how long after it starts, and how it comes and goes. */
+interface Bite {
+  late: number;
+  rises: number;
+  fades: number;
+}
+
+/** A chew is a small crisp bite, and then something softer and lower. */
+const CRISP: Bite = { fades: 0.022, late: 0, rises: 0.004 };
+const SOFT: Bite = { fades: 0.05, late: 0.035, rises: 0.012 };
+
+/** Adds one part of a chew to how loud that part is over the whole sound. */
+const bite = (
+  over: Float32Array,
+  at: number,
+  level: number,
+  { late, rises, fades }: Bite
+): void => {
+  const from = samplesIn(at + late);
+  const lasts = samplesIn(rises + fades * 6);
+
+  for (let index = 0; index < lasts && from + index < over.length; index += 1) {
+    const seconds = index / RATE;
+
+    over[from + index] =
+      (over[from + index] ?? 0) +
+      level *
+        Math.min(1, seconds / rises) *
+        Math.exp(-Math.max(0, seconds - rises) / fades);
+  }
+};
+
+const munchingFor = (length: number, random: Random): Float32Array => {
+  const crisp = new Float32Array(length);
+  const soft = new Float32Array(length);
+
+  for (const [chews, from] of BOUTS) {
+    for (let chew = 0; chew < chews; chew += 1) {
+      const at =
+        from + chew / CHEWS_A_SECOND + (random() - 0.5) * 2 * CHEW_STRAYS;
+
+      const level = 0.6 + 0.4 * random();
+
+      bite(crisp, at, level, CRISP);
+      bite(soft, at, level * (0.7 + 0.3 * random()), SOFT);
+    }
+  }
+
+  const high = band(length, 900, 3400, random);
+  const low = band(length, 240, 950, random);
+
+  return high.map(
+    (sample, index) =>
+      sample * (crisp[index] ?? 0) * 0.7 +
+      (low[index] ?? 0) * (soft[index] ?? 0)
+  );
+};
+
+/** Pikku is in the middle of the picture, so both ears hear the same. */
+const munching = (random: Random): Sound => {
+  const chewed = levelled(
+    munchingFor(samplesIn(SECONDS.munching), random),
+    0.07
+  );
+
+  return fitted(chewed, chewed);
+};
+
 const RENDERERS: Readonly<Record<Bed, (random: Random) => Sound>> = {
   birds,
   crickets,
   frogs,
   leaves,
+  munching,
   radio,
   rain,
   surf,
@@ -437,6 +523,7 @@ const SEEDS: Readonly<Record<Bed, number>> = {
   crickets: 23,
   frogs: 47,
   leaves: 31,
+  munching: 97,
   radio: 83,
   rain: 13,
   surf: 7,

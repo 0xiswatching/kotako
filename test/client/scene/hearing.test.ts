@@ -27,6 +27,7 @@ const WHOLE_ISLAND = 215;
 const heard = (over: Partial<Heard> = {}): Heard => ({
   at: INLAND,
   back: CLOSE,
+  eating: false,
   hour: NOON,
   radio: false,
   weather: "clear",
@@ -67,7 +68,15 @@ describe("what the island sounds like", () => {
         [CLOSE, 60, WHOLE_ISLAND].flatMap((back) =>
           Object.values(PLACES).flatMap((at) =>
             BEDS.map(
-              (bed) => mixFor({ at, back, hour, radio: true, weather })[bed]
+              (bed) =>
+                mixFor({
+                  at,
+                  back,
+                  eating: true,
+                  hour,
+                  radio: true,
+                  weather,
+                })[bed]
             )
           )
         )
@@ -107,6 +116,18 @@ describe("what the island sounds like", () => {
   it("rains only when it rains", () => {
     expect(mixFor(heard({ weather: "rain" })).rain).toBe(1);
     expect(mixFor(heard({ weather: "breezy" })).rain).toBe(0);
+  });
+
+  it("has Pikku heard eating only while it eats, and only from near by", () => {
+    expect(mixFor(heard()).munching).toBe(0);
+    expect(mixFor(heard({ eating: true })).munching).toBe(1);
+    expect(mixFor(heard({ back: 15, eating: true })).munching).toBeLessThan(1);
+    expect(mixFor(heard({ back: 15, eating: true })).munching).toBeGreaterThan(
+      0
+    );
+    expect(mixFor(heard({ back: WHOLE_ISLAND, eating: true })).munching).toBe(
+      0
+    );
   });
 
   it("has the radio only while it is on, and only near the Cafe", () => {

@@ -32,6 +32,8 @@ export interface Heard extends Ear {
   weather: Weather;
   /** Whether the radio at the Cafe is on, which it is while Pikku listens. */
   radio: boolean;
+  /** Whether Pikku is eating, which is where the camera is looking. */
+  eating: boolean;
 }
 
 /** How far a point is from the nearest stretch of shore, in metres. */
@@ -135,8 +137,22 @@ const nearRadio = (point: Point): number =>
       RADIO_REACH
   );
 
+/**
+ * Pikku is heard eating from as close as the camera usually is, and not at
+ * all from this far back, in metres.
+ */
+const MUNCH_FROM = 7;
+const MUNCH_GONE = 24;
+
 /** How loud each of the island's sounds is, from where the camera is. */
-export const mixFor = ({ at, back, hour, radio, weather }: Heard): Mix => {
+export const mixFor = ({
+  at,
+  back,
+  eating,
+  hour,
+  radio,
+  weather,
+}: Heard): Mix => {
   const far = smoothstep((back - WHOLE_FROM) / (WHOLE_BY - WHOLE_FROM));
   const wet = weather === "rain";
   const wind = STRENGTH[weather];
@@ -153,6 +169,9 @@ export const mixFor = ({ at, back, hour, radio, weather }: Heard): Mix => {
     crickets: night * (wet ? 0.15 : 1) * (1 - 0.75 * far),
     frogs: nearTo("frogs", at) * (wet ? 1 : 0.3 + 0.7 * night) * (1 - far),
     leaves: wind * (0.3 + 0.7 * trees) * (1 - 0.4 * far),
+    munching: eating
+      ? 1 - smoothstep((back - MUNCH_FROM) / (MUNCH_GONE - MUNCH_FROM))
+      : 0,
     radio: radio ? nearRadio(at) * (1 - far) : 0,
     rain: wet ? 1 : 0,
     surf:

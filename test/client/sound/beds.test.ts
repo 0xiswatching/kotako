@@ -73,6 +73,28 @@ const crossings = (samples: Float32Array): number => {
 const quiet = (bed: "frogs" | "birds"): number =>
   bySecond(bedOf(bed).left).filter((second) => second < 0.005).length;
 
+/** How long a stretch chews are looked for in, in samples: a 20th of a second. */
+const MOMENT = RATE / 20;
+
+/** When each chew begins, in seconds: each time the sound comes up from quiet. */
+const chews = (): number[] => {
+  const { left } = bedOf("munching");
+  const begun: number[] = [];
+  let chewing = false;
+
+  for (let start = 0; start + MOMENT <= left.length; start += MOMENT) {
+    const loud = loudness(left.subarray(start, start + MOMENT)) > 0.05;
+
+    if (loud && !chewing) {
+      begun.push(start / RATE);
+    }
+
+    chewing = loud;
+  }
+
+  return begun;
+};
+
 /** The pitch of a pop near its start, and a little later. */
 const halves = (rising: boolean): [number, number] => {
   const { left } = renderPop(rising);
@@ -147,6 +169,27 @@ describe("the animals", () => {
   it("leave gaps between what they have to say", () => {
     expect(quiet("frogs")).toBeGreaterThan(3);
     expect(quiet("birds")).toBeGreaterThan(3);
+  });
+});
+
+describe("Pikku eating", () => {
+  it("is a few chews, a breath, and a few more", () => {
+    const begun = chews();
+    const gaps = begun.slice(1).map((at, index) => at - (begun[index] ?? 0));
+
+    expect(begun).toHaveLength(11);
+    // A chew every 0.42 seconds or so, as Pikku's head bobs.
+    expect(Math.min(...gaps)).toBeGreaterThan(0.3);
+    expect(gaps.filter((gap) => gap < 0.55)).toHaveLength(9);
+    expect(Math.max(...gaps)).toBeGreaterThan(0.9);
+  });
+
+  it("starts and ends on nothing, and is the same in both ears", () => {
+    const { left, right } = bedOf("munching");
+
+    expect(peakOf(left.subarray(0, MOMENT))).toBeLessThan(0.001);
+    expect(peakOf(left.subarray(left.length - RATE / 2))).toBeLessThan(0.001);
+    expect(right).toStrictEqual(left);
   });
 });
 

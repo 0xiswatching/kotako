@@ -37,6 +37,9 @@ const LOUDEST: Readonly<Record<Bed, number>> = {
   crickets: 0.25,
   frogs: 0.5,
   leaves: 0.7,
+  // Only just there: it is Pikku with its nose in a bowl, heard from a way
+  // off. Its chews are about as loud as the crickets and well under a bird.
+  munching: 0.22,
   radio: 0.4,
   rain: 0.8,
   surf: 0.9,

@@ -433,6 +433,7 @@ export const IslandScene = ({
         hear(
           mixFor({
             ...built.ear(),
+            eating: pikku.kind === "eat" && pikku.stance !== "walking",
             hour,
             radio: pikku.kind === "listen" && pikku.stance !== "walking",
             weather,
