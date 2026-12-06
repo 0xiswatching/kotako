@@ -129,7 +129,7 @@ interface PartsProps {
  * Pikku's mind, and everything that happened.
  */
 const Parts = ({ part, onPart }: PartsProps) => (
-  <div className="border-rule flex gap-5 border-b">
+  <div className="border-rule mt-3 flex gap-5 border-b">
     {PARTS.map((each) => (
       <button
         aria-pressed={each === part}
