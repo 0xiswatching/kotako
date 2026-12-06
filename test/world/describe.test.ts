@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Activity } from "../../src/world/activities.ts";
+import { DAY_MS, HOUR, MINUTE } from "../../src/world/clock.ts";
 import {
   describeDoing,
   describeDone,
@@ -8,6 +9,7 @@ import {
   describeEnergy,
   describeMood,
   describeSky,
+  describeWaking,
   placeOf,
 } from "../../src/world/describe.ts";
 import { RESTING_MOOD } from "../../src/world/feelings.ts";
@@ -58,6 +60,51 @@ describe("describing what Pikku is doing", () => {
     const idle: Activity = { ...nap, endsAt: null, kind: "idle" };
 
     expect(describeDone(idle)).toBeNull();
+  });
+});
+
+describe("describing when Pikku will wake", () => {
+  const BEDTIME = 1000 * DAY_MS;
+
+  const asleepFor = (ms: number): Activity => ({
+    endsAt: BEDTIME + ms,
+    kind: "sleeping",
+    placeId: "hollow",
+    startedAt: BEDTIME,
+  });
+
+  it("says how long is left of a night's sleep", () => {
+    const night = asleepFor(8 * HOUR);
+
+    expect(describeWaking(night, BEDTIME)).toBe("Wakes in 8 hours");
+    expect(describeWaking(night, BEDTIME + 4.5 * HOUR)).toBe(
+      "Wakes in 3.5 hours"
+    );
+    expect(describeWaking(night, BEDTIME + 8 * HOUR - 12 * MINUTE)).toBe(
+      "Wakes in 12 minutes"
+    );
+  });
+
+  it("gives the wait as the watcher's own where the clock runs fast", () => {
+    expect(describeWaking(asleepFor(8 * HOUR), BEDTIME, 24)).toBe(
+      "Wakes in 20 minutes"
+    );
+  });
+
+  it("covers a rest for want of money, which is longer than a night", () => {
+    expect(describeWaking(asleepFor(38 * HOUR), BEDTIME)).toBe(
+      "Wakes in 38 hours"
+    );
+  });
+
+  it("says nothing of a Pikku kept in bed with no morning set", () => {
+    expect(describeWaking(asleepFor(30 * DAY_MS), BEDTIME)).toBeNull();
+  });
+
+  it("says nothing of a Pikku that is up, or due up", () => {
+    expect(describeWaking(nap, 0)).toBeNull();
+    expect(describeWaking(walk, 0)).toBeNull();
+    expect(describeWaking(asleepFor(8 * HOUR), BEDTIME + 8 * HOUR)).toBeNull();
   });
 });
 

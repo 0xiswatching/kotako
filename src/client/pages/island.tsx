@@ -10,7 +10,7 @@ import { Gauges } from "../hud/gauges.tsx";
 import { Menu } from "../hud/menu.tsx";
 import { Panel } from "../hud/panel.tsx";
 import { SoundSwitch } from "../hud/sound-switch.tsx";
-import { Doing, Time } from "../hud/status.tsx";
+import { Asleep, Doing, Time } from "../hud/status.tsx";
 import { PAPER, TIPPED } from "../hud/surface.ts";
 import { Thought } from "../hud/thought.tsx";
 import { PANEL_COVERS, useBeside } from "../hud/use-beside.ts";
@@ -71,10 +71,12 @@ interface WorldProps {
   getNow: () => number;
   /** How much of the right of the screen a panel is covering, in pixels. */
   covered: number;
+  /** Opens the diary over the island. Null while the diary is open. */
+  onDiary: (() => void) | null;
 }
 
 /** The island filling the screen, with how Pikku is laid over it. */
-const World = ({ state, connected, getNow, covered }: WorldProps) => {
+const World = ({ state, connected, getNow, covered, onDiary }: WorldProps) => {
   const now = useNow(getNow, REFRESH_MS);
   const { creature } = advanceCreature(state.creature, now, state.seed);
 
@@ -120,8 +122,14 @@ const World = ({ state, connected, getNow, covered }: WorldProps) => {
         />
         <SoundSwitch />
       </div>
-      <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--edge-top)+--spacing(13))] z-10 flex justify-center px-16 *:pointer-events-auto sm:px-4 lg:top-(--edge-top) lg:px-64">
+      <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--edge-top)+--spacing(13))] z-10 flex flex-col items-center gap-2 px-16 *:pointer-events-auto sm:px-4 lg:top-(--edge-top) lg:px-64">
         <Doing activity={creature.activity} />
+        <Asleep
+          activity={creature.activity}
+          clockScale={state.clockScale}
+          now={now}
+          onDiary={onDiary}
+        />
       </div>
       <div
         className={`pointer-events-none fixed inset-x-0 bottom-(--edge-bottom) flex flex-col items-center gap-3 px-3 *:pointer-events-auto ${TIPPED}`}
@@ -179,6 +187,13 @@ export const Island = ({ opened }: IslandProps) => {
           connected={connected}
           covered={panel !== null && beside ? PANEL_COVERS : 0}
           getNow={getNow}
+          onDiary={
+            panel === "diary"
+              ? null
+              : () => {
+                  open("diary");
+                }
+          }
           state={state}
         />
       )}

@@ -14,6 +14,7 @@ import { DOCS, PANELS, SUPPORT } from "../routes.ts";
 import type { PanelId } from "../routes.ts";
 import { FOCUS, ICON, PAPER, PRESSED } from "./surface.ts";
 import { Tip } from "./tip.tsx";
+import { isForBrowser } from "./use-panel.ts";
 
 const ICONS: Readonly<Record<PanelId, LucideIcon>> = {
   brain: Brain,
@@ -74,13 +75,7 @@ export const Menu = ({ open, onOpen }: MenuProps) => (
           href={panel.href}
           style={turned(index)}
           onClick={(event) => {
-            // Left to the browser if it is asked for a new tab or window.
-            if (
-              event.metaKey ||
-              event.ctrlKey ||
-              event.shiftKey ||
-              event.button !== 0
-            ) {
+            if (isForBrowser(event)) {
               return;
             }
 

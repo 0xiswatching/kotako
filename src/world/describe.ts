@@ -1,5 +1,6 @@
 import type { Activity, ActivityKind } from "./activities.ts";
 import { animalsAt, sightOf } from "./animals.ts";
+import { DAY_MS, describeSpan } from "./clock.ts";
 import type { DayPhase } from "./clock.ts";
 import type { Place } from "./map.ts";
 import { PLACES } from "./map.ts";
@@ -61,6 +62,38 @@ const animalsNear = (activity: Activity): string =>
 /** What Pikku is doing right now, such as "Walking to the Lookout". */
 export const describeDoing = (activity: Activity): string =>
   DOING[activity.kind](placeName(activity), animalsNear(activity));
+
+/**
+ * A sleep that is to last longer than this has no morning anyone can name:
+ * Pikku is being kept in bed until someone lets Pikku up. A night's sleep
+ * is far shorter, and so is the longest rest for want of money, which ends
+ * on the first morning after the next day of spending begins.
+ */
+const LONGEST_SLEEP_MS = 2 * DAY_MS;
+
+/**
+ * How long until a sleeping Pikku wakes, for people watching, such as "Wakes
+ * in 3 hours". The wait is the watcher's own, which is shorter than the
+ * island's where the island's clock runs fast. Null if Pikku is not asleep,
+ * or is being kept in bed with no morning set.
+ */
+export const describeWaking = (
+  activity: Activity,
+  at: number,
+  clockScale = 1
+): string | null => {
+  if (activity.kind !== "sleeping" || activity.endsAt === null) {
+    return null;
+  }
+
+  const left = activity.endsAt - at;
+
+  if (left <= 0 || left > LONGEST_SLEEP_MS) {
+    return null;
+  }
+
+  return `Wakes in ${describeSpan(left / clockScale)}`;
+};
 
 /** What Pikku just finished, or null if it isn't worth a mention. */
 export const describeDone = (activity: Activity): string | null =>

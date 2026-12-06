@@ -4,10 +4,16 @@ import type { LucideIcon } from "lucide-react";
 import type { Activity } from "../../world/activities.ts";
 import { formatClock } from "../../world/clock.ts";
 import type { DayPhase } from "../../world/clock.ts";
-import { describeDoing, describeWeather } from "../../world/describe.ts";
+import {
+  describeDoing,
+  describeWaking,
+  describeWeather,
+} from "../../world/describe.ts";
 import type { Weather } from "../../world/weather.ts";
+import { hrefFor } from "../routes.ts";
 import { ICON, PAPER } from "./surface.ts";
 import { Tip } from "./tip.tsx";
+import { isForBrowser } from "./use-panel.ts";
 
 const SKIES: Readonly<Record<Weather, LucideIcon>> = {
   breezy: Wind,
@@ -118,3 +124,53 @@ export const Doing = ({ activity }: DoingProps) => (
     {describeDoing(activity)}
   </p>
 );
+
+interface AsleepProps {
+  activity: Activity;
+  /** The moment on the island, in world time. */
+  now: number;
+  /** How fast the island's clock runs: 1 unless it has been sped up. */
+  clockScale: number;
+  /** Opens the diary over the island. Null while the diary is open. */
+  onDiary: (() => void) | null;
+}
+
+/**
+ * What goes under what Pikku is doing while Pikku is asleep, when there is
+ * nothing to watch: how long until Pikku wakes, and the way to what Pikku
+ * did with the day. It is nothing at all while Pikku is up.
+ */
+export const Asleep = ({ activity, now, clockScale, onDiary }: AsleepProps) => {
+  const waking = describeWaking(activity, now, clockScale);
+
+  if (activity.kind !== "sleeping" || (waking === null && onDiary === null)) {
+    return null;
+  }
+
+  return (
+    <p
+      className={`paper-slip px-4 py-1.5 text-center text-base/6 font-semibold text-balance sm:text-sm/6 ${PAPER}`}
+    >
+      {/* On a narrow screen each has a line of its own. */}
+      {waking === null ? null : (
+        <span className="max-sm:block">{waking}. </span>
+      )}
+      {onDiary === null ? null : (
+        <a
+          className="decoration-ink/50 hover:decoration-ink focus-visible:outline-ink rounded-sm underline decoration-2 underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2"
+          href={hrefFor("diary")}
+          onClick={(event) => {
+            if (isForBrowser(event)) {
+              return;
+            }
+
+            event.preventDefault();
+            onDiary();
+          }}
+        >
+          Read today&rsquo;s diary
+        </a>
+      )}
+    </p>
+  );
+};
