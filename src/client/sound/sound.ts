@@ -27,6 +27,10 @@ const listeners = new Set<() => void>();
  * Starts the sound. A browser only lets a page make a noise from inside a
  * click, a tap or a key, so this has to be called from one, and has to open
  * the way out to the speakers before it waits for anything.
+ *
+ * Either half can fail: a browser may refuse the way out, and what plays
+ * through it may not arrive. The island is then left silent, and the next
+ * click, tap or key tries again, for as long as sound is wanted.
  */
 const start = async (): Promise<void> => {
   if (!on || engine || starting) {
@@ -34,18 +38,26 @@ const start = async (): Promise<void> => {
   }
 
   starting = true;
-  const context = new AudioContext();
-  const { startEngine } = await import("./engine.ts");
-  starting = false;
+  let context: AudioContext | null = null;
 
-  if (!on) {
-    await context.close();
+  try {
+    context = new AudioContext();
+    const { startEngine } = await import("./engine.ts");
 
-    return;
+    if (on) {
+      engine = startEngine(context);
+      engine.mix(levels);
+
+      return;
+    }
+  } catch {
+    // Silent for now. What was opened is closed below.
+  } finally {
+    starting = false;
   }
 
-  engine = startEngine(context);
-  engine.mix(levels);
+  // Sound was turned off while it was starting, or it could not start.
+  await context?.close();
 };
 
 const GESTURES = ["pointerdown", "pointerup", "keydown"] as const;

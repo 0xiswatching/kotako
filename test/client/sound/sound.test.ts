@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { SILENCE } from "../../../src/client/sound/mix.ts";
 import type { Mix } from "../../../src/client/sound/mix.ts";
 import { key, settle, withPage } from "../page.ts";
-import { openSound, played, withSound } from "../sound-stand-in.ts";
+import {
+  failNextStart,
+  openSound,
+  played,
+  withSound,
+} from "../sound-stand-in.ts";
 import type { Played } from "../sound-stand-in.ts";
 
 withPage();
@@ -22,6 +27,30 @@ const STARTED: Played[] = [
   { did: "start" },
   { did: "mix", levels: SILENCE },
 ];
+
+/**
+ * Has the browser refuse the way out to the speakers until it is told
+ * otherwise, as one does that will not let a page make a noise.
+ */
+const refuseTheWayOut = () => {
+  const Open = globalThis.AudioContext;
+  const browser = { refusing: true };
+
+  Object.defineProperty(globalThis, "AudioContext", {
+    configurable: true,
+    value: class extends Open {
+      constructor() {
+        if (browser.refusing) {
+          throw new Error("The browser will not open the way out.");
+        }
+
+        super();
+      }
+    },
+  });
+
+  return browser;
+};
 
 /** A finger put down on the page, or lifted from it. */
 const touch = (gesture: "pointerdown" | "pointerup"): void => {
@@ -119,6 +148,34 @@ describe("the island's sound", () => {
     await settle();
 
     expect(played).toStrictEqual(STARTED);
+  });
+
+  it("is left silent when the browser will not open the way out, and tries again at the next tap", async () => {
+    const browser = refuseTheWayOut();
+    const sound = await openSound();
+    sound.setSound(true);
+    await settle();
+    const refused = [...played];
+    browser.refusing = false;
+    touch("pointerdown");
+    await settle();
+
+    expect(refused).toStrictEqual([]);
+    expect(sound.isOn()).toBeTruthy();
+    expect(played).toStrictEqual(STARTED);
+  });
+
+  it("lets go of the speakers when what plays through them will not start, and tries again", async () => {
+    failNextStart();
+    const sound = await openSound();
+    sound.setSound(true);
+    await settle();
+    const failed = [...played];
+    touch("pointerdown");
+    await settle();
+
+    expect(failed).toStrictEqual([{ did: "open" }, { did: "shut" }]);
+    expect(played.slice(failed.length)).toStrictEqual(STARTED);
   });
 
   it("does not start twice when a tap comes while it is still starting", async () => {

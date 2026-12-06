@@ -45,7 +45,24 @@ class Speakers {
   }
 }
 
+/**
+ * Whether the engine is to fail the next time it is asked to start, as when
+ * what plays through the speakers does not arrive. It fails once.
+ */
+const trouble = { next: false };
+
+/** Has the engine fail the next time it is asked to start, and only then. */
+export const failNextStart = (): void => {
+  trouble.next = true;
+};
+
 const startEngine = (): Engine => {
+  if (trouble.next) {
+    trouble.next = false;
+
+    throw new Error("The engine would not start.");
+  }
+
   played.push({ did: "start" });
 
   return {
@@ -127,6 +144,7 @@ export const withSound = (): void => {
 
     opened.length = 0;
     played.length = 0;
+    trouble.next = false;
 
     if (own) {
       Object.defineProperty(globalThis, "AudioContext", own);
