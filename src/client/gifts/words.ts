@@ -14,6 +14,13 @@ export const REFUSALS: Readonly<Record<GiftRefusal, string>> = {
   unfit: "That is not something that can be left on the island.",
 };
 
+/** What a visitor is told once something of theirs is in the letterbox. */
+export const describeArrival = ({ kind, place }: OwnGift): string => {
+  const where = place === null ? "the island" : PLACES[place].name;
+
+  return `Your ${kind} is in the letterbox at ${where}. Pikku looks in when Pikku is next home and awake.`;
+};
+
 const FATES: Readonly<Record<GiftFate, string>> = {
   food: "It went back on the ferry. Notes and pictures only, never food.",
   gone: "Pikku had a look and let it go.",

@@ -287,6 +287,7 @@ describe("where something is left for Pikku", () => {
     const within = await open(OPEN, { gifts: [WAITING], left: 0 });
 
     expect(door(within)).toStrictEqual([REFUSALS.limit]);
+    expect(said(part(within, "Leave something"), "output")).toStrictEqual([]);
     expect(hasForm(within)).toBeFalsy();
   });
 
@@ -404,6 +405,16 @@ describe("leaving a note for Pikku", () => {
       "/api/gifts/mine?left=1",
       "/api/gifts?left=1",
     ]);
+  });
+
+  it("goes on saying where the note is, once the form has given way to the day's limit", async () => {
+    const within = await leaveNote();
+
+    expect(hasForm(within)).toBeFalsy();
+    expect(said(part(within, "Leave something"), "output")).toStrictEqual([
+      "Your note is in the letterbox at the Hollow. Pikku looks in when Pikku is next home and awake.",
+    ]);
+    expect(door(within)).toStrictEqual([REFUSALS.limit]);
   });
 
   it("keeps the page as it was when the island cannot be asked afresh", async () => {

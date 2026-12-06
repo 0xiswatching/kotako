@@ -6,7 +6,11 @@ import { LeaveForm } from "../../../src/client/gifts/leave-form.tsx";
 import { REFUSALS } from "../../../src/client/gifts/words.ts";
 import type { GiftKind } from "../../../src/world/gifts.ts";
 import { PICTURE_TYPE, TOKEN_FIELD } from "../../../src/world/gifts.ts";
-import type { GiftAnswer, GiftRefusal } from "../../../src/world/pages.ts";
+import type {
+  GiftAnswer,
+  GiftRefusal,
+  OwnGift,
+} from "../../../src/world/pages.ts";
 import type { Serve } from "../page.ts";
 import { asked, draw, press, serve, settle, type, withPage } from "../page.ts";
 import type { Checks } from "./person-check-stand-in.ts";
@@ -21,8 +25,12 @@ const UNREACHED = "The island could not be reached. Try again in a moment.";
 /** How many times the form has said that something was left. */
 let left = 0;
 
-const onLeft = (): void => {
+/** What the form said was left, each time, latest last. */
+const handed: OwnGift[] = [];
+
+const onLeft = (gift: OwnGift): void => {
   left += 1;
+  handed.push(gift);
 };
 
 /** What a visitor fills in or chooses, found by the words of its label. */
@@ -298,6 +306,7 @@ beforeEach(() => {
 afterEach(() => {
   unloadCheck();
   left = 0;
+  handed.length = 0;
 
   for (const lift of lifts.splice(0)) {
     lift();
@@ -392,6 +401,17 @@ describe("the form a visitor leaves a note with", () => {
     );
     expect(wordsField(within, "Your note").value).toBe("");
     expect(left).toBe(1);
+  });
+
+  it("hands on what was left, as the island gave it back", async () => {
+    const checks = loadCheck();
+    serve(() => taken("note"));
+    const within = await formWithNote(checks, "A note from the tests.");
+    await leaveIt(within);
+
+    expect(handed.map(({ kind, place }) => [kind, place])).toStrictEqual([
+      ["note", "hollow"],
+    ]);
   });
 
   it("says it is being left while the island has yet to answer", async () => {
@@ -598,6 +618,26 @@ describe("the form a visitor leaves a picture with", () => {
     expect(second).toBe("another picture, redrawn small");
     expect(made.mock.results[1]?.value).toBe(preview(within)?.src);
     expect(preview(within)?.src).not.toBe(first);
+  });
+
+  it("gives up the address of a picture still chosen when the form is put away", async () => {
+    const checks = loadCheck();
+    const { letGo } = watchAddresses();
+    const within = await formWithPicture(checks);
+    const shown = preview(within)?.src;
+    await draw(null, within);
+
+    expect(shown).toStartWith("blob:");
+    expect(letGo.mock.calls).toStrictEqual([[shown ?? ""]]);
+  });
+
+  it("gives up no address when it is put away with no picture chosen", async () => {
+    const checks = loadCheck();
+    const { letGo } = watchAddresses();
+    const within = await formWithNote(checks, "A note from the tests.");
+    await draw(null, within);
+
+    expect(letGo.mock.calls).toStrictEqual([]);
   });
 
   it("shows no picture, and cannot be sent, once none is chosen", async () => {

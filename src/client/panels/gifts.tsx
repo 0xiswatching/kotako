@@ -1,9 +1,15 @@
 import { useCallback, useState } from "react";
 
-import type { GiftsPage, KeptGift, OwnGiftsPage } from "../../world/pages.ts";
+import type {
+  GiftsPage,
+  KeptGift,
+  OwnGift,
+  OwnGiftsPage,
+} from "../../world/pages.ts";
 import { LeaveForm } from "../gifts/leave-form.tsx";
 import {
   REFUSALS,
+  describeArrival,
   describeKept,
   describeOwn,
   describeLeft,
@@ -103,15 +109,21 @@ const Shelf = ({ page }: ShelfProps) => (
 interface LeavingProps {
   page: GiftsPage;
   mine: Loaded<OwnGiftsPage>;
-  onLeft: () => void;
+  /** What was last left from this page, if anything has been. */
+  last: OwnGift | null;
+  onLeft: (gift: OwnGift) => void;
 }
 
 /**
  * The form to leave something with, or why there is none. It is held back
  * until it is known whether the visitor has anything left to leave today, so
  * that nobody writes a note only to have it turned away.
+ *
+ * The form goes when the day's last thing has been left, and what it said of
+ * that thing would go with it. So it is said again here, above the word that
+ * there is no more to leave today.
  */
-const Leaving = ({ page, mine, onLeft }: LeavingProps) => {
+const Leaving = ({ page, mine, last, onLeft }: LeavingProps) => {
   if (!page.open || page.siteKey === null) {
     return <p className={`${LINE} text-ink/85`}>{REFUSALS.closed}</p>;
   }
@@ -121,7 +133,16 @@ const Leaving = ({ page, mine, onLeft }: LeavingProps) => {
   }
 
   if (mine.status === "ready" && mine.data.left === 0) {
-    return <p className={`${LINE} text-ink/85`}>{REFUSALS.limit}</p>;
+    return (
+      <>
+        {last === null ? null : (
+          <output className={`${LINE} text-ink block`}>
+            {describeArrival(last)}
+          </output>
+        )}
+        <p className={`${LINE} text-ink/85`}>{REFUSALS.limit}</p>
+      </>
+    );
   }
 
   return (
@@ -133,16 +154,16 @@ const Leaving = ({ page, mine, onLeft }: LeavingProps) => {
 
 interface DoorProps {
   page: GiftsPage;
-  /** How many things have been left from this page since it was opened. */
-  left: number;
-  onLeft: () => void;
+  /** What has been left from this page since it was opened, latest last. */
+  left: readonly OwnGift[];
+  onLeft: (gift: OwnGift) => void;
 }
 
 const Door = ({ page, left, onLeft }: DoorProps) => {
   // Asked again each time something is left, so the list is never behind.
   // The address changes only to get past the browser's own copy of it.
   const mine = usePage<OwnGiftsPage>(
-    `/api/gifts/mine?left=${left}`,
+    `/api/gifts/mine?left=${left.length}`,
     REFRESH_MS,
     "/api/gifts/mine"
   );
@@ -155,7 +176,12 @@ const Door = ({ page, left, onLeft }: DoorProps) => {
         className="border-coral flex flex-col gap-2 rounded-r-lg border-l-[3px] bg-[#f9e6c5] px-4 py-3.5"
       >
         <Heading id="leave">Leave something</Heading>
-        <Leaving mine={mine} onLeft={onLeft} page={page} />
+        <Leaving
+          last={left.at(-1) ?? null}
+          mine={mine}
+          onLeft={onLeft}
+          page={page}
+        />
       </section>
       <Own mine={mine} />
       <Rule />
@@ -166,16 +192,16 @@ const Door = ({ page, left, onLeft }: DoorProps) => {
 
 /** Where a visitor leaves something for Pikku, and sees what Pikku kept. */
 export const Gifts = () => {
-  const [left, setLeft] = useState(0);
+  const [left, setLeft] = useState<readonly OwnGift[]>([]);
 
   const loaded = usePage<GiftsPage>(
-    `/api/gifts?left=${left}`,
+    `/api/gifts?left=${left.length}`,
     REFRESH_MS,
     "/api/gifts"
   );
 
-  const onLeft = useCallback(() => {
-    setLeft((was) => was + 1);
+  const onLeft = useCallback((gift: OwnGift) => {
+    setLeft((was) => [...was, gift]);
   }, []);
 
   return (

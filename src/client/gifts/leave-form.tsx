@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 
 import type { GiftKind } from "../../world/gifts.ts";
@@ -8,11 +8,10 @@ import {
   NO_NAME,
   TOKEN_FIELD,
 } from "../../world/gifts.ts";
-import { PLACES } from "../../world/map.ts";
 import type { GiftAnswer, GiftRefusal, OwnGift } from "../../world/pages.ts";
 import { PersonCheck } from "./person-check.tsx";
 import { shrinkPicture } from "./shrink.ts";
-import { REFUSALS } from "./words.ts";
+import { REFUSALS, describeArrival } from "./words.ts";
 
 /** How leaving something has gone so far. */
 type Sent =
@@ -44,10 +43,7 @@ const send = async (data: FormData): Promise<GiftAnswer | null> => {
 const said = (sent: Sent): string | null => {
   switch (sent.status) {
     case "left": {
-      const { kind, place } = sent.gift;
-      const where = place === null ? "the island" : PLACES[place].name;
-
-      return `Your ${kind} is in the letterbox at ${where}. Pikku looks in when Pikku is next home and awake.`;
+      return describeArrival(sent.gift);
     }
 
     case "refused": {
@@ -106,8 +102,8 @@ const Choice = ({ value, label, chosen, onChoose }: ChoiceProps) => {
 interface LeaveFormProps {
   /** The public key of the check that a visitor is a person. */
   siteKey: string;
-  /** Called once something has been left. */
-  onLeft: () => void;
+  /** Called once something has been left, with what it was. */
+  onLeft: (gift: OwnGift) => void;
 }
 
 /** The form a visitor leaves a note or a picture with. */
@@ -127,17 +123,22 @@ export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
   const ready = filled && token !== null && sent.status !== "sending";
   const message = said(sent);
 
-  const swap = (next: Chosen | null): void => {
-    if (picture !== null) {
-      URL.revokeObjectURL(picture.preview);
-    }
+  // The address a picture is shown by is the browser's to keep until it is
+  // given back. It is given back when another picture takes its place, and
+  // when the form is put away with one still chosen.
+  useEffect(() => {
+    const preview = picture?.preview;
 
-    setPicture(next);
-  };
+    return () => {
+      if (preview !== undefined) {
+        URL.revokeObjectURL(preview);
+      }
+    };
+  }, [picture]);
 
   const choose = async (event: ChangeEvent<HTMLInputElement>) => {
     const [file] = event.target.files ?? [];
-    swap(null);
+    setPicture(null);
     setUnreadable(false);
 
     if (!file) {
@@ -183,8 +184,8 @@ export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
 
     setSent({ gift: answer.gift, status: "left" });
     setNote("");
-    swap(null);
-    onLeft();
+    setPicture(null);
+    onLeft(answer.gift);
   };
 
   return (
