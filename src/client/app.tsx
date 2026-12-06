@@ -5,17 +5,17 @@ import { Island } from "./pages/island.tsx";
 import { pageFor } from "./routes.ts";
 import { Note, Shell } from "./shell.tsx";
 
+const fetchStudio = async () => {
+  const page = await import("./pages/studio.tsx");
+
+  return { default: page.Studio };
+};
+
 /**
  * The page for looking at the island while building it. The built site does
  * not have it: its address is no page there, and none of it is sent.
  */
-const Studio = import.meta.env.DEV
-  ? lazy(async () => {
-      const page = await import("./pages/studio.tsx");
-
-      return { default: page.Studio };
-    })
-  : null;
+const Studio = import.meta.env.DEV ? lazy(fetchStudio) : null;
 
 /**
  * There is one page, the island, and everything else about Pikku opens over
