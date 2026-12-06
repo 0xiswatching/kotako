@@ -51,9 +51,18 @@ describe("describing what Pikku is doing", () => {
   it("keeps what the animals were up to for Pikku alone", () => {
     const watching: Activity = { ...nap, kind: "watching", placeId: "cove" };
 
-    expect(describeSeen(watching)).toMatch(/^\S.+\.$/u);
-    expect(describeDone(watching)).not.toContain(describeSeen(watching));
-    expect(describeSeen(nap)).toBeNull();
+    expect(describeSeen(watching, 1)).toMatch(/^\S.+\.$/u);
+    expect(describeDone(watching)).not.toContain(describeSeen(watching, 1));
+    expect(describeSeen(nap, 1)).toBeNull();
+  });
+
+  it("keeps what a look round turned up for Pikku alone", () => {
+    const looking: Activity = { ...nap, kind: "inspecting", placeId: "cove" };
+
+    expect(describeSeen(looking, 1)).toMatch(/^There is .+\.$/u);
+    expect(describeDone(looking)).toBe(
+      "Pikku had a good look around the Cove."
+    );
   });
 
   it("has nothing to say about pottering", () => {

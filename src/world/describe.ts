@@ -4,6 +4,7 @@ import { DAY_MS, describeSpan } from "./clock.ts";
 import type { DayPhase } from "./clock.ts";
 import type { Place } from "./map.ts";
 import { PLACES } from "./map.ts";
+import { lookAround } from "./surroundings.ts";
 import type { Weather } from "./weather.ts";
 
 /** Plain-English descriptions of what Pikku is doing, for people watching. */
@@ -101,10 +102,18 @@ export const describeDone = (activity: Activity): string | null =>
 
 /**
  * What only Pikku saw of a thing just finished: what the animals were up to
- * while Pikku sat with them. It is for Pikku to think about and is no part
- * of what is written down, where a few lines would be read over and over.
+ * while Pikku sat with them, or what there was to see on having a look
+ * round. It is for Pikku to think about and is no part of what is written
+ * down, where a few lines would be read over and over.
  */
-export const describeSeen = (activity: Activity): string | null => {
+export const describeSeen = (
+  activity: Activity,
+  seed: number
+): string | null => {
+  if (activity.kind === "inspecting") {
+    return lookAround(activity.placeId, activity.startedAt, seed);
+  }
+
   const animals = animalsAt(activity.placeId);
 
   return activity.kind === "watching" && animals !== null

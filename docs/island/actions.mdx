@@ -13,7 +13,7 @@ The mind never changes the world itself. It asks for one thing, and the world ei
 | --- | --- | --- |
 | `go_to` | Walks to another place along the tracks. | Up to three and a half minutes |
 | `use_place` | Does the one thing the place Pikku is at is for. | 3 to 30 minutes, by [the place](/docs/island/places) |
-| `inspect` | Has a good look around the place Pikku is at. Good for a little curiosity. | 2 minutes |
+| `inspect` | Has a good look around the place Pikku is at, and is told [what there is to see](#what-pikku-sees). Good for a little curiosity. | 2 minutes |
 | `watch` | Sits with [the animals](/docs/island/neighbours) that live beside the place, where any do. Good for social. | 5 minutes |
 | `browse` | [Looks one thing up](/docs/mind/web) on the old computer, at the Cafe only. | 5 minutes |
 | `make` | [Makes one thing](/docs/mind/making) at the workbench, in the Shed only. | 30 minutes |
@@ -52,6 +52,19 @@ A refusal changes nothing in the world except Pikku's mood, which takes a knock.
 - **A line for the diary.** It says what happened as anyone watching would have seen it, such as Pikku setting off for the same place again and stopping.
 
 The world writes both. Neither is something Pikku says.
+
+## What Pikku sees
+
+The mind is told where Pikku is and what can be done there. It is told nothing of what a place looks like until Pikku has a look round. Then it is told a few plain things, worked out from the place, the hour and the weather:
+
+- **What stands there.** Three of the things the scene draws at the place, such as the parasol at the Cove, the flag at the Lookout or the pot over the fire at the Leafy Patch. A look at another time takes in another three.
+- **How the light is**, from thin at dawn to dark with the lamps lit, and whether the stars are out.
+- **What the weather is doing, and what it has left.** Wind in the grass, rain coming down, or everything still wet after a shower has passed.
+- **What the animals are up to.** The rabbits and the birds go to ground when the light goes. The frogs stay up.
+
+It is told to Pikku and to nobody else, as what [the animals got up to](/docs/island/neighbours#what-pikku-sees) is. The diary says only that Pikku had a good look around. The lines are plain statements of what is there, and what Pikku makes of them is Pikku's own.
+
+`src/world/surroundings.ts` holds what stands at each place, in words. The scene draws the same things, so a change to one belongs in the other.
 
 ## What the world writes down
 

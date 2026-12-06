@@ -115,7 +115,7 @@ export const advanceWorld = (world: World, to: number): AdvancedWorld => {
         text,
       };
 
-      const aside = describeSeen(activity);
+      const aside = describeSeen(activity, world.seed);
       events.push(aside === null ? event : { ...event, aside });
     }
   }

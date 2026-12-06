@@ -82,7 +82,7 @@ Not every turn has a thought in it. When you are only waiting, resting or carryi
 The things you can do:
 - go_to: walk to another place, named by its id.
 - use_place: do the one thing the place you are at is for.
-- inspect: have a good look around the place you are at.
+- inspect: have a good look around where you are. You are told what there is to see: what stands there, how the light is and what the weather has left.
 - watch: sit a while with the animals that live beside the place you are at, where any do. It takes ${describeSpan(WATCH_SECONDS * SECOND)} and is good for social. They go shy if you come back too soon.
 - browse: look one thing up on the old computer, which is only at ${BROWSE_PLACE}. Say what you want to know about in a few words: anything you have wondered about is worth looking up. It takes ${describeSpan(BROWSE_SECONDS * SECOND)} and is good for curiosity, and you are told what you found when you get up.
 - make: make one thing at the workbench, which is only at ${MAKE_PLACE}. Say what it is in a few words. It can be anything you can picture, out of the wood, string, shells, wire, cloth and paint lying about: a toy, a tool, a model of something you saw or read about, a picture, a present for someone. It takes ${describeSpan(MAKE_SECONDS * SECOND)} and is good for curiosity, and you are told how it came out once it is done. You make one thing a day at the very most, and on plenty of days nothing at all: the workbench is for an idea you have been turning over and cannot leave alone, not for the first one that comes along. Never the same sort of thing as last time.
