@@ -273,7 +273,9 @@ export const createRig = (): Rig => {
       held = true;
     },
     swing: (round, up) => {
-      swung += round;
+      // Kept to within half a turn. Once round is where it began, so the
+      // drift back never unwinds the turns it was spun: it goes the short way.
+      swung = turnBetween(0, swung + round);
       tipped = clamp(tipped + up, TILT_DOWN - TILT_NEAR, TILT_UP);
       idle = 0;
     },

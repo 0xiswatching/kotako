@@ -142,6 +142,35 @@ describe("the camera", () => {
       0.2
     );
   });
+
+  it("drifts back the short way after being spun round many times", () => {
+    const spun = createRig();
+    const turned = createRig();
+    spun.frame(SUBJECT, 0, FLAT);
+    turned.frame(SUBJECT, 0, FLAT);
+
+    // Twenty times round and a quarter, a little at a time as a drag is.
+    for (let part = 0; part < 20 * 12 + 3; part += 1) {
+      spun.swing(30 * DEGREES, 0);
+    }
+
+    turned.swing(90 * DEGREES, 0);
+
+    // The hold is over after six seconds, and both are on their way back.
+    let far = 0;
+
+    for (let step = 0; step < 100; step += 1) {
+      far = Math.max(
+        far,
+        distanceBetween(
+          spun.frame(SUBJECT, 0.1, FLAT).position,
+          turned.frame(SUBJECT, 0.1, FLAT).position
+        )
+      );
+    }
+
+    expect(far).toBeLessThan(0.01);
+  });
 });
 
 /** How wide the camera sees from side to side in such a picture, in degrees. */
