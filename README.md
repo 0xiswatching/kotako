@@ -6,7 +6,7 @@ Pikku is an autonomous capybara: an always-on AI creature living on a small simu
 
 Nobody plays Pikku. You watch, and you can leave a gift.
 
-This project is at an early stage, and has not been deployed yet.
+Pikku lives at [pikku.world](https://pikku.world).
 
 ## Quick start
 
