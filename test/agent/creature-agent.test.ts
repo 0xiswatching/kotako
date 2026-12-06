@@ -11,7 +11,6 @@ import {
   loadQuestions,
   loadWorld,
   migrate,
-  restoreMemory,
   saveClock,
   saveLoop,
   saveMemory,
@@ -25,7 +24,7 @@ import type { Read } from "../../src/server/jobs/reader.ts";
 import type { Night, Slept } from "../../src/server/jobs/sleep.ts";
 import type { JsonObject } from "../../src/server/json.ts";
 import { emptyMemory } from "../../src/server/memory/memory.ts";
-import type { Memory } from "../../src/server/memory/memory.ts";
+import type { Memory, MemoryState } from "../../src/server/memory/memory.ts";
 import { emptyQuestions } from "../../src/server/memory/questions.ts";
 import type { Question } from "../../src/server/memory/questions.ts";
 import type { Mind } from "../../src/server/mind/mind.ts";
@@ -1376,7 +1375,7 @@ describe("a night's sleep", () => {
     expect(result.memory).toStrictEqual(emptyMemory());
   });
 
-  it("can be put back as it was before a night that rewrote it", async () => {
+  it("is copied as it was before a night that rewrote it", async () => {
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("undone"),
       async (agent: CreatureAgent, state) => {
@@ -1393,33 +1392,33 @@ describe("a night's sleep", () => {
         agent.startSleep(bedtime + WALK_HOME_MS + 1000);
         await agent.whenRested();
         const rewritten = loadMemory(sql);
-        const restored = restoreMemory(sql);
-        const back = loadMemory(sql);
-        // The copy is used up, and there is no other to go back to.
-        const again = restoreMemory(sql);
+
+        const kept = sql
+          .exec<{ state: string }>("SELECT state FROM memory_snapshots")
+          .toArray();
 
         return {
-          again,
-          back: back.memories.map((memory) => memory.text),
-          copies: sql.exec("SELECT id FROM memory_snapshots").toArray(),
-          restored,
-          rewritten: rewritten.memories.map((memory) => memory.text),
-          same: loadMemory(sql),
-          traits: [rewritten.traits.length, back.traits.length],
+          // SAFETY: a copy is written by `snapshotMemory`, as memory is kept.
+          copies: kept.map((copy) => JSON.parse(copy.state) as MemoryState),
+          rewritten,
         };
       }
     );
 
-    expect(result.rewritten).toStrictEqual([
+    const [before, ...others] = result.copies;
+
+    expect(
+      result.rewritten.memories.map((memory) => memory.text)
+    ).toStrictEqual([
       "The Hollow is snug when it rains.",
       "I went for a snack first thing.",
     ]);
-    expect(result).toMatchObject({ again: false, copies: [], restored: true });
-    expect(result.back).toStrictEqual(["The Hollow is snug when it rains."]);
-    expect(result.traits).toStrictEqual([1, 0]);
-    expect(result.same.memories.map((memory) => memory.text)).toStrictEqual(
-      result.back
-    );
+    expect(result.rewritten.traits).toHaveLength(1);
+    expect(others).toStrictEqual([]);
+    expect(before?.memories.map((memory) => memory.text)).toStrictEqual([
+      "The Hollow is snug when it rains.",
+    ]);
+    expect(before?.traits).toStrictEqual([]);
   });
 });
 

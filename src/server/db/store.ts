@@ -454,7 +454,8 @@ const SNAPSHOTS_KEPT = 48;
 
 /**
  * Keeps a copy of memory as it stands, so that a sleep which rewrites it
- * badly can be undone. Only the latest copies are kept.
+ * badly can be put right. Only the latest copies are kept. Nothing here puts
+ * one back: that is for whoever keeps the world to do by hand, from the copy.
  */
 export const snapshotMemory = (
   sql: SqlStorage,
@@ -474,24 +475,6 @@ export const snapshotMemory = (
      )`,
     SNAPSHOTS_KEPT
   );
-};
-
-/** Puts memory back as it was in the latest copy, and says if there was one. */
-export const restoreMemory = (sql: SqlStorage): boolean => {
-  const [row] = sql
-    .exec<{ id: number; state: string }>(
-      "SELECT id, state FROM memory_snapshots ORDER BY id DESC LIMIT 1"
-    )
-    .toArray();
-
-  if (!row) {
-    return false;
-  }
-
-  saveState(sql, "memory", JSON.parse(row.state));
-  sql.exec("DELETE FROM memory_snapshots WHERE id = ?", row.id);
-
-  return true;
 };
 
 /** A loop saved before a field was added is given that field's default. */
