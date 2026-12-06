@@ -62,12 +62,15 @@ const setAt = (into: Form, part: Form, [x, y, z]: Vec, turn: number): void => {
   add(into, part, new Matrix4().makeRotationY(turn).setPosition(x, y, z));
 };
 
+/** How far a bench is from its front to its back, in metres. */
+export const BENCH_DEPTH = 0.44;
+
 /** A bench of planks, facing +z. */
 export const benchForm = (): Form => {
   const form = createForm();
 
   for (const side of [-1, 1]) {
-    box(form, [side * 0.62, 0, 0], [0.1, 0.4, 0.44], TIMBER_DARK);
+    box(form, [side * 0.62, 0, 0], [0.1, 0.4, BENCH_DEPTH], TIMBER_DARK);
     box(form, [side * 0.62, 0.4, -0.25], [0.08, 0.52, 0.06], TIMBER_DARK);
   }
 

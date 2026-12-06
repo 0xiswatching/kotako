@@ -74,8 +74,8 @@ const floor = (piece: Piece): void => {
   );
 };
 
-/** How far back from the middle the bench stands. */
-const BENCH_BACK = 0.52;
+/** How far back from the middle the bench stands, in metres. */
+export const BENCH_BACK = 0.52;
 
 /** Raises the shelter. */
 export const raiseShelter = (site: Site): void => {

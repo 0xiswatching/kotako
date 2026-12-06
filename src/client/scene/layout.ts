@@ -312,9 +312,10 @@ export const SEATS: Readonly<Record<PlaceId, Seat>> = {
   },
   // On the planks of the jetty, between two of its posts, looking out to sea.
   jetty: { at: onJetty(39, -3), covered: false, facing: onJetty(200, -3) },
-  // Under the shelter, in front of its bench, looking out of it.
+  // Under the shelter, looking out of it, and far enough in front of its
+  // bench that Pikku's rump, which is 0.73 m behind it, is clear of the seat.
   lookout: {
-    at: fromBuilding(SHELTER, 1, 0),
+    at: fromBuilding(SHELTER, 2.75, 0),
     covered: true,
     facing: fromBuilding(SHELTER, 60, 0),
   },

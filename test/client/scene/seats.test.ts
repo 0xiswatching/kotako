@@ -1,3 +1,4 @@
+import { Box3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { BED_AT } from "../../../src/client/scene/bed.ts";
@@ -6,7 +7,11 @@ import {
   inlandOf,
   nearestOnTracks,
 } from "../../../src/client/scene/ground.ts";
-import { isOnJetty, toGround } from "../../../src/client/scene/island.ts";
+import {
+  METRES_PER_UNIT,
+  isOnJetty,
+  toGround,
+} from "../../../src/client/scene/island.ts";
 import {
   CAFE,
   CAFE_TABLE_AT,
@@ -21,13 +26,35 @@ import {
   fromBuilding,
 } from "../../../src/client/scene/layout.ts";
 import { lushAt } from "../../../src/client/scene/meadow.ts";
+import { createPikku } from "../../../src/client/scene/pikku.ts";
 import { TREES } from "../../../src/client/scene/planting.ts";
 import { isUnderRoof } from "../../../src/client/scene/rain.ts";
-import { BENCHES } from "../../../src/client/scene/things.ts";
+import { BENCH_BACK } from "../../../src/client/scene/shelter.ts";
+import { BENCHES, BENCH_DEPTH } from "../../../src/client/scene/things.ts";
 import { PLACES, PLACE_IDS } from "../../../src/world/map.ts";
 import type { Point } from "../../../src/world/map.ts";
 
 const apart = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** How far Pikku reaches behind and ahead of where it sits, in metres. */
+const satDown = () => {
+  const pikku = createPikku();
+  const frame = 1 / 60;
+
+  // Long enough for Pikku to have settled down onto its rump.
+  for (let step = 0; step < 600; step += 1) {
+    pikku.update(
+      { kind: "waiting", slope: 0, stance: "sat" },
+      step * frame,
+      frame
+    );
+  }
+
+  pikku.group.updateMatrixWorld(true);
+  const room = new Box3().setFromObject(pikku.group, true);
+
+  return { ahead: room.max.x, behind: -room.min.x };
+};
 
 describe("where Pikku sits down at each place", () => {
   it("is on dry ground, or out on the jetty, and off every track", () => {
@@ -164,6 +191,25 @@ describe("the shelter at the Lookout", () => {
     expect(nearest).toBeGreaterThan(8);
     expect(crowded).toStrictEqual([]);
     expect(lushAt(SHELTER.at)).toBe(0);
+  });
+
+  it("seats Pikku in front of its bench and not in it, all under the roof", () => {
+    const { ahead, behind } = satDown();
+    const seat = SEATS.lookout.at;
+
+    // How far in front of the shelter's middle Pikku sits, in metres.
+    const forward =
+      ((seat.x - SHELTER.at.x) * SHELTER.front.x +
+        (seat.y - SHELTER.at.y) * SHELTER.front.y) *
+      METRES_PER_UNIT;
+
+    // The front of the bench is behind the middle, and so less than nothing.
+    const benchFront = -(BENCH_BACK - BENCH_DEPTH / 2);
+    const nose = fromBuilding(SHELTER, (forward + ahead) / METRES_PER_UNIT, 0);
+
+    expect(behind).toBeGreaterThan(0.6);
+    expect(forward - behind).toBeGreaterThan(benchFront + 0.05);
+    expect(isUnderRoof(nose)).toBeTruthy();
   });
 
   it("has the Lookout's bench under it, so there is none set out there", () => {
