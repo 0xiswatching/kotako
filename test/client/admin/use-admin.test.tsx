@@ -1,0 +1,453 @@
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+
+import { act } from "react";
+
+import type { AdminTools, Door } from "../../../src/client/admin/use-admin.ts";
+import { useAdmin } from "../../../src/client/admin/use-admin.ts";
+import type { AdminPage, HappeningAnswer } from "../../../src/world/admin.ts";
+import { asked, draw, serve, withPage } from "../page.ts";
+import type { Island } from "./island.ts";
+import { NOW, QUIET, SECRET, hear, islandWith } from "./island.ts";
+
+withPage();
+
+/** The name the page keeps the secret under, in what the tab remembers. */
+const KEPT_AS = "pikku-admin-secret";
+
+const LOCKED: Door = { status: "locked", why: "none" };
+
+/** What the hook gave each time the page was drawn, latest last. */
+const seen: AdminTools[] = [];
+
+/** A page with nothing on it, which keeps what an admin has to work with. */
+const Watcher = (): null => {
+  seen.push(useAdmin());
+
+  return null;
+};
+
+/** What an admin has to work with now. */
+const tools = (): AdminTools => {
+  const latest = seen.at(-1);
+
+  if (!latest) {
+    throw new Error("No page has been drawn yet.");
+  }
+
+  return latest;
+};
+
+/** How far the page has got. */
+const door = (): Door => tools().door;
+
+/** What the island last told the page, if the page is open. */
+const shown = (): AdminPage | null => {
+  const now = door();
+
+  return now.status === "open" ? now.page : null;
+};
+
+/** Something the page has asked to have done again and again. */
+interface Round {
+  again: () => void;
+  every: number;
+  stopped: boolean;
+}
+
+/** Everything the page has asked to have done again and again, in order. */
+const rounds: Round[] = [];
+
+/** What the tests stand in for, for the length of each. */
+const STOOD_IN = ["setInterval", "clearInterval", "sessionStorage"] as const;
+
+/** What was under those names before a test, to put back after it. */
+const own = new Map<
+  (typeof STOOD_IN)[number],
+  PropertyDescriptor | undefined
+>();
+
+/**
+ * Stands in for the browser's way of doing something again and again, so
+ * that a test need not wait: it says itself when the time has come round.
+ */
+const standInForRounds = (): void => {
+  Object.defineProperty(globalThis, "setInterval", {
+    configurable: true,
+    value: (again: () => void, every: number): number => {
+      rounds.push({ again, every, stopped: false });
+
+      return rounds.length;
+    },
+  });
+
+  Object.defineProperty(globalThis, "clearInterval", {
+    configurable: true,
+    value: (id: number): void => {
+      const round = rounds[id - 1];
+
+      if (round) {
+        round.stopped = true;
+      }
+    },
+  });
+};
+
+/** Gives the page a browser that will keep nothing for it. */
+const keepNothing = (): void => {
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    get: () => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    },
+  });
+};
+
+/** Draws a page that asks the island given, and gives what it is drawn in. */
+const begin = async (island: Island): Promise<HTMLElement> => {
+  serve(island.answer);
+
+  return await draw(<Watcher />);
+};
+
+/** Tries a secret, without waiting for the island to answer. */
+const tryIt = async (secret: string): Promise<void> => {
+  await act(() => {
+    tools().open(secret);
+  });
+};
+
+/** Tries a secret, and waits for the island's answer. */
+const open = async (island: Island, secret: string): Promise<void> => {
+  await tryIt(secret);
+  await hear(island);
+};
+
+/** Has the time come round for everything the page is still doing again. */
+const comeRound = async (island: Island): Promise<void> => {
+  await act(() => {
+    for (const round of rounds) {
+      if (!round.stopped) {
+        round.again();
+      }
+    }
+  });
+
+  await hear(island);
+};
+
+/** Pauses or resumes Pikku, and waits for the island's answer. */
+const change = async (
+  island: Island,
+  how: "pause" | "resume"
+): Promise<void> => {
+  const changing = tools()[how]();
+  await hear(island);
+  await changing;
+};
+
+/** Asks for something to happen, and gives the island's answer. */
+const happen = async (
+  island: Island,
+  text: string
+): Promise<HappeningAnswer | null> => {
+  const answering = tools().happen(text);
+  await hear(island);
+
+  return await answering;
+};
+
+beforeEach(() => {
+  for (const name of STOOD_IN) {
+    own.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+  }
+
+  standInForRounds();
+});
+
+afterEach(() => {
+  for (const [name, was] of own) {
+    if (was) {
+      Object.defineProperty(globalThis, name, was);
+    } else {
+      Reflect.deleteProperty(globalThis, name);
+    }
+  }
+
+  sessionStorage.clear();
+  rounds.length = 0;
+  seen.length = 0;
+});
+
+describe("the door of the admin page", () => {
+  it("is locked, and asks the island nothing, until a secret is given", async () => {
+    await begin(islandWith());
+
+    expect(door()).toStrictEqual(LOCKED);
+    expect(asked).toHaveLength(0);
+    expect(rounds).toHaveLength(0);
+  });
+
+  it("opens with the secret, on what the island says of itself", async () => {
+    const island = islandWith();
+    await begin(island);
+    await tryIt(SECRET);
+    const waiting = door();
+    await hear(island);
+
+    expect(waiting).toStrictEqual({ status: "opening" });
+    expect(door()).toStrictEqual({ page: QUIET, status: "open" });
+  });
+
+  it("opens by itself in a tab that still has the secret", async () => {
+    const island = islandWith();
+    sessionStorage.setItem(KEPT_AS, SECRET);
+    await begin(island);
+    const waiting = door();
+    await hear(island);
+
+    expect(waiting).toStrictEqual({ status: "opening" });
+    expect(door()).toStrictEqual({ page: QUIET, status: "open" });
+    expect(asked[0]?.headers.get("Authorization")).toBe(`Bearer ${SECRET}`);
+  });
+
+  it("stays locked on a secret that is not the island's, and forgets it", async () => {
+    const island = islandWith();
+    await begin(island);
+    await open(island, "a-guess-that-is-not-the-secret");
+
+    expect(door()).toStrictEqual({ status: "locked", why: "wrong" });
+    expect(sessionStorage.getItem(KEPT_AS)).toBeNull();
+    expect(rounds.every((round) => round.stopped)).toBeTruthy();
+  });
+
+  it("says there is no admin page on an island that has no secret set", async () => {
+    const island = islandWith();
+    island.secret = undefined;
+    await begin(island);
+    await open(island, SECRET);
+
+    expect(door()).toStrictEqual({ status: "locked", why: "off" });
+    expect(sessionStorage.getItem(KEPT_AS)).toBeNull();
+  });
+
+  it("says the island could not be reached, and opens once it can be", async () => {
+    const island = islandWith();
+    island.trouble = "away";
+    await begin(island);
+    await open(island, SECRET);
+    const away = door();
+    island.trouble = "none";
+    await comeRound(island);
+
+    expect(away).toStrictEqual({ status: "locked", why: "failed" });
+    expect(door()).toStrictEqual({ page: QUIET, status: "open" });
+  });
+
+  it("takes an answer it can make nothing of as the island being away", async () => {
+    const island = islandWith();
+    island.trouble = "broken";
+    await begin(island);
+    await open(island, SECRET);
+
+    expect(door()).toStrictEqual({ status: "locked", why: "failed" });
+    expect(sessionStorage.getItem(KEPT_AS)).toBe(SECRET);
+  });
+
+  it("locks again when asked to, and stops asking the island", async () => {
+    const island = islandWith();
+    await begin(island);
+    await open(island, SECRET);
+    await act(() => {
+      tools().lock();
+    });
+    await comeRound(island);
+
+    expect(door()).toStrictEqual(LOCKED);
+    expect(sessionStorage.getItem(KEPT_AS)).toBeNull();
+    expect(rounds.map((round) => round.stopped)).toStrictEqual([true]);
+    expect(asked).toHaveLength(1);
+  });
+
+  it("takes no notice of an answer that comes after it is locked", async () => {
+    const island = islandWith();
+    await begin(island);
+    await tryIt(SECRET);
+    await act(() => {
+      tools().lock();
+    });
+    await hear(island);
+
+    expect(asked).toHaveLength(1);
+    expect(door()).toStrictEqual(LOCKED);
+  });
+});
+
+describe("the secret an admin gives", () => {
+  it("is kept for as long as the tab is open, and nowhere that outlasts it", async () => {
+    const island = islandWith();
+    await begin(island);
+    await open(island, SECRET);
+
+    expect(sessionStorage.getItem(KEPT_AS)).toBe(SECRET);
+    expect(sessionStorage).toHaveLength(1);
+    expect(localStorage).toHaveLength(0);
+    expect(document.cookie).toBe("");
+  });
+
+  it("goes to the island's own admin addresses as a bearer token, and nowhere else", async () => {
+    const island = islandWith();
+    await begin(island);
+    await open(island, SECRET);
+    await change(island, "pause");
+    await change(island, "resume");
+    await happen(island, "A boat went past, a long way out.");
+    const sent = await Promise.all(asked.map((request) => request.text()));
+
+    expect(
+      asked.map((request) => `${request.method} ${request.url}`)
+    ).toStrictEqual([
+      "GET http://localhost/api/admin",
+      "POST http://localhost/api/admin/pause",
+      "POST http://localhost/api/admin/resume",
+      "POST http://localhost/api/admin/event",
+    ]);
+    expect(
+      asked.map((request) => request.headers.get("Authorization"))
+    ).toStrictEqual(asked.map(() => `Bearer ${SECRET}`));
+    expect(sent).toStrictEqual([
+      "",
+      "",
+      "",
+      '{"text":"A boat went past, a long way out."}',
+    ]);
+  });
+
+  it("is asked for again each time where the browser keeps nothing", async () => {
+    const island = islandWith();
+    keepNothing();
+    await begin(island);
+    const first = door();
+    await open(island, SECRET);
+    const opened = door().status;
+    await act(() => {
+      tools().lock();
+    });
+
+    expect(first).toStrictEqual(LOCKED);
+    expect(opened).toBe("open");
+    expect(door()).toStrictEqual(LOCKED);
+  });
+});
+
+describe("what the admin page knows of the island", () => {
+  it("is asked for again every ten seconds", async () => {
+    const island = islandWith();
+    await begin(island);
+    await open(island, SECRET);
+    island.page = { ...QUIET, now: NOW + 10_000 };
+    await comeRound(island);
+
+    expect(rounds.map((round) => round.every)).toStrictEqual([10_000]);
+    expect(asked).toHaveLength(2);
+    expect(shown()?.now).toBe(NOW + 10_000);
+  });
+
+  it("stays as it was last heard while the island cannot be reached", async () => {
+    const island = islandWith();
+    await begin(island);
+    await open(island, SECRET);
+    island.trouble = "away";
+    await comeRound(island);
+
+    expect(asked).toHaveLength(2);
+    expect(door()).toStrictEqual({ page: QUIET, status: "open" });
+  });
+
+  it("is no longer asked for once the page is closed", async () => {
+    const island = islandWith();
+    const within = await begin(island);
+    await open(island, SECRET);
+    await draw(null, within);
+
+    expect(rounds.map((round) => round.stopped)).toStrictEqual([true]);
+    expect(sessionStorage.getItem(KEPT_AS)).toBe(SECRET);
+  });
+});
+
+describe("what an admin can do from the page", () => {
+  it("pauses Pikku and lets Pikku up, showing the island as it is after each", async () => {
+    const island = islandWith();
+    await begin(island);
+    await open(island, SECRET);
+    await change(island, "pause");
+    const paused = shown()?.paused;
+    await change(island, "resume");
+
+    expect(paused).toStrictEqual({ since: NOW });
+    expect(shown()?.paused).toBeNull();
+    expect(island.page.paused).toBeNull();
+  });
+
+  it("leaves the page as it was when the island does not make the change", async () => {
+    const island = islandWith();
+    await begin(island);
+    await open(island, SECRET);
+    island.trouble = "broken";
+    await change(island, "pause");
+
+    expect(asked).toHaveLength(2);
+    expect(door()).toStrictEqual({ page: QUIET, status: "open" });
+  });
+
+  it("makes something happen on the island, as the island words it", async () => {
+    const island = islandWith();
+    await begin(island);
+    await open(island, SECRET);
+    const answer = await happen(island, "  A crate washed up at the Cove.  ");
+
+    expect(answer).toStrictEqual({
+      ok: true,
+      text: "A crate washed up at the Cove.",
+    });
+    expect(island.happened).toStrictEqual(["A crate washed up at the Cove."]);
+  });
+
+  it("passes on why the island would not let something happen", async () => {
+    const island = islandWith();
+    await begin(island);
+    await open(island, SECRET);
+    const nothing = await happen(island, "\u0007");
+    island.strict = true;
+    const unfit = await happen(island, "Something the island will not show.");
+
+    expect(nothing).toStrictEqual({ ok: false, why: "empty" });
+    expect(unfit).toStrictEqual({ ok: false, why: "unfit" });
+    expect(island.happened).toStrictEqual([]);
+  });
+
+  it("has no answer when the island is away, or answers something else", async () => {
+    const island = islandWith();
+    await begin(island);
+    await open(island, SECRET);
+    island.trouble = "away";
+    const away = await happen(island, "A boat went past.");
+    island.trouble = "broken";
+    const broken = await happen(island, "A boat went past.");
+
+    expect(away).toBeNull();
+    expect(broken).toBeNull();
+    expect(asked).toHaveLength(3);
+  });
+
+  it("asks the island for nothing while the door is locked", async () => {
+    const island = islandWith();
+    await begin(island);
+    await change(island, "pause");
+    await change(island, "resume");
+    const answer = await happen(island, "A boat went past.");
+
+    expect(answer).toBeNull();
+    expect(asked).toHaveLength(0);
+    expect(door()).toStrictEqual(LOCKED);
+  });
+});

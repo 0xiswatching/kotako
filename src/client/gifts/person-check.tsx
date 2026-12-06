@@ -59,11 +59,6 @@ export const PersonCheck = ({ siteKey, onToken }: PersonCheckProps) => {
 
   useEffect(() => {
     const element = holder.current;
-
-    if (!element) {
-      return;
-    }
-
     let widget: string | null = null;
     let gone = false;
 
@@ -72,7 +67,7 @@ export const PersonCheck = ({ siteKey, onToken }: PersonCheckProps) => {
     };
 
     const show = (): void => {
-      if (gone || !window.turnstile) {
+      if (gone || !element || !window.turnstile) {
         return;
       }
 

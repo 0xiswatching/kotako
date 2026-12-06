@@ -1,0 +1,584 @@
+import { afterEach, describe, expect, it } from "bun:test";
+
+import { Admin } from "../../../src/client/pages/admin.tsx";
+import type { AdminPage } from "../../../src/world/admin.ts";
+import { HOUR, MINUTE } from "../../../src/world/clock.ts";
+import type { Island } from "../admin/island.ts";
+import { NOW, QUIET, SECRET, hear, islandWith } from "../admin/island.ts";
+import { asked, draw, press, serve, type, withPage } from "../page.ts";
+
+withPage();
+
+/** The name the page keeps the secret under, in what the tab remembers. */
+const KEPT_AS = "pikku-admin-secret";
+
+const UNREACHED = "The island could not be reached. Try again in a moment.";
+
+/** An island with a good deal going on, and a few things gone wrong. */
+const BUSY: AdminPage = {
+  ...QUIET,
+  loop: {
+    busy: ["heartbeat", "make"],
+    cachedShare: 0.968,
+    failed: [
+      {
+        action: null,
+        error: "It timed out.",
+        ms: 30_000,
+        ok: false,
+        realAt: NOW - 90_000,
+      },
+      {
+        action: null,
+        error: null,
+        ms: 1200,
+        ok: false,
+        realAt: NOW - 2 * HOUR,
+      },
+    ],
+    failures: 2,
+    lastTurn: {
+      action: "go_to cove",
+      error: null,
+      ms: 5200,
+      ok: true,
+      realAt: NOW - 12_000,
+    },
+    nextBeatAt: NOW + 5 * MINUTE,
+    pending: { attempts: 2, heartbeat: 418 },
+    standIn: false,
+    tickedAt: NOW - 3000,
+    turns: 417,
+  },
+  money: {
+    budget: 10,
+    dayEndsAt: NOW + 4 * HOUR,
+    days: [
+      {
+        dayStart: Date.UTC(2026, 11, 6),
+        gifts: 0.02,
+        making: 0.3,
+        mind: 1.5,
+        reading: 0.05,
+        sleep: 0.25,
+        total: 2.12,
+        turns: 96,
+      },
+      {
+        dayStart: Date.UTC(2026, 11, 5),
+        gifts: 0,
+        making: 0,
+        mind: 2.4,
+        reading: 0.011,
+        sleep: 0.4,
+        total: 2.811,
+        turns: 143,
+      },
+    ],
+    ever: 31.4,
+    spent: false,
+    spentToday: 2.12,
+  },
+  sessions: {
+    making: { id: "session-of-the-maker", what: "a paper boat" },
+    mind: { day: 11, id: "session-of-the-mind", stale: true },
+  },
+};
+
+/** A button, found by the words on it. */
+const button = (within: HTMLElement, words: string): HTMLButtonElement => {
+  const found = [...within.querySelectorAll("button")].find(
+    (each) => each.textContent === words
+  );
+
+  if (!found) {
+    throw new Error(`There is no button that says “${words}”.`);
+  }
+
+  return found;
+};
+
+/** Whether the page has a button with these words on it. */
+const hasButton = (within: HTMLElement, words: string): boolean =>
+  [...within.querySelectorAll("button")].some(
+    (each) => each.textContent === words
+  );
+
+/** A field to type in, found by the words of its label. */
+const field = (
+  within: HTMLElement,
+  words: string
+): HTMLInputElement | HTMLTextAreaElement => {
+  const label = [...within.querySelectorAll("label")].find(
+    (each) => each.textContent === words
+  );
+
+  const found = document.querySelector(`[id="${label?.htmlFor}"]`);
+
+  if (
+    found instanceof HTMLInputElement ||
+    found instanceof HTMLTextAreaElement
+  ) {
+    return found;
+  }
+
+  throw new Error(`There is no field labelled “${words}”.`);
+};
+
+/** Whether the page has a field with these words for its label. */
+const hasField = (within: HTMLElement, words: string): boolean =>
+  [...within.querySelectorAll("label")].some(
+    (each) => each.textContent === words
+  );
+
+/** What the page says against a name: a figure, or a line of a list. */
+const against = (within: HTMLElement, name: string): string | null => {
+  const term = [...within.querySelectorAll("dt")].find(
+    (each) => each.textContent === name
+  );
+
+  return term?.nextElementSibling?.textContent ?? null;
+};
+
+/** What the page says against each of several names, in their order. */
+const againstEach = (
+  within: HTMLElement,
+  names: readonly string[]
+): (string | null)[] => names.map((name) => against(within, name));
+
+/** A part of the page, found by its heading. */
+const part = (within: HTMLElement, title: string): HTMLElement => {
+  const heading = [...within.querySelectorAll("h2")].find(
+    (each) => each.textContent === title
+  );
+
+  const found = heading?.closest("section");
+
+  if (!found) {
+    throw new Error(`The page has no part headed “${title}”.`);
+  }
+
+  return found;
+};
+
+/** What the page tells whoever is using it: every line that is not empty. */
+const told = (within: HTMLElement): string[] =>
+  [...within.querySelectorAll("output")].flatMap((each) =>
+    each.textContent === "" ? [] : [each.textContent]
+  );
+
+/** The table of what each day cost, row by row and cell by cell. */
+const spending = (within: HTMLElement): string[][] =>
+  [...within.querySelectorAll("tr")].map((row) =>
+    [...row.querySelectorAll("th, td")].map((cell) => cell.textContent)
+  );
+
+/** What the page asks of search engines, if it asks anything. */
+const robots = (): string | null =>
+  document.head.querySelector('meta[name="robots"]')?.getAttribute("content") ??
+  null;
+
+/** Draws the page, asking the island given, without a secret yet. */
+const visit = async (island: Island): Promise<HTMLElement> => {
+  serve(island.answer);
+
+  return await draw(<Admin />);
+};
+
+/** Types a secret into the page and sends it, and waits for the answer. */
+const signIn = async (
+  within: HTMLElement,
+  island: Island,
+  secret: string
+): Promise<void> => {
+  await type(field(within, "Admin secret"), secret);
+  await press(button(within, "Open"));
+  await hear(island);
+};
+
+/** Draws the page and opens it with the island's secret. */
+const openOn = async (island: Island): Promise<HTMLElement> => {
+  const within = await visit(island);
+  await signIn(within, island, SECRET);
+
+  return within;
+};
+
+/** Asks for something to happen, and waits for the island's answer. */
+const makeHappen = async (
+  within: HTMLElement,
+  island: Island,
+  words: string
+): Promise<void> => {
+  await type(field(within, "What happens on the island"), words);
+  await press(button(within, "Make it happen"));
+  await hear(island);
+};
+
+afterEach(() => {
+  sessionStorage.clear();
+});
+
+describe("the admin page, before it is opened", () => {
+  it("asks for the admin secret, and asks the island nothing", async () => {
+    const within = await visit(islandWith());
+    const secret = field(within, "Admin secret");
+
+    expect(within.querySelector("h1")?.textContent).toBe("Admin");
+    expect(secret.getAttribute("type")).toBe("password");
+    expect(button(within, "Open").disabled).toBeTruthy();
+    expect(told(within)).toStrictEqual([]);
+    expect(asked).toHaveLength(0);
+  });
+
+  it("asks search engines to leave it out, for as long as it is shown", async () => {
+    const before = robots();
+    const within = await visit(islandWith());
+    const shown = robots();
+    await draw(null, within);
+
+    expect(before).toBeNull();
+    expect(shown).toBe("noindex");
+    expect(robots()).toBeNull();
+  });
+
+  it("says it is opening while the island checks the secret", async () => {
+    const island = islandWith();
+    const within = await visit(island);
+    await type(field(within, "Admin secret"), SECRET);
+    const ready = button(within, "Open").disabled;
+    await press(button(within, "Open"));
+
+    expect(ready).toBeFalsy();
+    expect(told(within)).toStrictEqual(["Opening…"]);
+    expect(hasField(within, "Admin secret")).toBeFalsy();
+    expect(asked[0]?.headers.get("Authorization")).toBe(`Bearer ${SECRET}`);
+  });
+
+  it("says so when the secret is not the island's, and asks for it again", async () => {
+    const island = islandWith();
+    const within = await visit(island);
+    await signIn(within, island, "a-guess-that-is-not-the-secret");
+
+    expect(told(within)).toStrictEqual(["That is not the secret."]);
+    expect(field(within, "Admin secret").value).toBe("");
+    expect(sessionStorage.getItem(KEPT_AS)).toBeNull();
+  });
+
+  it("says there is no admin page where the island has no secret set", async () => {
+    const island = islandWith();
+    island.secret = undefined;
+    const within = await visit(island);
+    await signIn(within, island, SECRET);
+
+    expect(told(within)).toStrictEqual([
+      "There is no admin page here, because no admin secret is set.",
+    ]);
+    expect(hasField(within, "Admin secret")).toBeTruthy();
+  });
+
+  it("says so when the island cannot be reached", async () => {
+    const island = islandWith();
+    island.trouble = "away";
+    const within = await visit(island);
+    await signIn(within, island, SECRET);
+
+    expect(told(within)).toStrictEqual([UNREACHED]);
+    expect(hasField(within, "Admin secret")).toBeTruthy();
+  });
+
+  it("opens by itself in a tab that still has the secret", async () => {
+    const island = islandWith();
+    sessionStorage.setItem(KEPT_AS, SECRET);
+    const within = await visit(island);
+    const waiting = told(within);
+    await hear(island);
+
+    expect(waiting).toStrictEqual(["Opening…"]);
+    expect(within.textContent).toContain("Running.");
+    expect(hasField(within, "Admin secret")).toBeFalsy();
+  });
+});
+
+describe("the admin page, once it is open", () => {
+  it("says how Pikku is running, with the island's time and the day's money", async () => {
+    const within = await openOn(islandWith(BUSY));
+
+    expect(within.textContent).toContain("Running.");
+    expect(
+      againstEach(within, [
+        "Island time",
+        "Right now",
+        "Spent today",
+        "Last tick",
+      ])
+    ).toStrictEqual([
+      "12:00 pm, day 12",
+      "Sitting by the water",
+      "$2.12 of $10.00",
+      "3 s ago",
+    ]);
+  });
+
+  it("keeps the secret off the page and out of its address", async () => {
+    const within = await openOn(islandWith(BUSY));
+
+    expect(within.innerHTML).not.toContain(SECRET);
+    expect(location.href).toBe("http://localhost/");
+    expect(sessionStorage.getItem(KEPT_AS)).toBe(SECRET);
+  });
+
+  it("says how the loop is doing", async () => {
+    const within = await openOn(islandWith(BUSY));
+
+    expect(
+      againstEach(part(within, "The loop"), [
+        "Last turn",
+        "Next heartbeat",
+        "Turns taken",
+        "Failures in a row",
+        "Turn under way",
+        "Under way now",
+        "Input from the cache",
+        "Watch",
+      ])
+    ).toStrictEqual([
+      "12 s ago, took 5 s: go_to cove",
+      "12:05 pm, island time",
+      "417",
+      "2",
+      "Turn 418, started 2 times",
+      "a turn, making something",
+      "97%",
+      "All is well. Word is sent if that changes.",
+    ]);
+  });
+
+  it("lists the latest turns that failed, with why if a reason was given", async () => {
+    const within = await openOn(islandWith(BUSY));
+    const loop = part(within, "The loop");
+
+    const failed = [...loop.querySelectorAll("li")].map(
+      (each) => each.textContent
+    );
+
+    expect(loop.querySelector("h3")?.textContent).toBe(
+      "Latest turns that failed"
+    );
+    expect(failed).toStrictEqual([
+      "1 min ago: It timed out.",
+      "2 h ago: no reason given",
+    ]);
+  });
+
+  it("says what a loop that has yet to take a turn has done: nothing", async () => {
+    const within = await openOn(islandWith());
+    const loop = part(within, "The loop");
+
+    expect(
+      againstEach(loop, [
+        "Last turn",
+        "Turn under way",
+        "Under way now",
+        "Input from the cache",
+      ])
+    ).toStrictEqual(["None yet", "None", "Nothing", "Not known yet"]);
+    expect(loop.querySelector("h3")).toBeNull();
+    expect(loop.querySelectorAll("li")).toHaveLength(0);
+  });
+
+  it("lays out what each day cost, by what the money went on", async () => {
+    const within = await openOn(islandWith(BUSY));
+    const money = part(within, "Money");
+
+    expect(money.querySelector("p")?.textContent).toBe(
+      "Money is counted by the real day, in UTC. Today ends in 4 h. Everything spent since Pikku was born comes to $31.40."
+    );
+    expect(spending(money)).toStrictEqual([
+      ["Day", "Mind", "Sleep", "Reading", "Gifts", "Making", "Total", "Turns"],
+      ["6 Dec", "$1.50", "$0.25", "$0.050", "$0.020", "$0.30", "$2.12", "96"],
+      ["5 Dec", "$2.40", "$0.40", "$0.011", "$0", "$0", "$2.81", "143"],
+    ]);
+  });
+
+  it("says nothing has been spent in place of the table, until something is", async () => {
+    const within = await openOn(islandWith());
+    const money = part(within, "Money");
+
+    expect(money.textContent).toContain("Nothing has been spent yet.");
+    expect(money.textContent).toContain("comes to $0.");
+    expect(money.querySelector("table")).toBeNull();
+  });
+
+  it("names the sessions that are open, and the model each job runs on", async () => {
+    const within = await openOn(islandWith(BUSY));
+
+    expect(
+      againstEach(part(within, "Sessions and models"), [
+        "Mind's session",
+        "Maker's session",
+        "Mind",
+        "Sleep",
+        "Reader",
+        "Judge of gifts",
+        "Maker",
+      ])
+    ).toStrictEqual([
+      "session-of-the-mind, opened on day 11, not to be used again",
+      "session-of-the-maker, making “a paper boat”",
+      "a-model-to-think",
+      "a-model-to-sleep",
+      "a-model-to-read",
+      "a-model-to-judge",
+      "a-model-to-make",
+    ]);
+  });
+
+  it("says so when no session is open, or the day one was opened is not known", async () => {
+    const none = await openOn(islandWith());
+    const closed = againstEach(none, ["Mind's session", "Maker's session"]);
+    await draw(null, none);
+    sessionStorage.clear();
+
+    const undated = await openOn(
+      islandWith({
+        ...QUIET,
+        sessions: {
+          making: null,
+          mind: { day: null, id: "session-of-the-mind", stale: false },
+        },
+      })
+    );
+
+    expect(closed).toStrictEqual(["None open", "None open"]);
+    expect(against(undated, "Mind's session")).toBe(
+      "session-of-the-mind, opened on day ?"
+    );
+  });
+});
+
+describe("pausing Pikku from the admin page", () => {
+  it("asks the island to pause, and then offers to resume", async () => {
+    const island = islandWith();
+    const within = await openOn(island);
+    await press(button(within, "Pause Pikku"));
+    const waiting = button(within, "Pause Pikku").disabled;
+    await hear(island);
+
+    expect(waiting).toBeTruthy();
+    expect(asked.at(-1)?.url).toBe("http://localhost/api/admin/pause");
+    expect(within.textContent).toContain(
+      "Paused just now. Pikku sleeps until resumed, and nothing that costs money is started."
+    );
+    expect(against(within, "Watch")).toBe("Not kept while Pikku is paused.");
+    expect(button(within, "Resume Pikku").disabled).toBeFalsy();
+  });
+
+  it("asks the island to let Pikku up again, and then offers to pause", async () => {
+    const island = islandWith({
+      ...QUIET,
+      paused: { since: NOW - 2 * MINUTE },
+    });
+
+    const within = await openOn(island);
+    const before = within.textContent;
+    await press(button(within, "Resume Pikku"));
+    await hear(island);
+
+    expect(before).toContain("Paused 2 min ago.");
+    expect(asked.at(-1)?.url).toBe("http://localhost/api/admin/resume");
+    expect(within.textContent).toContain("Running.");
+    expect(hasButton(within, "Pause Pikku")).toBeTruthy();
+  });
+
+  it("forgets the secret and shuts when it is locked", async () => {
+    const island = islandWith();
+    const within = await openOn(island);
+    const kept = sessionStorage.getItem(KEPT_AS);
+    await press(button(within, "Lock"));
+
+    expect(kept).toBe(SECRET);
+    expect(sessionStorage.getItem(KEPT_AS)).toBeNull();
+    expect(field(within, "Admin secret").value).toBe("");
+    expect(told(within)).toStrictEqual([]);
+    expect(within.textContent).not.toContain("Running.");
+  });
+});
+
+describe("making something happen from the admin page", () => {
+  it("waits for a sentence before it can be sent", async () => {
+    const within = await openOn(islandWith());
+    const sentence = field(within, "What happens on the island");
+    const empty = button(within, "Make it happen").disabled;
+    await type(sentence, "   ");
+    const blank = button(within, "Make it happen").disabled;
+    await type(sentence, "A crate washed up at the Cove.");
+
+    expect(sentence.maxLength).toBe(200);
+    expect(empty).toBeTruthy();
+    expect(blank).toBeTruthy();
+    expect(button(within, "Make it happen").disabled).toBeFalsy();
+  });
+
+  it("sends the sentence to the island, and says so while it waits", async () => {
+    const island = islandWith();
+    const within = await openOn(island);
+    await type(
+      field(within, "What happens on the island"),
+      "A crate washed up at the Cove."
+    );
+    await press(button(within, "Make it happen"));
+    const sent = await asked.at(-1)?.text();
+
+    expect(button(within, "Making it happen…").disabled).toBeTruthy();
+    expect(asked.at(-1)?.method).toBe("POST");
+    expect(asked.at(-1)?.url).toBe("http://localhost/api/admin/event");
+    expect(sent).toBe('{"text":"A crate washed up at the Cove."}');
+  });
+
+  it("says what happened, as the island worded it, and clears the sentence", async () => {
+    const island = islandWith();
+    const within = await openOn(island);
+    await makeHappen(within, island, "  A crate washed up at the Cove.  ");
+
+    expect(told(within)).toStrictEqual([
+      "It happened: “A crate washed up at the Cove.”",
+    ]);
+    expect(field(within, "What happens on the island").value).toBe("");
+    expect(island.happened).toStrictEqual(["A crate washed up at the Cove."]);
+    expect(hasButton(within, "Make it happen")).toBeTruthy();
+  });
+
+  it("says so when the island finds the sentence unfit, and keeps it to be put right", async () => {
+    const island = islandWith();
+    island.strict = true;
+    const within = await openOn(island);
+    await makeHappen(within, island, "Something the island will not show.");
+
+    expect(told(within)).toStrictEqual([
+      "That is not something that can happen on the island.",
+    ]);
+    expect(field(within, "What happens on the island").value).toBe(
+      "Something the island will not show."
+    );
+    expect(island.happened).toStrictEqual([]);
+  });
+
+  it("says so when the island finds nothing in the sentence", async () => {
+    const island = islandWith();
+    const within = await openOn(island);
+    await makeHappen(within, island, "\u0007");
+
+    expect(told(within)).toStrictEqual(["Say what happens first."]);
+  });
+
+  it("says so when the island cannot be reached", async () => {
+    const island = islandWith();
+    const within = await openOn(island);
+    island.trouble = "away";
+    await makeHappen(within, island, "A crate washed up at the Cove.");
+
+    expect(told(within)).toStrictEqual([UNREACHED]);
+    expect(within.textContent).toContain("Running.");
+  });
+});
