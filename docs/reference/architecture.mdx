@@ -62,7 +62,7 @@ There is no database server, no queue and no second host.
 | `/agents/creature-agent/pikku` | The Durable Object itself, as a WebSocket. See [Following the world](/docs/viewer/live) |
 | Anything else | The site's 404 page |
 
-A request for a world by any other name is refused before it reaches a Durable Object, so there can only ever be one.
+A request for a world by any other name is refused before it reaches a Durable Object, so there can only ever be one. So is a request whose address goes on past `pikku`, and one that carries a header the Agents SDK keeps for itself: the SDK reads either as the name of a second object to start inside the first, which would be a world with a mind and a day's money of its own. The Durable Object refuses both as well, will not start as the child of another, and takes away any child it finds as it wakes.
 
 ## Three layers of code
 

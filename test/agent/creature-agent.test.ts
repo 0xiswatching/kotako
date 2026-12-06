@@ -5,7 +5,7 @@ import { env, exports } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 
 import { REAL_DAY_MS, spendingDayStart } from "../../src/server/budget.ts";
-import type { CreatureAgent } from "../../src/server/creature-agent.ts";
+import { CreatureAgent } from "../../src/server/creature-agent.ts";
 import {
   loadMemory,
   loadQuestions,
@@ -47,10 +47,23 @@ import { createWorld } from "../../src/world/world.ts";
 const ORIGIN = "http://pikku.test";
 const AGENT_PATH = `/agents/creature-agent/${CREATURE_NAME}`;
 
-const upgrade = (path: string): Promise<Response> =>
-  exports.default.fetch(
-    new Request(`${ORIGIN}${path}`, { headers: { Upgrade: "websocket" } })
-  );
+/** A request to connect, as a viewer's is, with whatever headers beside. */
+const connecting = (path: string, headers: Record<string, string> = {}) =>
+  new Request(`${ORIGIN}${path}`, {
+    headers: { ...headers, Upgrade: "websocket" },
+  });
+
+const upgrade = (
+  path: string,
+  headers: Record<string, string> = {}
+): Promise<Response> => exports.default.fetch(connecting(path, headers));
+
+/**
+ * The two ways the Agents SDK is told of a child to start inside an object:
+ * more of the address, and a header of its own.
+ */
+const CHILD_PATH = `${AGENT_PATH}/sub/creature-agent/someone-else`;
+const CHILD_HEADER = "x-cf-agents-subagent-url";
 
 interface Frame {
   type: string;
@@ -92,10 +105,42 @@ const frameOfType = async (frames: Frame[], type: string): Promise<Frame> => {
 
 const pikku = () => env.CreatureAgent.getByName(CREATURE_NAME);
 
+/** The copies of the world that have been started inside the one there is. */
+const copies = () =>
+  runInDurableObject(pikku(), (agent: CreatureAgent) => agent.listSubAgents());
+
 describe("the Worker", () => {
   it("only serves the one Pikku", async () => {
     const response = await upgrade("/agents/creature-agent/someone-else");
     expect(response.status).toBe(404);
+  });
+
+  it("starts no second world inside the first, whatever the address goes on to say", async () => {
+    const answers = await Promise.all([
+      upgrade(CHILD_PATH),
+      upgrade(`${AGENT_PATH}/`),
+      upgrade(`${AGENT_PATH}/anything/else`),
+    ]);
+
+    expect(answers.map((answer) => answer.status)).toStrictEqual([
+      404, 404, 404,
+    ]);
+    expect(answers.map((answer) => answer.webSocket)).toStrictEqual([
+      null,
+      null,
+      null,
+    ]);
+    await expect(copies()).resolves.toStrictEqual([]);
+  });
+
+  it("believes none of the SDK's own headers from a visitor", async () => {
+    const answers = await Promise.all([
+      upgrade(AGENT_PATH, { [CHILD_HEADER]: `${ORIGIN}${CHILD_PATH}` }),
+      upgrade(AGENT_PATH, { "x-agents-lifecycle-props": "e30" }),
+    ]);
+
+    expect(answers.map((answer) => answer.status)).toStrictEqual([404, 404]);
+    await expect(copies()).resolves.toStrictEqual([]);
   });
 
   it("serves nothing over plain HTTP", async () => {
@@ -104,6 +149,86 @@ describe("the Worker", () => {
     );
 
     expect(response.status).toBe(404);
+  });
+});
+
+/** The code a socket is closed with, once it has been. */
+const closedWith = async (socket: WebSocket): Promise<number[]> => {
+  const codes: number[] = [];
+  socket.addEventListener("close", (event) => {
+    codes.push(event.code);
+  });
+  socket.accept();
+  await expect.poll(() => codes, { timeout: 2000 }).toHaveLength(1);
+
+  return codes;
+};
+
+/** The SDK closes a connection that a `404` refused with this. */
+const REFUSED = 4404;
+
+describe("the one world, asked past the Worker for another", () => {
+  it("refuses a child named in the address", async () => {
+    const response = await pikku().fetch(connecting(CHILD_PATH));
+    const socket = response.webSocket;
+
+    if (!socket) {
+      throw new Error(`Expected a WebSocket, got status ${response.status}.`);
+    }
+
+    await expect(closedWith(socket)).resolves.toStrictEqual([REFUSED]);
+    await expect(copies()).resolves.toStrictEqual([]);
+  });
+
+  it("refuses a child named in the SDK's own header", async () => {
+    const response = await pikku().fetch(
+      connecting(AGENT_PATH, { [CHILD_HEADER]: `${ORIGIN}${CHILD_PATH}` })
+    );
+
+    expect(response.status).toBe(404);
+    expect(response.webSocket).toBeNull();
+    await expect(copies()).resolves.toStrictEqual([]);
+  });
+
+  it("does not start as the child of another", async () => {
+    // A viewer first, so that the one world is awake before it is asked.
+    const { socket } = await connect();
+
+    const started = runInDurableObject(
+      pikku(),
+      async (agent: CreatureAgent) => {
+        await agent.subAgent(CreatureAgent, "copy");
+      }
+    );
+
+    await expect(started).rejects.toThrow("it has no children");
+    socket.close();
+    await expect(copies()).resolves.toStrictEqual([]);
+  });
+
+  it("takes away a copy that was started inside it before, as it wakes", async () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const kept = await runInDurableObject(
+      pikku(),
+      async (agent: CreatureAgent, state) => {
+        state.storage.sql.exec(
+          "INSERT INTO cf_agents_sub_agents (class, name, created_at) VALUES ('CreatureAgent', 'copy', 0)"
+        );
+        const before = agent.listSubAgents().map((copy) => copy.name);
+        await agent.onStart();
+
+        return { after: agent.listSubAgents(), before };
+      }
+    );
+
+    const lines = warned.mock.calls.map(([line]) => String(line));
+    warned.mockRestore();
+
+    expect(kept).toStrictEqual({ after: [], before: ["copy"] });
+    expect(lines).toStrictEqual([
+      expect.stringContaining("1 copies of the world had been started"),
+    ]);
   });
 });
 

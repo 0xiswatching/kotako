@@ -26,6 +26,26 @@ const page = <Page>(data: Page | null): Response =>
         headers: { "Cache-Control": "public, max-age=5" },
       });
 
+/**
+ * The one address a viewer connects to. The Agents SDK takes whatever lies
+ * under it as well, and reads more of the path as the name of a child to
+ * start inside the object: a second world, with a mind of its own to pay
+ * for. So this address is passed on, and nothing longer.
+ */
+const VIEWERS = `/agents/creature-agent/${CREATURE_NAME}`;
+
+/**
+ * What the Agents SDK says to itself in a request's headers, between the
+ * Worker and the object. It believes them from anyone, and the first names a
+ * child to start, as the path can. No viewer sends either.
+ */
+const INNER_HEADERS = ["x-cf-agents-subagent-url", "x-agents-lifecycle-props"];
+
+/** A viewer's own request to watch, and nothing dressed up as one. */
+const isViewers = (request: Request, url: URL): boolean =>
+  url.pathname === VIEWERS &&
+  !INNER_HEADERS.some((name) => request.headers.has(name));
+
 const findPikku = async (env: Env) =>
   await getAgentByName(env.CreatureAgent, CREATURE_NAME, {
     locationHint: "enam",
@@ -125,12 +145,17 @@ export default {
         : notFound();
     }
 
+    if (!isViewers(request, url)) {
+      return notFound();
+    }
+
     const response = await routeAgentRequest(request, env, {
       // Pikku's mind runs in the United States, so the world should too. This
       // is a hint, and only counts the first time the object is created.
       locationHint: "enam",
-      // There is exactly one Pikku. Without this check, a request for any
-      // other name would start a second world that never stops running.
+      // There is exactly one Pikku. The address has already said so, and
+      // this says it again of the name the SDK itself read from it: a
+      // request for any other would start a second world that never stops.
       onBeforeConnect: (_request, route) =>
         route.name === CREATURE_NAME ? undefined : notFound(),
       // Viewers connect over a WebSocket. Nothing else is served this way.

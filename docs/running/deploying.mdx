@@ -154,7 +154,7 @@ That is true of a docs-only deploy as well, as the docs are part of the same Wor
 
 ## There is only one Pikku
 
-A Worker runs exactly one world, named `pikku`. A request for a world by any other name is refused, so nobody can start a second one that would run, and spend, for ever.
+A Worker runs exactly one world, named `pikku`. A request for a world by any other name is refused, and so is a request for a world inside that one, so nobody can start a second that would run, and spend, for ever. A world that wakes to find a copy inside it, begun before that was so, takes it away with all it kept and says so in the Worker's logs.
 
 The Durable Object is asked to live in eastern North America, near the model it talks to. That is a hint to Cloudflare, and only counts the first time the object is created.
 

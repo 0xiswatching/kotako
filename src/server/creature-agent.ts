@@ -383,6 +383,13 @@ const LAST_CALL_MS = 5 * MINUTE;
 
 const UINT32_RANGE = 4_294_967_296;
 
+/**
+ * The header in which the Agents SDK names a child for a connection to be
+ * passed to. It sets it itself, after asking `onBeforeSubAgent`, and does not
+ * ask again when it finds it already there.
+ */
+const CHILD_HEADER = "x-cf-agents-subagent-url";
+
 /** Where the jobs beside the mind put a line worth noticing: the logs. */
 const warn = (line: string): void => {
   console.warn(line);
@@ -524,6 +531,14 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   async onStart(): Promise<void> {
+    // There is one Pikku, and it is nobody's child. The Agents SDK can start
+    // an object inside another, with storage of its own, and a copy of the
+    // world begun that way would have a mind and a day's money of its own.
+    // Nothing here asks for one, so one that is asked to start does not.
+    if (this.parentPath.length > 0) {
+      throw new Error("There is one Pikku, and it has no children.");
+    }
+
     migrate(this.#sql);
     // Whatever was going over a day, looking something up or looking at a
     // gift when the server stopped has gone with it.
@@ -559,6 +574,44 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       stale.map((schedule) => this.cancelSchedule(schedule.id))
     );
     await this.scheduleEvery(seconds, "tick");
+    await this.#removeCopies();
+  }
+
+  /**
+   * Takes away any copy of the world that was started inside this one, and
+   * all it kept. None can be started now. Before that was so, a request
+   * could start one, so a world that began then is looked over as it wakes.
+   */
+  async #removeCopies(): Promise<void> {
+    const copies = this.listSubAgents(CreatureAgent);
+
+    if (copies.length === 0) {
+      return;
+    }
+
+    await Promise.all(
+      copies.map(({ name }) => this.deleteSubAgent(CreatureAgent, name))
+    );
+    warn(
+      `${copies.length} copies of the world had been started inside this one, by requests that should not have been answered. They have been removed.`
+    );
+  }
+
+  /**
+   * A request that carries the SDK's own word for a child to start. The
+   * Worker lets none through, and this refuses any that reached the object
+   * some other way.
+   */
+  async fetch(request: Request): Promise<Response> {
+    return request.headers.has(CHILD_HEADER)
+      ? new Response("Not found", { status: 404 })
+      : await super.fetch(request);
+  }
+
+  /** Nothing is let through to a child, because there are none. */
+  // oxlint-disable-next-line class-methods-use-this -- overrides an Agent hook.
+  onBeforeSubAgent(): Promise<Response> {
+    return Promise.resolve(new Response("Not found", { status: 404 }));
   }
 
   /** Viewers watch. Nothing a viewer sends can change anything. */
