@@ -202,7 +202,9 @@ paths:
       description: |
         Leaves a gift. This is the one request a visitor can make that changes anything. It is a form, sent as `multipart/form-data`, and has to come from the site's own page.
 
-        If it is taken, the answer is the gift as [a visitor's own gifts](/api/giving/read-own-gifts) show it, and a cookie is set if the visitor had none. If it is not, the answer says `why`:
+        A cookie is set if the visitor had none, whether or not the gift is taken, as long as the request reached the island: a try that was turned away is counted by it as well.
+
+        If it is taken, the answer is the gift as [a visitor's own gifts](/api/giving/read-own-gifts) show it. If it is not, the answer says `why`:
 
         | `why` | Status | What it means |
         | --- | --- | --- |
@@ -244,7 +246,7 @@ paths:
           description: The gift was taken.
           headers:
             Set-Cookie:
-              description: The visitor's cookie, `pikku_visitor`, if they had none.
+              description: The visitor's cookie, `pikku_visitor`, if they had none. A refusal that reached the island sets it as well.
               schema:
                 type: string
           content:
@@ -717,7 +719,7 @@ components:
           description: How Pikku felt then, from -1 to 1. Null for something that happened.
         link:
           type: [string, "null"]
-          description: The page it is about, for something Pikku read on the web.
+          description: The page it is about. For something Pikku read on the web that is the page read, and for something Pikku made it is the gallery.
         errand:
           description: What a thought had Pikku start on. Null for a thought that led to neither, for one the world did not let Pikku start, and for something that happened.
           oneOf:

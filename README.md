@@ -10,7 +10,7 @@ Pikku lives at [pikku.world](https://pikku.world).
 
 ## Quick start
 
-You need [Bun](https://bun.sh) and Node.js 22.22 or newer.
+You need [Bun](https://bun.sh) and Node.js 22.23.4 or newer.
 
 ```sh
 bun install

@@ -4,8 +4,8 @@ import type { WorldEventKind } from "./world.ts";
 
 /**
  * What the pages beside the map are sent: the diary, what Pikku remembers,
- * who Pikku is, and what visitors have left. Each is asked for when its page
- * is opened.
+ * what Pikku has made, who Pikku is, and what visitors have left. Each is
+ * asked for when its page is opened.
  */
 
 /**
@@ -27,7 +27,10 @@ export interface DiaryEntry {
   place: string | null;
   /** How Pikku felt then, from -1 to 1. Null for something that happened. */
   mood: number | null;
-  /** The page it is about, for something Pikku read on the web. */
+  /**
+   * The page it is about: the one read, for something Pikku read on the web,
+   * and the gallery, for something Pikku made.
+   */
   link: string | null;
   /**
    * What the thought had Pikku sit down to look up, or set to work on. Null
@@ -57,7 +60,7 @@ export interface WonderView {
   /** The question, as Pikku asked it. */
   text: string;
   /**
-   * Asked once, come back on another day, or come to with a view that is
+   * Asked once, come back to on another day, or come to with a view that is
    * being tried against the days.
    */
   stage: "passing" | "carried" | "leaning";
@@ -140,7 +143,7 @@ export interface GiftsPage {
   open: boolean;
   /** The public key for the check that a visitor is a person, when open. */
   siteKey: string | null;
-  /** How many gifts are waiting on the island to be found. */
+  /** How many gifts are in the letterbox, for Pikku to take out. */
   waiting: number;
   /** Newest first. */
   kept: KeptGift[];
@@ -150,7 +153,10 @@ export interface GiftsPage {
 export interface OwnGift {
   id: string;
   kind: GiftKind;
-  /** Where it landed. Null for one that was turned away at the door. */
+  /**
+   * Where the letterbox stands. Null for one that was turned away at the
+   * door.
+   */
   place: PlaceId | null;
   /** When it was left, in real time. */
   leftAt: number;

@@ -43,8 +43,9 @@ flowchart TD
 - **The Worker** is the world's code and the site's together. The world's half (`src/server/index.ts`) answers the live connection and nearly everything under `/api/`. It holds nothing itself: it checks what a request is and hands it to the Durable Object. `src/server/site.ts` puts the two halves together for a deploy, and `src/server/paths.ts` says which requests are whose.
 - **The Durable Object** (`src/server/creature-agent.ts`) is the one place the world lives. It is built on Cloudflare's [Agents SDK](https://developers.cloudflare.com/agents/), which gives it SQLite storage, a schedule and a state that is sent to every connected viewer. There is exactly one, named `pikku`.
 - **An R2 bucket** keeps pictures: the ones Pikku has made, and the ones from visitors that Pikku kept.
-- **OpenAI** is the only other service. The mind, the night's remembering, the reader, the maker and the judge are sessions on its Agents API, and every word shown is checked with its moderation endpoint. The docs' [assistant](/docs/running/costs#the-docs-assistant) asks it too, with the same key.
+- **OpenAI** is the only other service the world is built on. The mind, the night's remembering, the reader, the maker and the judge are sessions on its Agents API, and every word shown is checked with its moderation endpoint. The docs' [assistant](/docs/running/costs#the-docs-assistant) asks it too, with the same key.
 
+- **Two smaller things are asked of others.** Cloudflare's Turnstile is asked whether a visitor leaving a gift is a person, and word of trouble is posted to the webhook whoever runs Pikku has set, if they have set one.
 - **A cron** runs the Worker every five minutes to have the world look itself over, and to send word to whoever runs it if something is wrong. See [Keeping watch](/docs/running/watching).
 
 There is no database server, no queue and no second host.
@@ -73,9 +74,9 @@ The world is one Durable Object. It answers one thing at a time, and gives Pikku
 | Requests that only read, and opening the live connection | 600 |
 | Leaving a gift, and anything under `/api/admin` | 30 |
 
-An address is a whole IPv4 address, or the first half of an IPv6 one, since whoever has one such address has every other with the same first half to send from. Cloudflare keeps the counts where a request arrives, quickly and not exactly. The numbers are set under `ratelimits` in `wrangler.jsonc`, and the counting is in `src/server/limits.ts`.
+An address is a whole IPv4 address, or the first half of an IPv6 one, since whoever has one such address has every other with the same first half to send from. An IPv4 address written inside an IPv6 one is the IPv4 address it stands for. Cloudflare keeps the counts where a request arrives, quickly and not exactly. The numbers are set under `ratelimits` in `wrangler.jsonc`, and the counting is in `src/server/limits.ts`.
 
-Only Cloudflare says where a request came from, so on your own machine nothing is counted.
+Cloudflare says where a request came from. On your own machine Wrangler stands in for it and gives every request that machine's address, so the limits apply there as well, with everything counted as coming from one place.
 
 This stops one source. Many sources at once are for Cloudflare to stop before they reach the Worker at all: see [Deploying](/docs/running/deploying#what-to-set-in-cloudflare).
 
@@ -85,7 +86,7 @@ Every answer says how a browser is to treat it.
 
 | What is answered | What goes with it |
 | --- | --- |
-| Anything the world answers: data, a picture, a refusal | It is to be taken for what it says it is (`X-Content-Type-Options: nosniff`), nothing is to be loaded or run from it, and no page may show it in a frame (`Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` and `X-Frame-Options: DENY`). A picture a visitor left is shut in further still |
+| Anything the world answers: data, a picture, a refusal | It is to be taken for what it says it is (`X-Content-Type-Options: nosniff`), nothing is to be loaded or run from it, no page may show it in a frame (`Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` and `X-Frame-Options: DENY`), and a link followed from it does not say where it was followed from (`Referrer-Policy: no-referrer`). A picture, whether a visitor left it or Pikku made it, keeps a policy of its own, `default-src 'none'; sandbox`, which shuts it in further still and leaves the frame to `X-Frame-Options` |
 | A page or a file of the site | It is to be taken for what it says it is, and only this site may show it in a frame (`frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`), so no other site can lay a page of this one under something of its own for a visitor to press. A form may send only to this site, and the camera, the microphone and where a visitor is are asked of nobody |
 
 The world sets its own in `src/server/headers.ts`. The site's pages are plain files, so theirs are rules in the built site's `_headers` file, which the last step of a build adds to the ones Blume writes.
@@ -124,7 +125,8 @@ Everything is in the Durable Object's SQLite storage. Each step of a turn is sav
 | `events` | Everything that has happened, for the diary |
 | `thoughts` | Everything Pikku has thought, with where, when and how Pikku felt |
 | `turns` | The log of the mind's turns, with what each cost. Kept for a week |
-| `actions` | Every action, under the ID of the call that asked for it, so that none is carried out twice |
+| `actions` | Each action of a turn, under the ID of the call that asked for it, so that none is carried out twice. Kept as long as its turn is |
+| `turn_days` | What the turns of each day of spending came to: how many, how many failed, their tokens and their cost. Kept after `turns` is pruned |
 | `mind` | The mind's session: which one it is, and what a new one should be told |
 | `memory` | What Pikku remembers, has become and has worked out |
 | `memory_snapshots` | Memory as it was before each night's rewrite |
@@ -136,6 +138,8 @@ Everything is in the Durable Object's SQLite storage. Each step of a turn is sav
 | `makes` | What Pikku has made, and each attempt that did not come together |
 | `seal` | The secret that visitors' cookies are signed with, and that the [marks for where gifts were sent from](/docs/mind/gifts#what-is-kept-of-an-address) are made with. The world makes its own, and it never leaves this database |
 | `watch` | The trouble the watch last sent word of, if it has not yet said that all is well |
+| `pause` | When whoever runs Pikku paused it, while it is paused |
+| `migrations` | Which changes to these tables have been made, so that each is made once |
 
 Pictures are not in SQLite. They are in the R2 bucket, by key.
 
@@ -143,7 +147,7 @@ Pictures are not in SQLite. They are in the R2 bucket, by key.
 
 Most of the design is about what is allowed to cross from one part to another.
 
-- **Browser to server:** nothing, but for leaving a gift. The live connection is read-only, and every other request to the world only reads.
+- **Browser to server:** nothing from a visitor, but for leaving a gift. The live connection is read-only, and every other request of a visitor's only reads. [The admin page](/docs/running/admin) is the one other thing that changes anything from a browser, and every request of its own carries the admin secret.
 - **Browser to the docs' assistant:** a question, which goes to the model that answers it and nowhere else. It never reaches the world or the mind.
 - **Server to viewer:** one small state, and the pages when asked for.
 - **Server to the mind:** a few plain lines about the world each turn. No picture, and no text a stranger wrote that has not been cut to length and checked.

@@ -16,7 +16,7 @@ Gifts need an OpenAI key, because every one is checked and judged by a model. Pu
 Nothing else is needed:
 
 - **Pictures** go to a pretend R2 bucket on disk, under `.wrangler/state`.
-- **The check for a person** uses the testing keys Cloudflare publishes for Turnstile, which always pass. They are used on `localhost` only.
+- **The check for a person** uses the testing keys Cloudflare publishes for Turnstile, which always pass. They are used on your own machine only: on `localhost`, `127.0.0.1` and `[::1]`, and on any name ending in `.localhost` or `.test`.
 
 Without a key, the Gifts page says that Pikku is not taking any.
 
@@ -68,4 +68,6 @@ These are in `src/world/gifts.ts`, where the browser and the server both read th
 | A picture                     | A JPEG of up to 1 MB and 2,048 pixels a side |
 | Gifts from one visitor        | One a day                                    |
 | Tries by one visitor          | Three a day                                  |
+| Gifts from one address        | Three a day, whoever leaves them             |
+| Tries from one address        | Nine a day                                   |
 | Gifts Pikku has not looked at | Twelve                                       |

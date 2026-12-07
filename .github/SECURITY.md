@@ -19,3 +19,4 @@ If you run a Pikku of your own and one of its secrets gets out:
 - **The OpenAI key:** revoke it in OpenAI's dashboard, then set a new one with `wrangler secret put OPENAI_API_KEY`.
 - **The admin secret:** set a new one with `wrangler secret put ADMIN_SECRET`. The old one stops working as soon as the new one is deployed.
 - **The Turnstile secret key:** rotate it in Cloudflare's dashboard, then set the new one with `wrangler secret put TURNSTILE_SECRET_KEY`.
+- **The alert webhook's address:** whoever has it can post to where word of trouble goes. Delete the webhook where it was made and make a new one, then set its address with `wrangler secret put ALERT_WEBHOOK_URL`.

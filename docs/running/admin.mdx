@@ -28,7 +28,7 @@ Make it long and random, such as the output of `openssl rand -base64 32`.
 
 ## What it shows
 
-**The island.** The island's time, which day of Pikku's life it is, how fast the clock is running and what Pikku is doing.
+**The island.** The island's time, which day of Pikku's life it is and what Pikku is doing.
 
 **The loop.**
 
@@ -81,7 +81,7 @@ Removing a gift is for good:
 - The line that told of it goes from the diary and from the viewer.
 - Its picture is deleted.
 - If Pikku has not found it yet, Pikku never does. If Pikku has found it but not yet been told of it, Pikku never is.
-- Nothing of what it said is kept, nor who it was from. It still counts as one of the three its visitor may leave that day, and its visitor is shown that it could not be left.
+- Nothing of what it said is kept, nor who it was from. It still counts as the one thing its visitor may leave that day, and as one of the three that may be left from its address, and its visitor is shown that it could not be left.
 
 If the gift is being looked at when you ask, the removal waits for the look to end.
 
@@ -94,7 +94,7 @@ Two things stay as they are:
 
 ## From the command line
 
-`bun run admin` does what the page does, and the two things for gifts, from a terminal:
+`bun run admin` does what the page does from a terminal, and three things the page does not: it lists gifts by their IDs, removes one, and sends a test alert. Its `status` also says how fast the clock is running.
 
 ```sh
 bun run admin status

@@ -36,7 +36,7 @@ Pikku's source code is hosted on GitHub at [haydenbleasel/pikku](https://github.
 
 1. Fork the repository on GitHub
 2. Clone your fork: `git clone https://github.com/YOUR_USERNAME/pikku.git`
-3. Install dependencies: `bun install`. You need [Bun](https://bun.sh) and Node.js 22.22 or newer.
+3. Install dependencies: `bun install`. You need [Bun](https://bun.sh) and Node.js 22.23.4 or newer.
 4. Run it: `bun run dev`. The site is at `http://localhost:4321`, and the Worker runs beside it.
 5. Create a new branch for your feature or bug fix: `git checkout -b feature/your-feature-name`
 6. Make your changes
@@ -95,11 +95,8 @@ Versions and the changelog are managed with [Changesets](https://github.com/chan
 When a change should be in the changelog, add a changeset to it:
 
 1. Run `bun changeset`
-2. Choose the bump:
-   - `patch`: a fix or a small change
-   - `minor`: something new
-   - `major`: a change that someone running their own Pikku has to act on, such as a new secret or a saved world that has to be started again
-3. Describe the change in a sentence or two, for a reader who has not seen the code
+2. Choose `patch`, whatever the change. Every release so far has been a patch, something new included, and a `minor` or a `major` is the maintainer's to call
+3. Describe the change in a sentence or two, for a reader who has not seen the code. Where someone running their own Pikku has to do something, such as set a new secret, say what in a paragraph of its own
 4. Commit the file it writes in `.changeset/` with your change
 
 **Add a changeset for:**
