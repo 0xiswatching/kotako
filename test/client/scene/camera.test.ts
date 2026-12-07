@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import {
   FURTHEST,
   NEAREST,
+  USUAL,
   createRig,
   fieldFor,
   sideAt,
@@ -125,6 +126,79 @@ describe("the camera", () => {
     expect(framing.distance).toBeCloseTo(FURTHEST, 0);
     expect(framing.target[0]).toBeCloseTo(0, 0);
     expect(framing.position[1]).toBeGreaterThan(60);
+  });
+
+  it("never jumps across the island as Pikku turns, however far back it is", () => {
+    // Pikku's turn takes the camera's side past due north, where the short
+    // way round to the south changes from one side to the other.
+    const northward = -90 * DEGREES;
+    const frame = 1 / 60;
+
+    const biggestTurn = (pulledBack: number): number => {
+      const rig = createRig();
+      rig.zoom(pulledBack / USUAL);
+
+      const framed = Array.from({ length: 1500 }, (_, step) => {
+        const side = northward + (step < 900 ? -20 : 20) * DEGREES;
+
+        const { position, target } = rig.frame(
+          { ...SUBJECT, side },
+          step === 0 ? 0 : frame,
+          FLAT
+        );
+
+        return Math.atan2(position[2] - target[2], position[0] - target[0]);
+      });
+
+      // Once the camera has got back to where it was pulled to.
+      const turns = framed
+        .slice(601)
+        .map((round, index) =>
+          Math.abs(turnBetween(framed[600 + index] ?? 0, round))
+        );
+
+      return Math.max(...turns) / DEGREES;
+    };
+
+    // Two degrees in a sixtieth of a second is the camera going round, and
+    // not a jump: taken afresh each frame, the short way threw it 176.
+    expect(biggestTurn(45)).toBeLessThan(2);
+    expect(biggestTurn(80)).toBeLessThan(2);
+    expect(biggestTurn(113)).toBeLessThan(2);
+    expect(biggestTurn(140)).toBeLessThan(2);
+    expect(biggestTurn(200)).toBeLessThan(2);
+  });
+
+  it("ends up where the short way round to the south puts it", () => {
+    const northward = -90 * DEGREES;
+
+    const settled = (from: number): number => {
+      const rig = createRig();
+      rig.zoom(113 / USUAL);
+
+      let framing = rig.frame({ ...SUBJECT, side: from }, 0, FLAT);
+
+      for (let step = 0; step < 1500; step += 1) {
+        framing = rig.frame(
+          { ...SUBJECT, side: step < 300 ? from : northward + 20 * DEGREES },
+          1 / 30,
+          FLAT
+        );
+      }
+
+      return Math.atan2(
+        framing.position[2] - framing.target[2],
+        framing.position[0] - framing.target[0]
+      );
+    };
+
+    // Whichever side of due north it came from.
+    expect(
+      turnBetween(
+        settled(northward - 20 * DEGREES),
+        settled(northward + 20 * DEGREES)
+      ) / DEGREES
+    ).toBeCloseTo(0, 1);
   });
 
   it("can be brought in close, and no closer", () => {

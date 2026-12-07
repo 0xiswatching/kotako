@@ -404,6 +404,13 @@ const standingFor = (kind: ActivityKind, seconds: number): Partial<Pose> => {
   }
 };
 
+/** What Pikku does sat down wherever it is done, standing stance or no. */
+const SITS: ReadonlySet<ActivityKind> = new Set([
+  "thinking",
+  "waiting",
+  "watching",
+]);
+
 const BLINK_EVERY = 4.3;
 const BLINK_LASTS = 0.13;
 
@@ -436,7 +443,8 @@ const poseFor = (stance: Stance, kind: ActivityKind, seconds: number): Pose => {
 
   const still = standingFor(kind, seconds);
 
-  if (stance === "sat") {
+  // What is done sat down is sat already, and is not lowered a second time.
+  if (stance === "sat" && !SITS.has(kind)) {
     // Sat down to it: the same head, on its haunches.
     return {
       ...awake,

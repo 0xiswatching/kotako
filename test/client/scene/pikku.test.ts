@@ -358,6 +358,14 @@ describe("how Pikku sits", () => {
     expect(sat.headPitch - waiting.headPitch).toBeCloseTo(standing.headPitch);
   });
 
+  it("is sat no lower for being told to sit to what is done sat down", () => {
+    for (const kind of SITTING) {
+      expect(holding(kind, "sat", 7)).toStrictEqual(
+        holding(kind, "standing", 7)
+      );
+    }
+  });
+
   it("still bobs to greet the ferry when it is sat down to it", () => {
     const greeting = through("greet", "sat", MINUTE);
     const waiting = holding("waiting", "standing", 0);

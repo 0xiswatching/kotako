@@ -241,6 +241,15 @@ describe("tuning a picture to its graphics card", () => {
     expect(lowered).toBeTruthy();
   });
 
+  it("leaves a picture alone that is too slow with no less work to ask for", () => {
+    const tuner = createTuner(RETINA, 1, false);
+    const { lowered, timings } = run(tuner, cardOf(0.05), 0, 3600);
+
+    expect(tuner.sharpness()).toBe(1);
+    expect(lowered).toBeFalsy();
+    expect(timings).toBeLessThan(20);
+  });
+
   it("is timed again soon after its size changes", () => {
     const tuner = createTuner(RETINA, 2);
     run(tuner, cardOf(4), 0, 10);

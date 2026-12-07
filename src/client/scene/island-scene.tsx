@@ -98,8 +98,15 @@ const labelFor = (name: string): string => name.replace(/^the /u, "");
 
 const LABELS = PLACE_IDS.map((id) => ({ id, name: labelFor(PLACES[id].name) }));
 
-/** Starts a picture off at a sharpness its size suggests it can afford. */
-const tunerFor = (element: HTMLCanvasElement, tier: Tier): Tuner => {
+/**
+ * Starts a picture off at a sharpness its size suggests it can afford.
+ * `lower` is the level it can be stepped down to, if there is one.
+ */
+const tunerFor = (
+  element: HTMLCanvasElement,
+  tier: Tier,
+  lower: Tier | null
+): Tuner => {
   const range = rangeFor(
     window.devicePixelRatio || 1,
     QUALITIES[tier].sharpness
@@ -107,7 +114,8 @@ const tunerFor = (element: HTMLCanvasElement, tier: Tier): Tuner => {
 
   return createTuner(
     range,
-    startingSharpness(element.clientWidth, element.clientHeight, range)
+    startingSharpness(element.clientWidth, element.clientHeight, range),
+    lower !== null
   );
 };
 
@@ -364,7 +372,10 @@ export const IslandScene = ({
 
     const built = createStage(element, tier, yearOf(month));
     const pace = createPace();
-    const tuner = tunerFor(element, tier);
+    // A device that cannot keep up is given less to do, down to the plainest
+    // level. A level that was asked for by name is kept to.
+    const lower = asked ? null : below(tier);
+    const tuner = tunerFor(element, tier, lower);
     built.sharpen(tuner.sharpness());
     stage.current = built;
     built.makeRoom(room.current);
@@ -414,9 +425,8 @@ export const IslandScene = ({
       const took = before === null ? 0 : (time - before) / MS_PER_SECOND;
       const elapsed = Math.min(LONGEST_FRAME, took);
       before = time;
-      // A device that cannot keep up is given less to do. The canvas is
-      // made afresh for it, as how a canvas draws is settled only once.
-      const lower = asked ? null : below(tier);
+      // The canvas is made afresh for the level below, as how a canvas
+      // draws is settled only once.
       let less = lower !== null && pace.tooSlow(took);
 
       tuner.frame(took, time / MS_PER_SECOND);

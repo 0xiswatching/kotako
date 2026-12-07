@@ -154,6 +154,12 @@ const FROM_SOUTH = 90 * DEGREES;
 /** How long a visitor's swing of the camera holds before it drifts back. */
 const HOLD_SECONDS = 6;
 
+/**
+ * How quickly the camera goes round to where it should be once the short
+ * way to the south has changed sides: this much of what is left, a second.
+ */
+const BACK_ROUND = 0.6;
+
 export interface Framing {
   /** Where the camera is, and what it looks at, in metres. */
   position: readonly [number, number, number];
@@ -212,6 +218,11 @@ export const createRig = (): Rig => {
   let distance = USUAL;
   let focus: [number, number, number] | null = null;
 
+  // The shortest way round to the south as it last was, and how far the
+  // camera is still off where that way would put it (see `frame`).
+  let southward: number | null = null;
+  let astray = 0;
+
   return {
     frame: (subject, elapsed, heightAt) => {
       idle += elapsed;
@@ -255,8 +266,25 @@ export const createRig = (): Rig => {
 
       // Pulled right back, the camera goes round to the south, so that the
       // island is seen the way a map of it would be drawn.
-      const round =
-        side + turnBetween(side, FROM_SOUTH) * smoothstep(far * 1.4) + swung;
+      const share = smoothstep(far * 1.4);
+      const shortest = turnBetween(side, FROM_SOUTH);
+
+      // The shortest way round changes sides as the camera's own side passes
+      // due north. Part of the way back, that would throw the camera across
+      // the island in one frame. So what the change of sides would move it
+      // by is kept, and let go little by little: the camera stays where it
+      // was and goes round to where it should be the short way.
+      const crossed =
+        southward === null
+          ? 0
+          : shortest - southward - turnBetween(southward, shortest);
+
+      southward = shortest;
+      astray =
+        turnBetween(0, astray - crossed * share) *
+        (1 - approach(BACK_ROUND, elapsed));
+
+      const round = side + shortest * share + astray + swung;
 
       const tilt = clamp(
         mix(TILT_NEAR, TILT_FAR, smoothstep((distance - 5) / 170)) + tipped,

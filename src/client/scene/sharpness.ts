@@ -139,8 +139,17 @@ export interface Tuner {
   frame: (gap: number, seconds: number) => void;
 }
 
-/** Decides how many pixels a picture is drawn with, from timed frames. */
-export const createTuner = (range: Range, start: number): Tuner => {
+/**
+ * Decides how many pixels a picture is drawn with, from timed frames.
+ * `canLower` says whether there is less work to ask for. Where there is
+ * none, a picture too slow at its fewest pixels has nothing left to change,
+ * and is left alone as any other with nothing to change is.
+ */
+export const createTuner = (
+  range: Range,
+  start: number,
+  canLower = true
+): Tuner => {
   let sharpness = within(range, start);
   let next: number | null = null;
   // How many timings in a row have found nothing left to give.
@@ -160,7 +169,8 @@ export const createTuner = (range: Range, start: number): Tuner => {
 
   const settle = (took: number, seconds: number): Change | null => {
     const wanted = sharpnessFor(took, sharpness, range);
-    stuck = sharpness <= range.least && took > BUDGET * OVER ? stuck + 1 : 0;
+    const spent = sharpness <= range.least && took > BUDGET * OVER;
+    stuck = canLower && spent ? stuck + 1 : 0;
     const changing = wanted !== sharpness || stuck > 0;
     next = changing ? seconds + SETTLE : Number.POSITIVE_INFINITY;
     hold = changing ? HOLD : Math.min(LONGEST_HOLD, hold * 2);
