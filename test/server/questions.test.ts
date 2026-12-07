@@ -165,6 +165,18 @@ describe("a question Pikku asked", () => {
     expect(gone.questions).toStrictEqual([]);
   });
 
+  it("stays if Pikku comes back to it on the very day it was due to go", () => {
+    const passing = returning(asked, [1 + PASSING_DAYS]);
+    const carried = returning(returning(asked, [2]), [2 + LAPSE_DAYS]);
+
+    expect(passing.questions.map((one) => one.lastOn)).toStrictEqual([
+      1 + PASSING_DAYS,
+    ]);
+    expect(carried.questions.map((one) => one.lastOn)).toStrictEqual([
+      2 + LAPSE_DAYS,
+    ]);
+  });
+
   it("is kept once when a night gives it twice over", () => {
     const night = reflect(
       emptyQuestions(),

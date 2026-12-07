@@ -1331,6 +1331,56 @@ describe("a night's sleep", () => {
     expect(nights).toHaveLength(1);
   });
 
+  it("goes over a day that was missed once Pikku is up again, and none before it", async () => {
+    const nights: Night[] = [];
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("missed-night"),
+      async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        await agent.onStart();
+        agent.useMind(thoughtful);
+        agent.useSleeper((night) => {
+          nights.push(night);
+
+          return Promise.resolve(dreamt);
+        });
+        // A thought on the first day, which nothing ever went over.
+        sql.exec(
+          `INSERT INTO thoughts (heartbeat, day, at, place, text, mood, energy)
+           VALUES (0, 1, ?, 'hollow', 'Here I am.', 0.5, 0.5)`,
+          Date.now()
+        );
+        const morning = nextDayAt(Date.now());
+        const bedtime = morning + LAST_SLEEP_MS;
+        await agent.beatAt(morning);
+        await agent.beatAt(bedtime);
+        await agent.beatAt(bedtime + WALK_HOME_MS);
+        // Pikku is paused through the last sleep of the second day.
+        agent.pause();
+        const paused = agent.startSleep(bedtime + WALK_HOME_MS + 1000);
+        const after = morning + DAY_MS;
+        await agent.resume(after + MINUTE);
+        const caught = agent.startSleep(after + 2 * MINUTE);
+        await agent.whenRested();
+        const again = agent.startSleep(after + 3 * MINUTE);
+
+        return {
+          again,
+          caught,
+          done: sql.exec("SELECT day, status FROM sleeps").toArray(),
+          paused,
+        };
+      }
+    );
+
+    expect(result).toMatchObject({ again: false, caught: true, paused: false });
+    expect(result.done).toStrictEqual([{ day: 2, status: "done" }]);
+    // It was shown the second day, and what happened on it.
+    expect(nights.map((night) => night.day)).toStrictEqual([2]);
+    expect(nights[0]?.diary).toContain("Off for a snack.");
+  });
+
   it("asks nothing of anyone after a day with no thoughts in it", async () => {
     const nights: Night[] = [];
 

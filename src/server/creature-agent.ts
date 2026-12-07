@@ -51,7 +51,7 @@ import type {
 } from "../world/pages.ts";
 import type { ClockMessage, ViewerState } from "../world/viewer.ts";
 import { CLOCK_MESSAGE, VIEWER_EVENTS } from "../world/viewer.ts";
-import type { WorldEvent } from "../world/world.ts";
+import type { World, WorldEvent } from "../world/world.ts";
 import { advanceWorld, createWorld } from "../world/world.ts";
 import { happening, spendDays, tidyHappening } from "./admin.ts";
 import {
@@ -136,6 +136,7 @@ import {
   logThought,
   logTurn,
   migrate,
+  missedDay,
   recentEvents,
   recordAction,
   saveClock,
@@ -408,6 +409,13 @@ const SLEEP_RETRY_MS = 60_000;
  * long begun just before it can take the whole of it.
  */
 const LAST_CALL_MS = 5 * MINUTE;
+
+/** A day to go over, and the stretch of the island's time it took up. */
+interface Due {
+  day: number;
+  from: number;
+  until: number;
+}
 
 const UINT32_RANGE = 4_294_967_296;
 
@@ -1568,37 +1576,65 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Starts going over the day, if Pikku is in the last sleep of it and it
-   * has not been gone over, and returns without waiting. The day's three
-   * other sleeps are only sleeps.
+   * The day there is to go over at a moment, or null if there is none.
    *
-   * A Pikku that is still not in bed as that sleep ends has its day gone
-   * over all the same. No turn is asked for in sleep time, so with no
-   * heartbeat running the day's thoughts are all in.
+   * In the last sleep of a day it is that day, once Pikku is asleep. A
+   * Pikku that is still not in bed as that sleep ends has its day gone over
+   * all the same. No turn is asked for in sleep time, so with no heartbeat
+   * running the day's thoughts are all in.
+   *
+   * At any other time it is a day that was missed: one whose last sleep
+   * went by while Pikku was paused or out of money, or with nothing running
+   * at all.
    */
-  startSleep(at: number): boolean {
-    if (this.#sleeping !== null || !isLastSleep(at)) {
-      return false;
+  #dayDue(world: World, at: number): Due | null {
+    if (!isLastSleep(at)) {
+      const missed = missedDay(this.#sql, dayNumber(world.creature, at));
+
+      return missed === null
+        ? null
+        : {
+            day: missed,
+            from: dayBeganAt(world.creature, missed),
+            until: dayBeganAt(world.creature, missed + 1),
+          };
     }
 
-    const world = loadWorld(this.#sql);
-    const asleep = world?.creature.activity.kind === "sleeping";
+    const asleep = world.creature.activity.kind === "sleeping";
 
     const lastCall =
       this.#beating === null && nextDayAt(at) - at <= LAST_CALL_MS;
 
-    if (world === null || !(asleep || lastCall)) {
+    return asleep || lastCall
+      ? {
+          day: dayNumber(world.creature, at),
+          from: dayStartAt(at),
+          until: at + 1,
+        }
+      : null;
+  }
+
+  /**
+   * Starts going over a day, if one is due and has not been gone over, and
+   * returns without waiting. It is the day that is ending, in the last of
+   * its sleeps: the day's three other sleeps are only sleeps. Or it is a
+   * day that was missed, once Pikku is up again.
+   */
+  startSleep(at: number): boolean {
+    const world = this.#sleeping === null ? loadWorld(this.#sql) : null;
+    const due = world === null ? null : this.#dayDue(world, at);
+
+    if (world === null || due === null) {
       return false;
     }
 
     const sleeper = this.#sleeperFor(world.seed);
 
-    // It costs money, so it waits with everything else once the day's is spent.
+    // It costs money, so it waits while Pikku is paused, and once the day's
+    // money is spent. A day that is missed so is gone over later.
     if (sleeper === null || this.#restUntil(Date.now()) !== null) {
       return false;
     }
-
-    const day = dayNumber(world.creature, at);
 
     const start = {
       at,
@@ -1607,14 +1643,14 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       retryAfterMs: SLEEP_RETRY_MS,
     };
 
-    if (!beginSleep(this.#sql, day, start)) {
+    if (!beginSleep(this.#sql, due.day, start)) {
       return false;
     }
 
     this.#mind ??= this.#createMind(world.seed);
     const { moderate } = this.#mind;
     this.#sleeping = settle(
-      this.runFiber("sleep", () => this.#goOver(sleeper, moderate, day, at)),
+      this.runFiber("sleep", () => this.#goOver(sleeper, moderate, due)),
       "Going over the day failed.",
       () => {
         this.#sleeping = null;
@@ -1636,12 +1672,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   async #goOver(
     sleeper: Sleeper,
     moderate: Moderate,
-    day: number,
-    at: number
+    { day, from, until }: Due
   ): Promise<void> {
     const startedAt = Date.now();
     const thoughts = thoughtsOn(this.#sql, day);
-    const events = eventsBetween(this.#sql, dayStartAt(at), at + 1);
+    const events = eventsBetween(this.#sql, from, until);
     const blank = { error: null, proposal: null, report: null, spend: null };
 
     if (thoughts.length === 0) {

@@ -1008,7 +1008,7 @@ describe("looking something up", () => {
     expect(tooMuch.result).toMatchObject({
       ok: false,
       reason:
-        "That is too much to look up at once. Keep it under 80 characters.",
+        "That is too much to look up at once. Keep it to 80 characters or fewer.",
     });
   });
 
@@ -1196,7 +1196,7 @@ describe("making something", () => {
     expect(tooMuch.result).toMatchObject({
       ok: false,
       reason:
-        "That is too much to make at once. Say it in under 80 characters.",
+        "That is too much to make at once. Say it in 80 characters or fewer.",
     });
   });
 

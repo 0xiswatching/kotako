@@ -772,6 +772,22 @@ export const abandonSleeps = (sql: SqlStorage): void => {
   );
 };
 
+/**
+ * A day before a given one that Pikku thought on and that nothing has gone
+ * over, or null if there is none. It is the latest such day, and it has to
+ * be later than every day that was begun on: a day that failed is not gone
+ * back to, and a world that went a long while with nothing remembered is
+ * not gone over day by day once it can be.
+ */
+export const missedDay = (sql: SqlStorage, before: number): number | null =>
+  sql
+    .exec<{ day: number | null }>(
+      `SELECT MAX(day) AS day FROM thoughts
+       WHERE day < ? AND day > COALESCE((SELECT MAX(day) FROM sleeps), 0)`,
+      before
+    )
+    .one().day;
+
 /** Something Pikku sat down at the old computer to look up. */
 export interface Asked {
   /** The call that asked for it. One call is one look. */

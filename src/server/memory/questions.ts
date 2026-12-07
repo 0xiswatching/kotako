@@ -368,10 +368,7 @@ export const reflect = (
   const verdicts: QuestionVerdict[] = [];
   const seen = new Set<string>();
   let { made } = state;
-
-  let questions = state.questions.filter(
-    (question) => !hasLapsed(question, day)
-  );
+  let questions = [...state.questions];
 
   for (const returned of musing.returned) {
     const kept = questions.find((question) => question.id === returned.id);
@@ -433,8 +430,13 @@ export const reflect = (
     });
   }
 
+  // A question long off Pikku's mind is let go. That is decided once the
+  // day's own returns are counted, so one Pikku came back to on the very
+  // day it was due to go stays.
+  const still = questions.filter((question) => !hasLapsed(question, day));
+
   // A question that came back on another day is one Pikku carries.
-  const carried = questions.map((question): Question =>
+  const carried = still.map((question): Question =>
     question.stage === "passing" && question.days >= 2
       ? { ...question, stage: "carried" }
       : question

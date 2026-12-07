@@ -106,6 +106,8 @@ The eight strongest show on [Who Pikku is](/brain), with the ones Pikku keeps co
 
 Memory is copied before each rewrite, and the last 48 copies are kept, in the `memory_snapshots` table. Nothing in this project puts one back: a night that rewrote memory badly is put right by hand, from the copy. No turn is given while a rewrite is under way. What Pikku wonders about is not copied, but what the rules did with each question is kept with the night's record. A night that fails is tried once more, a minute later. If that fails too, the day is simply not remembered, and the diary still has it.
 
+A night can also be missed altogether: the day's last sleep goes by while Pikku is [paused](/docs/running/admin), or with [the day's money spent](/docs/running/costs#what-keeps-the-bill-small). Going over a day costs money, so it waits, and the day is gone over once Pikku is up again. Only the latest day that was missed is, and only if no later day has been gone over since.
+
 ## Where it is written
 
 `src/server/memory/memory.ts` holds the rules for memories and `questions.ts` the rules for what Pikku wonders about, as plain functions. `src/server/jobs/sleep.ts` is the model's part. `src/server/memory/cue.ts` and `words.ts` are recall.

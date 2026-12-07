@@ -428,6 +428,26 @@ describe("starting a new session", () => {
     expect(second?.split("a wooden wheel")).toHaveLength(2);
   });
 
+  it("tells news that a failed turn did not take in once, and as news", async () => {
+    const { api, remembered, turn } = setUp({
+      respond: (asked) =>
+        asked.turn === 1
+          ? { fail: "server_error", text: "" }
+          : toThePatch(asked),
+    });
+
+    await turn();
+    await expect(turn({ news: [MADE] })).rejects.toThrow("server_error");
+    await turn({ news: [MADE] });
+    const third = api.messages.at(2);
+
+    expect(api.created.size).toBe(2);
+    expect(third).toContain("Since you last looked:");
+    expect(third).not.toContain("Earlier today");
+    expect(third?.split("a wooden wheel")).toHaveLength(2);
+    expect(remembered()?.today).toHaveLength(1);
+  });
+
   it("begins each morning with nothing earlier in the day", async () => {
     const { api, remembered, turn } = setUp();
     await turn({ news: [FOUND, MADE] });

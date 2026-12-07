@@ -550,7 +550,7 @@ const startBrowse = (world: World, topic: string, at: number): Acted => {
       at,
       wanted.length === 0
         ? "You sat down at the old computer with nothing to look up."
-        : `That is too much to look up at once. Keep it under ${TOPIC_MAX_LENGTH} characters.`,
+        : `That is too much to look up at once. Keep it to ${TOPIC_MAX_LENGTH} characters or fewer.`,
       "Pikku sat down at the old computer and forgot what for."
     );
   }
@@ -602,7 +602,7 @@ const startMake = (world: World, what: string, at: number): Acted => {
       at,
       wanted.length === 0
         ? "You stood at the workbench with nothing in mind to make."
-        : `That is too much to make at once. Say it in under ${WHAT_MAX_LENGTH} characters.`,
+        : `That is too much to make at once. Say it in ${WHAT_MAX_LENGTH} characters or fewer.`,
       "Pikku stood at the workbench and forgot what for."
     );
   }
@@ -646,7 +646,7 @@ const say = (world: World, text: string, at: number): Acted => {
     return refuse(
       world,
       at,
-      `That is too much to say at once. Keep it under ${SAY_MAX_LENGTH} characters.`,
+      `That is too much to say at once. Keep it to ${SAY_MAX_LENGTH} characters or fewer.`,
       "Pikku had too much to say and got in a muddle."
     );
   }

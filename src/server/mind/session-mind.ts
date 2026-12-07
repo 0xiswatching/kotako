@@ -350,6 +350,20 @@ export const earlierWith = (
   return kept.slice(-EARLIER_KEPT);
 };
 
+/**
+ * What the day held before a turn's own news. News that a failed turn did
+ * not take in was kept from that turn, and comes again with the next. It is
+ * left out here, so that it is told once, as news.
+ */
+const notNews = (
+  earlier: readonly Earlier[],
+  news: readonly WorldEvent[]
+): Earlier[] =>
+  earlier.filter(
+    (one) =>
+      !news.some((event) => event.at === one.at && event.text === one.text)
+  );
+
 const isFull = (inputs: readonly number[], limit: number): boolean =>
   inputs.length >= INPUTS_KEPT && Math.min(...inputs) > limit;
 
@@ -644,7 +658,14 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
     const old = fresh ? state.sessionId : null;
     // A new day begins with nothing earlier in it.
     const earlier = newDay ? [] : state.today;
-    const text = messageFor(state, observation, fresh, earlier);
+
+    const text = messageFor(
+      state,
+      observation,
+      fresh,
+      notNews(earlier, observation.news)
+    );
+
     const today = earlierWith(earlier, observation.news);
 
     // Costs are read, and the old session cleared away, while this turn runs,
