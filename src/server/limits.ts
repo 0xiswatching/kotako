@@ -29,16 +29,8 @@ const LEADING_ZEROS = /^0+(?=.)/u;
 const groupsOf = (part: string): string[] =>
   part === "" ? [] : part.split(":");
 
-/**
- * The network an address is on. For an old address that is the address. For
- * a new one it is the first half: whoever has one such address has every
- * other with the same first half to send from, so they are counted as one.
- */
-export const networkOf = (address: string): string => {
-  if (!address.includes(":")) {
-    return address;
-  }
-
+/** A new address written out in full: every group, with no leading zeros. */
+const written = (address: string): string[] => {
   // Two colons side by side stand for as many groups of nothing as are
   // needed to make the address up to its full length.
   const [front = "", back = ""] = address.toLowerCase().split("::");
@@ -50,15 +42,51 @@ export const networkOf = (address: string): string => {
     () => "0"
   );
 
-  return [...before, ...left, ...after]
-    .slice(0, NETWORK_GROUPS)
-    .map((group) => group.replace(LEADING_ZEROS, ""))
-    .join(":");
+  return [...before, ...left, ...after].map((group) =>
+    group.replace(LEADING_ZEROS, "")
+  );
+};
+
+/** A new address that ends in an old one, as `::ffff:203.0.113.7` does. */
+const ENDS_IN_OLD = /^(?<front>.*:)(?<old>\d+\.\d+\.\d+\.\d+)$/u;
+
+/** How many groups come before an old address written inside a new one. */
+const BEFORE_OLD = 6;
+
+/** What those groups are when the new address only stands for the old one. */
+const STANDS_FOR_OLD = "0:0:0:0:0:ffff";
+
+/**
+ * The network an address is on. For an old address that is the address. For
+ * a new one it is the first half: whoever has one such address has every
+ * other with the same first half to send from, so they are counted as one.
+ * A new address that only stands for an old one is that old address, and
+ * not the nothing its first half would be, which every such address shares.
+ */
+export const networkOf = (address: string): string => {
+  if (!address.includes(":")) {
+    return address;
+  }
+
+  const { front, old } = ENDS_IN_OLD.exec(address)?.groups ?? {};
+
+  if (front === undefined || old === undefined) {
+    return written(address).slice(0, NETWORK_GROUPS).join(":");
+  }
+
+  // The old address at the end stands for the last two groups.
+  const groups = written(`${front}0:0`);
+
+  return groups.slice(0, BEFORE_OLD).join(":") === STANDS_FOR_OLD
+    ? old
+    : groups.slice(0, NETWORK_GROUPS).join(":");
 };
 
 /**
- * The network a request came from, or null where nothing says. Only
- * Cloudflare says: on a developer's own machine nothing does.
+ * The network a request came from, or null where nothing says. Cloudflare
+ * says, and on a developer's own machine Wrangler stands in for it and gives
+ * every request that machine's address. Only a request handed straight to the
+ * Worker, as a test's is, has none.
  */
 export const networkFrom = (request: Request): string | null => {
   const from = request.headers.get(FROM);

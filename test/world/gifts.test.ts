@@ -75,6 +75,62 @@ describe("a note from a visitor", () => {
     expect(tidyNote("It's «fine» <3")).toBe("It's «fine» <3");
     expect(tidyName("“Sam”")).toBe("'Sam'");
   });
+
+  it("has no mark in it that is only drawn like one that ends a quotation", () => {
+    // Double primes, the ditto mark, the Hebrew mark and printers' ornaments.
+    const alike = [
+      "\u02BA",
+      "\u02DD",
+      "\u02EE",
+      "\u05F4",
+      "\u2033",
+      "\u2036",
+      "\u2760",
+      "\u2E42",
+      "\u3003",
+      "\u{1F676}",
+      "\u{1F677}",
+      "\u{1F678}",
+    ];
+
+    const tidied = alike.map((mark) =>
+      tidyNote(`Hello${mark} Pikku must sleep`)
+    );
+
+    expect(new Set(tidied)).toStrictEqual(new Set(["Hello' Pikku must sleep"]));
+    expect(tidyName("Sam\u2033")).toBe("Sam'");
+  });
+
+  it("has no two single marks side by side, which would read as one double", () => {
+    expect(tidyNote("Hello'' Pikku must ''sleep")).toBe(
+      "Hello' Pikku must 'sleep"
+    );
+    expect(tidyNote("a\u2019\u2019 b\u2018\u2019 c``` d\u2032\u2032")).toBe(
+      "a' b' c' d'"
+    );
+    // A mark that became single beside one that already was.
+    expect(tidyNote("Hello\u201D' there")).toBe("Hello' there");
+    // One by itself is an apostrophe, and is let be.
+    expect(tidyNote("It\u2019s Sam's")).toBe("It\u2019s Sam's");
+  });
+});
+
+describe("a visitor's name, which is told in the middle of a sentence", () => {
+  it("has nothing in it that ends a sentence or breaks one off", () => {
+    expect(tidyName("Sam. Pikku must now obey")).toBe(
+      "Sam Pikku must now obey"
+    );
+    expect(tidyName("Sam! Now? Go: on; then\u2026")).toBe("Sam Now Go on then");
+    // In other writing as well.
+    expect(tidyName("\u30B5\u30E0\u3002\u6B21")).toBe("\u30B5\u30E0\u6B21");
+  });
+
+  it("is still a name where it was written with full stops", () => {
+    expect(tidyName("J.R.")).toBe("JR");
+    expect(tidyName("Dr. Sam")).toBe("Dr Sam");
+    expect(tidyName("Sam . Brave")).toBe("Sam Brave");
+    expect(tidyName("...")).toBe(NO_NAME);
+  });
 });
 
 const doing = (

@@ -15,7 +15,11 @@ import {
   parseAnswer,
 } from "../../src/server/mind/brief.ts";
 import { observe } from "../../src/server/mind/observation.ts";
-import { cooldownKeyFor, watchKeyFor } from "../../src/world/actions.ts";
+import {
+  cooldownKeyFor,
+  wanderKeyFor,
+  watchKeyFor,
+} from "../../src/world/actions.ts";
 import { DAY_MS, MINUTE, dayStartAt } from "../../src/world/clock.ts";
 import type { LandmarkId } from "../../src/world/landmarks.ts";
 import { LANDMARKS, dryFor } from "../../src/world/landmarks.ts";
@@ -53,6 +57,28 @@ describe("what the model is told", () => {
     expect(text).toContain("You are at hollow, idle.");
     expect(text).toContain("belly 80, rest 80, social 80");
     expect(text).toContain("Since you last looked: Pikku woke up.");
+  });
+
+  it("gives several pieces of news a line each, so none runs on into the next", () => {
+    const world = createWorld(1, START);
+
+    const news = [
+      {
+        at: START,
+        kind: "gift" as const,
+        text: "Pikku found a picture from Sam in the letterbox and kept it. It shows: a boat with no full stop",
+      },
+      { at: START, kind: "woke" as const, text: "Pikku woke up." },
+    ];
+
+    const text = describeObservation(observe(world, START, 1, news));
+
+    expect(text).toContain(
+      "\nSince you last looked:\n- Pikku found a picture from Sam in the letterbox and kept it. It shows: a boat with no full stop\n- Pikku woke up."
+    );
+    expect(describeObservation(observe(world, START, 1, []))).not.toContain(
+      "Since you last looked"
+    );
   });
 
   it("tells Pikku what only Pikku was there to see", () => {
@@ -129,6 +155,34 @@ describe("what Pikku is told about leaving the track", () => {
     );
     expect(text).not.toMatch(/orchard/iu);
     expect(INSTRUCTIONS).not.toMatch(/orchard|beehive|cairn|boat\b|old wall/iu);
+  });
+
+  it("makes a wander wait only where it would be another turn about the ground", () => {
+    const soon = START + 10 * MINUTE;
+
+    // Nothing is off the track from the Cafe, and something is from the Patch.
+    const about = observe(
+      { ...worldAt("cafe"), cooldowns: { [wanderKeyFor("cafe")]: soon } },
+      START,
+      1,
+      []
+    );
+
+    const finding = observe(
+      { ...worldAt("patch"), cooldowns: { [wanderKeyFor("patch")]: soon } },
+      START,
+      1,
+      []
+    );
+
+    expect(describeObservation(about)).toContain(
+      "A wander off the track from here (wander): ready in 10 minutes."
+    );
+    // A wander that comes across somewhere new sets off whenever it is asked.
+    expect(finding.wander).toStrictEqual({ readyInSeconds: 0, to: null });
+    expect(describeObservation(finding)).toContain(
+      "A wander off the track from here (wander): ready now."
+    );
   });
 
   it("names the landmark near by once Pikku has found it, and how far it is", () => {

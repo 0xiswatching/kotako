@@ -210,6 +210,24 @@ const whereabouts = (observation: Observation): string =>
     ? `at ${observation.place}`
     : `out at ${LANDMARKS[observation.landmark].name}, off the track from ${observation.place}`;
 
+/**
+ * What has happened since the mind last looked. One piece of news goes on
+ * the line. Several each get a line of their own: some of what is told was
+ * written by a visitor, a judge or a page on the web, and where one piece
+ * ends and the next begins should not rest on how it is punctuated.
+ */
+const describeNews = (news: readonly string[]): string[] => {
+  const [first] = news;
+
+  if (first === undefined) {
+    return [];
+  }
+
+  return news.length === 1
+    ? [`Since you last looked: ${first}`]
+    : ["Since you last looked:", ...news.map((piece) => `- ${piece}`)];
+};
+
 /** What a wander from here would be: the way back out, or a turn about. */
 const describeWander = (wander: NonNullable<Observation["wander"]>): string =>
   wander.to === null
@@ -315,10 +333,7 @@ export const describeObservation = (observation: Observation): string => {
     lines.push(`The workbench (make): ${bench}.${made}${curious}`);
   }
 
-  if (observation.news.length > 0) {
-    const news = observation.news.map(tellPikku).join(" ");
-    lines.push(`Since you last looked: ${news}`);
-  }
+  lines.push(...describeNews(observation.news.map(tellPikku)));
 
   if (observation.recalled.length > 0) {
     lines.push(`This brings to mind: ${observation.recalled.join(" ")}`);

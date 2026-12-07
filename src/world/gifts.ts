@@ -97,12 +97,31 @@ const UNSEEN =
   /(?<!\p{Extended_Pictographic})\uFE0F|[^\P{Default_Ignorable_Code_Point}\uFE0F]|\u2800/gu;
 
 /**
- * Every mark that could end words quoted “like this”, whichever way it
- * leans and however wide it is. A visitor's words are told to Pikku inside
- * such marks, so none may come in them: they become a mark that ends nothing.
+ * Every mark that could end words quoted “like this”: the double quotation
+ * marks, whichever way they lean and however wide they are, and what is
+ * drawn like one, which is the double primes, the ditto mark, the mark
+ * Hebrew writes an acronym with and the printers' ornaments. A visitor's
+ * words are told to Pikku inside such marks, so none may come in them: each
+ * becomes a mark that ends nothing.
  */
-const CLOSING = /["“”„‟＂〝〞〟❝❞]/gu;
+const CLOSING =
+  /["“”„‟＂〝〞〟❝❞\u02BA\u02DD\u02EE\u02F5\u02F6\u05F4\u2033\u2034\u2036\u2037\u2057\u2760\u2E42\u3003\u{1F676}-\u{1F678}]/gu;
+
 const PLAIN_MARK = "'";
+
+/**
+ * Two single marks side by side, of any kind, which read as one double. A
+ * row of them becomes one.
+ */
+const SINGLES = /['‘’‚‛＇`´\u02B9\u02BC\u02C8\u2032\u2035]{2,}/gu;
+
+/**
+ * What ends a sentence, in any writing, and what else breaks one off. A
+ * name is told to Pikku in the middle of a sentence, outside any marks, so
+ * it has none of these: with one, a name could end the sentence it is told
+ * in and begin another of its own.
+ */
+const BREAKS = /[\p{Sentence_Terminal}:;\u2026]/gu;
 
 /** Text on one line, with nothing in it that cannot be seen. */
 const oneLine = (raw: string): string =>
@@ -111,13 +130,18 @@ const oneLine = (raw: string): string =>
     .replaceAll(UNWANTED, "")
     .replaceAll(UNSEEN, "")
     .replaceAll(CLOSING, PLAIN_MARK)
+    .replaceAll(SINGLES, PLAIN_MARK)
     // Taking something out from between two spaces leaves them side by side.
     .replaceAll(SPACES, " ")
     .trim();
 
-/** The name a visitor goes by, cut to length. With none given, a plain one. */
+/**
+ * The name a visitor goes by, with nothing in it that ends a sentence, cut
+ * to length. With none given, a plain one.
+ */
 export const tidyName = (raw: string): string => {
-  const name = [...oneLine(raw)].slice(0, NAME_MAX_LENGTH).join("").trim();
+  const plain = oneLine(oneLine(raw).replaceAll(BREAKS, ""));
+  const name = [...plain].slice(0, NAME_MAX_LENGTH).join("").trim();
 
   return name === "" ? NO_NAME : name;
 };

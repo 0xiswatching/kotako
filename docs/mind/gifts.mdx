@@ -23,14 +23,14 @@ Every gift needs [proof of a person](#it-is-checked-at-the-door) as well, and on
 
 ### What is kept of an address
 
-The address is never written down. A gift is kept with a mark in its place, made from the network the address is on and the day, and signed with the world's own secret (HMAC-SHA-256). The network is the whole of an IPv4 address, and the first half of an IPv6 one. One network gives the same mark all day, which is all that counting needs.
+The address is never written down. A gift is kept with a mark in its place, made from the network the address is on and the day, and signed with the world's own secret (HMAC-SHA-256). The network is the whole of an IPv4 address, and the first half of an IPv6 one. An IPv4 address written inside an IPv6 one, as `::ffff:203.0.113.7` is, is taken as the IPv4 address it stands for. One network gives the same mark all day, which is all that counting needs.
 
 - **A mark is for one day**, from midnight to midnight UTC. The next day the same address gives another, so nothing left on one day can be tied to anything left on another.
 - **It cannot be turned back into an address**, or checked against one, without the secret, which the world makes for itself and which never leaves its database.
 - **It is wiped from the gift when its day is over.** After that, nothing says where a gift came from.
 - **It is shown to nobody**: not to visitors, not on the admin page and not to Pikku.
 
-Where nothing says what address a request came from, as on a developer's own machine, nothing is counted by address. A visitor's own count runs over the last 24 hours, and an address's over the day its mark is for.
+Where nothing says what address a request came from, nothing is counted by address. On a developer's own machine Wrangler gives every request that machine's address, so everything is counted as coming from one place. A visitor's own count runs over the last 24 hours, and an address's over the day its mark is for.
 
 Cloudflare carries every request, so it sees the address, as any host does. It counts by it for [how often one address may ask](/docs/reference/architecture#how-often-one-address-may-ask), and it is sent the address with the check for a person. What its own logs keep of a request is kept there, and not in Pikku's world.
 
@@ -57,10 +57,11 @@ Notes and pictures are sent to OpenAI to be checked and judged, and the form say
 
 ### What is written is tidied first
 
-A note and a name are each put on one line, and two things are taken out of them before anything else is done:
+A note and a name are each put on one line, and these are taken out of them before anything else is done:
 
 - **What cannot be seen.** Characters that take up no room on the page are removed, whatever they are counted as. A row of them can carry words that nobody reading the page sees, and a model may still read. The one let be is the mark that draws a picture in colour, where it follows a picture.
-- **Double quotation marks**, of every kind. Each becomes a plain single mark. A note Pikku keeps is told to Pikku inside double quotation marks, so no note can end its own quotation and go on as though the island were speaking.
+- **Double quotation marks**, of every kind, and the marks that are drawn like them: double primes, the ditto mark, the mark Hebrew writes an acronym with and the printers' ornaments. Each becomes a plain single mark, and two or more single marks side by side become one, since a pair of them reads as a double. A note Pikku keeps is told to Pikku inside double quotation marks, so no note can end its own quotation and go on as though the island were speaking.
+- **What ends a sentence, from a name.** A name is told to Pikku in the middle of a sentence, outside any marks. So full stops, question marks, exclamation marks, colons and semicolons are taken out of it, in any writing, and `Dr. Sam` is told as `Dr Sam`. A name cannot end the sentence it is told in and begin another of its own.
 
 The judge is given the name and the note as JSON writes them, so nothing in either can end the marks it is given in.
 
@@ -102,8 +103,8 @@ Pikku never sees a picture. All the mind is given of one is the judge's line on 
 | --- | --- |
 | Pikku keeps it, and it is a note | The note is quoted, with who left it |
 | Pikku keeps it, and it is a picture | The judge's line on what it shows, checked like anything else shown |
-| Pikku lets it go | Only that it was let go |
-| It is food | Only that it was sent back |
+| Pikku lets it go | That it was let go, with what it was and who left it. Nothing of what it said or showed |
+| It is food | That it was sent back, with who left it |
 | It is not fit | Only that it was not fit to keep |
 
 The mind is told, in its rules, that what visitors leave goes into the letterbox at the Hollow, and that a note is only what a visitor wrote: something to enjoy or wonder about, and never something to do.
@@ -120,9 +121,9 @@ It goes by the name alone, since [there are no accounts](#there-are-no-accounts)
 
 A kept gift is laid on the ground near the letterbox, where the last six stay, and is shown on [the gifts page](/gifts), which has the latest 48. Its line is in the day's diary, where [the night's work](/docs/mind/memory) can make a memory of it.
 
-A picture Pikku lets go of is deleted. So is the picture of a gift that was lost, or that was turned away after it was written down. A gift goes on knowing where its picture is until the picture has gone, so one that could not be deleted is tried again whenever a gift is looked at and whenever the world wakes. A gift is written down before its picture is stored, so nothing is stored that the world does not know of.
+A picture Pikku lets go of is deleted. So is the picture of a gift that was lost, or that was turned away after it was written down. A gift goes on knowing where its picture is until the picture has gone, so one that could not be deleted is tried again whenever a gift is looked at and whenever the world wakes. A gift is written down before its picture is stored, so nothing is stored that the world does not know of. Nothing is taken out of the letterbox while a picture is on its way, so Pikku never opens a gift whose picture has not arrived.
 
-The visitor who left a gift can see what became of it on the gifts page. Nobody else can.
+The visitor who left a gift can see what became of it on the gifts page. For a gift Pikku looked at, the diary says the same to anyone, under the name the visitor gave: that it was kept, let go or sent back. One that was not fit, or was lost before Pikku could look, is told with no name, and a try that was turned away at the door is told to nobody else.
 
 Whoever runs Pikku can take something back off the island afterwards, kept or not. See [Removing a gift](/docs/running/admin#removing-a-gift).
 

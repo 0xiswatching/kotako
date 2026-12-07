@@ -154,22 +154,40 @@ const tidalNear = (world: World, at: number): Observation["tidal"] => {
       };
 };
 
-/** The landmark a wander from here leads back out to, if Pikku knows one. */
-const wanderTo = (
+/**
+ * What a wander from here would be. Only a turn about the ground waits for
+ * the one before it: a wander that leads out to a landmark, one Pikku knows
+ * or one Pikku is about to come across, sets off whenever it is asked for,
+ * and is said to be ready.
+ */
+const wanderFrom = (
   world: World,
   place: PlaceId,
   at: number
-): NonNullable<Observation["wander"]>["to"] => {
+): NonNullable<Observation["wander"]> => {
   const lead = wanderLeadsTo(world, place, at);
 
-  return lead === null || lead.finding
-    ? null
-    : {
-        landmark: lead.landmark,
-        walkSeconds: toSeconds(
-          walkDuration({ landmark: lead.landmark, route: [place] })
-        ),
-      };
+  if (lead === null) {
+    return {
+      readyInSeconds: toSeconds(
+        (world.cooldowns[wanderKeyFor(place)] ?? 0) - at
+      ),
+      to: null,
+    };
+  }
+
+  return {
+    readyInSeconds: 0,
+    // What Pikku has not come across is not named before it is found.
+    to: lead.finding
+      ? null
+      : {
+          landmark: lead.landmark,
+          walkSeconds: toSeconds(
+            walkDuration({ landmark: lead.landmark, route: [place] })
+          ),
+        },
+  };
 };
 
 /** Builds the observation for a world that has already been brought up to `at`. */
@@ -239,14 +257,7 @@ export const observe = (
       ),
       serves: USES[kind].serves,
     },
-    wander: away
-      ? null
-      : {
-          readyInSeconds: toSeconds(
-            (world.cooldowns[wanderKeyFor(place)] ?? 0) - at
-          ),
-          to: wanderTo(world, place, at),
-        },
+    wander: away ? null : wanderFrom(world, place, at),
     thinkReadyInSeconds: toSeconds((world.cooldowns[THINK_KEY] ?? 0) - at),
     tidal: tidalNear(world, at),
     tide: tideSeenBy(world, at),

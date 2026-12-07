@@ -1518,6 +1518,67 @@ describe("a picture left for Pikku", () => {
     ]);
     expect(result).toMatchObject({ left: 0, waiting: 0 });
   });
+
+  it("is not taken out of the letterbox while its picture is still on its way to the bucket", async () => {
+    const put = env.PICTURES.put.bind(env.PICTURES);
+    const putting = vi.spyOn(env.PICTURES, "put");
+    const away = { arrive: (): void => undefined };
+
+    // oxlint-disable-next-line promise/avoid-new -- the test ends it by hand.
+    const arrived = new Promise<void>((resolve) => {
+      away.arrive = resolve;
+    });
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("on-its-way"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(seeker([], { place: "hollow" }));
+        agent.useGiftChecks(TRUSTING);
+        agent.useJudge(judging(KEEPS));
+        // Pikku is home and awake, beside the letterbox, before it comes.
+        const morning = nextDayAt(Date.now());
+        await agent.beatAt(morning);
+        const there = morning + WALK_MS;
+        await agent.beatAt(there);
+
+        putting.mockImplementationOnce(async (...sent) => {
+          await arrived;
+
+          return await put(...sent);
+        });
+
+        const leaving = agent.leaveGift(aPicture());
+        await vi.waitFor(() => {
+          expect(putting).toHaveBeenCalledOnce();
+        });
+        const early = agent.startJudging(there + 1000);
+        const waiting = agent.readGifts()?.waiting;
+        away.arrive();
+        await leaving;
+        const started = agent.startJudging(there + 2000);
+        await agent.whenJudged();
+
+        return {
+          early,
+          rows: state.storage.sql
+            .exec("SELECT status, attempts, error FROM gifts")
+            .toArray(),
+          started,
+          waiting,
+        };
+      }
+    );
+
+    putting.mockRestore();
+
+    // It waits where it is, written down, until its picture is put away.
+    expect(result).toMatchObject({ early: false, started: true, waiting: 1 });
+    // Looked at once, with its picture there to be shown.
+    expect(result.rows).toStrictEqual([
+      { attempts: 1, error: null, status: "judged" },
+    ]);
+  });
 });
 
 describe("a gift an admin takes off the island", () => {

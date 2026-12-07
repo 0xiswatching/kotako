@@ -42,6 +42,22 @@ describe("the network an address is on", () => {
     expect(networkOf("::1")).toBe("0:0:0:0");
     expect(networkOf("2001:db8:12:34::")).toBe("2001:db8:12:34");
   });
+
+  it("is the old address where a new one only stands for it", () => {
+    expect(networkOf("::ffff:203.0.113.7")).toBe("203.0.113.7");
+    expect(networkOf("::FFFF:203.0.113.7")).toBe("203.0.113.7");
+    expect(networkOf("0:0:0:0:0:ffff:203.0.113.7")).toBe("203.0.113.7");
+    expect(networkOf("0000::ffff:198.51.100.2")).toBe("198.51.100.2");
+    // Two such visitors are two, and not one network of nothing.
+    expect(networkOf("::ffff:203.0.113.7")).not.toBe(
+      networkOf("::ffff:203.0.113.8")
+    );
+  });
+
+  it("is the first half of a new one that only ends in an old one", () => {
+    expect(networkOf("64:ff9b::203.0.113.7")).toBe("64:ff9b:0:0");
+    expect(networkOf("2001:db8:12:34:5:6:203.0.113.7")).toBe("2001:db8:12:34");
+  });
 });
 
 describe("the network a request came from", () => {

@@ -359,10 +359,11 @@ interface Tidy {
   bytes: Uint8Array | null;
 }
 
-/** Tidies what was offered, or says why it cannot be taken. */
+/** Whether tidying an offer gave the reason it cannot be taken. */
 const isRefusal = (tidy: Tidy | GiftRefusal): tidy is GiftRefusal =>
   typeof tidy === "string";
 
+/** Tidies what was offered, or says why it cannot be taken. */
 const tidyOffer = (offer: Offer): Tidy | GiftRefusal => {
   const name = tidyName(offer.name);
 
@@ -492,6 +493,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   /** The gift that is being looked at now, if one is. */
   #judging: Promise<void> | null = null;
+
+  /** How many gifts' pictures are on their way to the bucket at this moment. */
+  #storing = 0;
 
   /** What makes things at the workbench, once it is known if anything does. */
   #maker: Maker | null | undefined;
@@ -1175,6 +1179,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     });
 
     if (tidy.bytes !== null && key !== null) {
+      this.#storing += 1;
+
       try {
         await this.env.PICTURES.put(key, tidy.bytes, {
           httpMetadata: { contentType: PICTURE_TYPE },
@@ -1186,6 +1192,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         await this.#clearPictures();
 
         throw error;
+      } finally {
+        this.#storing -= 1;
       }
     }
 
@@ -1228,6 +1236,14 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       judge === null ||
       this.#restUntil(Date.now()) !== null
     ) {
+      return false;
+    }
+
+    // A gift is written down before its picture is put away, so for a moment
+    // there is one in the letterbox whose picture is not in the bucket yet.
+    // Taken out and looked at then, it would be found with no picture, and
+    // lose one of its tries. So nothing is taken out until it is put away.
+    if (this.#storing > 0) {
       return false;
     }
 
