@@ -1,7 +1,8 @@
 /**
  * The island: its places and the tracks between them. This is static data
  * shared by the server, which uses it to move Pikku, and the viewer, which
- * uses it to draw the map. Pikku only ever walks along the tracks.
+ * uses it to draw the map. Between places Pikku walks along the tracks, and
+ * leaves them only to wander out to a landmark and back.
  */
 
 export const MAP_WIDTH = 1000;
@@ -84,7 +85,7 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
   },
   cafe: {
     blurb:
-      "Tables out the front, a radio on the counter and an old computer round the side.",
+      "A table out the front, a radio on the counter and an old computer round the side.",
     id: "cafe",
     name: "the Cafe",
     sheltered: true,
@@ -101,7 +102,8 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
     y: 215,
   },
   shed: {
-    blurb: "A tin shed full of odds and ends for making things.",
+    blurb:
+      "A shed with a tiled roof, open at the front, full of odds and ends for making things.",
     id: "shed",
     name: "the Shed",
     sheltered: true,

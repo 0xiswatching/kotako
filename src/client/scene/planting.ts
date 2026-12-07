@@ -62,7 +62,9 @@ const SEA_NORTH: Point = { x: 520, y: -300 };
 
 /** The trees set down by hand, where each place wants one. */
 const SET: readonly Omit<Planted, "kind">[] = [
-  // The Hollow: a ring of them, leaning in over the bed.
+  // The Hollow: a ring of them round the bed. These five are tea-trees,
+  // whose stems lean apart by themselves, so the lean and the side given
+  // here are not used.
   { height: 5.4, lean: 0.34, towards: BED, x: 168, y: 276 },
   { height: 4.8, lean: 0.3, towards: BED, x: 176, y: 322 },
   { height: 5.8, lean: 0.28, towards: BED, x: 204, y: 266 },

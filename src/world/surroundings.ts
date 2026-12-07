@@ -19,7 +19,7 @@ import { yearAt } from "./year.ts";
 /**
  * What there is to see from where Pikku stands. The mind is told where it
  * is and what can be done there, and nothing of what the place looks like.
- * Having a look round tells it: a few of the things that stand there, how
+ * Having a look round tells it: the things that stand there, how
  * the light is, what the weather has left and what the animals are up to.
  * By the sea it tells how the tide is, and after dark how the moon is.
  * Where something keeps the year, it tells what is in flower or in fruit.
@@ -59,7 +59,7 @@ const STANDING: Readonly<Record<PlaceId, readonly string[]>> = {
     "a lantern hung from the pole at the front of the tarp",
     "a stump with a plant in a pot on it",
     "a blue letterbox on a post at the edge of the camp, where what visitors send is left",
-    "tea-trees leaning in over the camp",
+    "tea-trees standing in a ring round the camp",
     "a run of old stone wall beside the track to the Leafy Patch",
   ],
   jetty: [
@@ -89,7 +89,7 @@ const STANDING: Readonly<Record<PlaceId, readonly string[]>> = {
   shed: [
     "a tiled roof on timber posts, open at the front",
     "the workbench, and shelves of pots against the back wall",
-    "a woodpile round the back",
+    "a woodpile at one end",
     "a washing line with cloths on it",
     "a signpost where the tracks meet",
   ],
