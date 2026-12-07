@@ -55,7 +55,15 @@ const startWorld = (): void => {
       "--infer-origin-from-routes=false",
       "--show-interactive-dev-session=false",
     ],
-    { stdio: ["ignore", "inherit", "inherit"] }
+    {
+      // The world's settings for this machine come from `.dev.vars` and
+      // nowhere else. Where there is no such file, Wrangler would look in
+      // `.env` and in the shell this was started from, and a key for OpenAI
+      // found there would give Pikku a real mind, and a bill, that nobody
+      // asked for.
+      env: { ...process.env, CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false" },
+      stdio: ["ignore", "inherit", "inherit"],
+    }
   );
 
   world.once("error", (error) => {

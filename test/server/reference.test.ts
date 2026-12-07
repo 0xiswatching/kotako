@@ -24,3 +24,18 @@ describe("the API's reference", () => {
     expect(settings).not.toContain("proxy");
   });
 });
+
+/** What tells Wrangler to read `.dev.vars` and nothing in its place. */
+const ONLY_DEV_VARS = "CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV";
+
+describe("the world on one machine", () => {
+  it("takes no settings from the shell it is started from, in development", () => {
+    expect(settings).toContain(`${ONLY_DEV_VARS}: "false"`);
+  });
+
+  it("takes none from it in a preview either", () => {
+    const scripts = readFileSync("package.json", "utf-8");
+
+    expect(scripts).toContain(`${ONLY_DEV_VARS}=false wrangler dev`);
+  });
+});

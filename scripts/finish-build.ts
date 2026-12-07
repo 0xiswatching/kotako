@@ -29,11 +29,14 @@
  * press what they cannot see. What the world answers is not a file, and
  * carries its own (src/server/headers.ts).
  *
- * The settings for this machine. A build copies `.dev.vars` beside the built
- * Worker, where `bun run preview` reads it, but copies only the secrets. The
- * rest is copied here, so that a preview keeps the clock and the mind that
- * development has: `MIND_MODEL=none` left behind would be a real mind, and a
- * bill, that nobody asked for. Nothing in the file is deployed.
+ * The settings for this machine. `bun run preview` reads `.dev.vars` where
+ * development does, at the top of the project, and needs nothing from here.
+ * But a build copies the file's secrets beside the built Worker, and Wrangler
+ * reads that copy when it is pointed at the built config itself. The rest of
+ * the file is copied here, so that a Worker run that way keeps the clock and
+ * the mind that development has: `MIND_MODEL=none` left behind would be a
+ * real mind, and a bill, that nobody asked for. Nothing in the file is
+ * deployed.
  */
 import { copyFile, readFile, writeFile } from "node:fs/promises";
 
@@ -127,7 +130,7 @@ const carrySettings = async (): Promise<string> => {
     throw error;
   }
 
-  return `Copied ${SETTINGS} to ${BUILT}, for a preview to read.`;
+  return `Copied ${SETTINGS} to ${BUILT}, for a Worker run from there to read.`;
 };
 
 process.stdout.write(
