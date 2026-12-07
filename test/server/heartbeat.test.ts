@@ -77,6 +77,13 @@ const quiet: Mind = {
 const unfit: Moderate = () => Promise.resolve(false);
 const down: Moderate = () => Promise.reject(new Error("No answer."));
 
+/** A check that passes everything, and takes its time over it. */
+const unhurried: Moderate = async () => {
+  await sleep(40);
+
+  return true;
+};
+
 /** Somewhere to save steps that can be looked at afterwards. */
 const remembering = () => {
   const steps: Step[] = [];
@@ -980,6 +987,33 @@ describe("a turn that takes too long", () => {
     ]);
     expect(steps).toHaveLength(saved);
     expect(next.world.creature.activity.kind).toBe("idle");
+  });
+
+  it("does nothing more if its time runs out while its words are checked", async () => {
+    const { world, loop } = fresh();
+    const { progress, steps } = remembering();
+
+    const { mind, results } = scripted(
+      [{ text: "Hello.", type: "say" }],
+      "Just because.",
+      unhurried
+    );
+
+    const signal = AbortSignal.timeout(5);
+    const next = await beat(world, loop, mind, START, { progress, signal });
+    const saved = steps.length;
+    await sleep(80);
+
+    expect(next.turn).toMatchObject({
+      error: "The turn took too long.",
+      ok: false,
+    });
+    expect(results).toStrictEqual([
+      { ok: false, reason: "That turn is over." },
+    ]);
+    expect(steps).toHaveLength(saved);
+    expect(steps.at(-1)?.loop).toMatchObject({ failures: 1, pending: null });
+    expect(next.world.said).toBeNull();
   });
 
   it("is given up on at once if its time was up before it began", async () => {

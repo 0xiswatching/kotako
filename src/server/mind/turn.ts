@@ -79,6 +79,8 @@ export interface FollowOptions {
   reply: (sessionId: string, result: ToolResult) => Promise<void>;
   /** Told the session's ID as soon as it is known. */
   onSession?: (sessionId: string) => void;
+  /** Told the turn's ID as soon as it is known. */
+  onTurn?: (turnId: string) => void;
   /** Milliseconds since the turn was sent. */
   elapsed: () => number;
 }
@@ -330,6 +332,7 @@ const stepTurn = async (
       if (progress.turnId === null && event.turn.subagent_id === null) {
         progress.turnId = event.turn_id;
         progress.marks.created = options.elapsed();
+        options.onTurn?.(event.turn_id);
       }
 
       break;

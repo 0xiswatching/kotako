@@ -143,13 +143,6 @@ export const event = (fields: Part<AgentSessionEvent>): AgentSessionEvent =>
   // type the real one has, and our code touches no other.
   fields as AgentSessionEvent;
 
-// Hands events over one at a time, as a stream from the network would.
-export const toAsync = async function* toAsync(
-  events: Iterable<AgentSessionEvent>
-): AsyncGenerator<AgentSessionEvent> {
-  yield* events;
-};
-
 const wordsOf = (input: InputMessage): string =>
   input
     .flatMap((message) => message.content)
@@ -160,6 +153,19 @@ const wordsOf = (input: InputMessage): string =>
 const checkGoing = (request: RequestOptions | undefined): void => {
   if (request?.signal?.aborted) {
     throw new APIUserAbortError();
+  }
+};
+
+// Hands events over one at a time, as a stream from the network would. One
+// whose request is called off part-way through fails there, as the real one
+// does.
+export const toAsync = async function* toAsync(
+  events: Iterable<AgentSessionEvent>,
+  request?: RequestOptions
+): AsyncGenerator<AgentSessionEvent> {
+  for (const next of events) {
+    yield next;
+    checkGoing(request);
   }
 };
 
@@ -515,7 +521,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
       }
 
       if (params.stream) {
-        return toAsync(open(params));
+        return toAsync(open(params), request);
       }
 
       // Without a stream, the turn runs on its own and the session is
@@ -554,7 +560,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
         await Promise.resolve();
         checkGoing(request);
 
-        return toAsync(listen(find(id)));
+        return toAsync(listen(find(id)), request);
       },
     },
     // Every session whose metadata has all the pairs asked for.

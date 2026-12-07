@@ -94,6 +94,12 @@ export interface SessionState {
   /** How the last move went, to be told at the start of the next turn. */
   lastMove: string | null;
   owed: Owed[];
+  /**
+   * What earlier turns cost, found and not yet passed on. A turn that runs
+   * out of time has nobody listening for them, so they wait here for the
+   * next turn that ends in time.
+   */
+  unheard: Settled[];
   decided: Decided | null;
 }
 
@@ -108,6 +114,7 @@ const NEW_STATE: SessionState = {
   stale: false,
   thoughts: [],
   today: [],
+  unheard: [],
 };
 
 /** Where the mind keeps its state. */
@@ -422,6 +429,12 @@ const quietly = async (work: Promise<unknown>): Promise<void> => {
   }
 };
 
+/** What a turn tells of itself as it starts. */
+interface Started {
+  onSession: (id: string) => void;
+  onTurn: (id: string) => void;
+}
+
 /** What became of the turns whose cost was owed. */
 interface Paid {
   settled: Settled[];
@@ -522,7 +535,7 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
     sessionId: string | null,
     text: string,
     signal: AbortSignal | undefined,
-    onSession: (id: string) => void
+    { onSession, onTurn }: Started
   ): Promise<TurnOutcome> => {
     const sentAt = performance.now();
     const elapsed = (): number => performance.now() - sentAt;
@@ -546,6 +559,7 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
         events,
         onCall: noTools,
         onSession,
+        onTurn,
         reply,
         sessionId: null,
       });
@@ -576,6 +590,7 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
       elapsed,
       events,
       onCall: noTools,
+      onTurn,
       reply,
       sessionId,
     });
@@ -650,45 +665,75 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
         : { stale: true, today }
     );
 
+    /** The turn this message started, once the session has said which. */
+    let begun: string | null = null;
+
+    /**
+     * This turn's own cost, to be asked for later. A turn that was cut short
+     * is still paid for, so it is owed from the moment it is known to have
+     * started.
+     */
+    const own = (outcome: TurnOutcome | null): Owed[] => {
+      const sessionId = outcome?.sessionId ?? state.sessionId;
+      const turnId = outcome?.turnId ?? begun;
+
+      return sessionId === null || turnId === null
+        ? []
+        : [{ heartbeat, sessionId, turnId }];
+    };
+
     /** Finishes the bookkeeping for a turn, however it went. */
-    const close = async (outcome: TurnOutcome | null): Promise<Paid> => {
+    const close = async (outcome: TurnOutcome | null): Promise<void> => {
       const paid = await paying;
       await tidying;
-      const turnId = outcome?.turnId ?? null;
       keep({
         inputs: fresh
           ? []
           : [...state.inputs, ...paid.inputs].slice(-INPUTS_KEPT),
-        owed:
-          outcome === null || turnId === null
-            ? paid.still
-            : [
-                ...paid.still,
-                { heartbeat, sessionId: outcome.sessionId, turnId },
-              ],
+        owed: [...paid.still, ...own(outcome)],
+        unheard: [...state.unheard, ...paid.settled],
       });
+    };
 
-      return paid;
+    /**
+     * What earlier turns cost, to go with this turn's end. A turn that has
+     * run out of time has nobody listening, so it passes nothing on and the
+     * costs are kept for the turn after.
+     */
+    const passOn = (): Settled[] => {
+      if (signal?.aborted) {
+        return [];
+      }
+
+      const settled = state.unheard;
+      keep({ unheard: [] });
+
+      return settled;
     };
 
     let outcome: TurnOutcome | null = null;
 
     try {
-      outcome = await runTurn(agent, state.sessionId, text, signal, (id) => {
-        keep({ sessionId: id });
+      outcome = await runTurn(agent, state.sessionId, text, signal, {
+        onSession: (id) => {
+          keep({ sessionId: id });
+        },
+        onTurn: (id) => {
+          begun = id;
+        },
       });
     } catch (error) {
-      const paid = await close(null);
-      throw new TurnError(describeError(error), null, paid.settled);
+      await close(null);
+      throw new TurnError(describeError(error), null, passOn());
     }
 
-    const paid = await close(outcome);
+    await close(outcome);
 
     if (outcome.status !== "completed") {
       throw new TurnError(
         outcome.error ?? `The turn was ${outcome.status}.`,
         null,
-        paid.settled
+        passOn()
       );
     }
 
@@ -696,11 +741,7 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
 
     if (!answer.ok) {
       const quoted = outcome.text.slice(0, QUOTED_CHARACTERS);
-      throw new TurnError(
-        `${answer.reason} It was: ${quoted}`,
-        null,
-        paid.settled
-      );
+      throw new TurnError(`${answer.reason} It was: ${quoted}`, null, passOn());
     }
 
     // Kept before it is carried out, so that a restart at this point repeats
@@ -715,7 +756,7 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
     const result = await act({ action, id: callIdFor(heartbeat) });
     keep(afterMove(state, thought, result));
 
-    return { settled: paid.settled, thought };
+    return { settled: passOn(), thought };
   };
 
   // A turn that ran out of time may still be tidying up when the next one is

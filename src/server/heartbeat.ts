@@ -258,6 +258,9 @@ const wordsOf = (action: Action): string | null => {
 const UNSAYABLE =
   "The words would not come out. Say something else, or nothing.";
 
+/** What it is told when it tries to act after its turn has ended. */
+const OVER = "That turn is over.";
+
 /** The thought as it may be shown: one that fails the check is kept to Pikku. */
 const shownThought = async (
   mind: Mind,
@@ -510,7 +513,7 @@ const takeTurn = async (
     }
 
     if (over) {
-      return { ok: false, reason: "That turn is over." };
+      return { ok: false, reason: OVER };
     }
 
     if (pending.action !== null) {
@@ -524,8 +527,16 @@ const takeTurn = async (
     // Words that fail the check are never said or looked up, so nobody sees
     // them and they are sent nowhere.
     const words = wordsOf(action);
+    const fit = words === null || (await isFitToShow(mind.moderate, words));
 
-    if (words === null || (await isFitToShow(mind.moderate, words))) {
+    // The turn can run out of time while its words are being checked. It has
+    // been saved as a blank moment by then, so nothing is done and nothing
+    // more is saved.
+    if (over) {
+      return { ok: false, reason: OVER };
+    }
+
+    if (fit) {
       const outcome = act(current, action, at);
       current = outcome.world;
       events.push(...outcome.events);

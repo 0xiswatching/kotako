@@ -54,6 +54,8 @@ interface TurnOptions {
   heartbeat?: number;
   signal?: AbortSignal;
   result?: ActionResult;
+  /** Something that happens just as Pikku's move is made. */
+  onAct?: () => void;
 }
 
 /** A mind on a pretend API, with what it remembers kept where it can be seen. */
@@ -108,6 +110,7 @@ const setUp = (
       },
       (call) => {
         calls.push(call);
+        options.onAct?.();
 
         return options.result ?? WORKED;
       },
@@ -153,6 +156,17 @@ const reaching = (asked: Asked): Answer => ({
   ...toThePatch(asked),
   call: { args: { place: "patch" }, name: "go_to" },
 });
+
+/** A pretend Pikku whose second turn runs out of time just as it starts. */
+const cutShort =
+  (stop: AbortController) =>
+  (asked: Asked): Answer => {
+    if (asked.turn === 1) {
+      stop.abort();
+    }
+
+    return toThePatch(asked);
+  };
 
 /** A pretend Pikku who thinks the same thing every turn. */
 const ofOneMind = (): Answer => ({
@@ -623,6 +637,53 @@ describe("a turn that fails", () => {
 
     expect(api.created.size).toBe(2);
     expect(api.deleted).toStrictEqual(["sess_1"]);
+  });
+
+  it("keeps what earlier turns cost for the turn after, with nobody left to hear it", async () => {
+    const { turn } = setUp();
+    await turn();
+    const failure = await failureOf(turn({ signal: AbortSignal.abort() }));
+    const next = await turn();
+
+    expect(failure.settled).toStrictEqual([]);
+    expect(next.settled?.map((settled) => settled.heartbeat)).toStrictEqual([
+      1,
+    ]);
+  });
+
+  it("keeps it too when the time runs out as Pikku's move is made", async () => {
+    const stop = new AbortController();
+    const { remembered, turn } = setUp();
+    await turn();
+
+    const late = await turn({
+      onAct: () => {
+        stop.abort();
+      },
+      signal: stop.signal,
+    });
+
+    const kept = remembered()?.unheard?.map((settled) => settled.heartbeat);
+    const next = await turn();
+
+    expect(late.settled).toStrictEqual([]);
+    expect(kept).toStrictEqual([1]);
+    expect(next.settled?.map((settled) => settled.heartbeat)).toStrictEqual([
+      1, 2,
+    ]);
+    expect(remembered()?.unheard).toStrictEqual([]);
+  });
+
+  it("still owes the cost of a turn cut short once it had begun", async () => {
+    const stop = new AbortController();
+    const { remembered, turn } = setUp({ respond: cutShort(stop) });
+    await turn();
+
+    await expect(turn({ signal: stop.signal })).rejects.toThrow("Timed out.");
+
+    expect(remembered()?.owed).toStrictEqual([
+      { heartbeat: 2, sessionId: "sess_1", turnId: "turn_sess_1_2" },
+    ]);
   });
 });
 
