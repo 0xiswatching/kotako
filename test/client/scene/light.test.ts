@@ -1,8 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
 import {
-  SUNRISE,
-  SUNSET,
   heatAt,
   lampGlowAt,
   lightAt,
@@ -10,12 +8,16 @@ import {
   shaftsAt,
 } from "../../../src/client/scene/light.ts";
 import type { Rgb } from "../../../src/client/scene/palette.ts";
+import { SUNRISE, SUNSET } from "../../../src/world/daylight.ts";
 
 const brightness = (colour: Rgb): number => colour[0] + colour[1] + colour[2];
 
 const FULL = { lit: 1, waxing: true };
 const HALF = { lit: 0.5, waxing: true };
 const NEW = { lit: 0, waxing: true };
+
+/** How brightly the stars show at an hour of a dry night with no moon. */
+const stars = (hour: number): number => lightAt(hour, "clear", NEW).stars;
 
 describe("the light over the island", () => {
   it("has the sun rise in the east, cross the south and set in the west", () => {
@@ -112,6 +114,19 @@ describe("the light over the island", () => {
     expect(lightAt(13, "clear", NEW).sky).toStrictEqual(
       lightAt(13, "clear", FULL).sky
     );
+  });
+
+  it("lets the stars go little by little over the hour before sunrise", () => {
+    // Every hundredth of an hour from four in the morning to six.
+    const hours = Array.from({ length: 201 }, (_, step) => 4 + step / 100);
+
+    const steps = hours
+      .slice(1)
+      .map((hour, index) => Math.abs(stars(hour) - stars(hours[index] ?? 4)));
+
+    expect(stars(SUNRISE - 1)).toBe(1);
+    expect(stars(SUNRISE)).toBeCloseTo(0);
+    expect(Math.max(...steps)).toBeLessThan(0.02);
   });
 
   it("leaves fewer stars to be seen the brighter the moon is", () => {

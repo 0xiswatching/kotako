@@ -157,6 +157,29 @@ describe("having a look round", () => {
     expect(skySeen(LATE, SEED)[0]).toContain("It is dark");
   });
 
+  it("tells the evening as the picture has it, and not by the clock's night", () => {
+    // Half past five, seven, a quarter to eight and half past eight.
+    const evening = [11.5, 13, 13.75, 14.5].map(
+      (hours) => skySeen(WAKING + hours * HOUR, SEED)[0] ?? ""
+    );
+
+    expect(evening[0]).toBe("The sun is low, and the shadows are long.");
+    expect(evening[1]).toBe(
+      "The sun is low, the shadows are long and the lamps are coming on."
+    );
+    expect(evening[2]).toBe(evening[1]);
+    expect(evening[3]).toContain("It is dark, and the lamps are lit.");
+  });
+
+  it("has it dark still until the sun is up", () => {
+    const early = [-0.75, -0.25].map(
+      (hours) => skySeen(WAKING + hours * HOUR, SEED)[0] ?? ""
+    );
+
+    expect(early[0]).toContain("It is dark, and the lamps are lit.");
+    expect(early[1]).toBe("The sun is only just up, and the light is thin.");
+  });
+
   it("says what the weather is doing, and what it has left", () => {
     const wet = turning("rain", "clear");
     const raining = turning("clear", "rain");
@@ -174,6 +197,10 @@ describe("having a look round", () => {
     expect(lookAround({ placeId: "patch" }, MID_MORNING, SEED)).toContain(
       "The rabbits are out in the grass."
     );
+    // At seven in the evening the picture still has them out.
+    expect(
+      lookAround({ placeId: "patch" }, WAKING + 13 * HOUR, SEED)
+    ).toContain("The rabbits are out in the grass.");
     expect(lookAround({ placeId: "patch" }, LATE, SEED)).toContain(
       "The rabbits have gone to ground for the night."
     );

@@ -1,3 +1,10 @@
+import {
+  LAMPS_OFF_FROM,
+  LAMPS_ON_FROM,
+  STARS_FROM,
+  SUNRISE,
+  SUNSET,
+} from "../../world/daylight.ts";
 import type { Weather } from "../../world/weather.ts";
 import { mix, smoothstep } from "./maths.ts";
 import type { Rgb } from "./palette.ts";
@@ -146,9 +153,7 @@ const momentAt = (hour: number): Omit<Moment, "hour"> => {
   return NIGHT;
 };
 
-/** When the sun comes up and goes down, and how high it climbs at noon. */
-export const SUNRISE = 5.6;
-export const SUNSET = 20.2;
+/** How high the sun climbs at noon. */
 const NOON_HEIGHT = (58 / 180) * Math.PI;
 
 /** The sun is never drawn lower than this, so shadows stay a sane length. */
@@ -216,9 +221,6 @@ const underWeather = (
   return moment;
 };
 
-const LAMPS_ON_FROM = 18.4;
-const LAMPS_OFF_FROM = 5.4;
-
 /** How many hours the lamps take to come up or go down. */
 const LAMP_FADE_HOURS = 1.2;
 
@@ -231,16 +233,17 @@ export const lampGlowAt = (hour: number): number =>
           LAMP_FADE_HOURS
       );
 
-const STARS_FROM = 20;
-const STARS_UNTIL = 5.2;
+/** The stars go over the last hour before the sun comes up. */
+const STARS_UNTIL = SUNRISE - 1;
 
+/** How brightly the stars show at an hour, from 0 to 1. */
 const starsAt = (hour: number, weather: Weather): number => {
   if (weather === "rain") {
     return 0;
   }
 
   return hour >= STARS_UNTIL && hour < STARS_FROM
-    ? 1 - smoothstep(hour - STARS_UNTIL + 0.6)
+    ? 1 - smoothstep(hour - STARS_UNTIL)
     : smoothstep(mix(1, hour - STARS_FROM, hour >= STARS_FROM ? 1 : 0));
 };
 

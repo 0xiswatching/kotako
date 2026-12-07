@@ -1,6 +1,8 @@
 import { Group, Mesh } from "three";
 import type { Material } from "three";
 
+import { isSleeper } from "../../world/animals.ts";
+import { SETTLE_FROM, STIR_FROM } from "../../world/daylight.ts";
 import type { PlaceId, Point } from "../../world/map.ts";
 import { hashUnit } from "../../world/random.ts";
 import type { Ground } from "./ground.ts";
@@ -513,26 +515,19 @@ const POSES: Readonly<
   rabbits: poseRabbit,
 };
 
-/** The hour by which the animals that sleep are settled, and are up again. */
-const DUSK = 20;
-const DAWN = 5.25;
-
-/** How long they take over it, in hours. */
+/**
+ * How long the animals that sleep take to settle for the night, and to get
+ * up again, in hours. The world says when each begins, since a look round
+ * tells Pikku's mind of it at the same hours.
+ */
 const SETTLING = 0.75;
 const NOON = 12;
 
 /** How far the animals that sleep have settled for the night, at an hour. */
 export const settledAt = (hour: number): number =>
   hour >= NOON
-    ? smoothstep((hour - DUSK) / SETTLING)
-    : 1 - smoothstep((hour - DAWN) / SETTLING);
-
-/** Frogs are up all night. */
-const SLEEPS: Readonly<Record<Roamer, boolean>> = {
-  birds: true,
-  frogs: false,
-  rabbits: true,
-};
+    ? smoothstep((hour - SETTLE_FROM) / SETTLING)
+    : 1 - smoothstep((hour - STIR_FROM) / SETTLING);
 
 /** How much of the time an animal being watched looks back at Pikku. */
 const LOOKS_BACK = 0.6;
@@ -579,7 +574,8 @@ export const createAnimals = (ground: Ground, material: Material): Animals => {
   const update = ({ dark, hour, pikku, seconds }: Roaming): void => {
     const night = settledAt(hour);
     const watched = watchedBy(pikku);
-    const settledFor = (kind: Roamer): number => (SLEEPS[kind] ? night : 0);
+    // Frogs are up all night.
+    const settledFor = (kind: Roamer): number => (isSleeper(kind) ? night : 0);
     const everywhere = roam(seconds, settledFor);
 
     for (const [index, animal] of ANIMALS.entries()) {

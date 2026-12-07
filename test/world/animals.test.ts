@@ -1,12 +1,27 @@
 import { describe, expect, it } from "bun:test";
 
+import type { AnimalKind } from "../../src/world/animals.ts";
 import {
   ANIMAL_KINDS,
   ANIMAL_PLACES,
   animalsAt,
+  isAsleep,
+  isSleeper,
   sightOf,
 } from "../../src/world/animals.ts";
-import { SECOND } from "../../src/world/clock.ts";
+import { HOUR, SECOND, dayStartOf } from "../../src/world/clock.ts";
+
+/** Noon on some day, and ten at night on it. */
+const NOON = dayStartOf(20_000) + 6 * HOUR;
+const NIGHT = NOON + 10 * HOUR;
+
+/** Everything told of a kind over a minute of visits from a moment on. */
+const told = (kind: AnimalKind, from: number): Set<string> =>
+  new Set(
+    Array.from({ length: 60 }, (_, visit) =>
+      sightOf(kind, from + visit * SECOND)
+    )
+  );
 
 describe("the animals on the island", () => {
   it("has every kind living somewhere, and two lots of all but the fish", () => {
@@ -35,13 +50,32 @@ describe("the animals on the island", () => {
     expect(sightOf("frogs", 90 * SECOND)).toBe(first);
   });
 
+  it("tells of the ones that sleep as asleep, once they have gone to ground", () => {
+    for (const kind of ["birds", "rabbits"] as const) {
+      const byNight = told(kind, NIGHT);
+      const byDay = told(kind, NOON);
+
+      expect(byNight.size).toBeGreaterThan(2);
+      expect([...byNight].filter((sight) => byDay.has(sight))).toStrictEqual(
+        []
+      );
+    }
+
+    expect(told("frogs", NIGHT)).toStrictEqual(told("frogs", NOON));
+  });
+
+  it("knows which of them sleep, and when they are asleep", () => {
+    expect(ANIMAL_KINDS.filter(isSleeper)).toStrictEqual(["rabbits", "birds"]);
+    expect([
+      isAsleep("rabbits", NIGHT),
+      isAsleep("rabbits", NOON),
+    ]).toStrictEqual([true, false]);
+    expect(isAsleep("frogs", NIGHT)).toBeFalsy();
+  });
+
   it("has more than one thing to tell of each kind", () => {
     for (const kind of ANIMAL_KINDS) {
-      const told = new Set(
-        Array.from({ length: 60 }, (_, visit) => sightOf(kind, visit * SECOND))
-      );
-
-      expect(told.size).toBeGreaterThan(2);
+      expect(told(kind, 0).size).toBeGreaterThan(2);
     }
   });
 });

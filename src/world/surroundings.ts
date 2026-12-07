@@ -1,7 +1,8 @@
 import type { AnimalKind } from "./animals.ts";
-import { animalsAt } from "./animals.ts";
+import { animalsAt, isAsleep } from "./animals.ts";
 import type { DayPhase } from "./clock.ts";
 import { SECOND, dayPhase } from "./clock.ts";
+import { areLampsComingOn, isDark } from "./daylight.ts";
 import type { LandmarkId } from "./landmarks.ts";
 import { LANDMARKS, isUncovered, landmarksNear } from "./landmarks.ts";
 import type { PlaceId } from "./map.ts";
@@ -154,14 +155,34 @@ const STANDING_OUT: Readonly<Record<LandmarkId, readonly string[]>> = {
 /** How many of the things that stand at a place a wander round it takes in. */
 const SEEN_ON_A_WANDER = 3;
 
-/** How the light is at each time of day. */
+/**
+ * How the light is at each time of day. The island's evening is a long one,
+ * so the last two are not told by the clock's own dusk and night: the lamps
+ * and the dark are told when the picture has them (`lightSeen`).
+ */
 const LIGHT: Readonly<Record<DayPhase, string>> = {
   afternoon: "The afternoon light is warm, and the shadows are getting longer.",
   dawn: "The sun is only just up, and the light is thin.",
-  dusk: "The sun is low, the shadows are long and the lamps are coming on.",
+  dusk: "The sun is low, and the shadows are long.",
   midday: "The sun is high, and the shadows are short.",
   morning: "The morning light is clear.",
   night: "It is dark, and the lamps are lit.",
+};
+
+/** How it is as the lamps come on, with the sun still up. */
+const LAMPS_COMING_ON =
+  "The sun is low, the shadows are long and the lamps are coming on.";
+
+/**
+ * How the light is at a moment. It is dark when the sun is down, and the
+ * lamps come on a while before that, at the hours the scene draws them.
+ */
+const lightSeen = (at: number): string => {
+  if (isDark(at)) {
+    return LIGHT.night;
+  }
+
+  return areLampsComingOn(at) ? LAMPS_COMING_ON : LIGHT[dayPhase(at)];
 };
 
 /** The moon as it looks through its month, on a night it can be seen. */
@@ -206,10 +227,6 @@ const AIR: Readonly<Record<Weather, string | null>> = {
   hot: "The heat has everything very still.",
   rain: "Rain is coming down on all of it.",
 };
-
-/** The animals that go to ground when the light goes. The rest stay up. */
-const SETTLES: ReadonlySet<AnimalKind> = new Set(["birds", "rabbits"]);
-const AFTER_DARK: ReadonlySet<DayPhase> = new Set(["dusk", "night"]);
 
 /** Where each kind of animal is to be seen while it is up and about. */
 const ABOUT: Readonly<Record<AnimalKind, string>> = {
@@ -276,15 +293,18 @@ const leftBehind = (at: number, seed: number): string | null => {
     : null;
 };
 
-/** What the animals that live beside a place are doing at a time of day. */
-const animalsSeen = (place: PlaceId, phase: DayPhase): string | null => {
+/**
+ * What the animals that live beside a place are doing at a moment. The ones
+ * that sleep have gone to ground from the hour the scene settles them.
+ */
+const animalsSeen = (place: PlaceId, at: number): string | null => {
   const animals = animalsAt(place);
 
   if (animals === null) {
     return null;
   }
 
-  return SETTLES.has(animals) && AFTER_DARK.has(phase)
+  return isAsleep(animals, at)
     ? `The ${animals} have gone to ground for the night.`
     : ABOUT[animals];
 };
@@ -294,14 +314,14 @@ const animalsSeen = (place: PlaceId, phase: DayPhase): string | null => {
  * On a night with no rain there are the stars, and the moon as it is.
  */
 export const skySeen = (at: number, seed: number): string[] => {
-  const phase = dayPhase(at);
   const weather = weatherAt(at, seed);
   const clear = weather !== "rain";
+  const light = lightSeen(at);
 
   return [
-    phase === "night" && clear
-      ? `${LIGHT.night} The stars are out. ${MOON[moonAt(at).phase]}`
-      : LIGHT[phase],
+    isDark(at) && clear
+      ? `${light} The stars are out. ${MOON[moonAt(at).phase]}`
+      : light,
     AIR[weather],
     leftBehind(at, seed),
   ].flatMap((line) => line ?? []);
@@ -411,7 +431,7 @@ const BEES: Readonly<Record<Bees, string>> = {
  * through the night and out of the rain.
  */
 const beesSeen = (at: number, seed: number): string => {
-  const kept = dayPhase(at) === "night" || weatherAt(at, seed) === "rain";
+  const kept = isDark(at) || weatherAt(at, seed) === "rain";
 
   return BEES[kept ? "quiet" : yearAt(at).bees];
 };
@@ -459,9 +479,7 @@ export const lookAround = (from: Outlook, at: number, seed: number): string =>
     tideSeen(from, at, seed),
     yearSeen(from, at, seed),
     ...skySeen(at, seed),
-    from.landmark === undefined
-      ? animalsSeen(from.placeId, dayPhase(at))
-      : null,
+    from.landmark === undefined ? animalsSeen(from.placeId, at) : null,
   ]
     .flatMap((line) => line ?? [])
     .join(" ");

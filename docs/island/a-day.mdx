@@ -13,7 +13,7 @@ The island keeps California's clock, summer change and all. Half past nine in Sa
 
 The clocks change at two in the morning, so one night a year is an hour short and one an hour long. Pikku is up for it: that night there is an hour less, or an hour more, between waking at midnight and the sleep at half past five. The rule is written out in `src/world/clock.ts` and is not asked of whatever machine is running the code. The server and every viewer work the time out for themselves, and this is how they agree.
 
-A day has six parts. They decide the light, how lively Pikku feels and whether it can be hot.
+A day has six parts. They decide how the daylight is told, how lively Pikku feels and whether it can be hot.
 
 | Part      | Begins   |
 | --------- | -------- |
@@ -23,6 +23,21 @@ A day has six parts. They decide the light, how lively Pikku feels and whether i
 | Afternoon | 2:00 pm  |
 | Dusk      | 5:00 pm  |
 | Night     | 7:30 pm  |
+
+### The sun's own hours
+
+The island's evening is a long one, and the sun is still up when the clock's night begins. So the dark, the lamps, the stars and the animals that sleep keep hours of their own, the same all year:
+
+| What                             | When    |
+| -------------------------------- | ------- |
+| The rabbits and the birds stir   | 5:15 am |
+| The sun comes up                 | 5:36 am |
+| The lamps begin to come on       | 6:24 pm |
+| The stars begin to show          | 8:00 pm |
+| The rabbits and the birds settle | 8:00 pm |
+| The sun goes down                | 8:12 pm |
+
+[The picture](/docs/viewer/scene) draws them at these hours and [a look round](/docs/island/actions#what-pikku-sees) tells of them at the same ones, so what Pikku is told is what anyone watching sees. Both take them from `src/world/daylight.ts`.
 
 ## Four short sleeps
 

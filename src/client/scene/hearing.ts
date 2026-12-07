@@ -1,12 +1,12 @@
 import { animalsAt } from "../../world/animals.ts";
 import type { AnimalKind } from "../../world/animals.ts";
+import { SUNRISE, SUNSET } from "../../world/daylight.ts";
 import { PLACE_IDS } from "../../world/map.ts";
 import type { Point } from "../../world/map.ts";
 import type { Weather } from "../../world/weather.ts";
 import type { Mix } from "../sound/mix.ts";
 import { METRES_PER_UNIT, SHORE } from "./island.ts";
 import { HAUNTS, RADIO_AT } from "./layout.ts";
-import { SUNRISE, SUNSET } from "./light.ts";
 import { clamp, smoothstep } from "./maths.ts";
 import { TREES } from "./planting.ts";
 import { offLine } from "./sight.ts";
