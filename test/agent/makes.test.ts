@@ -279,6 +279,7 @@ describe("something Pikku makes", () => {
           width: 16,
         },
       ],
+      total: 1,
     });
     expect(picture.headers.get("Content-Type")).toBe("image/png");
     expect(new Uint8Array(await picture.arrayBuffer()).length).toBeLessThan(
@@ -358,7 +359,7 @@ describe("something that does not come together", () => {
       },
     ]);
     expect(result.news).toContain(NOT_MADE);
-    expect(result.gallery).toStrictEqual({ things: [] });
+    expect(result.gallery).toStrictEqual({ things: [], total: 0 });
     expect(result.stored).toBeNull();
   });
 
@@ -466,7 +467,7 @@ describe("something that does not come together", () => {
         title: null,
       },
     ]);
-    expect(result.gallery).toStrictEqual({ things: [] });
+    expect(result.gallery).toStrictEqual({ things: [], total: 0 });
   });
 
   it("is given up on when it has taken too long", async () => {

@@ -156,7 +156,7 @@ export const parseReading = (text: string): Parsed<Reading | null> => {
             summary.replaceAll(ADDRESS_IN_TEXT, ""),
             READING_MAX.summary
           ),
-          title: clip(title, READING_MAX.title),
+          title: clip(title.replaceAll(ADDRESS_IN_TEXT, ""), READING_MAX.title),
         };
 
   return {

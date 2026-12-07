@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 
 import type { GiftKind } from "../../world/gifts.ts";
@@ -11,7 +11,7 @@ import {
 import type { GiftAnswer, GiftRefusal, OwnGift } from "../../world/pages.ts";
 import { PersonCheck } from "./person-check.tsx";
 import { shrinkPicture } from "./shrink.ts";
-import { REFUSALS, describeArrival } from "./words.ts";
+import { REFUSALS, describeArrival, describeRoom } from "./words.ts";
 
 /** How leaving something has gone so far. */
 type Sent =
@@ -118,6 +118,8 @@ export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
   const nameId = useId();
   const noteId = useId();
   const pictureId = useId();
+  // How many pictures have been chosen, to tell the latest from one before.
+  const choices = useRef(0);
 
   const filled = kind === "note" ? note.trim() !== "" : picture !== null;
   const ready = filled && token !== null && sent.status !== "sending";
@@ -138,6 +140,8 @@ export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
 
   const choose = async (event: ChangeEvent<HTMLInputElement>) => {
     const [file] = event.target.files ?? [];
+    choices.current += 1;
+    const choice = choices.current;
     setPicture(null);
     setUnreadable(false);
 
@@ -146,6 +150,14 @@ export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
     }
 
     const blob = await shrinkPicture(file);
+
+    // Another picture was chosen while this one was being redrawn. A big
+    // one takes longer than a small one, so it is not the last to be done
+    // that is sent, but the last to be chosen.
+    if (choice !== choices.current) {
+      return;
+    }
+
     setUnreadable(blob === null);
 
     if (blob !== null) {
@@ -242,7 +254,7 @@ export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
             value={note}
           />
           <p className={`${HINT} tabular-nums`}>
-            {NOTE_MAX_LENGTH - note.length} characters left
+            {describeRoom(NOTE_MAX_LENGTH - note.length)}
           </p>
         </div>
       ) : (

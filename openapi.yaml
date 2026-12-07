@@ -552,7 +552,7 @@ paths:
                     type: string
                     const: unknown
         "409":
-          description: The gift has already been removed.
+          description: There is nothing to remove. The gift has already been removed, or it was a try that was turned away at the door, which left nothing on the island.
           content:
             application/json:
               schema:
@@ -564,7 +564,8 @@ paths:
                     const: false
                   why:
                     type: string
-                    const: removed
+                    enum: [removed, refused]
+                    description: "`removed` for a gift that has already been removed, and `refused` for a try that was turned away at the door."
 
   /api/admin/alert:
     post:
@@ -900,13 +901,16 @@ components:
 
     GalleryPage:
       type: object
-      required: [things]
+      required: [things, total]
       properties:
         things:
           type: array
-          description: Newest first.
+          description: The latest 60 things Pikku made, newest first.
           items:
             $ref: "#/components/schemas/MadeThing"
+        total:
+          type: integer
+          description: How many things Pikku has made in all, which may be more than `things` holds.
 
     KeptGift:
       type: object
@@ -951,7 +955,7 @@ components:
           description: How many gifts are in the letterbox, for Pikku to take out.
         kept:
           type: array
-          description: What Pikku kept, newest first.
+          description: The latest 48 things Pikku kept, newest first.
           items:
             $ref: "#/components/schemas/KeptGift"
 

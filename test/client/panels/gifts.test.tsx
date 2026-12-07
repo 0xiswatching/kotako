@@ -300,12 +300,29 @@ describe("where something is left for Pikku", () => {
 });
 
 describe("a visitor's own gifts", () => {
-  it("are none, and uncounted, until the server has answered", async () => {
+  it("are being looked up, and uncounted, until the server has answered", async () => {
     const within = await openWithOwn(never);
 
     expect(said(part(within, "Your gifts"), "p, span")).toStrictEqual([
+      "Looking\u2026",
+    ]);
+  });
+
+  it("are not said to be none when they could not be looked up", async () => {
+    const within = await openWithOwn(() => refusing(500));
+
+    expect(said(part(within, "Your gifts"), "p, span")).toStrictEqual([
+      "What you have left could not be looked up just now.",
+    ]);
+  });
+
+  it("are not counted towards the day while Pikku is not taking gifts", async () => {
+    const within = await open({ ...OPEN, open: false, siteKey: null });
+
+    expect(said(part(within, "Your gifts"), "p")).toStrictEqual([
       "You have not left anything yet.",
     ]);
+    expect(part(within, "Your gifts").textContent).not.toContain("today");
   });
 
   it("are none for a visitor who has left nothing, with how many they may leave", async () => {

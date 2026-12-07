@@ -30,7 +30,10 @@ const made = (id: number, width: number, height: number): MadeThing =>
   );
 
 /** Two things, the newer first, as the server sends them. */
-const TWO: GalleryPage = { things: [made(2, 800, 600), made(1, 600, 900)] };
+const TWO: GalleryPage = {
+  things: [made(2, 800, 600), made(1, 600, 900)],
+  total: 2,
+};
 
 /** Opens the gallery on what the server keeps, once it has answered. */
 const open = async (page: GalleryPage): Promise<HTMLElement> => {
@@ -87,7 +90,7 @@ describe("the gallery's page", () => {
   });
 
   it("says Pikku has made nothing yet, beside a stamp of the workbench", async () => {
-    const within = await open({ things: [] });
+    const within = await open({ things: [], total: 0 });
 
     expect(said(within, "output")).toStrictEqual([
       "Pikku has not made anything yet.",
@@ -98,10 +101,20 @@ describe("the gallery's page", () => {
 
   it("counts what Pikku has made", async () => {
     const two = await open(TWO);
-    const one = await open({ things: [made(1, 600, 900)] });
+    const one = await open({ things: [made(1, 600, 900)], total: 1 });
 
     expect(two.textContent).toContain("2 things so far.");
+    expect(two.textContent).not.toContain("are shown");
     expect(one.textContent).toContain("One thing so far.");
+  });
+
+  it("counts all of it, and says so when it has only the latest to show", async () => {
+    const within = await open({ ...TWO, total: 75 });
+
+    expect(within.textContent).toContain(
+      "75 things so far. The latest 2 are shown."
+    );
+    expect(said(within, "h3")).toHaveLength(2);
   });
 
   it("gives each thing its name, what it shows and what Pikku set out to make", async () => {
@@ -134,7 +147,10 @@ describe("the gallery's page", () => {
   });
 
   it("asks again every minute, and shows what Pikku has made since", async () => {
-    const pages = new Map([["/api/gallery", { things: [made(1, 600, 900)] }]]);
+    const pages = new Map([
+      ["/api/gallery", { things: [made(1, 600, 900)], total: 1 }],
+    ]);
+
     keep(pages);
     const within = await draw(<Gallery />);
     await settle();

@@ -67,7 +67,7 @@ const Made = ({ page }: MadeProps) =>
   ) : (
     <div className="flex flex-col gap-5">
       <p className={`${SMALL} text-forest font-semibold tabular-nums`}>
-        {countMade(page.things.length)}
+        {countMade(page.total, page.things.length)}
       </p>
       <ul className="grid gap-y-10">
         {page.things.map((thing) => (

@@ -388,6 +388,13 @@ export const latestGifts = (sql: SqlStorage, limit: number): AdminRow[] =>
     )
     .toArray();
 
+/**
+ * Whether a row is a try that was turned away at the door, as `TURNED_AWAY`
+ * has it. Nothing of such a try is on the island.
+ */
+export const wasTurnedAway = (row: AdminRow): boolean =>
+  row.status === "judged" && row.found_at === null && row.removed_at === null;
+
 export const giftById = (sql: SqlStorage, id: string): AdminRow | null =>
   sql
     .exec<AdminRow>(`SELECT ${ADMIN_COLUMNS} FROM gifts WHERE id = ?`, id)

@@ -202,6 +202,8 @@ export interface MadeThing {
 }
 
 export interface GalleryPage {
-  /** Newest first. */
+  /** The latest things Pikku made, newest first. */
   things: MadeThing[];
+  /** How many things Pikku has made in all, which may be more than those. */
+  total: number;
 }

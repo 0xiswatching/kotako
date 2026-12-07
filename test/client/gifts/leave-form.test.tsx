@@ -216,40 +216,87 @@ type Tool = (typeof PICTURE_TOOLS)[number];
 /** What was under those names before a test, to put back after it. */
 const own = new Map<Tool, PropertyDescriptor | undefined>();
 
-/** What a stand-in browser draws with. It draws nothing. */
-const pen = {
-  drawImage: (): null => null,
-  fillRect: (): null => null,
-  fillStyle: "",
-};
-
 interface Saving {
   type: string;
 }
+
+/** A file as a browser has read it, which knows what it was called. */
+const readAs = (file: File) => ({
+  close: (): null => null,
+  height: 600,
+  name: file.name,
+  width: 800,
+});
+
+/**
+ * What a stand-in browser redraws a picture on. It draws nothing, and what
+ * it saves is words: those the test gives for the file that was drawn.
+ */
+const canvasThat = (redraws: (drawn: string) => string) =>
+  class {
+    drawn = "";
+
+    getContext() {
+      return {
+        drawImage: (bitmap: { name: string }): void => {
+          this.drawn = bitmap.name;
+        },
+        fillRect: (): null => null,
+        fillStyle: "",
+      };
+    }
+
+    convertToBlob(saving: Saving): Promise<Blob> {
+      return Promise.resolve(
+        new Blob([redraws(this.drawn)], { type: saving.type })
+      );
+    }
+  };
 
 /** Gives the page a browser that redraws any file as the picture given. */
 const redrawAs = (redrawn: string): void => {
   Object.defineProperty(globalThis, "createImageBitmap", {
     configurable: true,
-    value: () =>
-      Promise.resolve({ close: (): null => null, height: 600, width: 800 }),
+    value: (file: File) => Promise.resolve(readAs(file)),
   });
 
   Object.defineProperty(globalThis, "OffscreenCanvas", {
     configurable: true,
-    value: class {
-      readonly pen = pen;
-      readonly redrawn = redrawn;
-
-      getContext(): typeof pen {
-        return this.pen;
-      }
-
-      convertToBlob(saving: Saving): Promise<Blob> {
-        return Promise.resolve(new Blob([this.redrawn], { type: saving.type }));
-      }
-    },
+    value: canvasThat(() => redrawn),
   });
+};
+
+/**
+ * Gives the page a browser that redraws each file under its own name, and
+ * is slow over the one named: that one is not read until the test says so,
+ * by calling what this gives back.
+ */
+const redrawSlowly = (slow: string): (() => void) => {
+  const waiting: (() => void)[] = [];
+
+  Object.defineProperty(globalThis, "createImageBitmap", {
+    configurable: true,
+    value: (file: File) =>
+      file.name === slow
+        ? // oxlint-disable-next-line promise/avoid-new -- the test lets it go by hand.
+          new Promise((resolve) => {
+            waiting.push(() => {
+              resolve(readAs(file));
+            });
+          })
+        : Promise.resolve(readAs(file)),
+  });
+
+  Object.defineProperty(globalThis, "OffscreenCanvas", {
+    configurable: true,
+    value: canvasThat((drawn) => `${drawn}, redrawn small`),
+  });
+
+  return () => {
+    for (const read of waiting.splice(0)) {
+      read();
+    }
+  };
 };
 
 /** Gives the page a browser that can make nothing of the file it is given. */
@@ -354,6 +401,15 @@ describe("the form a visitor leaves a note with", () => {
     expect(within.textContent).toContain("135 characters left");
     expect(wordsField(within, "Your note").maxLength).toBe(140);
     expect(wordsField(within, "Your name").maxLength).toBe(24);
+  });
+
+  it("says there is room for one character more, not for one characters", async () => {
+    loadCheck();
+    const within = await draw(<LeaveForm onLeft={onLeft} siteKey={SITE_KEY} />);
+    await type(wordsField(within, "Your note"), "a".repeat(139));
+
+    expect(within.textContent).toContain("1 character left");
+    expect(within.textContent).not.toContain("1 characters left");
   });
 
   it("can be sent once there is a note and proof of a person", async () => {
@@ -468,7 +524,7 @@ describe("a note the island will not take", () => {
     await leaveIt(within);
 
     expect(told(within)).toBe(
-      "Nothing more can be left from here today. Come back tomorrow."
+      "Nothing more can be left from here for now. Try again in a day."
     );
     expect(wordsField(within, "Your note").value).toBe(
       "A note from the tests."
@@ -618,6 +674,25 @@ describe("the form a visitor leaves a picture with", () => {
     expect(second).toBe("another picture, redrawn small");
     expect(made.mock.results[1]?.value).toBe(preview(within)?.src);
     expect(preview(within)?.src).not.toBe(first);
+  });
+
+  it("keeps the picture chosen last, though one chosen before it is redrawn after", async () => {
+    loadCheck();
+    const { made } = watchAddresses();
+    const finish = redrawSlowly("big.png");
+    const within = await draw(<LeaveForm onLeft={onLeft} siteKey={SITE_KEY} />);
+    await press(labelled(within, "A picture"));
+    await chooseFiles(within, [chosen("big.png")]);
+    await chooseFiles(within, [chosen("small.png")]);
+    await act(async () => {
+      finish();
+      await settle();
+    });
+    const shown = await wordsOf(made.mock.calls.at(-1)?.[0]);
+
+    expect(made).toHaveBeenCalledTimes(1);
+    expect(shown).toBe("small.png, redrawn small");
+    expect(made.mock.results[0]?.value).toBe(preview(within)?.src);
   });
 
   it("gives up the address of a picture still chosen when the form is put away", async () => {

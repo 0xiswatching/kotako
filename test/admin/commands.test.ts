@@ -198,6 +198,19 @@ describe("the command that removes a gift", () => {
       unnamed.sent.length,
     ]).toStrictEqual([false, false, false, 0]);
   });
+
+  it("says there is nothing to remove of a try that was turned away at the door", async () => {
+    const { outcome } = await asking(
+      "remove-gift",
+      { body: no("refused"), status: 409 },
+      ["a-refused-try"]
+    );
+
+    expect(outcome.said).toBe(
+      "That was turned away at the door, so nothing of it is on the island to remove."
+    );
+    expect(outcome.ok).toBeFalsy();
+  });
 });
 
 describe("the command that makes something happen", () => {

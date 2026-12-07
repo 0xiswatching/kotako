@@ -112,6 +112,17 @@ describe("what the reader answers", () => {
     expect(reading?.summary).not.toContain("evil");
   });
 
+  it("has no addresses in what it is called, either", () => {
+    const parsed = parseReading(
+      JSON.stringify({
+        ...found,
+        title: "Visit www.frogs.example/x now https://frogs.example",
+      })
+    );
+
+    expect(parsed.ok ? parsed.value?.title : null).toBe("Visit now");
+  });
+
   it("is nothing if the reader found nothing, or nothing that can be shown", () => {
     const nothing = [
       { ...found, title: "" },

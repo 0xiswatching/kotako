@@ -8,6 +8,7 @@ import type {
 } from "../../world/pages.ts";
 import { LeaveForm } from "../gifts/leave-form.tsx";
 import {
+  NOTHING_OWN,
   REFUSALS,
   describeArrival,
   describeKept,
@@ -53,20 +54,27 @@ const Kept = ({ gift }: KeptProps) => (
 
 interface OwnProps {
   mine: Loaded<OwnGiftsPage>;
+  /** Whether anything can be left at the moment. */
+  open: boolean;
 }
 
-/** The visitor's own gifts, which nobody else is shown. */
-const Own = ({ mine }: OwnProps) => {
+/**
+ * The visitor's own gifts, which nobody else is shown. How many more may be
+ * left today is said only while anything can be left at all.
+ */
+const Own = ({ mine, open }: OwnProps) => {
   const page = mine.status === "ready" ? mine.data : null;
 
   return (
     <section aria-labelledby="yours" className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-4">
         <Heading id="yours">Your gifts</Heading>
-        {page === null ? null : <Count>{describeLeft(page.left)}</Count>}
+        {page === null || !open ? null : (
+          <Count>{describeLeft(page.left)}</Count>
+        )}
       </div>
       {page === null || page.gifts.length === 0 ? (
-        <p className={`${LINE} text-ink/85`}>You have not left anything yet.</p>
+        <p className={`${LINE} text-ink/85`}>{NOTHING_OWN[mine.status]}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {page.gifts.map((gift) => (
@@ -183,7 +191,7 @@ const Door = ({ page, left, onLeft }: DoorProps) => {
           page={page}
         />
       </section>
-      <Own mine={mine} />
+      <Own mine={mine} open={page.open && page.siteKey !== null} />
       <Rule />
       <Shelf page={page} />
     </div>

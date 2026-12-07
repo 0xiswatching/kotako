@@ -179,6 +179,10 @@ const showGifts = async (
 };
 
 const NOT_REMOVED: ReadonlyMap<string, string> = new Map([
+  [
+    "refused",
+    "That was turned away at the door, so nothing of it is on the island to remove.",
+  ],
   ["removed", "That gift has already been removed."],
   ["unknown", "No gift has that ID. `gifts` lists them with their IDs."],
 ]);

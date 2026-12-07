@@ -61,7 +61,7 @@ const limitOf = (request: Request): number => {
 };
 
 /** Why a gift could not be removed, as a status. */
-const REMOVAL_STATUS = { removed: 409, unknown: 404 } as const;
+const REMOVAL_STATUS = { refused: 409, removed: 409, unknown: 404 } as const;
 
 /**
  * Why a test line could not be sent, as a status: there is nowhere set to

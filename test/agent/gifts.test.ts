@@ -81,8 +81,11 @@ const heldLook = () => {
   return { end: (looked: Looked) => held.end(looked), promise };
 };
 
-/** A check that passes everything, but not until this many wait on it. */
-const passingTogether = (count: number): Moderate => {
+/**
+ * A check that gives everything the same answer, but not until this many
+ * wait on it.
+ */
+const answeringTogether = (count: number, fit: boolean): Moderate => {
   const waiting: ((fit: boolean) => void)[] = [];
 
   return () =>
@@ -91,12 +94,16 @@ const passingTogether = (count: number): Moderate => {
       waiting.push(resolve);
 
       if (waiting.length >= count) {
-        for (const pass of waiting) {
-          pass(true);
+        for (const answer of waiting) {
+          answer(fit);
         }
       }
     });
 };
+
+/** A check that passes everything, but not until this many wait on it. */
+const passingTogether = (count: number): Moderate =>
+  answeringTogether(count, true);
 
 /** How many pictures of gifts the bucket holds. */
 const picturesStored = async (): Promise<number> => {
@@ -991,6 +998,47 @@ describe("what may be left from one address", () => {
     expect(result.waiting).toBe(GIFTS_PER_ADDRESS);
   });
 
+  it("is not passed by several tries sent at once that all fail the check", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("rude-crowd"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useJudge(judging(KEEPS));
+        agent.useGiftChecks({
+          picture: trustWords,
+          words: () => Promise.resolve(false),
+        });
+
+        for (let tried = 1; tried < TRIES_PER_ADDRESS; tried += 1) {
+          // oxlint-disable-next-line no-await-in-loop -- one after another, as visitors would.
+          await agent.leaveGift(fromNetwork(HOME));
+        }
+
+        // Three more are checked at once, with room for one.
+        agent.useGiftChecks({
+          picture: trustWords,
+          words: answeringTogether(3, false),
+        });
+
+        const all = await Promise.all([
+          agent.leaveGift(fromNetwork(HOME)),
+          agent.leaveGift(fromNetwork(HOME)),
+          agent.leaveGift(fromNetwork(HOME)),
+        ]);
+
+        return {
+          tried: state.storage.sql
+            .exec("SELECT COUNT(*) AS total FROM gifts")
+            .one().total,
+          whys: all.map((left) => whyOf(left.answer)).toSorted(),
+        };
+      }
+    );
+
+    expect(result.whys).toStrictEqual(["limit", "limit", "unfit"]);
+    expect(result.tried).toBe(TRIES_PER_ADDRESS);
+  });
+
   it("is counted by a mark for the day, and the address is written down nowhere", async () => {
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("unlisted-house"),
@@ -1550,6 +1598,39 @@ describe("a gift an admin takes off the island", () => {
         status: "judged",
       },
     ]);
+  });
+
+  it("is not there to remove if it was a try turned away at the door, which still counts for nothing", async () => {
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("turned-away"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useJudge(judging(KEEPS));
+        agent.useGiftChecks({
+          picture: trustWords,
+          words: () => Promise.resolve(false),
+        });
+        const tried = await agent.leaveGift(aNote("Something horrid."));
+        const cookie = cookieOf(tried.sealed);
+        const [listed] = agent.listGifts(5).gifts;
+        const removal = await agent.removeGift(listed?.id ?? "");
+
+        return {
+          listed: listed?.state,
+          mine: await agent.readOwnGifts(cookie, null),
+          removal,
+          removed: state.storage.sql
+            .exec("SELECT removed_at IS NOT NULL AS removed FROM gifts")
+            .toArray(),
+        };
+      }
+    );
+
+    expect(result.listed).toBe("refused");
+    expect(result.removal).toStrictEqual({ ok: false, why: "refused" });
+    expect(result.removed).toStrictEqual([{ removed: 0 }]);
+    // Nothing was left, so the day's gift is still to leave.
+    expect(result.mine.left).toBe(GIFTS_PER_VISITOR);
   });
 
   it("is never found if it goes before Pikku comes by", async () => {

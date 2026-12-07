@@ -184,4 +184,4 @@ export interface AdminGifts {
  */
 export type GiftRemoval =
   | { ok: true; gift: AdminGift; lines: number }
-  | { ok: false; why: "unknown" | "removed" };
+  | { ok: false; why: "unknown" | "removed" | "refused" };

@@ -24,5 +24,8 @@ describe("the words beside something Pikku made", () => {
   it("count the things in plain words", () => {
     expect(countMade(1)).toBe("One thing so far.");
     expect(countMade(12)).toBe("12 things so far.");
+    expect(countMade(61, 60)).toBe(
+      "61 things so far. The latest 60 are shown."
+    );
   });
 });

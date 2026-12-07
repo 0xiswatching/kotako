@@ -28,6 +28,12 @@ const A_GIFT: AdminGift = {
 
 const TAKEN: TestTold = { ok: true };
 
+/** Why the pretend world will not remove a thing, by the thing's ID. */
+const NOT_REMOVED: ReadonlyMap<string, "removed" | "refused"> = new Map([
+  ["a-gone-gift", "removed"],
+  ["a-refused-try", "refused"],
+]);
+
 /**
  * A pretend world that keeps a note of what it was asked. What comes of
  * sending a test line is as given: taken, unless told otherwise.
@@ -67,7 +73,7 @@ const pretend = (told: TestTold = TAKEN) => {
 
       return Promise.resolve({
         ok: false,
-        why: id === "a-gone-gift" ? "removed" : "unknown",
+        why: NOT_REMOVED.get(id) ?? "unknown",
       });
     },
     resume: () => {
@@ -282,15 +288,21 @@ describe("what the admin page can ask for", () => {
 
     const done = await removing(JSON.stringify({ id: "a-gift" }));
     const again = await removing(JSON.stringify({ id: "a-gone-gift" }));
+    const refused = await removing(JSON.stringify({ id: "a-refused-try" }));
     const unknown = await removing(JSON.stringify({ id: "no-such-gift" }));
     const unnamed = await removing("not json");
 
     expect([
       done.status,
       again.status,
+      refused.status,
       unknown.status,
       unnamed.status,
-    ]).toStrictEqual([200, 409, 404, 404]);
+    ]).toStrictEqual([200, 409, 409, 404, 404]);
+    await expect(refused.json()).resolves.toStrictEqual({
+      ok: false,
+      why: "refused",
+    });
     await expect(done.json()).resolves.toStrictEqual({
       gift: A_GIFT,
       lines: 1,
@@ -303,6 +315,7 @@ describe("what the admin page can ask for", () => {
     expect(asked).toStrictEqual([
       "remove: a-gift",
       "remove: a-gone-gift",
+      "remove: a-refused-try",
       "remove: no-such-gift",
       "remove: ",
     ]);

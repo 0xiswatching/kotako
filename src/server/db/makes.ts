@@ -124,6 +124,15 @@ export const madeThings = (sql: SqlStorage, limit: number): MadeRow[] =>
     )
     .toArray();
 
+/** How many things Pikku has made and been told of, in all. */
+export const madeCount = (sql: SqlStorage): number =>
+  sql
+    .exec<{ total: number }>(
+      `SELECT COUNT(*) AS total FROM makes
+       WHERE status = 'done' AND told_at IS NOT NULL`
+    )
+    .one().total;
+
 /** What the last few things Pikku made are called, newest first. */
 export const madeTitles = (sql: SqlStorage, limit: number): string[] =>
   madeThings(sql, limit).map((row) => row.title);

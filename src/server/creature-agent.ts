@@ -97,6 +97,7 @@ import {
   triedFrom,
   nextToLookAt,
   removeGift,
+  wasTurnedAway,
   shownPicture,
   toldOfGift,
   turnAway,
@@ -108,6 +109,7 @@ import type { MakeEnd } from "./db/makes.ts";
 import {
   beginMake,
   endMake,
+  madeCount,
   madeThings,
   madeTitles,
   markMakeTold,
@@ -1144,23 +1146,24 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     const giver = { source: await this.#sourceOf(offer.from, realAt), visitor };
     const stamp = { ...giver, at: this.#now(), id, kind: tidy.kind, realAt };
 
-    if (!words || !picture) {
-      addRefused(this.#sql, stamp);
-
-      return refuse("unfit");
-    }
-
-    // Others may have left things while this one was being checked.
+    // Others may have left things, or tried to, while this one was being
+    // checked. Nothing is waited for between this and what is written down
+    // below, a try that failed its check included, so of several things
+    // sent at once no more get past it than may.
     const late = this.#turnedAway(giver, realAt);
 
     if (late !== null) {
       return refuse(late);
     }
 
+    if (!words || !picture) {
+      addRefused(this.#sql, stamp);
+
+      return refuse("unfit");
+    }
+
     // The gift is written down before its picture is put away, so that the
-    // bucket never holds a picture that nothing here knows of. Nothing is
-    // waited for between the check above and this, so of two things sent
-    // at once only one gets past it.
+    // bucket never holds a picture that nothing here knows of.
     const key = tidy.bytes === null ? null : pictureKey(id);
     const place = LETTERBOX_PLACE;
     addGift(this.#sql, {
@@ -1407,6 +1410,13 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
     if (row === null) {
       return { ok: false, why: "unknown" };
+    }
+
+    // A try that was turned away at the door left nothing on the island.
+    // Marked as removed, it would be taken for a gift that was left, and
+    // count against what its visitor and their address may leave.
+    if (wasTurnedAway(row)) {
+      return { ok: false, why: "refused" };
     }
 
     const before = row.removed_at !== null;
@@ -1858,7 +1868,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     this.#maker = maker;
   }
 
-  /** Everything Pikku has made, newest first. */
+  /** The latest things Pikku has made, newest first, and how many in all. */
   readGallery(): GalleryPage | null {
     const world = loadWorld(this.#sql);
 
@@ -1868,6 +1878,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           things: madeThings(this.#sql, MADE_SHOWN).map((row) =>
             madeView(row, world.creature)
           ),
+          total: madeCount(this.#sql),
         };
   }
 

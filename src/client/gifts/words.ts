@@ -8,11 +8,26 @@ export const REFUSALS: Readonly<Record<GiftRefusal, string>> = {
   closed: "Pikku is not taking gifts at the moment.",
   empty: `A note needs something in it, and no more than ${NOTE_MAX_LENGTH} characters.`,
   full: "The letterbox is full until Pikku has been through it. Try again later.",
-  limit: "Nothing more can be left from here today. Come back tomorrow.",
+  limit: "Nothing more can be left from here for now. Try again in a day.",
   person: "The check that you are a person did not pass. Try again.",
   picture: "That picture could not be used. Try another one.",
   unfit: "That is not something that can be left on the island.",
 };
+
+/** How much more a note has room for, in a few words. */
+export const describeRoom = (left: number): string =>
+  left === 1 ? "1 character left" : `${left} characters left`;
+
+/**
+ * What stands in place of a visitor's own gifts when there are none to
+ * list: that there are none, only once the island has said so.
+ */
+export const NOTHING_OWN = {
+  failed: "What you have left could not be looked up just now.",
+  loading: "Looking\u2026",
+  missing: "What you have left could not be looked up just now.",
+  ready: "You have not left anything yet.",
+} as const;
 
 /** What a visitor is told once something of theirs is in the letterbox. */
 export const describeArrival = ({ kind, place }: OwnGift): string => {
