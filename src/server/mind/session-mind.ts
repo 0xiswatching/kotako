@@ -141,12 +141,15 @@ export interface SessionMindOptions {
    */
   growth?: () => Growth;
   moderate: Moderate;
-  /** Start a new session once a model call reads more input than this. */
+  /**
+   * Start a new session once each of the last few turns has read more input
+   * than this.
+   */
   rotateAtTokens?: number;
   log?: (line: string) => void;
 }
 
-/** A model call reading more than this is costing more than it needs to. */
+/** A turn reading more than this is costing more than it needs to. */
 const ROTATE_AT_TOKENS = 20_000;
 
 /**

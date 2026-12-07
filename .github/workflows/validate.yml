@@ -82,8 +82,8 @@ jobs:
 
   # Bun runs everything but the Durable Object, whatever Node.js is there.
   # The Durable Object's tests run inside workerd under Vitest, which runs on
-  # Node.js, so they are run on the oldest line the README allows and on the
-  # newest. Both lots fail unless they run every line and every function.
+  # Node.js, so they are run on Node.js 22, the oldest line the README allows,
+  # and on 24. Both lots fail unless they run every line and every function.
   test:
     name: Tests (Node.js ${{ matrix.node-version }})
     runs-on: ubuntu-24.04

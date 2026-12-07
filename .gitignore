@@ -37,4 +37,6 @@ yarn-error.log*
 
 # results of the paid Agents API test
 .spike
+
+# the folder `blume build --isolated` builds in
 .blume-verify/

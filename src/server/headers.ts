@@ -1,8 +1,9 @@
 /**
  * What goes with everything the world answers, whatever it is. The world
  * answers with data and with pictures and never with a page, so a browser is
- * told three things about each answer: to take it for what it says it is, to
- * load and run nothing from it, and to show it inside no other site's page.
+ * told four things about each answer: to take it for what it says it is, to
+ * load and run nothing from it, to show it inside no other site's page, and
+ * to say nothing of it to wherever a link from it leads.
  */
 const WITH_EVERYTHING: ReadonlyMap<string, string> = new Map([
   ["Referrer-Policy", "no-referrer"],

@@ -83,9 +83,10 @@ export const describeDoing = (activity: Activity): string =>
 
 /**
  * A sleep that is to last longer than this has no morning anyone can name:
- * Pikku is being kept in bed until someone lets Pikku up. A night's sleep
- * is far shorter, and so is the longest rest for want of money, which ends
- * on the first morning after the next day of spending begins.
+ * Pikku is being kept in bed until someone lets Pikku up. A sleep is
+ * half an hour, and the longest rest for want of money is far shorter than
+ * this too: it ends at the first waking after the next day of spending
+ * begins.
  */
 const LONGEST_SLEEP_MS = 2 * DAY_MS;
 

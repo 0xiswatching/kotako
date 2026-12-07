@@ -33,8 +33,8 @@ import type { Budget } from "./budget.ts";
 
 /**
  * Pikku's mind as one long session on the Agents API, taking either kind of
- * turn, with a stopwatch on every one. It is the thing being tested, and a first draft
- * of the mind milestone 2 will build.
+ * turn, with a stopwatch on every one. It is the thing being tested, and was
+ * the first draft of the mind in `src/server/mind/`.
  */
 
 export interface MindOptions {

@@ -1,4 +1,7 @@
-/** Small sums for the report. Each returns NaN when there is nothing to count. */
+/**
+ * Small sums for the report. With nothing to count a sum is 0, and each of
+ * the others is NaN.
+ */
 
 export const sum = (values: readonly number[]): number => {
   let total = 0;

@@ -9,7 +9,10 @@ import type { LandmarkId } from "./landmarks.ts";
  * exactly one of these and replaces it whenever something happens.
  */
 export interface World {
-  /** Fixed when the world is made. It decides the weather. */
+  /**
+   * Fixed when the world is made. It decides the weather, the tide and what
+   * a wander takes in.
+   */
   seed: number;
   creature: Creature;
   /** When each thing with a cooldown may next be done, by key. */

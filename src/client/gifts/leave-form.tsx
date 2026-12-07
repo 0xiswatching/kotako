@@ -32,8 +32,10 @@ const send = async (data: FormData): Promise<GiftAnswer | null> => {
   try {
     const response = await fetch("/api/gifts", { body: data, method: "POST" });
 
-    // SAFETY: this is our own server's answer. Whatever its status, it is
-    // built as the same `GiftAnswer`, from `src/world/pages.ts`.
+    // SAFETY: this is our own server's answer. What the world answers is
+    // built as a `GiftAnswer`, from `src/world/pages.ts`, whatever its
+    // status. The Worker's own refusal of one request too many is plain
+    // text, which fails to parse and is caught below.
     return (await response.json()) as GiftAnswer;
   } catch {
     return null;

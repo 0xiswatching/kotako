@@ -5,8 +5,13 @@
  * In production the clock is never sped up and the anchor is zero, so world
  * time is simply real time. The anchor is there for development, where the
  * clock's speed gets changed: the world then carries on from the moment it
- * had reached, instead of leaping years ahead or stopping until the real
- * clock catches up.
+ * had reached, instead of leaping ahead or stopping until the real clock
+ * catches up.
+ *
+ * It does not hold a new world to today's date. One begun on a fast clock
+ * has nothing stored, so its anchor is zero as well, and its world time is
+ * real time multiplied: at 24 times the speed it begins in the year 3336.
+ * Nothing on the island goes by the year.
  */
 export interface ClockAnchor {
   /** A real time, in milliseconds. */

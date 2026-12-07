@@ -65,8 +65,8 @@ export const rehearse = async (
 
       at = Math.max(at + 1, loop.nextBeatAt);
 
-      // Each day gets a session of its own, as it will for real. The three
-      // shorter sleeps in a day do not end it.
+      // Each day gets a session of its own, as it will for real. Only the
+      // last of a day's four sleeps ends it.
       if (dayIndex(at) !== day) {
         day = dayIndex(at);
         mind.startAfresh();

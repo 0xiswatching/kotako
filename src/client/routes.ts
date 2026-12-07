@@ -15,8 +15,8 @@ export const PAGES = [
 
 /**
  * How Pikku works is written up in pages of their own, apart from the island.
- * They are not part of the viewer: the menu's last button opens them in a tab
- * of their own.
+ * They are not part of the viewer: the menu's last button but one opens them
+ * in a tab of their own.
  */
 export const DOCS = { href: "/docs", label: "Docs" } as const;
 

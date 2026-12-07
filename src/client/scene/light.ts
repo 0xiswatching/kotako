@@ -272,7 +272,6 @@ export const shaftsAt = (hour: number, weather: Weather): number => {
   return up * (0.28 + 0.6 * low * low);
 };
 
-/** The light at an hour on Pikku's clock, in the given weather. */
 /** When the morning's mist is thickest, and how long it takes to lift. */
 const MIST_AT = 6.1;
 const MIST_GATHERS = 1.6;
@@ -332,6 +331,7 @@ const underMoon = (
 /** How much a full moon takes from the stars. */
 const MOON_HIDES = 0.4;
 
+/** The light at an hour on Pikku's clock, in the given weather. */
 export const lightAt = (
   hour: number,
   weather: Weather,
