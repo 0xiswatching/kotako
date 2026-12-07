@@ -91,7 +91,11 @@ const momentAt = (hour: number): number => {
   return SOME_DAY + sinceWaking * HOUR;
 };
 
-/** A world whose weather at a moment is the one asked for. */
+/**
+ * A world whose weather at a moment is the one asked for, where there is
+ * one. No world is hot by night, and a world's weather turns as the hours
+ * go by, so the scene is held to what was asked for as well.
+ */
 const seedFor = (weather: Weather, at: number): number => {
   for (let seed = 1; seed < SEEDS_TRIED; seed += 1) {
     if (weatherAt(at, seed) === weather) {
@@ -125,12 +129,16 @@ const MONTH_NAMES = [
 
 const TURN = Math.PI * 2;
 
-/** The sea and the moon to hold the scene at, where either was asked for. */
+/**
+ * What to hold the scene at: the weather, which is always asked for, and
+ * the sea and the moon where either was.
+ */
 const heldFor = (
+  weather: Weather,
   tide: (typeof TIDE_NAMES)[number],
   moon: (typeof MOON_NAMES)[number]
 ): SeaSky => {
-  const held: SeaSky = {};
+  const held: SeaSky = { weather };
 
   if (tide !== OWN) {
     held.tide = TIDES[tide];
@@ -334,8 +342,8 @@ export const Studio = () => {
   }, [setting, start]);
 
   const held = useMemo(
-    () => heldFor(setting.tide, setting.moon),
-    [setting.tide, setting.moon]
+    () => heldFor(setting.weather, setting.tide, setting.moon),
+    [setting.weather, setting.tide, setting.moon]
   );
 
   const getNow = useCallback(

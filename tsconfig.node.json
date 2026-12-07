@@ -9,6 +9,7 @@
   },
   "include": [
     "*.config.ts",
+    "docs/**/meta.ts",
     "scripts",
     "src/world",
     "src/server/clock-anchor.ts",

@@ -134,7 +134,7 @@ describe("the studio, asked for nothing", () => {
     const { held, month, overhead, shot, tier } = await open();
 
     expect(shot).toStrictEqual({ swing: 0, tip: 0, zoom: 1 });
-    expect(held).toStrictEqual({});
+    expect(held).toStrictEqual({ weather: "clear" });
     expect(month).toBeUndefined();
     expect(overhead).toBeNull();
     expect(tier).toBe("full");
@@ -218,6 +218,16 @@ describe("what the studio's address asks for", () => {
     expect(weatherAt(state.creature.at, state.seed)).not.toBe("hot");
   });
 
+  it.each(["clear", "breezy", "rain", "hot"])(
+    "holds the scene to the weather asked for, such as %s, whatever the world's turns to",
+    async (weather) => {
+      // No world is hot at ten at night, and any world's weather moves on.
+      const { held } = await open(`?hour=22&weather=${weather}`);
+
+      expect(held?.weather).toBe(weather);
+    }
+  );
+
   it("is a walk from one place to another, for as long as it takes", async () => {
     const { activePlace, state } = await open(
       "?doing=walking&place=hollow&to=cove"
@@ -285,21 +295,27 @@ describe("what the studio's address asks for", () => {
   ])("is how high the sea is held, such as %s", async (tide, level) => {
     const { held } = await open(`?tide=${tide}`);
 
-    expect(held).toStrictEqual({ tide: level });
+    expect(held).toStrictEqual({ tide: level, weather: "clear" });
   });
 
   it("is the sea and the moon left to the world when it asks for the world's own", async () => {
     const { held } = await open("?tide=own&moon=own");
 
-    expect(held).toStrictEqual({});
+    expect(held).toStrictEqual({ weather: "clear" });
   });
 
   it("is the moon held in the sky, dark when new and whole when full", async () => {
     const dark = await open("?moon=new");
     const whole = await open("?moon=full");
 
-    expect(dark.held).toStrictEqual({ moon: { lit: 0, waxing: true } });
-    expect(whole.held).toStrictEqual({ moon: { lit: 1, waxing: false } });
+    expect(dark.held).toStrictEqual({
+      moon: { lit: 0, waxing: true },
+      weather: "clear",
+    });
+    expect(whole.held).toStrictEqual({
+      moon: { lit: 1, waxing: false },
+      weather: "clear",
+    });
   });
 
   it("is a half moon on its way up or on its way down", async () => {

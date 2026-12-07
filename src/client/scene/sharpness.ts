@@ -137,6 +137,13 @@ export interface Tuner {
    * frames keep coming late, the picture is timed again.
    */
   frame: (gap: number, seconds: number) => void;
+  /**
+   * Takes what the screen now allows, as when a page is dragged from one
+   * screen to a sharper or a plainer one, and gives the sharpness to draw
+   * at. The picture is kept to what is allowed and timed again, as it may
+   * now have room for more.
+   */
+  allow: (range: Range, seconds: number) => number;
 }
 
 /**
@@ -146,10 +153,11 @@ export interface Tuner {
  * and is left alone as any other with nothing to change is.
  */
 export const createTuner = (
-  range: Range,
+  allowed: Range,
   start: number,
   canLower = true
 ): Tuner => {
+  let range = allowed;
   let sharpness = within(range, start);
   let next: number | null = null;
   // How many timings in a row have found nothing left to give.
@@ -196,6 +204,17 @@ export const createTuner = (
     again: (seconds) => {
       next = seconds + SETTLE;
       forget();
+    },
+    allow: (now, seconds) => {
+      range = now;
+      sharpness = within(range, sharpness);
+      stuck = 0;
+      hold = HOLD;
+      heldUntil = seconds + SETTLE;
+      next = seconds + SETTLE;
+      forget();
+
+      return sharpness;
     },
     due: (seconds) => {
       next ??= seconds + WARM_UP;

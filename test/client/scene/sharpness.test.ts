@@ -278,4 +278,27 @@ describe("tuning a picture to its graphics card", () => {
     expect(tuner.due(13.1 + 1)).toBeFalsy();
     expect(tuner.due(13.1 + 1.6)).toBeTruthy();
   });
+
+  it("gets as sharp as a sharper screen, once the page is dragged to one", () => {
+    // Opened on an ordinary screen, where one pixel to each is all there is.
+    const tuner = createTuner(rangeFor(1, 2), 2);
+    const plain = run(tuner, cardOf(4), 0, 10);
+    const kept = tuner.allow(RETINA, 10);
+    const sharper = run(tuner, cardOf(4), 10, 20);
+
+    expect(plain.drawn).toStrictEqual([1]);
+    expect(kept).toBe(1);
+    expect(sharper.timings).toBeGreaterThan(0);
+    expect(tuner.sharpness()).toBe(2);
+  });
+
+  it("comes down at once to what a plainer screen has", () => {
+    const tuner = settled();
+    const kept = tuner.allow(rangeFor(1, 2), 10);
+
+    expect(kept).toBe(1);
+    expect(tuner.sharpness()).toBe(1);
+    expect(tuner.due(11)).toBeFalsy();
+    expect(tuner.due(11.6)).toBeTruthy();
+  });
 });

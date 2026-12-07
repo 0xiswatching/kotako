@@ -9,6 +9,7 @@ import { moonAt } from "../../world/moon.ts";
 import { tideAt } from "../../world/tide.ts";
 import type { ViewerState } from "../../world/viewer.ts";
 import { weatherAt } from "../../world/weather.ts";
+import type { Weather } from "../../world/weather.ts";
 import { monthAt, yearOf } from "../../world/year.ts";
 import { hear } from "../sound/sound.ts";
 import { ferryAt } from "./ferry.ts";
@@ -38,16 +39,20 @@ export interface Shot {
 
 /**
  * The sea and the sky held as they are asked for, whatever the hour. It is
- * for looking at the island while building it: a world's own tide and moon
- * come from its clock.
+ * for looking at the island while building it: a world's own tide, moon and
+ * weather come from its clock.
  */
 export interface SeaSky {
   /** How high the tide is, from -1 to 1. */
   tide?: number;
   moon?: MoonFace;
+  weather?: Weather;
 }
 
-/** The tide and the moon at a moment: a world's own, or what is asked for. */
+/**
+ * The tide, the moon and the weather at a moment: a world's own, or what is
+ * asked for.
+ */
 const seaSkyAt = (
   now: number,
   seed: number,
@@ -55,6 +60,7 @@ const seaSkyAt = (
 ): Required<SeaSky> => ({
   moon: held?.moon ?? moonAt(now),
   tide: held?.tide ?? tideAt(now, seed).level,
+  weather: held?.weather ?? weatherAt(now, seed),
 });
 
 interface IslandSceneProps {
@@ -98,6 +104,9 @@ const labelFor = (name: string): string => name.replace(/^the /u, "");
 
 const LABELS = PLACE_IDS.map((id) => ({ id, name: labelFor(PLACES[id].name) }));
 
+/** How many of its own pixels the screen has for each one of the page's. */
+const screenSharpness = (): number => window.devicePixelRatio || 1;
+
 /**
  * Starts a picture off at a sharpness its size suggests it can afford.
  * `lower` is the level it can be stepped down to, if there is one.
@@ -107,10 +116,7 @@ const tunerFor = (
   tier: Tier,
   lower: Tier | null
 ): Tuner => {
-  const range = rangeFor(
-    window.devicePixelRatio || 1,
-    QUALITIES[tier].sharpness
-  );
+  const range = rangeFor(screenSharpness(), QUALITIES[tier].sharpness);
 
   return createTuner(
     range,
@@ -407,6 +413,7 @@ export const IslandScene = ({
     const stopFollowing = followDrags(element, built, whole);
 
     let frame = 0;
+    let screen = screenSharpness();
     let before: number | null = null;
     let drawn: Drawn | null = null;
     let listened = Number.NEGATIVE_INFINITY;
@@ -430,12 +437,26 @@ export const IslandScene = ({
       let less = lower !== null && pace.tooSlow(took);
 
       tuner.frame(took, time / MS_PER_SECOND);
+
+      // A page dragged to another screen, or zoomed, has a new number of
+      // the screen's pixels to each of its own, and nothing says so. What
+      // the picture may be drawn with is worked out again for it.
+      if (screenSharpness() !== screen) {
+        screen = screenSharpness();
+        built.sharpen(
+          tuner.allow(
+            rangeFor(screen, QUALITIES[tier].sharpness),
+            time / MS_PER_SECOND
+          )
+        );
+      }
+
       const now = getNow();
       const { creature, gifts, seed } = latest.current;
       const current = advanceCreature(creature, now, seed).creature;
       const hour = hourOfDay(now);
-      const weather = weatherAt(now, seed);
       const seaSky = seaSkyAt(now, seed, holding.current);
+      const { weather } = seaSky;
 
       const pikku = follow(
         drawn,
@@ -453,7 +474,6 @@ export const IslandScene = ({
           ...seaSky,
           hour,
           pikku,
-          weather,
         },
         time / MS_PER_SECOND,
         elapsed
