@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 
+import { act } from "react";
+
 import { Panel } from "../../../src/client/hud/panel.tsx";
 import { draw, key, press, withPage } from "../page.ts";
 import { found, named, worded } from "./on-the-page.ts";
@@ -88,6 +90,22 @@ describe("a page of the almanac, open over the island", () => {
     await press(named(within, "Close"));
 
     expect(shut.times).toBe(1);
+  });
+
+  it("is not shut by an Escape that only cancels words being composed", async () => {
+    await draw(<Island open />);
+
+    await act(() => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          bubbles: true,
+          isComposing: true,
+          key: "Escape",
+        })
+      );
+    });
+
+    expect(shut.times).toBe(0);
   });
 
   it("asks to be shut at Escape, and at no other key", async () => {

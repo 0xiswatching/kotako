@@ -21,6 +21,7 @@ import type * as sound from "../../src/client/sound/sound.ts";
 export type Played =
   | { did: "open" }
   | { did: "shut" }
+  | { did: "let go" }
   | { did: "start" }
   | { did: "mix"; levels: Mix }
   | { did: "pop"; rising: boolean }
@@ -30,12 +31,46 @@ export type Played =
 /** Everything asked for since the test began, oldest first. */
 export const played: Played[] = [];
 
+/**
+ * How a browser treats the next way out to be opened: whether it holds it
+ * back, as a phone does one opened as a finger goes down, and whether it
+ * refuses the first asking to let it go.
+ */
+const browser = { holding: false, refusing: false };
+
+/** Has the browser hold back the next way out, until it is let go. */
+export const holdBack = (): void => {
+  browser.holding = true;
+};
+
+/** Has the browser refuse, once, to let a way out go. */
+export const keepHeld = (): void => {
+  browser.refusing = true;
+};
+
 /** The way out to the speakers, in place of the browser's `AudioContext`. */
 class Speakers {
   readonly asked = played;
+  state: "running" | "suspended";
 
   constructor() {
     this.asked.push({ did: "open" });
+    this.state = browser.holding ? "suspended" : "running";
+    browser.holding = false;
+  }
+
+  resume(): Promise<void> {
+    this.asked.push({ did: "let go" });
+
+    if (browser.refusing) {
+      browser.refusing = false;
+
+      return Promise.reject(new Error("The browser is holding it back."));
+    }
+
+    this.state = "running";
+
+    return Promise.resolve();
   }
 
   close(): Promise<void> {

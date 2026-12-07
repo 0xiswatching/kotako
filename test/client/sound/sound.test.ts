@@ -6,6 +6,8 @@ import { key, settle, withPage } from "../page.ts";
 import {
   failEngine,
   failNextStart,
+  holdBack,
+  keepHeld,
   openSound,
   played,
   withSound,
@@ -233,6 +235,42 @@ describe("the island's sound", () => {
     expect(sound.isOn()).toBeTruthy();
     expect(untouched).toStrictEqual([]);
     expect(played).toStrictEqual(STARTED);
+  });
+
+  it("comes back at one tap on a phone, where only the lift of the finger lets a page make a noise", async () => {
+    localStorage.setItem(KEPT, "on");
+    await openSound();
+    holdBack();
+    // The finger goes down, which starts the sound with its way out held
+    // back, and lifts while what plays through it is still on its way.
+    touch("pointerdown");
+    touch("pointerup");
+    await settle();
+
+    expect(played).toStrictEqual([
+      { did: "open" },
+      { did: "let go" },
+      { did: "start" },
+      { did: "mix", levels: SILENCE },
+    ]);
+  });
+
+  it("is let go at the next tap when the browser would not let it go at the first", async () => {
+    localStorage.setItem(KEPT, "on");
+    await openSound();
+    holdBack();
+    keepHeld();
+    touch("pointerdown");
+    touch("pointerup");
+    await settle();
+    const held = [...played];
+    touch("pointerdown");
+
+    expect(held.slice(0, 2)).toStrictEqual([
+      { did: "open" },
+      { did: "let go" },
+    ]);
+    expect(played.slice(held.length)).toStrictEqual([{ did: "wake" }]);
   });
 
   it("is let go at every later tap or key, in case the browser is holding it back", async () => {

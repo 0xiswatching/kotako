@@ -20,6 +20,9 @@ const remember = (wanted: boolean): void => {
 let on = kept(KEY) === ON;
 let engine: Engine | null = null;
 let starting = false;
+
+/** The way out to the speakers while what plays through it is on its way. */
+let opening: AudioContext | null = null;
 let levels: Mix = SILENCE;
 const listeners = new Set<() => void>();
 
@@ -42,6 +45,7 @@ const start = async (): Promise<void> => {
 
   try {
     context = new AudioContext();
+    opening = context;
     const { startEngine } = await import("./engine.ts");
 
     if (on) {
@@ -63,6 +67,7 @@ const start = async (): Promise<void> => {
     // Silent for now. What was opened is closed below.
   } finally {
     starting = false;
+    opening = null;
   }
 
   // Sound was turned off while it was starting, or it could not start.
@@ -70,6 +75,19 @@ const start = async (): Promise<void> => {
 };
 
 const GESTURES = ["pointerdown", "pointerup", "keydown"] as const;
+
+/** Lets a way out go that the browser is holding back. Nobody waits for it. */
+const letGo = async (context: AudioContext): Promise<void> => {
+  if (context.state === "running") {
+    return;
+  }
+
+  try {
+    await context.resume();
+  } catch {
+    // It stays held, and the next click, tap or key tries again.
+  }
+};
 
 /**
  * Sound that was on last time comes back at the first click, tap or key.
@@ -83,6 +101,12 @@ const onGesture = (): void => {
 
   if (engine) {
     engine.wake();
+  } else if (opening) {
+    // A tap is a finger put down and then lifted, and on a phone only the
+    // lift lets a page make a noise. Sound that began to start as the
+    // finger went down is still on its way when it lifts, with its way out
+    // held back, and this is the moment that lets it go.
+    void letGo(opening);
   } else {
     void start();
   }

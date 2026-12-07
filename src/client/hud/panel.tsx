@@ -37,7 +37,10 @@ export const Panel = ({ title, stamp, onClose, children }: PanelProps) => {
 
   useEffect(() => {
     const shut = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
+      // Escape also cancels words half written in a script that is typed a
+      // few keys to a character. That is not a wish to shut the page, which
+      // would throw away the note they were being written in.
+      if (event.key === "Escape" && !event.isComposing) {
         onClose();
       }
     };

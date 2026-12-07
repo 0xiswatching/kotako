@@ -346,6 +346,7 @@ export const IslandScene = ({
   // is made afresh when the island's calendar turns over a month.
   const [ownMonth, setOwnMonth] = useState(() => monthAt(getNow()));
   const month = heldMonth ?? ownMonth;
+  const isHeld = heldMonth !== undefined;
   const canvas = useRef<HTMLCanvasElement>(null);
   const still = useRef<HTMLCanvasElement>(null);
   const names = useRef<HTMLUListElement>(null);
@@ -427,6 +428,20 @@ export const IslandScene = ({
       leaving = true;
     };
 
+    // A page dragged to another screen, or zoomed, has a new number of the
+    // screen's pixels to each of its own, and nothing says so. What the
+    // picture may be drawn with is worked out again for it.
+    const followScreen = (seconds: number): void => {
+      if (screenSharpness() === screen) {
+        return;
+      }
+
+      screen = screenSharpness();
+      built.sharpen(
+        tuner.allow(rangeFor(screen, QUALITIES[tier].sharpness), seconds)
+      );
+    };
+
     const draw = (time: number): void => {
       frame = requestAnimationFrame(draw);
       const took = before === null ? 0 : (time - before) / MS_PER_SECOND;
@@ -437,20 +452,7 @@ export const IslandScene = ({
       let less = lower !== null && pace.tooSlow(took);
 
       tuner.frame(took, time / MS_PER_SECOND);
-
-      // A page dragged to another screen, or zoomed, has a new number of
-      // the screen's pixels to each of its own, and nothing says so. What
-      // the picture may be drawn with is worked out again for it.
-      if (screenSharpness() !== screen) {
-        screen = screenSharpness();
-        built.sharpen(
-          tuner.allow(
-            rangeFor(screen, QUALITIES[tier].sharpness),
-            time / MS_PER_SECOND
-          )
-        );
-      }
-
+      followScreen(time / MS_PER_SECOND);
       const now = getNow();
       const { creature, gifts, seed } = latest.current;
       const current = advanceCreature(creature, now, seed).creature;
@@ -505,7 +507,9 @@ export const IslandScene = ({
         // The month is looked at as seldom, and nearly always is the same.
         const thisMonth = monthAt(now);
 
-        if (turned !== null && thisMonth !== turned) {
+        // A month that is held stays, whatever the clock's own turns to,
+        // so there is no canvas on its way to take this one's place.
+        if (turned !== null && thisMonth !== turned && !isHeld) {
           leave();
         }
 
@@ -541,7 +545,7 @@ export const IslandScene = ({
       built.dispose();
       stage.current = null;
     };
-  }, [asked, getNow, month, shot, tier, whole]);
+  }, [asked, getNow, isHeld, month, shot, tier, whole]);
 
   const gifts = describeGifts(state.gifts ?? []);
 
