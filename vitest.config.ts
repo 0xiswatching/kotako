@@ -49,6 +49,15 @@ const world = (bindings: Record<string, string>) =>
     wrangler: { configPath: "./wrangler.jsonc" },
   });
 
+// Vitest keeps what it has transformed on disk, and by default the two lots
+// below would share one copy of each file, since nothing in the copy's name
+// tells them apart. A lot that asks for a file while the other is still
+// saving it is handed the code and never the map back to its source lines,
+// so its share of the coverage is counted as lines of its own: every test
+// passes and the run fails for a file not wholly run. Each lot keeps a copy
+// of its own, and neither is ever handed the other's.
+const cacheFor = (name: string): string => `node_modules/.vitest-cache/${name}`;
+
 // Everything that is plain TypeScript is tested with `bun test`. What is
 // here is the Durable Object, which is tested inside the Workers runtime, in
 // two lots that differ only in what the Worker is told it has.
@@ -71,11 +80,19 @@ export default defineConfig({
     projects: [
       {
         plugins: [world(STAND_IN)],
-        test: { include: ["test/agent/*.test.ts"], name: "stand-in" },
+        test: {
+          fsModuleCachePath: cacheFor("stand-in"),
+          include: ["test/agent/*.test.ts"],
+          name: "stand-in",
+        },
       },
       {
         plugins: [world(KEYED)],
-        test: { include: ["test/agent/keyed/*.test.ts"], name: "keyed" },
+        test: {
+          fsModuleCachePath: cacheFor("keyed"),
+          include: ["test/agent/keyed/*.test.ts"],
+          name: "keyed",
+        },
       },
     ],
   },
