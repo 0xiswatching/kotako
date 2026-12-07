@@ -1,4 +1,6 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+
+import { act } from "react";
 
 import { Admin } from "../../../src/client/pages/admin.tsx";
 import type { AdminPage } from "../../../src/world/admin.ts";
@@ -10,6 +12,53 @@ import { asked, draw, press, serve, type, withPage } from "../page.ts";
 withPage();
 
 const UNREACHED = "The island could not be reached. Try again in a moment.";
+
+const LOST =
+  "The island could not be reached just now. This is what it last said, and the page will catch up when it answers again.";
+
+/** What the page has asked to have done again and again, in order. */
+const rounds: (() => void)[] = [];
+
+/** What the tests stand in for, for the length of each. */
+const STOOD_IN = ["setInterval", "clearInterval"] as const;
+
+/** What was under those names before a test, to put back after it. */
+const own = new Map<
+  (typeof STOOD_IN)[number],
+  PropertyDescriptor | undefined
+>();
+
+beforeEach(() => {
+  for (const name of STOOD_IN) {
+    own.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+  }
+
+  // The page asks the island again every few seconds. A test need not
+  // wait: it says itself when the time has come round.
+  Object.defineProperty(globalThis, "setInterval", {
+    configurable: true,
+    value: (again: () => void): number => rounds.push(again),
+  });
+
+  Object.defineProperty(globalThis, "clearInterval", {
+    configurable: true,
+    value: (id: number): void => {
+      rounds.splice(id - 1, 1);
+    },
+  });
+});
+
+afterEach(() => {
+  for (const [name, was] of own) {
+    if (was) {
+      Object.defineProperty(globalThis, name, was);
+    } else {
+      Reflect.deleteProperty(globalThis, name);
+    }
+  }
+
+  rounds.length = 0;
+});
 
 /** An island with a good deal going on, and a few things gone wrong. */
 const BUSY: AdminPage = {
@@ -201,6 +250,17 @@ const openOn = async (island: Island): Promise<HTMLElement> => {
   return within;
 };
 
+/** Has the time come round for the page to ask the island again. */
+const comeRound = async (island: Island): Promise<void> => {
+  await act(() => {
+    for (const again of rounds) {
+      again();
+    }
+  });
+
+  await hear(island);
+};
+
 /** Asks for something to happen, and waits for the island's answer. */
 const makeHappen = async (
   within: HTMLElement,
@@ -292,6 +352,20 @@ describe("the admin page, before it is opened", () => {
 });
 
 describe("the admin page, once it is open", () => {
+  it("says so when the island stops answering, and keeps what it last said", async () => {
+    const island = islandWith();
+    const within = await openOn(island);
+    island.trouble = "away";
+    await comeRound(island);
+    const away = told(within);
+    island.trouble = "none";
+    await comeRound(island);
+
+    expect(away).toStrictEqual([LOST]);
+    expect(within.textContent).toContain("Running.");
+    expect(told(within)).toStrictEqual([]);
+  });
+
   it("says how Pikku is running, with the island's time and the day's money", async () => {
     const within = await openOn(islandWith(BUSY));
 

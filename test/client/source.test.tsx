@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 
 import { Source } from "../../src/client/source.tsx";
 import { draw, withPage } from "./page.ts";
@@ -9,7 +9,30 @@ const READ = "https://www.example.com/capybaras?page=2";
 
 withPage();
 
+/** The watches a test keeps on the browser, each lifted after the test. */
+const lifts: (() => void)[] = [];
+
 describe("the link beside something that happened", () => {
+  afterEach(() => {
+    for (const lift of lifts.splice(0)) {
+      lift();
+    }
+  });
+
+  it("does not ask the browser whether an address parses, as an older one cannot say", async () => {
+    // A browser a few years old has no `URL.canParse`. Here it is there,
+    // and wrong, so a page that asked it would give no link.
+    const canParse = spyOn(URL, "canParse").mockReturnValue(false);
+    lifts.push(() => {
+      canParse.mockRestore();
+    });
+    const read = await draw(<Source link={READ} />);
+    const not = await draw(<Source link="somewhere or other" />);
+
+    expect(read.querySelector("a")?.getAttribute("href")).toBe(READ);
+    expect(not.querySelector("a")).toBeNull();
+  });
+
   it("goes to the gallery for something Pikku made, and stays on this site", async () => {
     await draw(<Source link="/gallery" />);
     const link = find("a");

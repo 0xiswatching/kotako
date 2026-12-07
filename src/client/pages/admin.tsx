@@ -372,9 +372,11 @@ const Happen = ({ onHappen }: HappenProps) => {
 interface OpenProps {
   page: AdminPage;
   admin: AdminTools;
+  /** Whether the server could not be reached the last time it was asked. */
+  lost: boolean;
 }
 
-const Open = ({ page, admin }: OpenProps) => {
+const Open = ({ page, admin, lost }: OpenProps) => {
   const { happen, lock, pause, resume } = admin;
   const [changing, setChanging] = useState(false);
   const paused = page.paused !== null;
@@ -387,6 +389,12 @@ const Open = ({ page, admin }: OpenProps) => {
 
   return (
     <>
+      {lost ? (
+        <output className={`${LINE} block max-w-[65ch] text-stone-950`}>
+          The island could not be reached just now. This is what it last said,
+          and the page will catch up when it answers again.
+        </output>
+      ) : null}
       <div className="flex flex-col gap-4 border-t border-stone-950/10 pt-6 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
         <p className={`${LINE} max-w-[65ch] text-stone-950`}>
           {describeState(page)}
@@ -451,7 +459,9 @@ export const Admin = () => {
       {door.status === "locked" ? (
         <SignIn onOpen={open} why={door.why} />
       ) : null}
-      {door.status === "open" ? <Open admin={admin} page={door.page} /> : null}
+      {door.status === "open" ? (
+        <Open admin={admin} lost={door.lost} page={door.page} />
+      ) : null}
     </>
   );
 };

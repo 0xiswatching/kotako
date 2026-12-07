@@ -48,7 +48,7 @@ const Bubble = ({ text, open, nearest }: BubbleProps) => {
   return (
     <div className={tail.gap}>
       <blockquote
-        className={`bg-paper-bright text-ink shadow-cut relative w-max ${tail.bubble} ${text.length > LONG ? ROOM.long : ROOM.short} origin-bottom rounded-3xl px-4 py-2.5 text-center font-semibold text-pretty transition-[opacity,scale] duration-200 ease-out data-closed:scale-95 data-closed:opacity-0 motion-reduce:scale-100 starting:scale-90 starting:opacity-0`}
+        className={`bg-paper-bright text-ink shadow-cut relative w-max ${tail.bubble} ${text.length > LONG ? ROOM.long : ROOM.short} origin-bottom rounded-3xl px-4 py-2.5 text-center font-semibold text-pretty transition-[opacity,scale] duration-200 ease-out data-closed:scale-95 data-closed:opacity-0 motion-reduce:data-closed:scale-100 starting:scale-90 starting:opacity-0 motion-reduce:starting:scale-100`}
         data-closed={open ? undefined : ""}
       >
         {text}

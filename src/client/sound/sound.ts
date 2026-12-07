@@ -45,7 +45,16 @@ const start = async (): Promise<void> => {
     const { startEngine } = await import("./engine.ts");
 
     if (on) {
-      engine = startEngine(context);
+      const started = startEngine(context, () => {
+        // What makes the sounds did not arrive. Nothing will play, so this
+        // is let go of, and the next click, tap or key starts afresh.
+        if (engine === started) {
+          engine = null;
+          started.stop();
+        }
+      });
+
+      engine = started;
       engine.mix(levels);
 
       return;

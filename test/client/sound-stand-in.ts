@@ -56,13 +56,25 @@ export const failNextStart = (): void => {
   trouble.next = true;
 };
 
-const startEngine = (): Engine => {
+/** What each engine that started was given to call if it later fails. */
+const failures: (() => void)[] = [];
+
+/**
+ * Has the engine that started last fail, as when what makes its sounds
+ * does not arrive after all.
+ */
+export const failEngine = (): void => {
+  failures.at(-1)?.();
+};
+
+const startEngine = (_context: AudioContext, onFailed: () => void): Engine => {
   if (trouble.next) {
     trouble.next = false;
 
     throw new Error("The engine would not start.");
   }
 
+  failures.push(onFailed);
   played.push({ did: "start" });
 
   return {

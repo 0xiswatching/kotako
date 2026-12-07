@@ -53,10 +53,25 @@ export const usePage = <T>(
 
   useEffect(() => {
     const controller = new AbortController();
+    // How many times this has been asked for, and the latest of those asks
+    // whose answer is on the page.
+    let asks = 0;
+    let shown = 0;
 
     const load = async (): Promise<void> => {
+      asks += 1;
+      const asked = asks;
+
       try {
         const data = await ask<T>(url, controller.signal);
+
+        // A slow answer can come in after the answer to a later ask. It is
+        // the older of the two, so it is not put back over the newer.
+        if (asked < shown) {
+          return;
+        }
+
+        shown = asked;
         setHeard({
           loaded:
             data === null ? { status: "missing" } : { data, status: "ready" },

@@ -4,6 +4,7 @@ import { SILENCE } from "../../../src/client/sound/mix.ts";
 import type { Mix } from "../../../src/client/sound/mix.ts";
 import { key, settle, withPage } from "../page.ts";
 import {
+  failEngine,
   failNextStart,
   openSound,
   played,
@@ -176,6 +177,31 @@ describe("the island's sound", () => {
 
     expect(failed).toStrictEqual([{ did: "open" }, { did: "shut" }]);
     expect(played.slice(failed.length)).toStrictEqual(STARTED);
+  });
+
+  it("lets go of what plays when what makes its sounds never arrives, and tries again", async () => {
+    const sound = await openSound();
+    sound.setSound(true);
+    await settle();
+    failEngine();
+    const failed = [...played];
+    touch("pointerdown");
+    await settle();
+
+    expect(failed).toStrictEqual([...STARTED, { did: "stop" }]);
+    expect(played.slice(failed.length)).toStrictEqual(STARTED);
+  });
+
+  it("makes nothing of that once the sound has been turned off", async () => {
+    const sound = await openSound();
+    sound.setSound(true);
+    await settle();
+    sound.setSound(false);
+    const off = [...played];
+    failEngine();
+
+    expect(off.at(-1)).toStrictEqual({ did: "stop" });
+    expect(played).toStrictEqual(off);
   });
 
   it("does not start twice when a tap comes while it is still starting", async () => {

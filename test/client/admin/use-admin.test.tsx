@@ -181,7 +181,7 @@ describe("the door of the admin page", () => {
     await hear(island);
 
     expect(waiting).toStrictEqual({ status: "opening" });
-    expect(door()).toStrictEqual({ page: QUIET, status: "open" });
+    expect(door()).toStrictEqual({ lost: false, page: QUIET, status: "open" });
   });
 
   it("stays locked on a secret that is not the island's, and forgets it", async () => {
@@ -215,7 +215,7 @@ describe("the door of the admin page", () => {
     await comeRound(island);
 
     expect(away).toStrictEqual({ status: "locked", why: "failed" });
-    expect(door()).toStrictEqual({ page: QUIET, status: "open" });
+    expect(door()).toStrictEqual({ lost: false, page: QUIET, status: "open" });
   });
 
   it("takes an answer it can make nothing of as the island being away", async () => {
@@ -253,7 +253,7 @@ describe("the door of the admin page", () => {
 
     expect(away).toStrictEqual({ status: "locked", why: "failed" });
     expect(asked).toHaveLength(2);
-    expect(door()).toStrictEqual({ page: QUIET, status: "open" });
+    expect(door()).toStrictEqual({ lost: false, page: QUIET, status: "open" });
     expect(rounds.map((round) => round.stopped)).toStrictEqual([true, false]);
   });
 
@@ -352,15 +352,19 @@ describe("what the admin page knows of the island", () => {
     expect(shown()?.now).toBe(NOW + 10_000);
   });
 
-  it("stays as it was last heard while the island cannot be reached", async () => {
+  it("stays as it was last heard while the island cannot be reached, and says so", async () => {
     const island = islandWith();
     await begin(island);
     await open(island, SECRET);
     island.trouble = "away";
     await comeRound(island);
+    const away = door();
+    island.trouble = "none";
+    await comeRound(island);
 
-    expect(asked).toHaveLength(2);
-    expect(door()).toStrictEqual({ page: QUIET, status: "open" });
+    expect(asked).toHaveLength(3);
+    expect(away).toStrictEqual({ lost: true, page: QUIET, status: "open" });
+    expect(door()).toStrictEqual({ lost: false, page: QUIET, status: "open" });
   });
 
   it("is no longer asked for once the page is closed", async () => {
@@ -395,7 +399,7 @@ describe("what an admin can do from the page", () => {
     await change(island, "pause");
 
     expect(asked).toHaveLength(2);
-    expect(door()).toStrictEqual({ page: QUIET, status: "open" });
+    expect(door()).toStrictEqual({ lost: false, page: QUIET, status: "open" });
   });
 
   it("makes something happen on the island, as the island words it", async () => {

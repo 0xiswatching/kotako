@@ -19,7 +19,15 @@ export type Locked =
 export type Door =
   | { status: "locked"; why: Locked }
   | { status: "opening" }
-  | { status: "open"; page: AdminPage };
+  | {
+      status: "open";
+      page: AdminPage;
+      /**
+       * Whether the server could not be reached the last time it was asked.
+       * The page is then what it last said, and may be well out of date.
+       */
+      lost: boolean;
+    };
 
 interface Asking {
   secret: string;
@@ -122,12 +130,13 @@ export const useAdmin = (): AdminTools => {
       }
 
       if (!isLocked(answer)) {
-        setDoor({ page: answer, status: "open" });
+        setDoor({ lost: false, page: answer, status: "open" });
       } else if (answer === "failed") {
-        // What was last heard stays on the page until the server is back.
+        // What was last heard stays on the page until the server is back,
+        // and the page says that it has lost touch.
         setDoor((current) =>
           current.status === "open"
-            ? current
+            ? { ...current, lost: true }
             : { status: "locked", why: "failed" }
         );
       } else {
@@ -170,7 +179,9 @@ export const useAdmin = (): AdminTools => {
         // that comes after that is not shown: it would open the page again
         // with no secret behind it.
         setDoor((current) =>
-          current.status === "open" ? { page, status: "open" } : current
+          current.status === "open"
+            ? { lost: false, page, status: "open" }
+            : current
         );
       }
     },

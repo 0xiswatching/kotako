@@ -14,15 +14,26 @@ const OWN: ReadonlyMap<string, string> = new Map([
 /** The only kinds of address a link out of this site may have. */
 const OPEN_WEB: ReadonlySet<string> = new Set(["https:", "http:"]);
 
-/** The site a page on the open web is on, or null if it is not such a page. */
-const siteOf = (link: string): string | null => {
-  if (!URL.canParse(link)) {
+/**
+ * An address taken apart, or null if it is not one. `URL.canParse` would
+ * say as much, but a browser a few years old has not got it, and there one
+ * link would take the whole diary down.
+ */
+const parsed = (link: string): URL | null => {
+  try {
+    return new URL(link);
+  } catch {
     return null;
   }
+};
 
-  const { hostname, protocol } = new URL(link);
+/** The site a page on the open web is on, or null if it is not such a page. */
+const siteOf = (link: string): string | null => {
+  const address = parsed(link);
 
-  return OPEN_WEB.has(protocol) ? hostname.replace(/^www\./u, "") : null;
+  return address !== null && OPEN_WEB.has(address.protocol)
+    ? address.hostname.replace(/^www\./u, "")
+    : null;
 };
 
 /**

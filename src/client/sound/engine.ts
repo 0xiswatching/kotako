@@ -62,7 +62,15 @@ const BED_NAMES = new Set<string>(BEDS);
 
 const isBed = (name: Rendered["name"]): name is Bed => BED_NAMES.has(name);
 
-export const startEngine = (context: AudioContext): Engine => {
+/**
+ * Starts playing. The sounds are made in a worker, and `onFailed` is called
+ * if the worker's own script does not arrive or breaks, as it may in a tab
+ * left open while the site changed under it: nothing would ever play.
+ */
+export const startEngine = (
+  context: AudioContext,
+  onFailed: () => void
+): Engine => {
   const master = context.createGain();
   master.gain.value = MASTER;
   master.connect(context.destination);
@@ -81,6 +89,10 @@ export const startEngine = (context: AudioContext): Engine => {
 
   const worker = new Worker(new URL("render.worker.ts", import.meta.url), {
     type: "module",
+  });
+
+  worker.addEventListener("error", () => {
+    onFailed();
   });
 
   worker.addEventListener("message", (event: MessageEvent<Rendered>) => {

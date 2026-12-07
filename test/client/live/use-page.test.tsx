@@ -125,6 +125,36 @@ describe("a page that asks the server for what it shows", () => {
     });
   });
 
+  it("does not put a slow answer back over the answer to a later asking", async () => {
+    const later = new EventTarget();
+
+    serve(async () => {
+      const asking = asked.length;
+
+      // Nothing after the second asking is answered, so that the last
+      // answer to come in is the one the page is left with.
+      if (asking > 2) {
+        return await never();
+      }
+
+      if (asking === 2) {
+        later.dispatchEvent(new Event("asked"));
+      } else {
+        // The first asking is answered a while after the second.
+        await once(later, "asked");
+        await wait(SLOW);
+      }
+
+      return sending({ height: asking });
+    });
+
+    await draw(<Reader refreshMs={OFTEN} url="/api/tide" />);
+    await settle(A_WHILE + SLOW);
+
+    expect(asked.length).toBeGreaterThan(2);
+    expect(seen.at(-1)).toStrictEqual({ data: { height: 2 }, status: "ready" });
+  });
+
   it("keeps what it last heard when a later asking fails", async () => {
     serve(() => (asked.length === 1 ? sending({ height: 2 }) : refusing(500)));
 
