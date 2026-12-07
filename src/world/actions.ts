@@ -842,12 +842,18 @@ export const turnBack = (world: World, at: number): AdvancedWorld | null => {
  * such as one Pikku was kept in. Pikku wakes at once, unless it is one of
  * the day's four times for sleep, when Pikku sleeps on to the end of it as
  * at any other. It changes nothing if Pikku is not asleep.
+ *
+ * Pikku can be kept in bed a while yet by giving a later moment as `until`:
+ * the sleep then ends at the first waking after it, as one begun by
+ * `putToBed` would.
  */
-export const rouse = (world: World, at: number): AdvancedWorld => {
+export const rouse = (world: World, at: number, until = at): AdvancedWorld => {
   const advanced = advanceWorld(world, at);
   const current = advanced.world;
   const { activity } = current.creature;
-  const wakeAt = isSleepTime(at) ? nextWakeAt(at) : at;
+
+  const wakeAt =
+    until > at || isSleepTime(at) ? nextWakeAt(Math.max(at, until)) : at;
 
   if (
     activity.kind !== "sleeping" ||

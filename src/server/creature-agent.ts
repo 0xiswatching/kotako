@@ -2194,7 +2194,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /**
    * Resumes Pikku, and wakes a Pikku who was sent to bed: at once, unless
    * it is one of the day's times for sleep, when Pikku wakes at the end of
-   * it. One whose money is spent stays in bed.
+   * it. One whose money is spent stays in bed until the first waking after
+   * the spending day ends, as it would have had it never been paused.
    *
    * It goes by real time, which is given so that the tests can choose it.
    */
@@ -2208,11 +2209,12 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     if (
       world !== null &&
       loop !== null &&
-      world.creature.activity.kind === "sleeping" &&
-      this.#restUntil(real) === null
+      world.creature.activity.kind === "sleeping"
     ) {
       const at = readClock(this.#clock(real), real);
-      const roused = rouse(world, at);
+      // The pause's month in bed is cut short either way. With the day's
+      // money spent it is cut to when that sleep would have ended.
+      const roused = rouse(world, at, this.#spentUntil(real) ?? at);
       const { activity } = roused.world.creature;
       this.ctx.storage.transactionSync(() => {
         saveWorld(this.#sql, roused.world);

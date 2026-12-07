@@ -15,6 +15,7 @@ import {
   MINUTE,
   SLEEP_MS,
   nextDayAt,
+  nextWakeAt,
 } from "../../src/world/clock.ts";
 import { CREATURE_NAME } from "../../src/world/viewer.ts";
 
@@ -139,6 +140,52 @@ describe("a paused Pikku", () => {
     expect(seen[0]?.news.map((event) => event.text)).toContain(
       "Pikku woke up."
     );
+  });
+
+  it("is let up when the money comes back, if resumed with the day's spent", async () => {
+    const seen: Observation[] = [];
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("paused-and-spent"),
+      async (agent: CreatureAgent, state) => {
+        await agent.onStart();
+        agent.useMind(idler(seen));
+        const morning = nextDayAt(Date.now());
+        agent.pause();
+        await agent.beatAt(morning);
+        const kept = agent.state?.creature.activity.endsAt;
+        const midmorning = morning + 2 * HOUR;
+        // A turn that cost more than a whole day is allowed.
+        state.storage.sql.exec(
+          `INSERT INTO turns (
+             heartbeat, at, real_at, ms, ok, input_tokens, cached_tokens,
+             output_tokens, reasoning_tokens, dollars
+           ) VALUES (0, ?, ?, 0, 1, 0, 0, 0, 0, 1000)`,
+          midmorning,
+          midmorning
+        );
+        const page = await agent.resume(midmorning);
+        const activity = agent.state?.creature.activity;
+
+        const wakes = nextWakeAt(
+          Math.floor(midmorning / REAL_DAY) * REAL_DAY + REAL_DAY
+        );
+
+        await agent.beatAt(wakes - MINUTE);
+        const early = seen.length;
+        await agent.beatAt(wakes);
+
+        return { activity, early, kept, morning, page, wakes };
+      }
+    );
+
+    expect(result.kept).toBeGreaterThan(result.morning + 20 * DAY_MS);
+    expect(result.page?.paused).toBeNull();
+    expect(result.activity).toMatchObject({
+      endsAt: result.wakes,
+      kind: "sleeping",
+    });
+    expect([result.early, seen.length]).toStrictEqual([0, 1]);
   });
 
   it("sleeps on to the end of a sleep, when resumed in the middle of one", async () => {

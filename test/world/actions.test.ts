@@ -1101,6 +1101,18 @@ describe("bedtime", () => {
     ]);
   });
 
+  it("lets Pikku up later, at the first waking after a moment that is given", () => {
+    const midday = START + AWAKE_MS / 2;
+    const kept = putToBed(worldAt(HOME, START), START, START + 9 * DAY_MS);
+    const { world, events } = rouse(kept.world, midday, START + DAY_MS + HOUR);
+
+    expect(world.creature.activity).toMatchObject({
+      endsAt: START + DAY_MS + WAKE_EVERY_MS,
+      kind: "sleeping",
+    });
+    expect(events).toStrictEqual([]);
+  });
+
   it("lets a long sleep end with the sleep that is under way", () => {
     const sleeping = bedtime + 10 * MINUTE;
     const kept = putToBed(worldAt(HOME, START), START, START + 9 * DAY_MS);
