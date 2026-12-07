@@ -31,6 +31,7 @@ const COMMENT = 0xfe;
 const RESTART_FIRST = 0xd0;
 const RESTART_LAST = 0xd7;
 const STUFFING = 0x00;
+const TEMPORARY = 0x01;
 
 /** Frame headers, which carry the size. Three in the same range are not. */
 const FRAME_FIRST = 0xc0;
@@ -86,6 +87,19 @@ const HEADER = Uint8Array.of(
 const isFrame = (marker: number): boolean =>
   marker >= FRAME_FIRST && marker <= FRAME_LAST && !NOT_FRAMES.has(marker);
 
+/**
+ * Whether a marker is one that no segment begins with: a fill byte, which a
+ * JPEG may have any number of before a marker, or a mark that stands alone
+ * with no length after it. What draws a picture passes over these, so
+ * taking one for a segment here would be reading the bytes after it as a
+ * length, and keeping what followed without having looked at it.
+ */
+const isBare = (marker: number): boolean =>
+  marker === MARKER ||
+  marker === STUFFING ||
+  marker === TEMPORARY ||
+  (marker >= RESTART_FIRST && marker <= START_OF_IMAGE);
+
 /** Where the compressed picture data that starts at `from` ends. */
 const endOfScan = (bytes: Uint8Array, from: number): number => {
   let at = from;
@@ -118,11 +132,11 @@ interface Walk {
   ended: boolean;
 }
 
-/** Reads the segments of a JPEG in order, keeping only what is needed. */
 /** A reading of a picture's bytes comes to what was found, or to what is wrong. */
 const isFault = (found: Walk | Parts | string): found is string =>
   typeof found === "string";
 
+/** Reads the segments of a JPEG in order, keeping only what is needed. */
 const walk = (bytes: Uint8Array): Walk | string => {
   const found: Walk = {
     ended: false,
@@ -145,6 +159,10 @@ const walk = (bytes: Uint8Array): Walk | string => {
       found.ended = true;
 
       return found;
+    }
+
+    if (isBare(marker)) {
+      return "It is not put together like a JPEG.";
     }
 
     const length = (bytes[at + 2] ?? 0) * BYTE + (bytes[at + 3] ?? 0);

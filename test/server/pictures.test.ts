@@ -190,6 +190,34 @@ describe("a picture from a visitor", () => {
     });
   });
 
+  it("is turned away if a fill byte stands where one of its parts begins", () => {
+    const { from } = frameOf(tinyJpeg());
+    const notes = text(tinyJpeg()).indexOf("ÿá");
+    const fill = Uint8Array.of(0xff);
+
+    // What draws a picture passes over a fill byte. Read as a part of the
+    // picture, it would hide the part behind it: its size, or its notes.
+    for (const filled of [withMore(from, fill), withMore(notes, fill)]) {
+      expect(cleanPicture(filled)).toStrictEqual({
+        ok: false,
+        why: "It is not put together like a JPEG.",
+      });
+    }
+  });
+
+  it("is turned away if a mark that stands alone is where a part begins", () => {
+    const { from } = frameOf(tinyJpeg());
+
+    for (const mark of [0x00, 0x01, 0xd0, 0xd7, 0xd8]) {
+      const marked = withMore(from, Uint8Array.of(0xff, mark));
+
+      expect(cleanPicture(marked)).toStrictEqual({
+        ok: false,
+        why: "It is not put together like a JPEG.",
+      });
+    }
+  });
+
   it("is turned away if it says how big it is twice, whichever is the small one", () => {
     const { from, to } = frameOf(tinyJpeg());
     const huge = resized(60_000, 60_000).subarray(from, to);
