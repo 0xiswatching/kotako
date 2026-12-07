@@ -18,7 +18,7 @@ import {
 import type { Critters, Flight } from "../../../src/client/scene/critters.ts";
 import { createGround } from "../../../src/client/scene/ground.ts";
 import { toMap } from "../../../src/client/scene/island.ts";
-import { TAU } from "../../../src/client/scene/maths.ts";
+import { CARD_TIME_SECONDS, TAU } from "../../../src/client/scene/maths.ts";
 import { lushAt, wetAt } from "../../../src/client/scene/meadow.ts";
 import {
   BROOM,
@@ -338,6 +338,15 @@ describe("the critters through the day and the weather", () => {
     expect(wings.material.uniforms.uLight?.value.toArray()).toStrictEqual([
       ...NOON.light,
     ]);
+  });
+
+  it("fly by a time that begins again on a page left open", () => {
+    const critters = createCritters(ground, "few");
+    const { fireflies, wings } = drawnOf(critters);
+    critters.update({ ...NOON, seconds: CARD_TIME_SECONDS * 9 + 4.5 });
+
+    expect(wings.material.uniforms.uTime?.value).toBe(4.5);
+    expect(fireflies.material.uniforms.uTime?.value).toBe(4.5);
   });
 
   it("keep the fireflies the same size however the picture is sized", () => {

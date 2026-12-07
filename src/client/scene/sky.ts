@@ -12,6 +12,7 @@ import {
 } from "three";
 
 import type { Light } from "./light.ts";
+import { cardTime } from "./maths.ts";
 import { STAR_RIVER } from "./palette.ts";
 import {
   COMES_OUT_OVER,
@@ -257,7 +258,7 @@ export const createSky = (): Sky => {
       uniforms.uMoonSide.value = light.moon.waxing ? 1 : -1;
       uniforms.uStars.value = light.stars;
       starLight.uShown.value = light.stars;
-      starLight.uSeconds.value = seconds;
+      starLight.uSeconds.value = cardTime(seconds);
       stars.visible = light.stars > 0.01;
     },
   };

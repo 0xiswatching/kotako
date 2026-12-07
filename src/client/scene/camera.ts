@@ -145,6 +145,13 @@ const WHOLE_ISLAND_FROM = 45;
 /** How far above the ground or the sea the camera keeps. */
 const CLEARANCE = 0.4;
 
+/**
+ * The steepest the camera looks down, a degree short of straight down. From
+ * right overhead there is no way round the island for it to be, so a swing
+ * turns the picture in jerks.
+ */
+const STEEPEST = 89 * DEGREES;
+
 /** How far south of the map's middle the far camera looks, in metres. */
 const ISLAND_MIDDLE = 14;
 
@@ -198,12 +205,14 @@ export interface Rig {
   hold: () => void;
   /**
    * Where the camera is now. `heightAt` is how high the ground is at a spot,
-   * so the camera never dips under it.
+   * and `sea` how high the tide has the sea, so the camera never dips under
+   * either.
    */
   frame: (
     subject: Subject,
     elapsed: number,
-    heightAt: (x: number, z: number) => number
+    heightAt: (x: number, z: number) => number,
+    sea?: number
   ) => Framing;
 }
 
@@ -224,7 +233,7 @@ export const createRig = (): Rig => {
   let astray = 0;
 
   return {
-    frame: (subject, elapsed, heightAt) => {
+    frame: (subject, elapsed, heightAt, sea = 0) => {
       idle += elapsed;
 
       if (idle > HOLD_SECONDS && !held && subject.kept !== true) {
@@ -289,7 +298,7 @@ export const createRig = (): Rig => {
       const tilt = clamp(
         mix(TILT_NEAR, TILT_FAR, smoothstep((distance - 5) / 170)) + tipped,
         TILT_DOWN,
-        TILT_UP + TILT_FAR
+        STEEPEST
       );
 
       const x = focus[0] + Math.cos(tilt) * Math.cos(round) * distance;
@@ -297,7 +306,7 @@ export const createRig = (): Rig => {
 
       const y = Math.max(
         focus[1] + Math.sin(tilt) * distance,
-        Math.max(heightAt(x, z), 0) + CLEARANCE
+        Math.max(heightAt(x, z), sea) + CLEARANCE
       );
 
       return { distance, position: [x, y, z], target: focus };

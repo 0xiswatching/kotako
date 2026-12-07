@@ -18,7 +18,7 @@ import type { Bees } from "../../world/year.ts";
 import { tuftsOn } from "./grass.ts";
 import type { Ground } from "./ground.ts";
 import { toGround } from "./island.ts";
-import { TAU } from "./maths.ts";
+import { TAU, cardTime } from "./maths.ts";
 import type { Rgb } from "./palette.ts";
 import { BEE, BROOM, DAISY, LAVENDER, POPPY, hex } from "./palette.ts";
 import { HIVES } from "./things.ts";
@@ -356,12 +356,12 @@ export const createCritters = (ground: Ground, bees: Bees): Critters => {
     },
     group,
     update: ({ seconds, weather, day, dark, light, scale }) => {
-      flown.uTime.value = seconds;
+      flown.uTime.value = cardTime(seconds);
       // Nothing flies in the rain, and the butterflies are gone by dark.
       flown.uOut.value = weather === "rain" ? 0 : day * (1 - dark);
       flown.uLight.value.setRGB(...light);
       wingsMesh.visible = flown.uOut.value > 0.01;
-      glown.uTime.value = seconds;
+      glown.uTime.value = cardTime(seconds);
       glown.uLit.value = weather === "rain" ? 0 : dark;
       glown.uScale.value = scale;
       fireflies.visible = glown.uLit.value > 0.01;

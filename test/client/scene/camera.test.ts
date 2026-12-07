@@ -8,6 +8,7 @@ import {
   fieldFor,
   sideAt,
 } from "../../../src/client/scene/camera.ts";
+import type { Rig } from "../../../src/client/scene/camera.ts";
 import { turnBetween } from "../../../src/client/scene/maths.ts";
 import { PLACES } from "../../../src/world/map.ts";
 
@@ -16,6 +17,14 @@ const FLAT = (): number => 1;
 const HILL = (): number => 9;
 const SEA = (): number => -5;
 const SUBJECT = { side: 0, x: 10, y: 1, z: -4 };
+
+/** A camera a visitor has dragged as far down as it goes. */
+const tippedDown = (): Rig => {
+  const rig = createRig();
+  rig.swing(0, -10);
+
+  return rig;
+};
 
 const distanceBetween = (
   a: readonly [number, number, number],
@@ -111,6 +120,38 @@ describe("the camera", () => {
 
     expect(onHill.position[1]).toBeGreaterThan(9);
     expect(atSea.position[1]).toBeGreaterThan(0);
+  });
+
+  it("keeps as far over the sea at high tide as at low", () => {
+    const paddling = { ...SUBJECT, y: -0.4 };
+    const high = tippedDown().frame(paddling, 0, SEA, 0.4);
+    const middle = tippedDown().frame(paddling, 0, SEA);
+    const low = tippedDown().frame(paddling, 0, SEA, -0.4);
+
+    expect(high.position[1] - 0.4).toBeCloseTo(0.4, 10);
+    expect(middle.position[1]).toBeCloseTo(0.4, 10);
+    expect(low.position[1] + 0.4).toBeCloseTo(0.4, 10);
+  });
+
+  it("never looks straight down, however far back and however far it is tipped", () => {
+    const rig = createRig();
+    rig.zoom(1000);
+    rig.swing(0, 10);
+    rig.hold();
+
+    let framing = rig.frame(SUBJECT, 0, FLAT);
+
+    for (let step = 0; step < 200; step += 1) {
+      framing = rig.frame(SUBJECT, 0.1, FLAT);
+    }
+
+    const [x, y, z] = framing.position;
+    const [onX, onY, onZ] = framing.target;
+    const back = Math.hypot(x - onX, z - onZ);
+
+    // A degree short of overhead, so there is still a way round to be.
+    expect(Math.atan2(y - onY, back) / DEGREES).toBeCloseTo(89, 6);
+    expect(back).toBeGreaterThan(3);
   });
 
   it("can be pulled back to see the whole island, and no further", () => {

@@ -2,7 +2,7 @@ import { Vector2 } from "three";
 import type { Material } from "three";
 
 import type { Weather } from "../../world/weather.ts";
-import { approach } from "./maths.ts";
+import { approach, cardTime } from "./maths.ts";
 
 /**
  * The wind. There is one over the whole island, and everything that grows
@@ -25,6 +25,14 @@ const BLOWS = 0.32;
 const TAKES_UP = 0.4;
 
 /**
+ * How near the wind comes to what the weather wants before it is there. A
+ * wind that only ever came nearer would never quite drop, and what sways in
+ * it would go on swaying, too little to see, for minutes after it was asked
+ * to be still.
+ */
+const THERE = 0.001;
+
+/**
  * Moves a corner with the wind, written for the graphics card. `sway` is
  * how far the corner travels in a full breeze, in metres.
  */
@@ -34,15 +42,22 @@ const BLOWN = `
   uniform vec2 uBreeze;
   vec3 blown(vec3 at, float reach) {
     float hard = length(uBreeze);
-    if (reach == 0.0 || hard <= 0.0) {
+    if (reach == 0.0) {
       return vec3(0.0);
+    }
+    if (hard <= 0.0) {
+      // With no wind at all nothing sways, and cloth hangs.
+      return reach < 0.0 ? vec3(0.0, -0.55, 0.0) * -reach : vec3(0.0);
     }
     vec2 way = uBreeze / hard;
     if (reach < 0.0) {
       // Cloth: a wave runs down it with the wind, and it hangs when calm.
+      // The wave goes with the last of the wind, so cloth comes to rest
+      // and does not stop short.
       float run = dot(at.xz, way) * 4.6 - uGust * (5.0 + hard * 5.0);
       float wave = sin(run + at.y * 1.6) + sin(run * 0.53 + 1.7) * 0.5;
-      vec2 across = vec2(-way.y, way.x) * wave * (0.3 + hard * 0.5);
+      float waving = (0.3 + hard * 0.5) * smoothstep(0.0, 0.1, hard);
+      vec2 across = vec2(-way.y, way.x) * wave * waving;
       float sag = (1.0 - hard) * 0.55 - cos(run) * 0.12 * hard;
       return vec3(across.x, -sag, across.y) * -reach;
     }
@@ -73,8 +88,8 @@ export interface Wind {
   /** Has a material move with the wind whatever it is drawn on. */
   sway: <Kind extends Material>(material: Kind) => Kind;
   /**
-   * Moves the wind on. `seconds` only ever needs to keep going up. With
-   * `still`, the wind drops whatever the weather, and nothing sways.
+   * Moves the wind on. `seconds` is the scene's clock. With `still`, the
+   * wind drops to nothing whatever the weather, and nothing sways.
    */
   update: (
     weather: Weather,
@@ -112,11 +127,14 @@ export const createWind = (): Wind => {
     },
     update: (weather, seconds, elapsed, still) => {
       const wanted = still ? 0 : STRENGTH[weather];
-      strength =
+
+      const nearer =
         strength === null || elapsed <= 0
           ? wanted
           : strength + (wanted - strength) * approach(TAKES_UP, elapsed);
-      gust.value = seconds;
+
+      strength = Math.abs(wanted - nearer) < THERE ? wanted : nearer;
+      gust.value = cardTime(seconds);
       breeze.value.set(Math.cos(BLOWS) * strength, Math.sin(BLOWS) * strength);
     },
   };

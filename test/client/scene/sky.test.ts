@@ -16,6 +16,7 @@ import type { BufferGeometry, IUniform, WebGLRenderer } from "three";
 
 import { MOON_SEEN, lightAt } from "../../../src/client/scene/light.ts";
 import type { Light, MoonFace } from "../../../src/client/scene/light.ts";
+import { CARD_TIME_SECONDS } from "../../../src/client/scene/maths.ts";
 import { STAR_RIVER } from "../../../src/client/scene/palette.ts";
 import { createSky } from "../../../src/client/scene/sky.ts";
 import type { Sky } from "../../../src/client/scene/sky.ts";
@@ -327,6 +328,11 @@ describe("the sky through the day and the weather", () => {
 
     expect(twinkling).toBe(12.5);
     expect(told(stars.material.uniforms.uSeconds)).toBe(0);
+
+    // On a page left open the time begins again, and is never kept coarsely.
+    sky.update(night, CARD_TIME_SECONDS * 5 + 3);
+
+    expect(told(stars.material.uniforms.uSeconds)).toBe(3);
     expect(stars.material.vertexShader).toContain(
       "sin(uSeconds * aTwinkle.y + aTwinkle.x)"
     );

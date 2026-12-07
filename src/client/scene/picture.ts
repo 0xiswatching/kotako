@@ -12,6 +12,7 @@ import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 
+import { cardTime } from "./maths.ts";
 import type { Rgb } from "./palette.ts";
 import type { Quality } from "./quality.ts";
 
@@ -357,7 +358,7 @@ const createFull = (
       if (uniforms.uHorizon && uniforms.uHeat && uniforms.uSeconds) {
         uniforms.uHorizon.value = (seen.y + 1) / 2;
         uniforms.uHeat.value = moment.heat;
-        uniforms.uSeconds.value = moment.seconds;
+        uniforms.uSeconds.value = cardTime(moment.seconds);
       }
 
       if (uniforms.uNear && uniforms.uFar) {

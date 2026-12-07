@@ -14,6 +14,7 @@ import {
   toGround,
 } from "../../../src/client/scene/island.ts";
 import { lightAt } from "../../../src/client/scene/light.ts";
+import { CARD_TIME_SECONDS } from "../../../src/client/scene/maths.ts";
 import type { Mirror } from "../../../src/client/scene/mirror.ts";
 import {
   POOL_WATER,
@@ -465,6 +466,14 @@ describe("the water through the tide and the day", () => {
     expect(before).toBe(3);
     expect(told(sea.uTime)).toBe(12.5);
     expect(pool.uTime).toBe(sea.uTime);
+  });
+
+  it("swells by a time that begins again on a page left open", () => {
+    const water = createWater(ground, glass().mirror);
+    const sea = compiled(water.sea.material).uniforms;
+    water.update({ ...NOON, seconds: CARD_TIME_SECONDS * 3 + 12.5 });
+
+    expect(told(sea.uTime)).toBe(12.5);
   });
 
   it("is its own colours by day, and keeps more of its blue than its red after dark", () => {

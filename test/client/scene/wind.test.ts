@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { MeshLambertMaterial, ShaderLib, Vector2 } from "three";
 
 import { grassMaterial } from "../../../src/client/scene/grass.ts";
+import { CARD_TIME_SECONDS } from "../../../src/client/scene/maths.ts";
 import { STRENGTH, createWind } from "../../../src/client/scene/wind.ts";
 import type { Wind } from "../../../src/client/scene/wind.ts";
 import type { Weather } from "../../../src/world/weather.ts";
@@ -123,6 +124,49 @@ describe("the wind", () => {
 
     expect(before).toBe(0);
     expect(blowing(wind).gust).toBe(12.5);
+  });
+
+  it("begins the time again on a page left open, before the card keeps it coarsely", () => {
+    const wind = windIn("clear");
+    wind.update("clear", CARD_TIME_SECONDS - 1, 0.016, false);
+    const late = blowing(wind).gust;
+    wind.update("clear", CARD_TIME_SECONDS * 14 + 2.5, 0.016, false);
+
+    expect(late).toBe(CARD_TIME_SECONDS - 1);
+    expect(blowing(wind).gust).toBe(2.5);
+  });
+
+  it("drops to nothing when it is held still, and not only towards it", () => {
+    const wind = windIn("breezy");
+
+    for (let frame = 1; frame <= 30 * 60; frame += 1) {
+      wind.update("breezy", frame / 60, 1 / 60, true);
+    }
+
+    expect(blowing(wind).hard).toBe(0);
+  });
+
+  it("gets all the way to the weather's own strength", () => {
+    const wind = windIn("hot");
+
+    for (let frame = 1; frame <= 30 * 60; frame += 1) {
+      wind.update("breezy", frame / 60, 1 / 60, false);
+    }
+
+    expect(blowing(wind).hard).toBeCloseTo(STRENGTH.breezy, 12);
+  });
+
+  it("leaves cloth hanging in no wind, and stills its wave with the last of one", () => {
+    const { vertexShader } = compiled(
+      createWind().sway(new MeshLambertMaterial())
+    );
+
+    expect(vertexShader).toContain(
+      "return reach < 0.0 ? vec3(0.0, -0.55, 0.0) * -reach : vec3(0.0);"
+    );
+    expect(vertexShader).toContain(
+      "float waving = (0.3 + hard * 0.5) * smoothstep(0.0, 0.1, hard);"
+    );
   });
 });
 

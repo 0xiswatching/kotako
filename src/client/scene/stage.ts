@@ -502,7 +502,8 @@ export const createStage = (
         z: at.z,
       },
       elapsed,
-      ground.heightAt
+      ground.heightAt,
+      view.tide * TIDE_REACH
     );
 
     camera.position.set(...framing.position);
@@ -572,15 +573,24 @@ export const createStage = (
     grass.flowers.visible = true;
   };
 
+  // Whether the shadows have been drawn yet, for any frame.
+  let shadowed = false;
+
   /** Puts the world, as it has been set out, on the screen. */
   const draw = (shine: number, moment: Moment, sea: number): void => {
-    renderer.shadowMap.needsUpdate = true;
-
     if (shine > 0) {
+      // The mirror's picture leaves out the fish and the grass, and shadows
+      // drawn with it would leave theirs out for the whole frame. So it
+      // borrows the shadows of the frame before, which nobody can tell
+      // apart, and the frame's own are drawn with everything there. Only
+      // the first frame has none to borrow.
+      renderer.shadowMap.needsUpdate = !shadowed;
       reflect(sea);
     }
 
+    renderer.shadowMap.needsUpdate = true;
     picture.draw(moment);
+    shadowed = true;
   };
 
   /** Waits for the card. Reading a pixel back is the one thing that does. */

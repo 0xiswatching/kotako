@@ -11,7 +11,7 @@ import type { Ground } from "./ground.ts";
 import { POOL_LEVEL } from "./ground.ts";
 import { METRES_PER_UNIT, POOL, toGround } from "./island.ts";
 import type { Vec } from "./kit.ts";
-import { TAU, smoothstep } from "./maths.ts";
+import { TAU, cardTime, smoothstep } from "./maths.ts";
 import type { Mirror } from "./mirror.ts";
 import type { Rgb } from "./palette.ts";
 import { POOL_WATER, SEA, SEA_DEEP, SEA_SHALLOW, blend } from "./palette.ts";
@@ -392,7 +392,7 @@ export const createWater = (ground: Ground, mirror: Mirror): Water => {
       towardsSun,
       glint: colour,
     }) => {
-      time.value = seconds;
+      time.value = cardTime(seconds);
       tide.value = level;
       sea.position.y = level;
       shine.value = shown;
