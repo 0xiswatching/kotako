@@ -48,6 +48,9 @@ const isViewers = (request: Request, url: URL): boolean =>
   url.pathname === VIEWERS &&
   !INNER_HEADERS.some((name) => request.headers.has(name));
 
+/** A day of Pikku's life, as an address names it: a whole number from 1. */
+const A_DAY = /^[1-9]\d{0,8}$/u;
+
 const findPikku = async (env: Env) =>
   await getAgentByName(env.CreatureAgent, CREATURE_NAME, {
     locationHint: "enam",
@@ -76,11 +79,15 @@ const answer = async (
 
   switch (url.pathname) {
     case "/api/diary": {
-      const day = Number(url.searchParams.get("day"));
+      const day = url.searchParams.get("day");
 
-      return page(
-        await pikku.readDiary(Number.isInteger(day) && day > 0 ? day : null)
-      );
+      // With no day named it is today's. A day that is named and is not
+      // one, such as `abc` or `0`, is no day at all, and not today.
+      if (day !== null && !A_DAY.test(day)) {
+        return notFound();
+      }
+
+      return page(await pikku.readDiary(day === null ? null : Number(day)));
     }
 
     case "/api/brain": {
@@ -126,11 +133,16 @@ const isAllowed = (request: Request, url: URL): boolean =>
   (request.method === "POST" && url.pathname === "/api/gifts");
 
 /**
- * Whether a request could change something, or tries the admin secret. There
- * are few of these from anyone who means well, so far fewer are let through.
+ * Whether a request could change something, or tries the admin secret:
+ * leaving a gift, and anything under the admin's address. There are few of
+ * these from anyone who means well, so far fewer are let through. Anything
+ * else is counted with what only reads, whatever its method: a `HEAD` or a
+ * stray `POST` is answered that there is nothing there, and should not use
+ * up what a visitor has for leaving a gift.
  */
 const isChange = (request: Request, url: URL): boolean =>
-  request.method !== "GET" || isAdminPath(url.pathname);
+  (request.method === "POST" && url.pathname === "/api/gifts") ||
+  isAdminPath(url.pathname);
 
 /** Answers a request, whichever part of the world it is for. */
 const respond = async (request: Request, env: Env): Promise<Response> => {

@@ -243,10 +243,15 @@ const read = async (path: string, method = "GET") => {
 };
 
 /** Asks from an address, as Cloudflare would say a request had come from it. */
-const askFrom = async (address: string, path: string): Promise<number> => {
+const askFrom = async (
+  address: string,
+  path: string,
+  method = "GET"
+): Promise<number> => {
   const response = await exports.default.fetch(
     new Request(`${ORIGIN}${path}`, {
       headers: { "CF-Connecting-IP": address },
+      method,
     })
   );
 
@@ -257,12 +262,13 @@ const askFrom = async (address: string, path: string): Promise<number> => {
 const askUntilNot = async (
   expected: number,
   address: string,
-  path: string
+  path: string,
+  method = "GET"
 ): Promise<{ answered: number; last: number }> => {
   // More than twice the count, in case the minute turns over part way.
   for (let answered = 0; answered < 70; answered += 1) {
     // oxlint-disable-next-line no-await-in-loop -- they are counted in turn
-    const status = await askFrom(address, path);
+    const status = await askFrom(address, path, method);
 
     if (status !== expected) {
       return { answered, last: status };
@@ -289,6 +295,14 @@ describe("asking too often from one address", () => {
     const asked = await askUntilNot(200, "203.0.113.9", "/api/memories");
 
     expect(asked).toStrictEqual({ answered: 70, last: 200 });
+  });
+
+  it("counts what changes nothing with what only reads, whatever its method", async () => {
+    const heads = await askUntilNot(404, "203.0.113.11", "/api/diary", "HEAD");
+    const strays = await askUntilNot(404, "203.0.113.12", "/api/brain", "POST");
+
+    expect(heads).toStrictEqual({ answered: 70, last: 404 });
+    expect(strays).toStrictEqual({ answered: 70, last: 404 });
   });
 
   it("says when to ask again", async () => {
@@ -352,6 +366,18 @@ describe("the pages beside the map", () => {
       memories: [],
       slots: { long: 32, short: 16 },
     });
+  });
+
+  it("are given no day for one that is not a day, and not today's", async () => {
+    const answers = await Promise.all(
+      ["abc", "0", "1.5", "-3", "", "1e2", " 2"].map((day) =>
+        read(`/api/diary?day=${encodeURIComponent(day)}`)
+      )
+    );
+
+    expect(answers.map((answer) => answer.status)).toStrictEqual([
+      404, 404, 404, 404, 404, 404, 404,
+    ]);
   });
 
   it("are given nothing else, and can change nothing", async () => {

@@ -1,7 +1,7 @@
 import type { SpendDay } from "../world/admin.ts";
 import { HAPPENING_MAX_LENGTH } from "../world/admin.ts";
 import type { WorldEvent } from "../world/world.ts";
-import { clip } from "./text.ts";
+import { oneLine } from "./text.ts";
 
 /**
  * The admin page's rules: who may use it, what may be made to happen, and
@@ -53,11 +53,25 @@ export const accessFor = async (
   return different === 0 ? "allowed" : "denied";
 };
 
-/** What an admin asked to happen, as one line, or null if it is nothing. */
-export const tidyHappening = (text: string): string | null => {
-  const line = clip(text, HAPPENING_MAX_LENGTH);
+/** What an admin asked to happen, as one line, or why it cannot happen. */
+export type Tidied =
+  | { ok: true; line: string }
+  | { ok: false; why: "empty" | "long" };
 
-  return line === "" ? null : line;
+/**
+ * What an admin asked to happen, as one line. One that runs long is turned
+ * away whole: cut short, it would be something its admin never wrote.
+ */
+export const tidyHappening = (text: string): Tidied => {
+  const line = oneLine(text);
+
+  if (line === "") {
+    return { ok: false, why: "empty" };
+  }
+
+  return line.length > HAPPENING_MAX_LENGTH
+    ? { ok: false, why: "long" }
+    : { line, ok: true };
 };
 
 /** Something an admin made happen, as Pikku and viewers are told it. */

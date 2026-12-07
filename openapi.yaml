@@ -84,7 +84,7 @@ paths:
       parameters:
         - name: day
           in: query
-          description: The day of Pikku's life to read. Today, if left out.
+          description: The day of Pikku's life to read, as a whole number from 1. Today, if left out. A day that has not come yet, or anything that is not a day, is a `404`.
           schema:
             type: integer
             minimum: 1
@@ -442,7 +442,7 @@ paths:
         "404":
           $ref: "#/components/responses/NoSecret"
         "422":
-          description: There was nothing in it, or it did not pass the check for what is fit.
+          description: There was nothing in it, it ran to more than 200 characters, or it did not pass the check for what is fit. Nothing happened.
           content:
             application/json:
               schema:
@@ -454,7 +454,7 @@ paths:
                     const: false
                   why:
                     type: string
-                    enum: [empty, unfit]
+                    enum: [empty, long, unfit]
 
   /api/admin/gifts:
     get:

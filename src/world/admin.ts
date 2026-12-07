@@ -131,7 +131,7 @@ export type TestTold = { ok: true } | { ok: false; why: "off" | "unsent" };
 /** What comes of asking for something to happen on the island. */
 export type HappeningAnswer =
   | { ok: true; text: string }
-  | { ok: false; why: "empty" | "unfit" };
+  | { ok: false; why: "empty" | "long" | "unfit" };
 
 /** How many of the latest gifts an admin is shown, unless more are asked for. */
 export const ADMIN_GIFTS_SHOWN = 20;

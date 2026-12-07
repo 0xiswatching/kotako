@@ -1,7 +1,9 @@
 /**
- * Which Pikku the admin commands ask, and with what secret. The secret only
- * ever goes to the address it was meant for, and never over a connection
- * that anyone between here and there could read.
+ * Which Pikku the admin commands ask, and with what secret. The secret never
+ * goes over a connection that anyone between here and there could read, and
+ * the secret of the Pikku on this machine never leaves this machine: an
+ * address anywhere else is only asked with `--live`, which reads the
+ * deployed Pikku's own file.
  */
 
 /** The settings the commands read, from the environment or from a file. */
@@ -53,6 +55,24 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const isLocal = (hostname: string): boolean =>
   LOCAL_HOSTS.has(hostname) || hostname.endsWith(".localhost");
 
+/** An address that says how it is to be reached, as `https://` does. */
+const WHOLE = /^[a-z][a-z\d+.-]*:\/\//iu;
+
+/** The first character that can be printed, and the one after the last. */
+const SPACE = 0x20;
+const DELETE = 0x7f;
+
+/**
+ * Whether a character is one that cannot go in a request's header, such as
+ * a line break. A secret with one in it cannot be sent, and what fails to
+ * send it may print it.
+ */
+const isUnsendable = (character: string): boolean => {
+  const code = character.codePointAt(0) ?? 0;
+
+  return code < SPACE || code === DELETE;
+};
+
 /** The file the settings for this are read from. */
 export const fileFor = (live: boolean): string =>
   live ? LIVE_FILE : LOCAL_FILE;
@@ -74,7 +94,8 @@ const addressOf = (asked: Asked): string | undefined => {
 
 /**
  * Works out which Pikku to ask. With nothing said it is the one on this
- * machine. A deployed one has to be named, in its file or with `--to`.
+ * machine. A deployed one has to be asked for with `--live`, and named, in
+ * its file or with `--to`.
  */
 export const findTarget = (asked: Asked): Found => {
   const file = fileFor(asked.live);
@@ -87,20 +108,32 @@ export const findTarget = (asked: Asked): Found => {
     };
   }
 
-  if (!URL.canParse(address)) {
-    return { ok: false, why: `${address} is not an address.` };
+  // Without `https://` or the like in front, `localhost:8787` reads as an
+  // address of a kind called "localhost", which is nowhere.
+  if (!(WHOLE.test(address) && URL.canParse(address))) {
+    return {
+      ok: false,
+      why: `${address} is not an address. Give it whole, as in https://your-pikku.example.`,
+    };
   }
 
   const url = new URL(address);
+  const local = isLocal(url.hostname);
 
-  const safe =
-    url.protocol === "https:" ||
-    (url.protocol === "http:" && isLocal(url.hostname));
+  const safe = url.protocol === "https:" || (url.protocol === "http:" && local);
 
   if (!safe) {
     return {
       ok: false,
       why: `${url.origin} is not asked: the admin secret only goes over https, or to this machine.`,
+    };
+  }
+
+  // The secret read without `--live` is this machine's own.
+  if (!(asked.live || local)) {
+    return {
+      ok: false,
+      why: `${url.origin} is not on this machine. Add --live to ask it, with its ADMIN_SECRET in ${LIVE_FILE}.`,
     };
   }
 
@@ -110,6 +143,13 @@ export const findTarget = (asked: Asked): Found => {
     return {
       ok: false,
       why: `There is no admin secret to ask with. Set ADMIN_SECRET in ${file}.`,
+    };
+  }
+
+  if ([...secret].some(isUnsendable)) {
+    return {
+      ok: false,
+      why: "The admin secret has a line break in it, or another character that cannot be sent. Set ADMIN_SECRET on one line.",
     };
   }
 

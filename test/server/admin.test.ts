@@ -41,17 +41,25 @@ describe("who may use the admin page", () => {
 });
 
 describe("what an admin makes happen", () => {
-  it("is told as one line, cut to length", () => {
-    const long = tidyHappening("A crate washed up. ".repeat(40));
+  it("is told as one line", () => {
+    expect(tidyHappening("  A crate\nwashed up\tat the Cove. ")).toStrictEqual({
+      line: "A crate washed up at the Cove.",
+      ok: true,
+    });
+  });
 
-    expect(tidyHappening("  A crate\nwashed up\tat the Cove. ")).toBe(
-      "A crate washed up at the Cove."
-    );
-    expect(long?.length).toBeLessThanOrEqual(HAPPENING_MAX_LENGTH);
+  it("is turned away whole when it runs long, and not cut short", () => {
+    const most = "a".repeat(HAPPENING_MAX_LENGTH);
+
+    expect(tidyHappening(`  ${most}\n`)).toStrictEqual({
+      line: most,
+      ok: true,
+    });
+    expect(tidyHappening(`${most}a`)).toStrictEqual({ ok: false, why: "long" });
   });
 
   it("is nothing when there are no words in it", () => {
-    expect(tidyHappening(" \n ")).toBeNull();
+    expect(tidyHappening(" \n ")).toStrictEqual({ ok: false, why: "empty" });
   });
 
   it("is news like any other", () => {

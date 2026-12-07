@@ -6,7 +6,10 @@ import type {
   GiftRemoval,
   HappeningAnswer,
 } from "../../src/world/admin.ts";
-import { ADMIN_GIFTS_MOST } from "../../src/world/admin.ts";
+import {
+  ADMIN_GIFTS_MOST,
+  HAPPENING_MAX_LENGTH,
+} from "../../src/world/admin.ts";
 import type { Layout } from "./report.ts";
 import { reportGifts, reportRemoval, reportStatus } from "./report.ts";
 import type { Target } from "./target.ts";
@@ -230,6 +233,10 @@ const removeGift = async (
 
 const NOT_HAPPENED: ReadonlyMap<string, string> = new Map([
   ["empty", "Say what happens, in a sentence."],
+  [
+    "long",
+    `That is too long. Say what happens in ${HAPPENING_MAX_LENGTH} characters or fewer.`,
+  ],
   ["unfit", "That is not something that can happen on the island."],
 ]);
 
@@ -347,7 +354,8 @@ export const run = async (
 
     return {
       ok: false,
-      said: `${context.target.origin} could not be reached: ${cause}`,
+      // What fails to send a request may say what it was sending.
+      said: `${context.target.origin} could not be reached: ${cause.replaceAll(context.target.secret, "(the admin secret)")}`,
     };
   }
 };

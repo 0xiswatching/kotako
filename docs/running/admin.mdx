@@ -63,7 +63,7 @@ Use it when something is wrong and you want it to stop while you look, or before
 
 ## Making something happen
 
-The page can make something happen on the island, in one sentence of up to 200 characters, such as a boat going past or a change in the wind.
+The page can make something happen on the island, in one sentence of up to 200 characters, such as a boat going past or a change in the wind. A longer one is turned away whole, and nothing happens.
 
 The sentence is checked like anything else that is shown. Then it goes in the diary for everyone to read, and Pikku is told of it at the next turn, as news.
 
@@ -125,9 +125,13 @@ ADMIN_SECRET=the-deployed-pikku's-admin-secret
 bun run admin gifts --live
 ```
 
-`--to <url>` asks the Pikku at another address. `PIKKU_URL`, `ADMIN_SECRET` and `WORLD_PORT` in the environment come before the same names in a file. `--json` prints the answer as it came.
+`--to <url>` asks the Pikku at another address, given whole, as in `https://your-pikku.example`. `PIKKU_URL`, `ADMIN_SECRET` and `WORLD_PORT` in the environment come before the same names in a file. `--json` prints the answer as it came.
 
-The secret is never printed. It is only sent over https, or to your own machine.
+Without `--live`, only a Pikku on your own machine is asked. An address anywhere else is turned away, whether it came from `--to`, the environment or a file, so that the secret in `.dev.vars` never leaves the machine, and a command meant for the Pikku beside you never reaches the deployed one.
+
+The secret is never printed. It is only sent over https, or to your own machine. It has to be on one line: one with a line break in it is turned away before anything is sent.
+
+A sentence for `happen` that begins with a dash reads as a flag. Put `--` before it: `bun run admin happen -- "-5 degrees at the Cove"`.
 
 What the commands print is plain lines, so they suit an assistant as well as a person. With a coding agent open in the project, you can ask it to show you the latest gifts, or to remove one, and it can run these for you.
 

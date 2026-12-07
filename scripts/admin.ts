@@ -1,9 +1,11 @@
 import { readFile } from "node:fs/promises";
 import process from "node:process";
-import { parseArgs, parseEnv } from "node:util";
+import { parseEnv } from "node:util";
 
 import { ADMIN_GIFTS_SHOWN } from "../src/world/admin.ts";
 import { COMMANDS, isCommand, run } from "./admin/commands.ts";
+import type { Typed } from "./admin/flags.ts";
+import { readArgs } from "./admin/flags.ts";
 import type { Settings } from "./admin/target.ts";
 import { fileFor, findTarget, LIVE_FILE, LOCAL_FILE } from "./admin/target.ts";
 
@@ -31,7 +33,8 @@ const HELP = `Usage: bun run admin <command> [options]
   --live               Ask the deployed Pikku, with PIKKU_URL and ADMIN_SECRET
                        from ${LIVE_FILE}. Without it, the Pikku on this machine
                        is asked, with ADMIN_SECRET from ${LOCAL_FILE}
-  --to <url>           Ask the Pikku at this address instead
+  --to <url>           Ask the Pikku at this address instead. One that is not
+                       on this machine needs --live as well
   --limit <n>          How many gifts to show. Default: ${ADMIN_GIFTS_SHOWN}
   --json               Print the answer as JSON
   --help               Show this
@@ -47,24 +50,11 @@ const readSettings = async (file: string): Promise<Settings> => {
   }
 };
 
-const { values: flags, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    help: { default: false, type: "boolean" },
-    json: { default: false, type: "boolean" },
-    limit: { type: "string" },
-    live: { default: false, type: "boolean" },
-    to: { type: "string" },
-  },
-});
-
-const [command, ...words] = positionals;
-
 const say = (text: string): void => {
   process.stdout.write(`${text}\n`);
 };
 
-const main = async (): Promise<boolean> => {
+const main = async ({ command, words, ...flags }: Typed): Promise<boolean> => {
   if (flags.help || command === undefined) {
     say(HELP);
 
@@ -112,4 +102,11 @@ const main = async (): Promise<boolean> => {
   return outcome.ok;
 };
 
-process.exitCode = (await main()) ? 0 : 1;
+const read = readArgs(process.argv.slice(2));
+
+if (read.ok) {
+  process.exitCode = (await main(read.typed)) ? 0 : 1;
+} else {
+  say(read.why);
+  process.exitCode = 1;
+}

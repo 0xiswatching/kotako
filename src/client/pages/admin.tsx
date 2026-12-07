@@ -301,6 +301,7 @@ const Sessions = ({ page }: SeenProps) => {
 const SAID = {
   empty: "Say what happens first.",
   failed: "The island could not be reached. Try again in a moment.",
+  long: `That is too long. Keep it to ${HAPPENING_MAX_LENGTH} characters or fewer.`,
   unfit: "That is not something that can happen on the island.",
 } as const;
 

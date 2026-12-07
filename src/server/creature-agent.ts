@@ -2284,12 +2284,13 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    * else that is shown is, wherever there is something to check it with.
    */
   async placeEvent(text: string): Promise<HappeningAnswer> {
-    const line = tidyHappening(text);
+    const tidied = tidyHappening(text);
 
-    if (line === null) {
-      return { ok: false, why: "empty" };
+    if (!tidied.ok) {
+      return tidied;
     }
 
+    const { line } = tidied;
     const checks = this.#giftChecks();
 
     if (checks !== null && !(await isFitToShow(checks.words, line))) {

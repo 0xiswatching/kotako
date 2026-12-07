@@ -56,15 +56,49 @@ describe("the Pikku the admin commands ask", () => {
   it("is wherever it is told, which comes before anything in a file", () => {
     const filed = { ADMIN_SECRET: SECRET, PIKKU_URL: "https://filed.example" };
     const env = { PIKKU_URL: "https://env.example" };
+    const live = true;
 
     expect([
-      originOf({ vars: filed }),
-      originOf({ env, vars: filed }),
-      originOf({ env, to: "https://told.example/admin?x=1", vars: filed }),
+      originOf({ live, vars: filed }),
+      originOf({ env, live, vars: filed }),
+      originOf({
+        env,
+        live,
+        to: "https://told.example/admin?x=1",
+        vars: filed,
+      }),
     ]).toStrictEqual([
       "https://filed.example",
       "https://env.example",
       "https://told.example",
+    ]);
+  });
+
+  it("is only this machine's unless the deployed one is asked for", () => {
+    const elsewhere =
+      "https://pikku.example is not on this machine. Add --live to ask it, with its ADMIN_SECRET in .env.live.";
+
+    expect([
+      whyNot({ to: "https://pikku.example" }),
+      whyNot({ env: { PIKKU_URL: "https://pikku.example" } }),
+      whyNot({
+        vars: { ADMIN_SECRET: SECRET, PIKKU_URL: "https://pikku.example" },
+      }),
+    ]).toStrictEqual([elsewhere, elsewhere, elsewhere]);
+    expect(whyNot({ live: true, to: "http://localhost:8787" })).toBe("found");
+  });
+
+  it("has to be given whole, with how it is reached in front", () => {
+    expect([
+      whyNot({ to: "localhost:8787" }),
+      whyNot({ live: true, to: "pikku.example" }),
+      whyNot({ to: "not an address" }),
+      whyNot({ to: "https://" }),
+    ]).toStrictEqual([
+      "localhost:8787 is not an address. Give it whole, as in https://your-pikku.example.",
+      "pikku.example is not an address. Give it whole, as in https://your-pikku.example.",
+      "not an address is not an address. Give it whole, as in https://your-pikku.example.",
+      "https:// is not an address. Give it whole, as in https://your-pikku.example.",
     ]);
   });
 });
@@ -75,17 +109,29 @@ describe("the admin secret", () => {
       whyNot({ to: "http://127.0.0.1:8787" }),
       whyNot({ to: "http://[::1]:8787" }),
       whyNot({ to: "http://pikku.localhost:8787" }),
-      whyNot({ to: "https://pikku.example" }),
+      whyNot({ live: true, to: "https://pikku.example" }),
     ]).toStrictEqual(["found", "found", "found", "found"]);
     expect([
-      whyNot({ to: "http://pikku.example" }),
+      whyNot({ live: true, to: "http://pikku.example" }),
       whyNot({ to: "ftp://localhost" }),
-      whyNot({ to: "not an address" }),
     ]).toStrictEqual([
       "http://pikku.example is not asked: the admin secret only goes over https, or to this machine.",
       "ftp://localhost is not asked: the admin secret only goes over https, or to this machine.",
-      "not an address is not an address.",
     ]);
+  });
+
+  it("is not sent, nor repeated, with a line break or the like in it", () => {
+    const wrapped = "the-first-line-of-it\nand-the-second";
+    const why = whyNot({ vars: { ADMIN_SECRET: wrapped } });
+
+    expect(why).toBe(
+      "The admin secret has a line break in it, or another character that cannot be sent. Set ADMIN_SECRET on one line."
+    );
+    expect(
+      whyNot({ vars: { ADMIN_SECRET: "a-secret\u007Fwith-a-delete" } })
+    ).toBe(why);
+    // One at the end is only how the file was written, and is left off.
+    expect(whyNot({ vars: { ADMIN_SECRET: `${SECRET}\n` } })).toBe("found");
   });
 
   it("comes from the environment before the file, and has to be there", () => {

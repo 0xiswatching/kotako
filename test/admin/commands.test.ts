@@ -228,15 +228,24 @@ describe("the command that makes something happen", () => {
       "Something unkind.",
     ]);
 
+    const long = await asking("happen", { body: no("long"), status: 422 }, [
+      "A crate washed up. ".repeat(40),
+    ]);
+
     expect(happened.sent.map(({ body, url }) => [url, body])).toStrictEqual([
       [
         `${ORIGIN}/api/admin/event`,
         JSON.stringify({ text: "A boat went past." }),
       ],
     ]);
-    expect([happened.outcome.said, unfit.outcome.said]).toStrictEqual([
+    expect([
+      happened.outcome.said,
+      unfit.outcome.said,
+      long.outcome.said,
+    ]).toStrictEqual([
       "It happened at https://pikku.example, and Pikku is told at the next turn: “A boat went past.”",
       "That is not something that can happen on the island.",
+      "That is too long. Say what happens in 200 characters or fewer.",
     ]);
   });
 });
@@ -336,5 +345,25 @@ describe("a Pikku that will not answer the admin commands", () => {
       ok: false,
       said: "https://pikku.example could not be reached: fetch failed",
     });
+  });
+
+  it("does not repeat the secret, whatever is said of why a request failed", async () => {
+    const context: Context = {
+      send: () =>
+        Promise.reject(
+          new Error(`"Bearer ${SECRET}" is an invalid header value.`)
+        ),
+      target: { origin: ORIGIN, secret: SECRET },
+    };
+
+    const outcome = await run(
+      "status",
+      { limit: undefined, words: [] },
+      context
+    );
+
+    expect(outcome.said).toBe(
+      'https://pikku.example could not be reached: "Bearer (the admin secret)" is an invalid header value.'
+    );
   });
 });

@@ -100,19 +100,19 @@ export const islandWith = (page: AdminPage = QUIET): Island => {
   const strays: string[] = [];
 
   const placeEvent = (text: string): HappeningAnswer => {
-    const line = tidyHappening(text);
+    const tidied = tidyHappening(text);
 
-    if (line === null) {
-      return { ok: false, why: "empty" };
+    if (!tidied.ok) {
+      return tidied;
     }
 
     if (island.strict) {
       return { ok: false, why: "unfit" };
     }
 
-    island.happened.push(line);
+    island.happened.push(tidied.line);
 
-    return { ok: true, text: line };
+    return { ok: true, text: tidied.line };
   };
 
   const world: AdminWorld = {

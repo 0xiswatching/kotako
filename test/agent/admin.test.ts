@@ -246,23 +246,31 @@ describe("something an admin makes happen", () => {
     );
   });
 
-  it("does not happen if it is nothing, or is not fit to show", async () => {
+  it("does not happen if it is nothing, runs long or is not fit to show", async () => {
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("eventful"),
       async (agent: CreatureAgent) => {
         const before = agent.state?.events.length;
         const empty = await agent.placeEvent(" \n ");
+        const long = await agent.placeEvent("A crate washed up. ".repeat(40));
         agent.useGiftChecks({
           picture: trustWords,
           words: () => Promise.resolve(false),
         });
         const unfit = await agent.placeEvent("Something foul.");
 
-        return { after: agent.state?.events.length, before, empty, unfit };
+        return {
+          after: agent.state?.events.length,
+          before,
+          empty,
+          long,
+          unfit,
+        };
       }
     );
 
     expect(result.empty).toStrictEqual({ ok: false, why: "empty" });
+    expect(result.long).toStrictEqual({ ok: false, why: "long" });
     expect(result.unfit).toStrictEqual({ ok: false, why: "unfit" });
     expect(result.after).toBe(result.before);
   });
