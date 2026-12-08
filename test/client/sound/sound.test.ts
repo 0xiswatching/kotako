@@ -60,6 +60,11 @@ const touch = (gesture: "pointerdown" | "pointerup"): void => {
   document.body.dispatchEvent(new PointerEvent(gesture, { bubbles: true }));
 };
 
+/** A finger lifted, as an older phone tells of it. */
+const lift = (): void => {
+  document.body.dispatchEvent(new Event("touchend", { bubbles: true }));
+};
+
 describe("the island's sound", () => {
   afterEach(() => {
     localStorage.removeItem(KEPT);
@@ -241,15 +246,32 @@ describe("the island's sound", () => {
     localStorage.setItem(KEPT, "on");
     await openSound();
     holdBack();
+    keepHeld(1);
     // The finger goes down, which starts the sound with its way out held
-    // back, and lifts while what plays through it is still on its way.
+    // back: asking for it to be let go does nothing yet. It lifts while what
+    // plays through it is still on its way, and that asking is heard.
     touch("pointerdown");
+    const down = [...played];
     touch("pointerup");
     await settle();
 
-    expect(played).toStrictEqual([
-      { did: "open" },
+    expect(down).toStrictEqual([{ did: "open" }, { did: "let go" }]);
+    expect(played.slice(down.length)).toStrictEqual([
       { did: "let go" },
+      { did: "start" },
+      { did: "mix", levels: SILENCE },
+    ]);
+  });
+
+  it("is let go inside the very tap that turns it on, before anything is waited for", async () => {
+    const sound = await openSound();
+    holdBack();
+    sound.setSound(true);
+    const inTheTap = [...played];
+    await settle();
+
+    expect(inTheTap).toStrictEqual([{ did: "open" }, { did: "let go" }]);
+    expect(played.slice(inTheTap.length)).toStrictEqual([
       { did: "start" },
       { did: "mix", levels: SILENCE },
     ]);
@@ -259,15 +281,16 @@ describe("the island's sound", () => {
     localStorage.setItem(KEPT, "on");
     await openSound();
     holdBack();
-    keepHeld();
+    keepHeld(2);
     touch("pointerdown");
     touch("pointerup");
     await settle();
     const held = [...played];
     touch("pointerdown");
 
-    expect(held.slice(0, 2)).toStrictEqual([
+    expect(held.slice(0, 3)).toStrictEqual([
       { did: "open" },
+      { did: "let go" },
       { did: "let go" },
     ]);
     expect(played.slice(held.length)).toStrictEqual([{ did: "wake" }]);
@@ -279,9 +302,11 @@ describe("the island's sound", () => {
     await settle();
     touch("pointerdown");
     touch("pointerup");
+    lift();
     await key("a");
 
     expect(played.slice(STARTED.length)).toStrictEqual([
+      { did: "wake" },
       { did: "wake" },
       { did: "wake" },
       { did: "wake" },

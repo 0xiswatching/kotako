@@ -33,19 +33,19 @@ export const played: Played[] = [];
 
 /**
  * How a browser treats the next way out to be opened: whether it holds it
- * back, as a phone does one opened as a finger goes down, and whether it
- * refuses the first asking to let it go.
+ * back, as a phone does one opened as a finger goes down, and how many
+ * askings to let it go it refuses first.
  */
-const browser = { holding: false, refusing: false };
+const browser = { holding: false, refusing: 0 };
 
 /** Has the browser hold back the next way out, until it is let go. */
 export const holdBack = (): void => {
   browser.holding = true;
 };
 
-/** Has the browser refuse, once, to let a way out go. */
-export const keepHeld = (): void => {
-  browser.refusing = true;
+/** Has the browser refuse the next askings to let a way out go. */
+export const keepHeld = (askings: number): void => {
+  browser.refusing = askings;
 };
 
 /** The way out to the speakers, in place of the browser's `AudioContext`. */
@@ -62,8 +62,8 @@ class Speakers {
   resume(): Promise<void> {
     this.asked.push({ did: "let go" });
 
-    if (browser.refusing) {
-      browser.refusing = false;
+    if (browser.refusing > 0) {
+      browser.refusing -= 1;
 
       return Promise.reject(new Error("The browser is holding it back."));
     }
@@ -192,6 +192,8 @@ export const withSound = (): void => {
     opened.length = 0;
     played.length = 0;
     trouble.next = false;
+    browser.holding = false;
+    browser.refusing = 0;
 
     if (own) {
       Object.defineProperty(globalThis, "AudioContext", own);

@@ -26,10 +26,28 @@ let opening: AudioContext | null = null;
 let levels: Mix = SILENCE;
 const listeners = new Set<() => void>();
 
+/** Lets a way out go that the browser is holding back. Nobody waits for it. */
+const letGo = async (context: AudioContext): Promise<void> => {
+  if (context.state === "running") {
+    return;
+  }
+
+  try {
+    await context.resume();
+  } catch {
+    // It stays held, and the next click, tap or key tries again.
+  }
+};
+
 /**
  * Starts the sound. A browser only lets a page make a noise from inside a
  * click, a tap or a key, so this has to be called from one, and has to open
  * the way out to the speakers before it waits for anything.
+ *
+ * A phone may hold a way out back even when it was opened inside a tap, and
+ * lets it go only if it is asked to while that tap is still going on. So it
+ * is asked at once, before anything is waited for: by the time what plays
+ * through it has arrived, the tap is long over.
  *
  * Either half can fail: a browser may refuse the way out, and what plays
  * through it may not arrive. The island is then left silent, and the next
@@ -46,6 +64,7 @@ const start = async (): Promise<void> => {
   try {
     context = new AudioContext();
     opening = context;
+    void letGo(context);
     const { startEngine } = await import("./engine.ts");
 
     if (on) {
@@ -74,20 +93,12 @@ const start = async (): Promise<void> => {
   await context?.close();
 };
 
-const GESTURES = ["pointerdown", "pointerup", "keydown"] as const;
-
-/** Lets a way out go that the browser is holding back. Nobody waits for it. */
-const letGo = async (context: AudioContext): Promise<void> => {
-  if (context.state === "running") {
-    return;
-  }
-
-  try {
-    await context.resume();
-  } catch {
-    // It stays held, and the next click, tap or key tries again.
-  }
-};
+/**
+ * What counts as a click, a tap or a key. A finger lifted is told of twice,
+ * since browsers have not always agreed on which telling lets a page make a
+ * noise: older phones count `touchend`, and newer ones `pointerup`.
+ */
+const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown"] as const;
 
 /**
  * Sound that was on last time comes back at the first click, tap or key.
