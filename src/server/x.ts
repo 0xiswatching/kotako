@@ -1,3 +1,4 @@
+import { LOOK_BACK_MOST_HOURS } from "../world/admin.ts";
 import type { XSeen } from "../world/admin.ts";
 import { tidyWords } from "../world/gifts.ts";
 import { sameHandle, tidyHandle } from "../world/posts.ts";
@@ -37,6 +38,12 @@ export interface XState {
   /** The real time X was last asked what has been written to Pikku. */
   askedAt: number;
   /**
+   * The real time to read back to, when an admin has asked for what was
+   * written before the sign-in to be read. It is read once, the next time
+   * X is asked, and is null the rest of the time.
+   */
+  backTo: number | null;
+  /**
    * What went wrong the last time asking X for something went wrong, and
    * the real time it did. It is kept until Pikku is signed in or out again.
    */
@@ -46,6 +53,7 @@ export interface XState {
 export const NO_X: XState = {
   account: null,
   askedAt: 0,
+  backTo: null,
   signingIn: null,
   sinceId: null,
   tokens: null,
@@ -339,3 +347,12 @@ export const newsOfPost = (sent: Sent, at: number): WorldEvent => {
 /** Whether tokens are about to run out, or have. */
 export const needsRenewing = (tokens: Tokens, now: number): boolean =>
   tokens.expiresAt - now < RENEW_WITHIN_MS;
+
+/**
+ * The real time a look back begins at: so many hours before the sign-in.
+ * Null if that is not a whole number of hours, from one to the most.
+ */
+export const lookBackFrom = (since: number, hours: number): number | null =>
+  Number.isInteger(hours) && hours >= 1 && hours <= LOOK_BACK_MOST_HOURS
+    ? since - hours * REAL_HOUR_MS
+    : null;

@@ -326,6 +326,8 @@ export interface MentionsAsked {
   sinceId: string | null;
   /** With nothing read yet, only what was written after this real time. */
   startAt: number;
+  /** And only what was written before this one, if one is given. */
+  endAt?: number;
   /** The most to hand over. X takes no fewer than five. */
   most: number;
 }
@@ -360,6 +362,10 @@ const isNewer = (id: string, than: string | null): boolean =>
 
 const MILLISECONDS = /\.\d{3}Z$/u;
 
+/** A real time as X takes one: to the second, in Greenwich's time. */
+const stamp = (real: number): string =>
+  new Date(real).toISOString().replace(MILLISECONDS, "Z");
+
 /**
  * Reads what has been written to an account since the last look, newest
  * first. It asks once and never for the next page: when more has been
@@ -378,12 +384,13 @@ export const readMentions = async (
   url.searchParams.set("max_results", String(asked.most));
 
   if (asked.sinceId === null) {
-    url.searchParams.set(
-      "start_time",
-      new Date(asked.startAt).toISOString().replace(MILLISECONDS, "Z")
-    );
+    url.searchParams.set("start_time", stamp(asked.startAt));
   } else {
     url.searchParams.set("since_id", asked.sinceId);
+  }
+
+  if (asked.endAt !== undefined) {
+    url.searchParams.set("end_time", stamp(asked.endAt));
   }
 
   const answer = await askX(ask, url.toString(), {

@@ -11,11 +11,13 @@ import {
   describeXTrouble,
   dollars,
 } from "../../src/client/admin/words.ts";
+import { MENTIONS_ASKED } from "../../src/server/x.ts";
 import type {
   AdminGift,
   AdminGifts,
   AdminPage,
   GiftState,
+  LookBack,
 } from "../../src/world/admin.ts";
 import { isPlaceId, PLACES } from "../../src/world/map.ts";
 
@@ -149,6 +151,20 @@ export const reportRemoval = (
     goneFromDiary(lines),
   ].join("\n");
 };
+
+/**
+ * What a look back will read, for a Pikku that has agreed to one: between
+ * which real times, how much at most, and what becomes of it.
+ */
+export const reportLookBack = (
+  { from, until }: Extract<LookBack, { ok: true }>,
+  layout: Layout
+): string =>
+  [
+    `${layout.origin} will read what was written to Pikku on X between ${when(from, layout)} and ${when(until, layout)}, when it was signed in.`,
+    `It asks X the next time it looks, for the ${MENTIONS_ASKED} written last in that time at most. Each is checked and judged as anything written to Pikku is, and what is kept is told to Pikku.`,
+    "The status shows what has been read from X today, and what is waiting for an answer.",
+  ].join("\n");
 
 /**
  * How Pikku is getting on at X, for a Pikku that is set up to have a name

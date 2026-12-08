@@ -384,6 +384,30 @@ describe("reading what has been written to Pikku on X", () => {
     });
   });
 
+  it("asks for what was written between two times, when given one to end at", async () => {
+    const x = createFakeX(CLIENT);
+    const { access } = await signIn(x);
+    const hour = 3_600_000;
+    const early = { at: NOW - 4 * hour, from: SAM, id: "4001" };
+    const before = { at: NOW - 2 * hour, from: SAM, id: "4002" };
+    x.write({ ...early, text: "@pikku_world is anyone there?" });
+    x.write({ ...before, text: "@pikku_world hello!" });
+    x.write({ from: MO, id: "5001", text: "@pikku_world just now" });
+    const back = { ...asked, endAt: NOW, startAt: NOW - 3 * hour };
+    const mentions = await readMentions(x.ask, access, back);
+
+    expect(mentions.posts.map((post) => post.id)).toStrictEqual(["4002"]);
+    expect(x.sent.at(-1)?.query).toStrictEqual({
+      end_time: "2026-12-07T12:00:00Z",
+      expansions: "author_id,in_reply_to_user_id",
+      max_results: "10",
+      start_time: "2026-12-07T09:00:00Z",
+    });
+    await expect(
+      readMentions(x.ask, access, { ...back, startAt: NOW })
+    ).rejects.toThrow("start_time must be earlier than end_time.");
+  });
+
   it("finds nothing when nothing has been written", async () => {
     const x = createFakeX(CLIENT);
     const { access } = await signIn(x);

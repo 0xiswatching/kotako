@@ -82,6 +82,19 @@ export type XOutcome = (typeof X_OUTCOMES)[number];
  */
 export type XConnect = { ok: true; url: string } | { ok: false; why: "off" };
 
+/** The furthest back a look back may go, in hours before the sign-in: a week. */
+export const LOOK_BACK_MOST_HOURS = 168;
+
+/**
+ * What comes of asking Pikku to read what was written to it on X before it
+ * was signed in: the real times it will read between, or why it will not.
+ * Either Pikku is not signed in, or the hours asked for are not a whole
+ * number of them, from one to the most.
+ */
+export type LookBack =
+  | { ok: true; from: number; until: number }
+  | { ok: false; why: "off" | "hours" };
+
 /** Pikku's name on X, as an admin is shown it. */
 export interface XSeen {
   /**

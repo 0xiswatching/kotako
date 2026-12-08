@@ -120,6 +120,7 @@ export const islandWith = (page: AdminPage = QUIET): Island => {
 
   const world: AdminWorld = {
     listGifts: () => Promise.resolve({ gifts: [], total: 0 }),
+    lookBackOnX: () => Promise.resolve({ ok: false, why: "off" }),
     pause: () => {
       island.page = { ...island.page, paused: { since: island.page.now } };
 

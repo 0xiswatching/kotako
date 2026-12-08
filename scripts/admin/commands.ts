@@ -5,13 +5,20 @@ import type {
   AdminPage,
   GiftRemoval,
   HappeningAnswer,
+  LookBack,
 } from "../../src/world/admin.ts";
 import {
   ADMIN_GIFTS_MOST,
   HAPPENING_MAX_LENGTH,
+  LOOK_BACK_MOST_HOURS,
 } from "../../src/world/admin.ts";
 import type { Layout } from "./report.ts";
-import { reportGifts, reportRemoval, reportStatus } from "./report.ts";
+import {
+  reportGifts,
+  reportLookBack,
+  reportRemoval,
+  reportStatus,
+} from "./report.ts";
 import type { Target } from "./target.ts";
 
 /**
@@ -27,6 +34,7 @@ export const COMMANDS = [
   "resume",
   "happen",
   "test-alert",
+  "look-back",
 ] as const;
 
 export type Command = (typeof COMMANDS)[number];
@@ -302,6 +310,53 @@ const testAlert = async (context: Context): Promise<Outcome> => {
   };
 };
 
+const NOT_LOOKED: ReadonlyMap<string, string> = new Map([
+  [
+    "hours",
+    `Say how many hours before the sign-in to read back over: a whole number, from 1 to ${LOOK_BACK_MOST_HOURS}.`,
+  ],
+  ["off", "is not signed in to X, so there is nothing to read back over."],
+]);
+
+const lookBack = async (
+  context: Context,
+  hours: string | undefined
+): Promise<Outcome> => {
+  const { origin } = context.target;
+
+  // What is no number is sent as none, and is turned away as a wrong one is.
+  const reply = await ask(context, {
+    body: { hours: Number(hours ?? "") },
+    path: "/x/look-back",
+  });
+
+  const why = whyNot(reply.body);
+
+  if (why !== null) {
+    const said = NOT_LOOKED.get(why) ?? `will not look back: ${why}.`;
+
+    return {
+      answer: reply.body,
+      ok: false,
+      said: why === "hours" ? said : `${origin} ${said}`,
+    };
+  }
+
+  if (!isOk(reply)) {
+    return { ok: false, said: refusalOf(reply, context) };
+  }
+
+  // SAFETY: our own server's answer, built as `LookBack`, and not the kind
+  // that says no, which was dealt with above.
+  const agreed = JSON.parse(reply.text) as Extract<LookBack, { ok: true }>;
+
+  return {
+    answer: reply.body,
+    ok: true,
+    said: reportLookBack(agreed, layoutOf(context)),
+  };
+};
+
 /** What was asked for on the command line, after the command's name. */
 export interface Asks {
   /** The words that follow the command. */
@@ -343,6 +398,10 @@ export const run = async (
 
       case "test-alert": {
         return await testAlert(context);
+      }
+
+      case "look-back": {
+        return await lookBack(context, asks.words[0]);
       }
 
       default: {

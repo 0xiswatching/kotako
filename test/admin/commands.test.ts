@@ -61,7 +61,7 @@ const REMOVED = JSON.stringify({ gift: A_NOTE, lines: 1, ok: true });
 const no = (why: string): string => JSON.stringify({ ok: false, why });
 
 describe("the admin commands", () => {
-  it("are the seven there are", () => {
+  it("are the eight there are", () => {
     expect(
       [
         "status",
@@ -71,6 +71,7 @@ describe("the admin commands", () => {
         "resume",
         "happen",
         "test-alert",
+        "look-back",
       ].every((name) => isCommand(name))
     ).toBeTruthy();
     expect([isCommand("delete"), isCommand(undefined)]).toStrictEqual([
@@ -281,6 +282,79 @@ describe("the command that tries the way word of trouble goes", () => {
       "https://pikku.example has nowhere to send word: ALERT_WEBHOOK_URL is not set there, or is not an HTTPS address.",
       "https://pikku.example could not send it: the address set as ALERT_WEBHOOK_URL did not take it.",
     ]);
+  });
+});
+
+describe("the command that has Pikku read back over what was written on X", () => {
+  /** Midday and three in the afternoon, on the day Pikku was signed in. */
+  const AGREED = JSON.stringify({
+    from: Date.UTC(2026, 11, 7, 12),
+    ok: true,
+    until: Date.UTC(2026, 11, 7, 15),
+  });
+
+  it("sends the hours, and says what will be read", async () => {
+    const agreed = await asking("look-back", { body: AGREED, status: 200 }, [
+      "3",
+    ]);
+
+    expect(
+      agreed.sent.map(({ body, method, url }) => [method, url, body])
+    ).toStrictEqual([
+      ["POST", `${ORIGIN}/api/admin/x/look-back`, JSON.stringify({ hours: 3 })],
+    ]);
+    expect(agreed.outcome.ok).toBeTruthy();
+    expect(agreed.outcome.said).toBe(
+      [
+        "https://pikku.example will read what was written to Pikku on X between 7 Dec, 12:00 and 7 Dec, 15:00, when it was signed in.",
+        "It asks X the next time it looks, for the 10 written last in that time at most. Each is checked and judged as anything written to Pikku is, and what is kept is told to Pikku.",
+        "The status shows what has been read from X today, and what is waiting for an answer.",
+      ].join("\n")
+    );
+  });
+
+  it("says so when the hours are no good, or Pikku is not signed in", async () => {
+    const refusal = { body: no("hours"), status: 422 };
+    const none = await asking("look-back", refusal);
+    const words = await asking("look-back", refusal, ["a few"]);
+
+    const off = await asking("look-back", { body: no("off"), status: 409 }, [
+      "3",
+    ]);
+
+    const other = await asking("look-back", { body: no("busy"), status: 409 }, [
+      "3",
+    ]);
+
+    expect([none.sent[0]?.body, words.sent[0]?.body]).toStrictEqual([
+      JSON.stringify({ hours: 0 }),
+      JSON.stringify({ hours: null }),
+    ]);
+    expect(
+      [none, words, off, other].map(({ outcome }) => outcome.ok)
+    ).toStrictEqual([false, false, false, false]);
+    expect([
+      none.outcome.said,
+      off.outcome.said,
+      other.outcome.said,
+    ]).toStrictEqual([
+      "Say how many hours before the sign-in to read back over: a whole number, from 1 to 168.",
+      "https://pikku.example is not signed in to X, so there is nothing to read back over.",
+      "https://pikku.example will not look back: busy.",
+    ]);
+  });
+
+  it("says so when a Pikku will not answer it", async () => {
+    const wrong = await asking(
+      "look-back",
+      { body: "Unauthorized", status: 401 },
+      ["3"]
+    );
+
+    expect(wrong.outcome).toStrictEqual({
+      ok: false,
+      said: "https://pikku.example did not take the admin secret. Check that it is that Pikku's own.",
+    });
   });
 });
 

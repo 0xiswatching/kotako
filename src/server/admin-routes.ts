@@ -3,12 +3,14 @@ import type {
   AdminPage,
   GiftRemoval,
   HappeningAnswer,
+  LookBack,
   TestTold,
   XConnect,
 } from "../world/admin.ts";
 import { ADMIN_GIFTS_MOST, ADMIN_GIFTS_SHOWN } from "../world/admin.ts";
 import { accessFor } from "./admin.ts";
-import { isText, readRecord } from "./json.ts";
+import { isNumber, isText, readRecord } from "./json.ts";
+import type { Json } from "./json.ts";
 
 /**
  * The requests an admin makes, from the admin page or from the command
@@ -27,6 +29,7 @@ export interface AdminWorld {
   testAlert: () => Promise<TestTold>;
   connectX: (origin: string) => Promise<XConnect>;
   disconnectX: () => Promise<AdminPage | null>;
+  lookBackOnX: (hours: number) => Promise<LookBack>;
 }
 
 const ADMIN_PATH = "/api/admin";
@@ -43,15 +46,33 @@ const notFound = (): Response =>
 const shown = (page: AdminPage | null): Response =>
   page === null ? notFound() : Response.json(page, { headers: PRIVATE });
 
+/** One field of a request's JSON, if it has it. */
+const read = async (
+  request: Request,
+  field: string
+): Promise<Json | undefined> => {
+  try {
+    return readRecord(await request.text())?.[field];
+  } catch {
+    return undefined;
+  }
+};
+
 /** One field of a request's JSON, if it has it and it is text. */
 const fieldOf = async (request: Request, field: string): Promise<string> => {
-  try {
-    const value = readRecord(await request.text())?.[field];
+  const value = await read(request, field);
 
-    return isText(value) ? value : "";
-  } catch {
-    return "";
-  }
+  return isText(value) ? value : "";
+};
+
+/**
+ * The hours a request's JSON gives, if it gives a number. Anything else is
+ * no number at all, which the world turns away as it does a wrong one.
+ */
+const hoursOf = async (request: Request): Promise<number> => {
+  const value = await read(request, "hours");
+
+  return isNumber(value) ? value : Number.NaN;
 };
 
 /** How many gifts a request asks to be shown: a whole number, within reason. */
@@ -71,6 +92,12 @@ const REMOVAL_STATUS = { refused: 409, removed: 409, unknown: 404 } as const;
  * send it, or the address that is set would not take it.
  */
 const UNTOLD_STATUS = { off: 409, unsent: 502 } as const;
+
+/**
+ * Why Pikku will not read back over what was written before a sign-in, as
+ * a status: the hours asked for are no good, or Pikku is not signed in.
+ */
+const NO_LOOK_BACK_STATUS = { hours: 422, off: 409 } as const;
 
 /**
  * Answers a request under the admin path. The world is only looked for once
@@ -155,6 +182,15 @@ export const answerAdmin = async (
 
     case `POST ${ADMIN_PATH}/x/disconnect`: {
       return shown(await world.disconnectX());
+    }
+
+    case `POST ${ADMIN_PATH}/x/look-back`: {
+      const answer = await world.lookBackOnX(await hoursOf(request));
+
+      return Response.json(answer, {
+        headers: PRIVATE,
+        status: answer.ok ? 200 : NO_LOOK_BACK_STATUS[answer.why],
+      });
     }
 
     default: {

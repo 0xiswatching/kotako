@@ -16,6 +16,7 @@ import {
   RENEW_WITHIN_MS,
   SIGN_IN_MS,
   asksToStop,
+  lookBackFrom,
   needsRenewing,
   newsOfMention,
   newsOfPost,
@@ -57,6 +58,7 @@ describe("the settings for X", () => {
     expect(NO_X).toStrictEqual({
       account: null,
       askedAt: 0,
+      backTo: null,
       signingIn: null,
       sinceId: null,
       tokens: null,
@@ -300,5 +302,19 @@ describe("tokens that are running out", () => {
     expect(needsRenewing(tokens, 1_000_000 - RENEW_WITHIN_MS - 1)).toBeFalsy();
     expect(needsRenewing(tokens, 1_000_000 - RENEW_WITHIN_MS + 1)).toBeTruthy();
     expect(needsRenewing(tokens, 2_000_000)).toBeTruthy();
+  });
+});
+
+describe("a look back over what was written before a sign-in", () => {
+  const SINCE = Date.UTC(2026, 11, 7, 12);
+  const HOUR_MS = 60 * MINUTE_MS;
+
+  it("begins a whole number of hours before it, from one to a week of them", () => {
+    expect(lookBackFrom(SINCE, 1)).toBe(SINCE - HOUR_MS);
+    expect(lookBackFrom(SINCE, 3)).toBe(SINCE - 3 * HOUR_MS);
+    expect(lookBackFrom(SINCE, 168)).toBe(SINCE - 168 * HOUR_MS);
+    expect(
+      [0, 169, 1.5, -2, Number.NaN].map((hours) => lookBackFrom(SINCE, hours))
+    ).toStrictEqual([null, null, null, null, null]);
   });
 });

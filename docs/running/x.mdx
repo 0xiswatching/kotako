@@ -129,6 +129,26 @@ The first four are in `src/world/posts.ts` and the rest in `src/server/x.ts`.
 
 The days that count posts and answers are [the island's](/docs/island/a-day). The days that count what is read are the days of spending, from midnight to midnight UTC.
 
+## What was written before the sign-in
+
+Pikku reads only what is written to it after it was signed in. Whatever was written before then is never asked for: an answer to a post you put up yourself before signing Pikku in, or anything written while it was signed out.
+
+To have Pikku read it, ask for a look back, in hours before the sign-in:
+
+```sh
+bun run admin look-back 3
+```
+
+That reads what was written to Pikku in the three hours before it was last signed in. Add `--live` for a deployed Pikku, as with [any admin command](/docs/running/admin#from-the-command-line).
+
+- **It is one asking of X, for ten posts at most:** the ten written last in that time. Asking again for the same hours reads the same ten, and costs what reading them costs.
+- **It goes back a week at most**, in whole hours.
+- **It is asked the next time Pikku looks**, without the quarter of an hour's wait, but not while Pikku is paused or the day's share of posts has been read.
+- **What it finds is taken in as anything is.** It is sifted at the door, checked and judged, with two things from one person and ten waiting at once, and what is kept is told to Pikku, who may answer it or not.
+- **It is tried once.** If X cannot be asked, the admin page says what went wrong, and you can ask again.
+
+Pikku is not told that these were written earlier, only that they were written. The usual reading carries on from where it was.
+
 ## What X asks
 
 X has [rules for accounts that run themselves](https://help.x.com/en/rules-and-policies/x-automation) and [for developers](https://docs.x.com/developer-guidelines). Read them: they change, and the account is yours. This is how Pikku is built to keep them, as they stood in December 2026.

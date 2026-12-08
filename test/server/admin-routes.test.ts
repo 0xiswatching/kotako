@@ -47,6 +47,19 @@ const pretend = (told: TestTold = TAKEN) => {
 
       return Promise.resolve({ gifts: [A_GIFT], total: 1 });
     },
+    lookBackOnX: (hours) => {
+      asked.push(`look back: ${hours}`);
+
+      if (!told.ok) {
+        return Promise.resolve({ ok: false, why: "off" });
+      }
+
+      return Promise.resolve(
+        Number.isInteger(hours)
+          ? { from: 1000, ok: true, until: 2000 }
+          : { ok: false, why: "hours" }
+      );
+    },
     pause: () => {
       asked.push("pause");
 
@@ -392,6 +405,52 @@ describe("what the admin page can ask for", () => {
 
     const refused = await answerAdmin(
       ask(path, { method: "POST" }),
+      path,
+      SECRET,
+      find
+    );
+
+    expect(refused.status).toBe(409);
+    await expect(refused.json()).resolves.toStrictEqual({
+      ok: false,
+      why: "off",
+    });
+  });
+
+  it("is for Pikku to read back over what was written before it was signed in", async () => {
+    const { asked, find } = pretend();
+    const path = "/api/admin/x/look-back";
+    const hours = (body: string) => ask(path, { body, method: "POST" });
+    const agreed = await answerAdmin(hours('{"hours":3}'), path, SECRET, find);
+    const words = await answerAdmin(hours('{"hours":"3"}'), path, SECRET, find);
+    const none = await answerAdmin(hours("not JSON"), path, SECRET, find);
+
+    expect([agreed.status, words.status, none.status]).toStrictEqual([
+      200, 422, 422,
+    ]);
+    expect(agreed.headers.get("Cache-Control")).toBe("no-store");
+    await expect(agreed.json()).resolves.toStrictEqual({
+      from: 1000,
+      ok: true,
+      until: 2000,
+    });
+    await expect(words.json()).resolves.toStrictEqual({
+      ok: false,
+      why: "hours",
+    });
+    expect(asked).toStrictEqual([
+      "look back: 3",
+      "look back: NaN",
+      "look back: NaN",
+    ]);
+  });
+
+  it("says so when there is nothing to read back over, since Pikku is not signed in", async () => {
+    const { find } = pretend({ ok: false, why: "off" });
+    const path = "/api/admin/x/look-back";
+
+    const refused = await answerAdmin(
+      ask(path, { body: '{"hours":3}', method: "POST" }),
       path,
       SECRET,
       find

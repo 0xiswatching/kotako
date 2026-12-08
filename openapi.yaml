@@ -686,6 +686,82 @@ paths:
         "404":
           $ref: "#/components/responses/NoSecret"
 
+  /api/admin/x/look-back:
+    post:
+      operationId: lookBack
+      tags: [Looking after]
+      summary: Read what was written to Pikku on X before it was signed in
+      description: |
+        Has Pikku read what was written to it on [X](/docs/running/x#what-was-written-before-the-sign-in) in so many hours before it was last signed in, which it never reads otherwise.
+
+        Nothing is asked of X by this request. Pikku asks the next time it looks, once, for the ten posts written last in that time at most, and takes them in as it does anything written to it. The usual reading carries on from where it was.
+      security:
+        - adminSecret: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hours]
+              properties:
+                hours:
+                  type: integer
+                  minimum: 1
+                  maximum: 168
+                  description: How many hours before the sign-in to read back over.
+                  examples: [3]
+      responses:
+        "200":
+          description: The real times Pikku will read between.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, from, until]
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                  from:
+                    type: integer
+                    description: The real time the look back begins at, in milliseconds.
+                  until:
+                    type: integer
+                    description: The real time Pikku was signed in, where the look back ends, in milliseconds.
+        "401":
+          $ref: "#/components/responses/WrongSecret"
+        "404":
+          $ref: "#/components/responses/NoSecret"
+        "409":
+          description: Pikku is not signed in to X, so there is nothing to read back over.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, why]
+                properties:
+                  ok:
+                    type: boolean
+                    const: false
+                  why:
+                    type: string
+                    const: "off"
+        "422":
+          description: The hours are not a whole number of them, from 1 to 168.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, why]
+                properties:
+                  ok:
+                    type: boolean
+                    const: false
+                  why:
+                    type: string
+                    const: hours
+
   /api/x/callback:
     get:
       operationId: finishSignIn

@@ -10,6 +10,7 @@ import type {
   Busy,
   GiftRemoval,
   HappeningAnswer,
+  LookBack,
   TestTold,
   XConnect,
   XOutcome,
@@ -294,6 +295,7 @@ import {
   MENTION_RETRY_MS,
   MENTION_WAITS_MS,
   SIGN_IN_MS,
+  lookBackFrom,
   needsRenewing,
   newsOfMention,
   newsOfPost,
@@ -1031,8 +1033,10 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
       saveX(this.#sql, {
         ...loadX(this.#sql),
-        // Only what is written to Pikku from now on is read.
+        // Only what is written to Pikku from now on is read, unless an
+        // admin asks for a look back.
         account: { ...account, since: Date.now() },
+        backTo: null,
         sinceId: null,
         tokens,
         trouble: null,
@@ -1057,6 +1061,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     saveX(this.#sql, {
       ...kept,
       account: null,
+      backTo: null,
       signingIn: null,
       tokens: null,
       trouble: null,
@@ -1224,6 +1229,31 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
+   * Has Pikku read what was written to it on X in the hours before it was
+   * signed in, on an admin's word. Nothing written before a sign-in is read
+   * otherwise. It is asked for the next time X is asked anything, without
+   * the quarter of an hour's wait, and is taken in as anything else is:
+   * sifted, checked and judged, a few from each person and so many at once.
+   */
+  lookBackOnX(hours: number): LookBack {
+    const me = this.#signedIn();
+
+    if (me === null) {
+      return { ok: false, why: "off" };
+    }
+
+    const from = lookBackFrom(me.since, hours);
+
+    if (from === null) {
+      return { ok: false, why: "hours" };
+    }
+
+    saveX(this.#sql, { ...loadX(this.#sql), askedAt: 0, backTo: from });
+
+    return { from, ok: true, until: me.since };
+  }
+
+  /**
    * Starts asking X what has been written to Pikku, if it is time to, and
    * returns without waiting for the answer. X charges for every post it
    * hands over, so it is asked only so often, for only so many at a time,
@@ -1251,10 +1281,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       return false;
     }
 
-    // It has been asked now, whatever comes of the asking.
-    saveX(this.#sql, { ...kept, askedAt: real });
+    // It has been asked now, whatever comes of the asking. A look back is
+    // tried once: if it comes to nothing, an admin can ask for it again.
+    saveX(this.#sql, { ...kept, askedAt: real, backTo: null });
     this.#asking = settle(
-      this.runFiber("mentions", () => this.#ask(me, real)),
+      this.runFiber("mentions", () => this.#ask(me, real, kept.backTo)),
       "Reading what was written to Pikku on X failed.",
       () => {
         this.#asking = null;
@@ -1264,19 +1295,32 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     return true;
   }
 
-  /** Asks X what has been written to Pikku since the last look, and takes it in. */
-  async #ask(me: XAccount & { since: number }, real: number): Promise<void> {
+  /**
+   * Asks X what has been written to Pikku since the last look, and takes it
+   * in. Given a time to read back to, it asks instead for what was written
+   * between then and the sign-in: the same number of posts, taken in the
+   * same way, with where the usual reading has got to left as it was.
+   */
+  async #ask(
+    me: XAccount & { since: number },
+    real: number,
+    backTo: number | null
+  ): Promise<void> {
     try {
       const access = await this.#xAccess();
       const { sinceId } = loadX(this.#sql);
+
+      const asked =
+        backTo === null
+          ? { sinceId, startAt: me.since }
+          : { endAt: me.since, sinceId: null, startAt: backTo };
 
       const { newestId, posts } =
         access === null
           ? { newestId: null, posts: [] }
           : await readMentions(this.#xAsk, access, {
+              ...asked,
               most: MENTIONS_ASKED,
-              sinceId,
-              startAt: me.since,
               userId: me.id,
             });
 
@@ -1287,9 +1331,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           this.#takeIn(post, me, real);
         }
 
+        // The newest thing read on a look back is older than the sign-in,
+        // and is not where the usual reading goes on from.
         saveX(this.#sql, {
           ...loadX(this.#sql),
-          sinceId: newestId ?? sinceId,
+          sinceId: backTo === null ? (newestId ?? sinceId) : sinceId,
         });
       });
     } catch (error) {

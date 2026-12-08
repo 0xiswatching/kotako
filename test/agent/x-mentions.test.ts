@@ -27,10 +27,12 @@ import {
   playing,
   postsIn,
   pretendX,
+  signIn,
   wakeOnX,
 } from "./on-x.ts";
 
 const REAL_DAY_MS = 86_400_000;
+const REAL_HOUR_MS = 3_600_000;
 
 /** Each time X was asked what has been written to Pikku. */
 const reads = (x: FakeX) =>
@@ -689,6 +691,110 @@ describe("what is written to Pikku on X", () => {
     );
 
     expect(statuses).toStrictEqual(["new", "waiting"]);
+  });
+});
+
+describe("what was written to Pikku on X before it was signed in", () => {
+  it("is read when an admin asks, taken in as anything is, and leaves the usual reading where it was", async () => {
+    const x = pretendX();
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("look-back"),
+      async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        await wakeOnX(agent, x, playing());
+        const real = Date.now();
+        const early = { at: real - 5 * REAL_HOUR_MS, from: SAM, id: "4001" };
+        const before = { at: real - 2 * REAL_HOUR_MS, from: MO, id: "4002" };
+        x.write({ ...early, text: "@pikku_world is anyone there?" });
+        x.write({ ...before, answers: PIKKU, text: "@pikku_world hello!" });
+        x.write({ from: SAM, id: "5001", text: "@pikku_world good morning" });
+        await read(agent, real);
+        const usual = mentionsIn(sql).map((taken) => taken.id);
+        const agreed = agent.lookBackOnX(3);
+        // It does not wait out the quarter of an hour.
+        const back = await read(agent, real + 1);
+        const kept = { ...loadX(sql) };
+        x.write({ from: MO, id: "5002", text: "@pikku_world still there?" });
+        await read(agent, real + 1 + MENTIONS_EVERY_MS);
+
+        return { agreed, back, kept, taken: mentionsIn(sql), usual };
+      }
+    );
+
+    const since = result.kept.account?.since ?? 0;
+
+    expect(result.usual).toStrictEqual(["5001"]);
+    expect(result).toMatchObject({
+      agreed: { from: since - 3 * REAL_HOUR_MS, ok: true, until: since },
+      back: true,
+      kept: { backTo: null, sinceId: "5001" },
+    });
+    expect(result.taken).toMatchObject([
+      { handle: "Mo_2", id: "4002", status: "new", text: "hello!" },
+      { id: "5001", status: "new" },
+      { id: "5002", status: "new" },
+    ]);
+    expect(reads(x).map((sent) => Object.keys(sent.query))).toStrictEqual([
+      ["expansions", "max_results", "start_time"],
+      ["expansions", "max_results", "start_time", "end_time"],
+      ["expansions", "max_results", "since_id"],
+    ]);
+  });
+
+  it("is not read without a sign-in or a whole number of hours, and is tried once", async () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const x = pretendX();
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("look-back-refused"),
+      async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        await wakeOnX(agent, x, playing());
+        const real = Date.now();
+        const before = { at: real - REAL_HOUR_MS, from: MO, id: "4002" };
+        x.write({ ...before, text: "@pikku_world hello!" });
+        const wrong = [0, 1.5, 169].map((hours) => agent.lookBackOnX(hours));
+        // X will not answer the one time it is asked to look back.
+        agent.lookBackOnX(3);
+        x.answerNext(429, { title: "Too Many Requests" });
+        await read(agent, real);
+        const tried = loadX(sql).backTo;
+        await read(agent, real + MENTIONS_EVERY_MS);
+        const taken = mentionsIn(sql);
+        // Signing in again begins afresh, and so does signing out.
+        agent.lookBackOnX(3);
+        await signIn(agent, x);
+        const again = loadX(sql).backTo;
+        agent.lookBackOnX(3);
+        await agent.disconnectX();
+
+        return {
+          again,
+          gone: loadX(sql).backTo,
+          off: agent.lookBackOnX(3),
+          taken,
+          tried,
+          wrong,
+        };
+      }
+    );
+
+    warned.mockRestore();
+    const no = { ok: false, why: "hours" };
+
+    expect(result.wrong).toStrictEqual([no, no, no]);
+    expect(result.off).toStrictEqual({ ok: false, why: "off" });
+    expect([result.tried, result.again, result.gone]).toStrictEqual([
+      null,
+      null,
+      null,
+    ]);
+    expect(result.taken).toStrictEqual([]);
+    expect(reads(x).map((sent) => "end_time" in sent.query)).toStrictEqual([
+      true,
+      false,
+    ]);
   });
 });
 

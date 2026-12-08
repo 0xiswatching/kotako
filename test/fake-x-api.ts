@@ -39,6 +39,12 @@ export interface Naming {
   text: string;
   /** Whose post it answers, if it is an answer. */
   answers?: Account;
+  /**
+   * The real time it was written. One with none was written just now: after
+   * any time X is asked to begin at, and too late for any it is asked to
+   * end at.
+   */
+  at?: number;
 }
 
 /** What Pikku posted to the pretend X. */
@@ -219,9 +225,17 @@ export const createFakeX = (options: FakeXOptions): FakeX => {
     }
 
     const since = query.since_id;
+    const begins = Date.parse(query.start_time ?? "");
+    const ends = Date.parse(query.end_time ?? "");
+
+    if (begins >= ends) {
+      return problem(400, "start_time must be earlier than end_time.");
+    }
 
     const found = naming
       .filter((post) => since === undefined || isNewer(post.id, since))
+      .filter((post) => !((post.at ?? Infinity) < begins))
+      .filter((post) => !((post.at ?? Infinity) >= ends))
       .toSorted((one, other) => (isNewer(one.id, other.id) ? -1 : 1))
       .slice(0, most);
 
