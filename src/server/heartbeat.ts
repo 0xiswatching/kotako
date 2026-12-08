@@ -156,6 +156,14 @@ export interface BeatOptions {
   restUntil?: number | null;
   /** Finds what an observation brings to mind. Without it, nothing does. */
   remember?: (observation: Observation) => Remembered;
+  /**
+   * Why something the world would let Pikku do cannot be done after all,
+   * for a reason the world knows nothing of, or null if it can. Writing on
+   * X is such a thing: the world says whether Pikku is at the old computer
+   * with words that could go out, and only the server knows whether there
+   * is anywhere for them to go.
+   */
+  barred?: (action: Action, at: number) => string | null;
 }
 
 /**
@@ -243,7 +251,11 @@ const isUnderWay = (activity: Activity, at: number): boolean =>
 
 /** The words an action carries that are Pikku's own, if it carries any. */
 const wordsOf = (action: Action): string | null => {
-  if (action.type === "say") {
+  if (
+    action.type === "say" ||
+    action.type === "post" ||
+    action.type === "reply"
+  ) {
     return action.text;
   }
 
@@ -408,7 +420,7 @@ const takeTurn = async (
   mind: Mind,
   at: number,
   progress: Progress,
-  { remember, signal }: BeatOptions
+  { barred, remember, signal }: BeatOptions
 ): Promise<Beat> => {
   const { events, loop } = start;
   // What Pikku said last turn goes as a new one begins, as its thought does.
@@ -538,9 +550,19 @@ const takeTurn = async (
 
     if (fit) {
       const outcome = act(current, action, at);
-      current = outcome.world;
-      events.push(...outcome.events);
-      ({ result } = outcome);
+
+      // What the world allows may still be out of reach. The world's own
+      // refusal comes first, and one from outside it leaves the world as it
+      // was: nothing was begun.
+      const why = outcome.result.ok ? (barred?.(action, at) ?? null) : null;
+
+      if (why === null) {
+        current = outcome.world;
+        events.push(...outcome.events);
+        ({ result } = outcome);
+      } else {
+        result = { ok: false, reason: why };
+      }
     }
 
     pending = { ...pending, accepted: result.ok };

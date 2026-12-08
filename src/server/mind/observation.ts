@@ -81,6 +81,20 @@ export interface Observation {
   animals: { kind: AnimalKind; readyInSeconds: number } | null;
   /** The old computer, if Pikku is where it is, and when it can be used. */
   computer: { readyInSeconds: number } | null;
+  /**
+   * What there is to do on X, on the phone Pikku carries, if Pikku has a
+   * name there. The world knows nothing of X, so the server fills it in.
+   */
+  x: {
+    /** How many more posts of its own Pikku may write today. */
+    postsLeft: number;
+    /** How long until Pikku may write another. */
+    postReadyInSeconds: number;
+    /** How many more answers Pikku may give today. */
+    repliesLeft: number;
+    /** Who has written to Pikku and not been answered, oldest first. */
+    waiting: { from: string; text: string }[];
+  } | null;
   /** The workbench, if Pikku is where it is, and when it can be used. */
   workbench: { readyInSeconds: number } | null;
   /**
@@ -116,7 +130,10 @@ export interface Observation {
 /** What memory adds to an observation. */
 export type Remembered = Pick<Observation, "recalled" | "known"> &
   Partial<
-    Pick<Observation, "curious" | "lasting" | "made" | "wondering" | "wonders">
+    Pick<
+      Observation,
+      "curious" | "lasting" | "made" | "wondering" | "wonders" | "x"
+    >
   >;
 
 const toSeconds = (ms: number): number => Math.max(0, Math.ceil(ms / SECOND));
@@ -264,6 +281,7 @@ export const observe = (
     weather: weatherAt(at, world.seed),
     wondering: null,
     wonders: [],
+    x: null,
     workbench:
       place === MAKE_PLACE && !away
         ? { readyInSeconds: toSeconds((world.cooldowns[MAKE_KEY] ?? 0) - at) }

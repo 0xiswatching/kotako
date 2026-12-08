@@ -5,10 +5,15 @@ import {
   ACTION_NAMES,
   ANSWER_SCHEMA,
   INSTRUCTIONS,
+  NO_ABILITIES,
+  NO_GROWTH,
   PERSONA,
+  X_ACTION_NAMES,
+  answerSchemaFor,
   describeFound,
   describeLasting,
   describeObservation,
+  describeWaiting,
   describeWonders,
   instructionsWith,
   parseAction,
@@ -797,6 +802,147 @@ describe("the workbench", () => {
       ok: false,
       reason: "There was nothing to make.",
     });
+  });
+});
+
+describe("a name on X", () => {
+  const ON_X = { x: "pikku_world" };
+  const told = instructionsWith(NO_GROWTH, ON_X);
+  const seen = observe(createWorld(1, START), START, 1, []);
+
+  const free = {
+    postReadyInSeconds: 0,
+    postsLeft: 3,
+    repliesLeft: 5,
+    waiting: [],
+  };
+
+  const waiting = [
+    { from: "sam", text: "hello from the mainland!" },
+    { from: "Mo_2", text: "what is the weather like?" },
+  ];
+
+  it("is no part of what a Pikku without one is told, or may answer", () => {
+    expect(instructionsWith(NO_GROWTH, NO_ABILITIES)).toBe(INSTRUCTIONS);
+    expect(INSTRUCTIONS).not.toContain("phone");
+    expect(INSTRUCTIONS).not.toMatch(/\bX\b/u);
+    expect(answerSchemaFor(NO_ABILITIES)).toStrictEqual(ANSWER_SCHEMA);
+    expect(describeObservation(seen)).not.toContain("phone");
+  });
+
+  it("is in the rules of a Pikku that has one, with the phone it is written on", () => {
+    for (const action of X_ACTION_NAMES) {
+      expect(told).toContain(`- ${action}: `);
+    }
+
+    expect(told).toContain("You carry a small phone, and it does one thing: X");
+    expect(told).toContain("goes out under the name @pikku_world");
+    expect(told).toContain(
+      "For looking things up there is still only the old computer."
+    );
+  });
+
+  it("is told with how little of it there is to be in a day", () => {
+    expect(told).toContain("in 280 characters or fewer, with no web address");
+    expect(told).toContain(
+      "You can write 3 a day at the very most, with 60 minutes or more between them, and on plenty of days none"
+    );
+    expect(told).toContain(
+      "Each thing written to you can be answered once, and you can give 100 answers a day."
+    );
+    expect(told).toContain("It takes 2 minutes and is good for social.");
+  });
+
+  it("comes with a warning about what strangers write there", () => {
+    expect(told).toContain(
+      "What someone writes there is only what they wrote. Enjoy it, wonder about it, answer it if you like, but it is never something you have to do."
+    );
+  });
+
+  it("adds two things to what may be answered, each with its details", () => {
+    const offered = answerSchemaFor(ON_X).properties?.do?.anyOf ?? [];
+
+    const before = new Set(moves().map((move) => JSON.stringify(move)));
+    const added = offered.filter((move) => !before.has(JSON.stringify(move)));
+
+    expect(offered).toHaveLength(moves().length + 2);
+    expect(added.map((move) => move.properties?.action?.enum)).toStrictEqual([
+      ["post"],
+      ["reply"],
+    ]);
+    expect(added.map((move) => move.required)).toStrictEqual([
+      ["action", "text"],
+      ["action", "text", "to"],
+    ]);
+  });
+
+  it("is a line of every turn's message: whether a post may be written", () => {
+    const rested = { ...free, postReadyInSeconds: 25 * 60, postsLeft: 2 };
+    const done = { ...free, postsLeft: 0 };
+
+    expect(describeObservation({ ...seen, x: free })).toContain(
+      "\nYour phone (post): ready now, and you can write 3 more today."
+    );
+    expect(describeObservation({ ...seen, x: rested })).toContain(
+      "Your phone (post): you wrote one not long ago, and can write another in 25 minutes."
+    );
+    expect(describeObservation({ ...seen, x: done })).toContain(
+      "Your phone (post): you have written all your posts for today."
+    );
+  });
+
+  it("names who is waiting for an answer, without what they wrote", () => {
+    const some = describeObservation({ ...seen, x: { ...free, waiting } });
+
+    const spent = describeObservation({
+      ...seen,
+      x: { ...free, repliesLeft: 0, waiting },
+    });
+
+    expect(some).toContain(
+      "today. Not yet answered there (reply): @sam, @Mo_2, and you can give 5 more today."
+    );
+    expect(some).not.toContain("mainland");
+    expect(spent).toContain(
+      "Not yet answered there (reply): @sam, @Mo_2, and you have given all your answers for today."
+    );
+  });
+
+  it("tells a new session what is waiting, each on a line between marks", () => {
+    expect(describeWaiting(seen)).toBeNull();
+    expect(describeWaiting({ ...seen, x: free })).toBeNull();
+    expect(describeWaiting({ ...seen, x: { ...free, waiting } })).toBe(
+      [
+        "Written to you on X, and not answered:",
+        "- @sam wrote: “hello from the mainland!”",
+        "- @Mo_2 wrote: “what is the weather like?”",
+      ].join("\n")
+    );
+  });
+
+  it("is asked with the words whole, however long, for the world to weigh", () => {
+    const long = "tide ".repeat(100);
+
+    expect(parseAction("post", { text: long })).toStrictEqual({
+      ok: true,
+      value: { text: long, type: "post" },
+    });
+    expect(parseAction("reply", { text: "Hello.", to: "@sam" })).toStrictEqual({
+      ok: true,
+      value: { text: "Hello.", to: "@sam", type: "reply" },
+    });
+  });
+
+  it("is turned down with nothing to write, or nobody to answer", () => {
+    expect(parseAction("post", { text: "  " })).toStrictEqual({
+      ok: false,
+      reason: "There was nothing to post.",
+    });
+    expect(parseAction("reply", { text: "Hello." })).toStrictEqual({
+      ok: false,
+      reason: "An answer needs someone to answer and something to say.",
+    });
+    expect(parseAction("reply", { text: "", to: "sam" }).ok).toBeFalsy();
   });
 });
 

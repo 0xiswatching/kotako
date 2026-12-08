@@ -6,13 +6,18 @@ import type { Action, ActionResult } from "../../world/actions.ts";
 import { formatClock } from "../../world/clock.ts";
 import type { WorldEvent, WorldEventKind } from "../../world/world.ts";
 import { tellPikku } from "../../world/world.ts";
-import type { Growth } from "./brief.ts";
+import type { Schema } from "../json.ts";
+import type { Abilities, Growth } from "./brief.ts";
 import {
   ANSWER_SCHEMA,
   INSTRUCTIONS,
+  NO_ABILITIES,
+  NO_GROWTH,
+  answerSchemaFor,
   describeFound,
   describeLasting,
   describeObservation,
+  describeWaiting,
   describeWonders,
   instructionsWith,
   parseAnswer,
@@ -140,6 +145,12 @@ export interface SessionMindOptions {
    * session.
    */
   growth?: () => Growth;
+  /**
+   * What this Pikku can do that not every Pikku can, which goes into the
+   * instructions and the answer it may give. It is asked for every turn
+   * too, and a change starts a new session.
+   */
+  abilities?: () => Abilities;
   moderate: Moderate;
   /**
    * Start a new session once each of the last few turns has read more input
@@ -267,14 +278,15 @@ export const removeStrays = async (
 export const agentFor = (
   model: string,
   effort: Effort,
-  instructions: string = INSTRUCTIONS
+  instructions: string = INSTRUCTIONS,
+  schema: Schema = ANSWER_SCHEMA
 ): SessionCreateParams.Agent => ({
   instructions,
   model,
   multi_agent: { enabled: false },
   reasoning: { effort },
   text: {
-    format: { schema: ANSWER_SCHEMA, type: "json_schema" },
+    format: { schema, type: "json_schema" },
     verbosity: "low",
   },
   tools: [NO_PROGRAMS],
@@ -314,6 +326,7 @@ const KEPT_WHOLE: ReadonlySet<WorldEventKind> = new Set([
   "gift",
   "happened",
   "made",
+  "posted",
   "read",
 ]);
 
@@ -399,6 +412,12 @@ const messageFor = (
 
   if (wonders !== null) {
     lines.push(wonders);
+  }
+
+  const waiting = fresh ? describeWaiting(observation) : null;
+
+  if (waiting !== null) {
+    lines.push(waiting);
   }
 
   if (fresh && earlier.length > 0) {
@@ -642,10 +661,16 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
       return { thought: decided.thought };
     }
 
+    // What Pikku can do is asked each turn, since it can change in a day:
+    // a Pikku signed in to X is offered what is done there, and a session
+    // begun before that is replaced, as one is whenever its settings change.
+    const abilities = options.abilities?.() ?? NO_ABILITIES;
+
     const agent = agentFor(
       model,
       options.effort,
-      options.growth ? instructionsWith(options.growth()) : INSTRUCTIONS
+      instructionsWith(options.growth?.() ?? NO_GROWTH, abilities),
+      answerSchemaFor(abilities)
     );
 
     const settings = nameSettings(agent);

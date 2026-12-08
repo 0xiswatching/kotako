@@ -4,6 +4,7 @@ import { APIError, APIUserAbortError } from "openai";
 
 import type { ActionCall, Turn } from "../../src/server/mind/mind.ts";
 import { observe } from "../../src/server/mind/observation.ts";
+import type { Observation } from "../../src/server/mind/observation.ts";
 import type { SessionState } from "../../src/server/mind/session-mind.ts";
 import {
   callIdFor,
@@ -51,6 +52,8 @@ interface TurnOptions {
   lasting?: string[];
   /** What has happened since the mind last looked. */
   news?: WorldEvent[];
+  /** What there is to do on X, for a Pikku with a name there. */
+  x?: Observation["x"];
   heartbeat?: number;
   signal?: AbortSignal;
   result?: ActionResult;
@@ -71,9 +74,11 @@ const setUp = (
 
   let state = stored;
   let traits: string[] = [];
+  let name: string | null = null;
   const lines: string[] = [];
 
   const mind = createSessionMind({
+    abilities: () => ({ x: name }),
     client: api.client,
     effort: "low",
     growth: () => ({ skills: [], traits }),
@@ -107,6 +112,7 @@ const setUp = (
         known: options.known ?? [],
         lasting: options.lasting ?? [],
         wonders: options.wonders ?? [],
+        x: options.x ?? null,
       },
       (call) => {
         calls.push(call);
@@ -128,7 +134,21 @@ const setUp = (
     traits = [trait];
   };
 
-  return { alter, api, become, calls, lines, remembered: () => state, turn };
+  /** Gives Pikku a name on X, as an admin signing it in does. */
+  const signIn = (handle: string): void => {
+    name = handle;
+  };
+
+  return {
+    alter,
+    api,
+    become,
+    calls,
+    lines,
+    remembered: () => state,
+    signIn,
+    turn,
+  };
 };
 
 /** Opens a session on the pretend API as some other program might have. */
@@ -536,6 +556,45 @@ describe("starting a new session", () => {
     expect(second?.agent?.instructions).toContain(
       "- You have grown fond of rainy mornings."
     );
+  });
+
+  it("does so when Pikku is given a name on X, with what is done there in its instructions and its answers", async () => {
+    const { api, signIn, turn } = setUp();
+    await turn();
+    signIn("pikku_world");
+    await turn();
+    const [first, second] = api.created.values();
+
+    const offered = (agent: typeof first) =>
+      JSON.stringify(agent?.agent?.text?.format ?? null);
+
+    expect(api.created.size).toBe(2);
+    expect(api.deleted).toStrictEqual(["sess_1"]);
+    expect(first?.agent?.instructions).not.toContain("- post: ");
+    expect(offered(first)).not.toContain('"post"');
+    expect(second?.agent?.instructions).toContain(
+      "goes out under the name @pikku_world"
+    );
+    expect(offered(second)).toContain('"post"');
+  });
+
+  it("reminds a new session of what has been written to Pikku on X and not answered", async () => {
+    const x = {
+      postReadyInSeconds: 0,
+      postsLeft: 3,
+      repliesLeft: 5,
+      waiting: [{ from: "sam", text: "hello from the mainland!" }],
+    };
+
+    const { api, turn } = setUp();
+    await turn({ x });
+    await turn({ x });
+
+    expect(api.messages[0]).toContain(
+      "Written to you on X, and not answered:\n- @sam wrote: “hello from the mainland!”"
+    );
+    expect(api.messages[1]).not.toContain("mainland");
+    expect(api.messages[1]).toContain("Not yet answered there (reply): @sam");
   });
 
   it("reminds a new session of what Pikku remembers best", async () => {

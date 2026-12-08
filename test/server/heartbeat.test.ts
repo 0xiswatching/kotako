@@ -706,6 +706,21 @@ describe("checking Pikku's words", () => {
     expect(done.world.creature.activity.kind).toBe("making");
   });
 
+  it("never writes words that fail it for X, as a post or as an answer", async () => {
+    const { world, loop } = fresh();
+    const post: Action = { text: "Something unkind.", type: "post" };
+    const reply: Action = { ...post, to: "sam", type: "reply" };
+    const refused = scripted([post, reply], "Just because.", unfit);
+    const allowed = scripted([post]);
+    const not = await beat(world, loop, refused.mind, START);
+    const done = await beat(world, loop, allowed.mind, START);
+
+    expect(refused.results).toMatchObject([{ ok: false }, { ok: false }]);
+    expect(not.world.creature.activity.kind).toBe("idle");
+    expect(allowed.results[0]).toMatchObject({ ok: true });
+    expect(done.world.creature.activity.kind).toBe("posting");
+  });
+
   it("keeps a thought that fails it to Pikku", async () => {
     const { world, loop } = fresh();
     const { mind } = scripted([], "Something unkind.", unfit);
@@ -763,6 +778,67 @@ describe("checking Pikku's words", () => {
     await beat(world, loop, mind, START);
 
     expect(checked).toStrictEqual(["Off I go."]);
+  });
+});
+
+describe("what the world allows and the server cannot do", () => {
+  const post: Action = { text: "The tide is out.", type: "post" };
+
+  it("is asked of the server once the world has said yes, and goes ahead if nothing bars it", async () => {
+    const { world, loop } = fresh();
+    const { mind, results } = scripted([post]);
+    const asked: [Action, number][] = [];
+
+    const next = await beat(world, loop, mind, START, {
+      barred: (action, at) => {
+        asked.push([action, at]);
+
+        return null;
+      },
+    });
+
+    expect(asked).toStrictEqual([[post, START]]);
+    expect(results[0]).toMatchObject({ ok: true });
+    expect(next.world.creature.activity.kind).toBe("posting");
+    expect(next.turn).toMatchObject({ accepted: true });
+  });
+
+  it("is turned down in the server's words, and leaves the world as it was", async () => {
+    const { world, loop } = fresh();
+    const { mind, results } = scripted([post]);
+
+    const next = await beat(world, loop, mind, START, {
+      barred: () => "Your phone cannot reach X just now.",
+    });
+
+    expect(results).toStrictEqual([
+      { ok: false, reason: "Your phone cannot reach X just now." },
+    ]);
+    expect(next.world.creature.activity.kind).toBe("idle");
+    expect(next.world.cooldowns).toStrictEqual(world.cooldowns);
+    expect(next.events).toHaveLength(0);
+    expect(next.turn).toMatchObject({ accepted: false, ok: true });
+  });
+
+  it("is not asked of the server when the world has already said no", async () => {
+    const { world, loop } = fresh();
+    const { mind, results } = scripted([{ ...post, text: "See pikku.world" }]);
+    let asked = 0;
+
+    const next = await beat(world, loop, mind, START, {
+      barred: () => {
+        asked += 1;
+
+        return "The server was asked.";
+      },
+    });
+
+    expect(asked).toBe(0);
+    expect(results[0]).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("A post cannot carry a web address"),
+    });
+    expect(next.events.map((event) => event.kind)).toStrictEqual(["refused"]);
   });
 });
 
