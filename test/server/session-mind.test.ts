@@ -11,6 +11,7 @@ import {
   createSessionMind,
   describeError,
   earlierWith,
+  unreadable,
 } from "../../src/server/mind/session-mind.ts";
 import type { ActionResult } from "../../src/world/actions.ts";
 import { DAY_MS, HOUR, SECOND } from "../../src/world/clock.ts";
@@ -668,6 +669,24 @@ describe("starting a new session", () => {
 
     expect(calls).toHaveLength(1);
     expect(api.deleted).toStrictEqual(["sess_1"]);
+  });
+
+  it("says what a turn produced when it ends with no answer", async () => {
+    const empty = setUp({ respond: () => ({ text: " " }) });
+
+    const aside = setUp({
+      respond: () => ({ aside: true, text: "Off to the patch!" }),
+    });
+
+    await expect(empty.turn()).rejects.toThrow(
+      "The turn ended with no answer. It produced: 1 message."
+    );
+    await expect(aside.turn()).rejects.toThrow(
+      "The turn ended with no answer. It produced: 1 message. The last thing said while working was: Off to the patch!"
+    );
+    expect(
+      unreadable("Unread.", { commentary: null, items: {}, text: "" })
+    ).toBe("The turn ended with no answer. It produced: nothing.");
   });
 });
 

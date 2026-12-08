@@ -194,6 +194,31 @@ const NOT_FOUND = 404;
 /** How much of an answer that could not be read to quote in the log. */
 const QUOTED_CHARACTERS = 200;
 
+/**
+ * Why a turn's answer could not be used, with what there was of it. A turn
+ * can end with no answer at all, and then there is nothing to quote, so it
+ * says what the turn produced in its place: how many items of each type,
+ * and the last thing the agent said while it worked, if it said anything.
+ */
+export const unreadable = (
+  reason: string,
+  outcome: Pick<TurnOutcome, "commentary" | "items" | "text">
+): string => {
+  if (outcome.text.trim() !== "") {
+    return `${reason} It was: ${outcome.text.slice(0, QUOTED_CHARACTERS)}`;
+  }
+
+  const items = Object.entries(outcome.items)
+    .map(([type, count]) => `${count} ${type}`)
+    .join(", ");
+
+  const produced = `The turn ended with no answer. It produced: ${items === "" ? "nothing" : items}.`;
+
+  return outcome.commentary === null
+    ? produced
+    : `${produced} The last thing said while working was: ${outcome.commentary.slice(0, QUOTED_CHARACTERS)}`;
+};
+
 export const describeError = (cause: unknown): string => {
   // The only thing that aborts a request here is a turn running out of time.
   if (cause instanceof APIUserAbortError) {
@@ -789,8 +814,7 @@ export const createSessionMind = (options: SessionMindOptions): Mind => {
     const answer = parseAnswer(outcome.text);
 
     if (!answer.ok) {
-      const quoted = outcome.text.slice(0, QUOTED_CHARACTERS);
-      throw new TurnError(`${answer.reason} It was: ${quoted}`, null, passOn());
+      throw new TurnError(unreadable(answer.reason, outcome), null, passOn());
     }
 
     // Kept before it is carried out, so that a restart at this point repeats

@@ -58,6 +58,12 @@ export interface TurnOutcome {
   error: string | null;
   /** The closing answer. */
   text: string;
+  /**
+   * The last thing the agent said while it worked, which is not its answer.
+   * It is kept so that a turn that ends with no answer can say what there
+   * was in its place.
+   */
+  commentary: string | null;
   usage: Usage | null;
   /** How many tool calls were answered. */
   calls: number;
@@ -171,6 +177,7 @@ interface Progress {
   status: TurnStatus | null;
   error: string | null;
   text: string;
+  commentary: string | null;
   usage: Usage | null;
   answered: Set<string>;
   calls: number;
@@ -185,6 +192,7 @@ const finish = (progress: Progress, status: TurnStatus): TurnOutcome => {
 
   return {
     calls: progress.calls,
+    commentary: progress.commentary,
     error: progress.error,
     items: progress.items,
     marks: progress.marks,
@@ -244,11 +252,21 @@ const noteItem = (
 
   progress.items[item.type] = (progress.items[item.type] ?? 0) + 1;
 
-  // Commentary is the agent talking while it works. The answer comes last.
-  if (item.type === "message" && item.phase !== "commentary") {
-    progress.text = item.content.map((part) => part.text).join("");
-    progress.marks.answer = options.elapsed();
+  if (item.type !== "message") {
+    return;
   }
+
+  const said = item.content.map((part) => part.text).join("");
+
+  // Commentary is the agent talking while it works. The answer comes last.
+  if (item.phase === "commentary") {
+    progress.commentary = said;
+
+    return;
+  }
+
+  progress.text = said;
+  progress.marks.answer = options.elapsed();
 };
 
 type EndEvent = Extract<
@@ -427,6 +445,7 @@ export const followTurn = async (
   const progress: Progress = {
     answered: new Set(options.answered),
     calls: 0,
+    commentary: null,
     error: null,
     items: {},
     marks: {

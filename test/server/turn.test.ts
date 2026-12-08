@@ -232,7 +232,31 @@ describe("following a turn", () => {
       "sess_1"
     );
 
-    await expect(outcome).resolves.toMatchObject({ text: "Off we go." });
+    await expect(outcome).resolves.toMatchObject({
+      commentary: "Still thinking.",
+      text: "Off we go.",
+    });
+  });
+
+  it("keeps the commentary of a turn that ends with no answer", async () => {
+    const said = follow(
+      [turnCreated, message("Off we go.", "commentary"), completed, idle],
+      "sess_1"
+    );
+
+    const silent = follow([turnCreated, completed, idle], "sess_1");
+
+    await expect(said.outcome).resolves.toMatchObject({
+      commentary: "Off we go.",
+      items: { message: 1 },
+      status: "completed",
+      text: "",
+    });
+    await expect(silent.outcome).resolves.toMatchObject({
+      commentary: null,
+      items: {},
+      text: "",
+    });
   });
 
   it("is not ended by the session being idle before the turn starts", async () => {
@@ -446,6 +470,7 @@ describe("following a turn", () => {
 /** A turn as it comes off the stream, which never carries the usage. */
 const ENDED: TurnOutcome = {
   calls: 0,
+  commentary: null,
   error: null,
   items: {},
   marks: { answer: 5, created: 1, ended: 6, firstCall: null, idle: 7 },

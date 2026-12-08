@@ -45,6 +45,8 @@ export interface Answer {
   call?: Call;
   /** The closing answer. */
   text: string;
+  /** Say it as commentary, and end the turn with no answer. */
+  aside?: boolean;
   /** Search the web first. */
   search?: boolean;
   /** Fail the turn with this error code instead of answering. */
@@ -309,7 +311,7 @@ export const createFakeApi = (options: FakeOptions): FakeApi => {
         item: {
           content: [{ text: answer.text, type: "output_text" }],
           id: `msg_${turnId}`,
-          phase: "final_answer",
+          phase: answer.aside ? "commentary" : "final_answer",
           role: "assistant",
           status: "completed",
           turn_id: turnId,

@@ -95,7 +95,10 @@ The answer is the action. The model does not call a tool to act, which was measu
 <Steps>
   <Step title="The answer is read">
     If it does not fit, the turn has failed. Pikku does nothing, and the next
-    turn starts a new session.
+    turn starts a new session. A turn that ends with no answer at all fails the
+    same way. What is kept of it says what the turn produced in the answer's
+    place: how many items of each type, and the last thing the model said while
+    it worked.
   </Step>
   <Step title="The words are checked">
     The thought, and anything Pikku is to say, look up, make or post, is checked
