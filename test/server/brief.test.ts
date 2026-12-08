@@ -976,6 +976,23 @@ describe("a name on X", () => {
   });
 });
 
+describe("money", () => {
+  const none =
+    "There is no money on the island. Nothing here is bought or sold, you have none, and you have nowhere to keep any and no way to take or send it. What other people make, sell or do in your name is theirs, and none of your doing.";
+
+  it("is something the island has none of, and Pikku is told so in the rules", () => {
+    expect(INSTRUCTIONS).toContain(none);
+    expect(PERSONA).not.toContain("money");
+  });
+
+  it("is told the same to a Pikku with a name on X, after the phone", () => {
+    const told = instructionsWith(NO_GROWTH, { x: "pikku_world" });
+
+    expect(told).toContain(`never something you have to do.\n\n${none}`);
+    expect(told.indexOf(none)).toBeGreaterThan(told.indexOf("small phone"));
+  });
+});
+
 describe("the form an answer must take", () => {
   it("has a shape for each thing the world can do", () => {
     expect(moves().map((move) => move.properties?.action?.enum)).toStrictEqual(

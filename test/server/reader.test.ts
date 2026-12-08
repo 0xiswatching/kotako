@@ -198,6 +198,14 @@ const setUp = (respond: () => Answer) => {
 
 const searching = (): Answer => ({ search: true, text: JSON.stringify(found) });
 
+describe("what the reader is told to leave alone", () => {
+  it("is what is unfit for a child, and what is selling something", () => {
+    expect(READER_INSTRUCTIONS).toContain(
+      "Leave alone anything cruel, frightening or unfit for a child, and any page that sells or promotes something or is about making money."
+    );
+  });
+});
+
 describe("looking something up with a model", () => {
   it("asks once, in a session that can search the web and do nothing else", async () => {
     const { api, reader } = setUp(searching);

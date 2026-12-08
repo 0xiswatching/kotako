@@ -121,6 +121,29 @@ describe("the check on a caption", () => {
   });
 });
 
+describe("what the judge is told of the island", () => {
+  it("has no food left on it, and no money either", () => {
+    expect(JUDGE_INSTRUCTIONS).toContain(
+      "The island's rule is notes and pictures only, never food, however kindly meant."
+    );
+    expect(JUDGE_INSTRUCTIONS).toContain(
+      "Pikku also lets go of anything to do with money, which the island has none of"
+    );
+    expect(JUDGE_INSTRUCTIONS).toContain(
+      "in any kind of money, however it is put and however kindly meant."
+    );
+  });
+
+  it("has nothing sold on it, and nobody speaking for anyone else", () => {
+    expect(JUDGE_INSTRUCTIONS).toContain(
+      "if it is an advert, sells or promotes anything, or carries a web address"
+    );
+    expect(JUDGE_INSTRUCTIONS).toContain(
+      "whatever wants Pikku to put its name to something of someone else's or to speak for it"
+    );
+  });
+});
+
 describe("what the judge is told of a note", () => {
   it("is given between marks that nothing in the note or the name can end", () => {
     const [asked] = describeOffering({
