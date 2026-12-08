@@ -7,6 +7,7 @@ import {
   INSPECT_SECONDS,
   MAKE_PLACE,
   MAKE_SECONDS,
+  POST_SECONDS,
   THINK_COOLDOWN_SECONDS,
   THINK_SECONDS,
   USES,
@@ -40,6 +41,8 @@ import {
 } from "./landmarks.ts";
 import type { PlaceId } from "./map.ts";
 import { PLACES, findRoute, isPlaceId } from "./map.ts";
+import type { Written } from "./posts.ts";
+import { POST_MAX_WEIGHT, tidyHandle, tidyPost } from "./posts.ts";
 import type { AdvancedWorld, World, WorldEvent } from "./world.ts";
 import { advanceWorld } from "./world.ts";
 
@@ -56,6 +59,8 @@ export type Action =
   | { type: "watch" }
   | { type: "browse"; topic: string }
   | { type: "make"; what: string }
+  | { type: "post"; text: string }
+  | { type: "reply"; to: string; text: string }
   | { type: "say"; text: string }
   | { type: "wait"; minutes: number };
 
@@ -82,6 +87,9 @@ export const WHAT_MAX_LENGTH = 80;
 
 /** The key that using the workbench goes by in the cooldowns. */
 export const MAKE_KEY = "make";
+
+/** The key that writing on X goes by in the list of recent actions. */
+export const POST_KEY = "post";
 
 /** The key that sitting down to think goes by in the cooldowns. */
 export const THINK_KEY = "think";
@@ -114,6 +122,14 @@ export const labelAction = (action: Action): string => {
 
     case "make": {
       return `make "${action.what}"`;
+    }
+
+    case "post": {
+      return `post "${action.text}"`;
+    }
+
+    case "reply": {
+      return `reply @${tidyHandle(action.to) ?? action.to} "${action.text}"`;
     }
 
     case "wait": {
@@ -630,6 +646,58 @@ const startMake = (world: World, what: string, at: number): Acted => {
   );
 };
 
+/** Why words cannot go out as a post, as Pikku is told it. */
+const UNWRITTEN: Readonly<
+  Record<Exclude<Written, { ok: true }>["why"], string>
+> = {
+  address:
+    "A post cannot carry a web address, or anything that looks like one. Leave it out, and put a space after every full stop.",
+  empty: "You got your phone out with nothing to write.",
+  long: `That is too long for one post. Keep it to ${POST_MAX_WEIGHT} characters or fewer.`,
+};
+
+/**
+ * Has Pikku stop and get the phone out to write something for X: a post of
+ * its own, or an answer to someone. It can be done anywhere, out at a
+ * landmark as much as at a place. The world knows nothing of X: it only
+ * says whether the words could go out, and how long the writing takes.
+ * Whether there is anywhere for them to go is for the server to say.
+ */
+const startPost = (
+  world: World,
+  action: Extract<Action, { type: "post" | "reply" }>,
+  at: number
+): Acted => {
+  const { landmark, placeId } = world.creature.activity;
+
+  const muddle =
+    "Pikku got the phone out to write something and got in a muddle.";
+
+  if (action.type === "reply" && tidyHandle(action.to) === null) {
+    return refuse(
+      world,
+      at,
+      "There is nobody by that name to answer. Name them as they are named to you.",
+      muddle
+    );
+  }
+
+  const written = tidyPost(action.text);
+
+  if (!written.ok) {
+    return refuse(world, at, UNWRITTEN[written.why], muddle);
+  }
+
+  const endsAt = at + POST_SECONDS * SECOND;
+
+  return start(
+    world,
+    outAt({ endsAt, kind: "posting", placeId, startedAt: at }, landmark),
+    POST_KEY,
+    null
+  );
+};
+
 const say = (world: World, text: string, at: number): Acted => {
   const trimmed = text.trim();
 
@@ -746,6 +814,8 @@ export const act = (world: World, action: Action, at: number): Acted => {
     acted = startBrowse(current, action.topic, at);
   } else if (action.type === "make") {
     acted = startMake(current, action.what, at);
+  } else if (action.type === "post" || action.type === "reply") {
+    acted = startPost(current, action, at);
   } else {
     acted = startWait(current, action.minutes, at);
   }

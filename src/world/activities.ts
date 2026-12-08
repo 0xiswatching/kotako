@@ -33,6 +33,7 @@ export type ActivityKind =
   | "wandering"
   | "watching"
   | "browsing"
+  | "posting"
   | "making"
   | "sleeping"
   | UseKind;
@@ -155,6 +156,15 @@ export const BROWSE_SECONDS = 5 * MINUTES;
 /** The old computer needs a long rest between goes. */
 export const BROWSE_COOLDOWN_SECONDS = 60 * MINUTES;
 const BROWSE_GAIN = 0.4;
+
+/**
+ * Where Pikku has a name on X, Pikku carries a phone that does one thing:
+ * a post there, or an answer to someone who wrote to Pikku. It can be got
+ * out anywhere. Writing on it is short, and Pikku stops to do it, and
+ * writing to people is a little company.
+ */
+export const POST_SECONDS = 2 * MINUTES;
+const POST_GAIN = 0.15;
 
 /**
  * The Shed has a second thing to do as well: making one thing, start to
@@ -298,6 +308,10 @@ const activityRates = (activity: Activity): Needs => {
 
   if (activity.kind === "browsing") {
     rates.curiosity = BROWSE_GAIN / BROWSE_SECONDS;
+  }
+
+  if (activity.kind === "posting") {
+    rates.social = POST_GAIN / POST_SECONDS;
   }
 
   if (activity.kind === "making") {

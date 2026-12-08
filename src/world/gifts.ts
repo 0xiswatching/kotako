@@ -123,8 +123,13 @@ const SINGLES = /['‘’‚‛＇`´\u02B9\u02BC\u02C8\u2032\u2035]{2,}/gu;
  */
 const BREAKS = /[\p{Sentence_Terminal}:;\u2026]/gu;
 
-/** Text on one line, with nothing in it that cannot be seen. */
-const oneLine = (raw: string): string =>
+/**
+ * A stranger's words on one line, with nothing in them that cannot be seen
+ * and no mark that could end the ones they are quoted in. It is how anything
+ * written from outside is tidied before a model reads it, a note in the
+ * letterbox or not.
+ */
+export const tidyWords = (raw: string): string =>
   raw
     .replaceAll(SPACES, " ")
     .replaceAll(UNWANTED, "")
@@ -140,7 +145,7 @@ const oneLine = (raw: string): string =>
  * to length. With none given, a plain one.
  */
 export const tidyName = (raw: string): string => {
-  const plain = oneLine(oneLine(raw).replaceAll(BREAKS, ""));
+  const plain = tidyWords(tidyWords(raw).replaceAll(BREAKS, ""));
   const name = [...plain].slice(0, NAME_MAX_LENGTH).join("").trim();
 
   return name === "" ? NO_NAME : name;
@@ -148,7 +153,7 @@ export const tidyName = (raw: string): string => {
 
 /** A note on one line, or null if there is nothing in it or too much. */
 export const tidyNote = (raw: string): string | null => {
-  const note = oneLine(raw);
+  const note = tidyWords(raw);
 
   return note === "" || [...note].length > NOTE_MAX_LENGTH ? null : note;
 };

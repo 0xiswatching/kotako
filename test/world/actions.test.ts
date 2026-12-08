@@ -6,6 +6,7 @@ import {
   SAY_MAX_LENGTH,
   WAIT_MAX_MINUTES,
   act,
+  labelAction,
   putToBed,
   rouse,
   turnBack,
@@ -14,6 +15,7 @@ import {
   BROWSE_SECONDS,
   INSPECT_COOLDOWN_SECONDS,
   MAKE_SECONDS,
+  POST_SECONDS,
   THINK_COOLDOWN_SECONDS,
   THINK_SECONDS,
   USES,
@@ -1024,6 +1026,104 @@ describe("looking something up", () => {
         "The old computer is having a rest after last time. Give it another 45 minutes.",
     });
     expect(later.result.ok).toBeTruthy();
+  });
+});
+
+describe("writing something for X", () => {
+  const post = {
+    text: "The tide went out and left a crab.",
+    type: "post",
+  } as const;
+
+  const reply = {
+    text: "It was a small one.",
+    to: "@sam",
+    type: "reply",
+  } as const;
+
+  const refused = (text: string) =>
+    act(worldAt("cafe"), { ...post, text }, START);
+
+  it("has Pikku stop with the phone for a little while, which is a little company", () => {
+    const lonely = worldAt("shed");
+    lonely.creature.needs.social = 0.2;
+    const { events, result, world } = act(lonely, post, START);
+    const after = complete(world, START);
+
+    expect(result).toStrictEqual({
+      ok: true,
+      summary: "Writing something on the phone at the Shed.",
+    });
+    expect(events).toStrictEqual([]);
+    expect(world.creature.activity).toStrictEqual({
+      endsAt: START + POST_SECONDS * SECOND,
+      kind: "posting",
+      placeId: "shed",
+      startedAt: START,
+    });
+    expect(after.world.creature.needs.social).toBeCloseTo(0.35, 2);
+  });
+
+  it("can be done anywhere, and out at a landmark, where it leaves Pikku", () => {
+    for (const place of PLACE_IDS) {
+      expect(act(worldAt(place), reply, START).result.ok).toBeTruthy();
+    }
+
+    const out = act(worldOutAt("bench"), post, START);
+    const done = complete(out.world, START);
+
+    expect(out.result.ok).toBeTruthy();
+    expect(out.world.creature.activity.landmark).toBe("bench");
+    expect(done.world.creature.activity.landmark).toBe("bench");
+  });
+
+  it("may be done again straight away, as far as the world is concerned", () => {
+    const first = complete(act(worldAt("cafe"), post, START).world, START);
+
+    expect(act(first.world, post, first.at).result.ok).toBeTruthy();
+  });
+
+  it("is written in the logs as what it is, with its words", () => {
+    expect(labelAction(post)).toBe('post "The tide went out and left a crab."');
+    expect(labelAction(reply)).toBe('reply @sam "It was a small one."');
+  });
+
+  it("is turned away whole if the words could not go out", () => {
+    const muddled = refused(" \n ");
+
+    expect(muddled.result).toStrictEqual({
+      ok: false,
+      reason: "You got your phone out with nothing to write.",
+    });
+    expect(muddled.events.map((event) => event.text)).toStrictEqual([
+      "Pikku got the phone out to write something and got in a muddle.",
+    ]);
+    expect(muddled.world.creature.activity.kind).toBe("idle");
+    expect(refused("x".repeat(281)).result).toStrictEqual({
+      ok: false,
+      reason:
+        "That is too long for one post. Keep it to 280 characters or fewer.",
+    });
+    expect(refused("More at pikku.world").result).toStrictEqual({
+      ok: false,
+      reason:
+        "A post cannot carry a web address, or anything that looks like one. Leave it out, and put a space after every full stop.",
+    });
+  });
+
+  it("is turned away as an answer if it names nobody who could be answered", () => {
+    const { events, result } = act(
+      worldAt("cafe"),
+      { ...reply, to: "the one who wrote" },
+      START
+    );
+
+    expect(result).toStrictEqual({
+      ok: false,
+      reason:
+        "There is nobody by that name to answer. Name them as they are named to you.",
+    });
+    expect(events.map((event) => event.kind)).toStrictEqual(["refused"]);
   });
 });
 
