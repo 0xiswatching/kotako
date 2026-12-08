@@ -49,6 +49,7 @@ const KINDS: readonly ActivityKind[] = [
   "wandering",
   "watching",
   "browsing",
+  "posting",
   "making",
   "sleeping",
   "nap",

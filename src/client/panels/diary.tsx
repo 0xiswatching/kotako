@@ -1,4 +1,4 @@
-import { Hammer, MessageCircle, Search } from "lucide-react";
+import { AtSign, Hammer, MessageCircle, Search, Send } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -18,9 +18,14 @@ import lookout from "./stamps/lookout.webp?url";
 /** How often today's page asks for what is new, in real milliseconds. */
 const REFRESH_MS = 15_000;
 
-/** What came of an idea is marked, so that it is found among the rest. */
+/**
+ * What came of an idea is marked, so that it is found among the rest, and
+ * so is what was written to Pikku on X and what Pikku wrote there.
+ */
 const MARKS: ReadonlyMap<DiaryEntry["kind"], LucideIcon> = new Map([
   ["made", Hammer],
+  ["mention", AtSign],
+  ["posted", Send],
   ["read", Search],
   ["said", MessageCircle],
 ]);

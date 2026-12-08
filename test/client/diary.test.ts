@@ -14,6 +14,8 @@ const KINDS = [
   "refused",
   "made",
   "gift",
+  "mention",
+  "posted",
   "happened",
   "thought",
   "slept",
@@ -43,6 +45,7 @@ describe("the two parts of a day in the diary", () => {
       "said",
       "read",
       "made",
+      "posted",
       "thought",
     ]);
   });

@@ -9,6 +9,8 @@ import {
 import type { ActivityKind } from "../../world/activities.ts";
 import { hashUnit } from "../../world/random.ts";
 import {
+  beam,
+  box,
   createForm,
   facingOut,
   levelRing,
@@ -21,12 +23,16 @@ import { TAU, approach, mix, smoothstep } from "./maths.ts";
 import type { Rgb } from "./palette.ts";
 import {
   CATCHLIGHT,
+  CHARRED,
   COAT,
   COAT_EAR,
   COAT_FOOT,
   COAT_LEG,
   COAT_MUZZLE,
   EYE,
+  IRON,
+  SCREEN,
+  SCREEN_TEXT,
   blend,
   vary,
 } from "./palette.ts";
@@ -283,6 +289,9 @@ const CURLED: Pose = {
   tuck: 1,
 };
 
+/** How far Pikku's head comes down to the phone, as an angle. */
+const PHONE_HEAD = -0.66;
+
 /** How many steps a leg takes each second at Pikku's amble. */
 const STEPS_PER_SECOND = 1.5;
 
@@ -327,6 +336,16 @@ const standingFor = (kind: ActivityKind, seconds: number): Partial<Pose> => {
         headTilt: 0.13 * wave(seconds, 0.45),
         headYaw: 0.16 * wave(seconds, 0.225),
         lift: 0.012 * Math.abs(wave(seconds, 0.9)),
+      };
+    }
+
+    case "posting": {
+      // Head down to the phone on the ground, with a prod of the nose at
+      // it every so often: Pikku has no thumbs to write with.
+      return {
+        headPitch: PHONE_HEAD - 0.07 * nowAndThen(seconds, 0.9, 0.22),
+        headTilt: 0.1 * smoothstep(wave(seconds, 0.06) * 3 - 1.8),
+        pitch: -0.06,
       };
     }
 
@@ -502,6 +521,81 @@ const coatMesh = (form: Form, material: MeshLambertMaterial): Mesh => {
   return mesh;
 };
 
+/**
+ * The phone Pikku writes on: a small dark handset with a lit screen, set
+ * down on the ground with its far end propped up on its stand, so that the
+ * screen looks back up at Pikku. Its case is iron and not the putty of the
+ * old computer, which is lost against sand and pale stone. It is built with
+ * its near end at the origin, lying along x.
+ */
+const PHONE_LONG = 0.26;
+const PHONE_WIDE = 0.15;
+const PHONE_THICK = 0.024;
+
+/** How far ahead of Pikku's middle its near end rests, where the nose comes down. */
+const PHONE_AHEAD = 0.82;
+
+/** How far the phone is tipped up off the ground, as an angle. */
+const PHONE_TIP = 0.6;
+
+/** How brightly its screen glows, lit as it is while Pikku writes. */
+const PHONE_GLOW = 0.55;
+
+/** Smaller than this, the phone is away and is not drawn. */
+const PHONE_AWAY = 0.02;
+
+const createPhone = (
+  dress: (material: MeshLambertMaterial) => MeshLambertMaterial
+): Group => {
+  const middle = PHONE_LONG / 2;
+  const handset = createForm();
+  box(handset, [middle, 0, 0], [PHONE_LONG, PHONE_THICK, PHONE_WIDE], {
+    side: CHARRED,
+    top: IRON,
+  });
+
+  const screen = createForm();
+  box(
+    screen,
+    [middle, PHONE_THICK, 0],
+    [PHONE_LONG - 0.05, 0.005, PHONE_WIDE - 0.03],
+    SCREEN
+  );
+
+  const glass = new MeshLambertMaterial({
+    emissiveIntensity: PHONE_GLOW,
+    vertexColors: true,
+  });
+
+  glass.emissive.setRGB(...SCREEN_TEXT);
+
+  const tipped = new Group();
+  tipped.rotation.z = PHONE_TIP;
+  tipped.add(
+    coatMesh(handset, dress(new MeshLambertMaterial({ vertexColors: true }))),
+    new Mesh(toGeometry(screen), glass)
+  );
+
+  // The stand: a strut from the back of the phone down to the ground.
+  const far = PHONE_LONG * 0.8;
+  const stand = createForm();
+  beam(
+    stand,
+    [far * Math.cos(PHONE_TIP), far * Math.sin(PHONE_TIP), 0],
+    [far * Math.cos(PHONE_TIP) + 0.05, 0, 0],
+    0.026,
+    IRON
+  );
+
+  const phone = new Group();
+  phone.add(
+    tipped,
+    coatMesh(stand, dress(new MeshLambertMaterial({ vertexColors: true })))
+  );
+
+  return phone;
+};
+
 /** How far the legs fold forward when Pikku lies down, front and hind. */
 const TUCK_FRONT = 1.36;
 const TUCK_HIND = 1.2;
@@ -573,8 +667,14 @@ export const createPikku = (
     return ear;
   });
 
+  // The phone is set down on the ground, so it is no part of what leans
+  // and bobs. It is added last, after everything Pikku is made of.
+  const phone = createPhone(dress);
+  group.add(phone);
+
   const pose: Pose = { ...STANDING };
   let gait = 0;
+  let out = 0;
 
   const update = (look: PikkuLook, seconds: number, elapsed: number): void => {
     const target = poseFor(look.stance, look.kind, seconds);
@@ -590,6 +690,20 @@ export const createPikku = (
     gait = mix(gait, look.stance === "walking" ? 1 : 0, settle);
 
     const lean = Math.atan(Math.min(STEEPEST, Math.max(-STEEPEST, look.slope)));
+
+    // The phone comes out when Pikku stops to write and is put away after,
+    // and lies on the ground ahead however steeply that climbs.
+    out = mix(out, look.kind === "posting" ? 1 : 0, settle);
+    phone.visible = out > PHONE_AWAY;
+    phone.scale.setScalar(out);
+    phone.rotation.z = lean;
+
+    phone.position.set(
+      PHONE_AHEAD * Math.cos(lean),
+      PHONE_AHEAD * Math.sin(lean),
+      0
+    );
+
     frame.position.y = pose.lift;
     frame.rotation.set(pose.roll, 0, pose.pitch + lean * (1 - pose.tuck));
 

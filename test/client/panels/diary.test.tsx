@@ -4,6 +4,7 @@ import { Diary } from "../../../src/client/panels/diary.tsx";
 import { diaryOf } from "../../../src/server/diary.ts";
 import type { Thought } from "../../../src/server/diary.ts";
 import { newsOfMake } from "../../../src/server/makes.ts";
+import { newsOfMention, newsOfPost } from "../../../src/server/x.ts";
 import { labelAction } from "../../../src/world/actions.ts";
 import type { Action } from "../../../src/world/actions.ts";
 import { HOUR, MINUTE, dayStartAt } from "../../../src/world/clock.ts";
@@ -330,6 +331,56 @@ describe("the events of a day in the diary", () => {
 
     expect(tabOpen(within)).toStrictEqual(["Events"]);
     expect(lines(within)).toStrictEqual([["A test of waking yesterday."]]);
+  });
+});
+
+describe("what is written on X, in the diary", () => {
+  const ON_X: ReadonlyMap<string, DiaryPage> = new Map([
+    [
+      "/api/diary",
+      dayOf(
+        3,
+        diaryOf(
+          [],
+          [
+            newsOfMention(
+              { handle: "sam", text: "A test of writing to Pikku." },
+              past(1)
+            ),
+            newsOfPost(
+              { handle: "sam", post: "9001", text: "A test of answering." },
+              past(2)
+            ),
+            newsOfPost({ handle: null, post: null, text: "Unsent." }, past(3)),
+          ]
+        )
+      ),
+    ],
+  ]);
+
+  it("is among the events, each with a mark, and a post with where to read it", async () => {
+    const within = await open(ON_X);
+    await choose(within, "Events");
+    const written = markOn(within, "wrote to Pikku");
+    const answered = markOn(within, "answered @sam");
+
+    expect(lines(within)).toStrictEqual([
+      ["The phone could not send what Pikku wrote for X."],
+      ["Pikku answered @sam on X: “A test of answering.” Read it on x.com"],
+      ["@sam wrote to Pikku on X: “A test of writing to Pikku.”"],
+    ]);
+    expect(written).not.toBeNull();
+    expect(answered).not.toBeNull();
+    expect(written).not.toBe(answered);
+  });
+
+  it("has what Pikku wrote there among the thoughts, and not what was written to Pikku", async () => {
+    const within = await open(ON_X);
+
+    expect(lines(within)).toStrictEqual([
+      ["The phone could not send what Pikku wrote for X."],
+      ["Pikku answered @sam on X: “A test of answering.” Read it on x.com"],
+    ]);
   });
 });
 

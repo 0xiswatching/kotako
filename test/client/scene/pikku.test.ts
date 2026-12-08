@@ -157,11 +157,110 @@ describe("Pikku as it is built", () => {
 
     const meshes = meshesOf(pikku);
 
-    // A body, a head, four legs and two ears. The eyes are not coat.
-    expect(meshes.filter((mesh) => mesh.material === dressed)).toHaveLength(8);
-    expect(meshes).toHaveLength(12);
-    expect(given).toHaveLength(1);
-    expect(given[0]?.vertexColors).toBeTruthy();
+    // A body, a head, four legs and two ears, and the phone's case and its
+    // stand. The eyes are not coat, and nor is the phone's screen.
+    expect(meshes.filter((mesh) => mesh.material === dressed)).toHaveLength(10);
+    expect(meshes).toHaveLength(15);
+    expect(given).toHaveLength(3);
+    expect(given.every((material) => material.vertexColors)).toBeTruthy();
+  });
+});
+
+/** The phone, which is the last thing Pikku is built with. */
+const phoneOf = ({ group }: Pikku): Object3D =>
+  group.children.at(-1) ?? MISSING;
+
+/** Where the middle of the phone's screen is, and how big the phone is drawn. */
+const phoneAt = (pikku: Pikku) => {
+  const phone = phoneOf(pikku);
+
+  return {
+    ahead: phone.position.x,
+    size: phone.scale.x,
+    up: phone.position.y,
+    visible: phone.visible,
+  };
+};
+
+/** How brightly a mesh glows by itself, in green, which the screen's light is. */
+const glow = (mesh: Mesh | undefined): number =>
+  mesh?.material instanceof MeshLambertMaterial
+    ? mesh.material.emissiveIntensity * mesh.material.emissive.g
+    : Number.NaN;
+
+describe("the phone Pikku writes on", () => {
+  it("is put away while Pikku does anything else", () => {
+    for (const kind of ["idle", "browsing", "eat", "thinking"] as const) {
+      const pikku = createPikku();
+      pikku.update({ kind, slope: 0, stance: "standing" }, 3, 0);
+
+      expect(phoneAt(pikku).visible).toBeFalsy();
+    }
+  });
+
+  it("is out on the ground ahead of Pikku while Pikku writes, where its nose comes down", () => {
+    const pikku = createPikku();
+    pikku.update({ kind: "posting", slope: 0, stance: "standing" }, 3, 0);
+    pikku.group.updateMatrixWorld(true);
+    const room = new Box3().setFromObject(phoneOf(pikku), true);
+
+    expect(phoneAt(pikku)).toStrictEqual({
+      ahead: 0.82,
+      size: 1,
+      up: 0,
+      visible: true,
+    });
+    // It rests on the ground, propped up: its near end down, its far end up.
+    expect(Math.abs(room.min.y)).toBeLessThan(0.01);
+    expect(room.max.y).toBeGreaterThan(0.08 * PIKKU_SIZE);
+    expect(room.max.y).toBeLessThan(0.2 * PIKKU_SIZE);
+    expect(room.min.x).toBeGreaterThan(0.6);
+  });
+
+  it("has a screen that is lit, on a case and a stand that take the light as Pikku does", () => {
+    const [handset, screen, stand] = meshesOf(createPikku()).slice(-3);
+
+    expect(glow(screen)).toBeGreaterThan(0.3);
+    expect(glow(handset)).toBe(0);
+    expect(glow(stand)).toBe(0);
+    expect([handset?.castShadow, stand?.castShadow]).toStrictEqual([
+      true,
+      true,
+    ]);
+  });
+
+  it("comes out and goes away over a moment, and not all at once", () => {
+    const pikku = createPikku();
+    const look = { slope: 0, stance: "standing" } as const;
+    pikku.update({ ...look, kind: "posting" }, 0, FRAME);
+    const coming = phoneAt(pikku).size;
+    pikku.update({ ...look, kind: "posting" }, 1, 2);
+    const out = phoneAt(pikku);
+    pikku.update({ ...look, kind: "idle" }, 1, FRAME);
+    const going = phoneAt(pikku);
+    pikku.update({ ...look, kind: "idle" }, 3, 2);
+
+    expect(coming).toBeGreaterThan(0);
+    expect(coming).toBeLessThan(0.5);
+    expect(out.size).toBeCloseTo(1, 3);
+    expect(going.size).toBeLessThan(out.size);
+    expect([going.visible, phoneAt(pikku).visible]).toStrictEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it("lies on the ground however steeply it climbs ahead", () => {
+    const pikku = createPikku();
+    pikku.update({ kind: "posting", slope: 0.2, stance: "standing" }, 3, 0);
+    const up = phoneAt(pikku);
+    pikku.update({ kind: "posting", slope: -0.2, stance: "standing" }, 3, 0);
+    const down = phoneAt(pikku);
+
+    // Ahead of Pikku the ground is higher by its slope, and so is the phone.
+    expect(up.up / up.ahead).toBeCloseTo(0.2, 5);
+    expect(down.up / down.ahead).toBeCloseTo(-0.2, 5);
+    expect(phoneOf(pikku).rotation.z).toBeCloseTo(Math.atan(-0.2), 5);
   });
 });
 
@@ -241,6 +340,19 @@ describe("how Pikku holds itself awake", () => {
     expect(most(tilts)).toBeCloseTo(0.2);
     expect(least(tilts)).toBe(0);
     expect(level.length).toBeGreaterThan(tilts.length / 2);
+  });
+
+  it("bows its head to the phone, and prods at it with its nose every so often", () => {
+    const writing = through("posting", "standing", MINUTE);
+    const nods = writing.map((held) => held.headPitch);
+    const still = nods.filter((nod) => nod === most(nods));
+
+    // Lower than to what it is making, and not so low as to eat.
+    expect(most(nods)).toBeLessThan(-0.5);
+    expect(least(nods)).toBeGreaterThan(-0.8);
+    expect(most(nods) - least(nods)).toBeCloseTo(0.07);
+    expect(still.length).toBeGreaterThan(nods.length / 2);
+    expect(writing[0]?.lean).toBeLessThan(0);
   });
 
   it("keeps its nose down and looks about on a wander, as it does looking a thing over", () => {

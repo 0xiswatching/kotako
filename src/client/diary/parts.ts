@@ -14,19 +14,21 @@ export const PART_LABELS: Readonly<Record<Part, string>> = {
 };
 
 /**
- * What is Pikku's own: what Pikku thought and said, and what came of an idea
- * at the old computer or the workbench.
+ * What is Pikku's own: what Pikku thought and said, what came of an idea
+ * at the old computer or the workbench, and what Pikku wrote on X.
  */
 const OF_THE_MIND: ReadonlySet<DiaryEntry["kind"]> = new Set([
   "thought",
   "said",
   "read",
   "made",
+  "posted",
 ]);
 
 /**
  * The lines of a day that belong to one part of it. Everything that
- * happened is an event, so what Pikku said, read and made is in both.
+ * happened is an event, so what Pikku said, read, made and posted is in
+ * both.
  */
 export const partOf = (
   entries: readonly DiaryEntry[],
