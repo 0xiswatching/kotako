@@ -1,7 +1,7 @@
 import { LOOK_BACK_MOST_HOURS } from "../world/admin.ts";
 import type { XSeen } from "../world/admin.ts";
 import { tidyWords } from "../world/gifts.ts";
-import { sameHandle, tidyHandle } from "../world/posts.ts";
+import { sameHandle, tidyHandle, withoutCodes } from "../world/posts.ts";
 import type { WorldEvent } from "../world/world.ts";
 import { clip } from "./text.ts";
 import type { Mentioned, Tokens, XAccount } from "./x-api.ts";
@@ -248,9 +248,14 @@ export const asksToStop = (text: string): boolean => {
   );
 };
 
-/** What someone wrote, without the names it calls or any address in it. */
+/**
+ * What someone wrote, without the names it calls, any address in it or
+ * anything that reads as a key or the number of an account.
+ */
 const wordsOf = (text: string): string => {
-  let plain = text.replaceAll(CALLED, " ").replaceAll(ADDRESS_IN_TEXT, " ");
+  let plain = withoutCodes(
+    text.replaceAll(CALLED, " ").replaceAll(ADDRESS_IN_TEXT, " ")
+  );
 
   for (const [escaped, mark] of ESCAPED) {
     plain = plain.replaceAll(escaped, mark);

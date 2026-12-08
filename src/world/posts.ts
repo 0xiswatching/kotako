@@ -70,15 +70,48 @@ const CALLING = /[@＠](?=[\p{L}\p{N}_])/gu;
  */
 const ADDRESS = /(?:https?:\/\/|www\.)\S|[\p{L}\p{N}]\.\p{L}{2,}/iu;
 
+/**
+ * A tag: a word with a hash or a dollar sign in front of it. X draws one as
+ * a link too, to everything anyone has written under the same tag, and
+ * lists the post there among them. A post of Pikku's stands by itself.
+ */
+const TAG = /[#＃](?=[\p{N}_]*\p{L})|[$＄](?=\p{L})/u;
+
+/** The shortest run of letters and digits that is taken for a code. */
+export const CODE_LENGTH = 24;
+
+/** A run of plain letters and digits with nothing between them. */
+const RUN = /[A-Za-z0-9]+/gu;
+
+const LETTER = /[A-Za-z]/u;
+const DIGIT = /\d/u;
+
+/**
+ * Whether a run is a code: longer than any word, with letters and digits
+ * both. It is how a key, a password or the number of an account is written,
+ * and nothing that is ever said aloud.
+ */
+const isCode = (run: string): boolean =>
+  run.length >= CODE_LENGTH && LETTER.test(run) && DIGIT.test(run);
+
+/**
+ * Some words without any code in them. A stranger's words lose theirs
+ * before anyone reads them, as they lose a web address.
+ */
+export const withoutCodes = (text: string): string =>
+  text.replaceAll(RUN, (run) => (isCode(run) ? " " : run));
+
 /** Words as they may be posted, or why they may not be. */
 export type Written =
   | { ok: true; text: string }
-  | { ok: false; why: "empty" | "long" | "address" };
+  | { ok: false; why: "empty" | "long" | "address" | "tag" | "code" };
 
 /**
  * The words of a post as they would go out: on one line, calling nobody.
- * Words that are empty, too long or carry an address are turned away whole,
- * since a post cut short or changed would be one Pikku never wrote.
+ * Words that are empty or too long, or that carry an address, a tag or a
+ * code, are turned away whole, since a post cut short or changed would be
+ * one Pikku never wrote. Pikku has no code to give out, and one that came
+ * in a stranger's words is not Pikku's to pass on.
  */
 export const tidyPost = (raw: string): Written => {
   const text = raw
@@ -93,6 +126,14 @@ export const tidyPost = (raw: string): Written => {
 
   if (ADDRESS.test(text)) {
     return { ok: false, why: "address" };
+  }
+
+  if (TAG.test(text)) {
+    return { ok: false, why: "tag" };
+  }
+
+  if (withoutCodes(text) !== text) {
+    return { ok: false, why: "code" };
   }
 
   return weighPost(text) > POST_MAX_WEIGHT

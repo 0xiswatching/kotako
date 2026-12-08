@@ -1109,6 +1109,16 @@ describe("writing something for X", () => {
       reason:
         "A post cannot carry a web address, or anything that looks like one. Leave it out, and put a space after every full stop.",
     });
+    expect(refused("Low tide #island").result).toStrictEqual({
+      ok: false,
+      reason:
+        "A post cannot carry a tag, which is a word with # or $ in front of it. Say it in plain words.",
+    });
+    expect(refused(`Found this: a1${"b2c3".repeat(8)}`).result).toStrictEqual({
+      ok: false,
+      reason:
+        "A post cannot carry a long run of letters and digits. Leave it out.",
+    });
   });
 
   it("is turned away as an answer if it names nobody who could be answered", () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import { HOUR } from "../../src/world/clock.ts";
 import {
+  CODE_LENGTH,
   POSTS_PER_DAY,
   POST_MAX_WEIGHT,
   POST_REST_MS,
@@ -10,6 +11,7 @@ import {
   tidyHandle,
   tidyPost,
   weighPost,
+  withoutCodes,
 } from "../../src/world/posts.ts";
 
 describe("how much a post weighs", () => {
@@ -63,6 +65,50 @@ describe("the words of a post", () => {
     );
   });
 
+  it("are turned away if they carry a tag, which X would draw as a link too", () => {
+    const refused = { ok: false, why: "tag" } as const;
+
+    for (const words of [
+      "Low tide again #island",
+      "A good morning for it. ＃frogs",
+      "Third one today #3rd",
+      "$SNACK is all I think about",
+      "Berries ＄Berry",
+    ]) {
+      expect(tidyPost(words)).toStrictEqual(refused);
+    }
+  });
+
+  it("may have a hash or a dollar sign in them that makes no tag", () => {
+    for (const words of [
+      "The frogs are #1 at singing.",
+      "A shell like that must be worth $5 at least.",
+      "Up the track # down the track",
+    ]) {
+      expect(tidyPost(words)).toStrictEqual({ ok: true, text: words });
+    }
+  });
+
+  it("are turned away if they carry a code: a long run of letters and digits", () => {
+    const refused = { ok: false, why: "code" } as const;
+    const code = `k9${"aB3x".repeat(CODE_LENGTH / 4)}`;
+
+    expect(tidyPost(`Somebody left this: ${code}`)).toStrictEqual(refused);
+    expect(tidyPost(`${code}.`)).toStrictEqual(refused);
+    expect(tidyPost(`a1${"b".repeat(CODE_LENGTH - 2)}`)).toStrictEqual(refused);
+  });
+
+  it("may have a long word or a long number in them, or a short run of both", () => {
+    for (const words of [
+      `Z${"z".repeat(CODE_LENGTH * 2)}.`,
+      `I counted to ${"9".repeat(CODE_LENGTH)} frogs, or near enough.`,
+      `a1${"b".repeat(CODE_LENGTH - 3)} is no word I know.`,
+      `Up at 6am, ${"very-".repeat(8)}early.`,
+    ]) {
+      expect(tidyPost(words)).toStrictEqual({ ok: true, text: words });
+    }
+  });
+
   it("may have full stops in them that make no address", () => {
     for (const words of [
       "It was 3.5 metres, e.g. quite high.",
@@ -84,6 +130,17 @@ describe("the words of a post", () => {
       ok: false,
       why: "long",
     });
+  });
+});
+
+describe("a stranger's words", () => {
+  it("lose any code in them, and nothing else", () => {
+    const code = `0x${"4fE2".repeat(CODE_LENGTH / 4)}`;
+
+    expect(withoutCodes(`send it to ${code} today`)).toBe("send it to   today");
+    expect(withoutCodes("hello from the mainland, all 12 of us")).toBe(
+      "hello from the mainland, all 12 of us"
+    );
   });
 });
 

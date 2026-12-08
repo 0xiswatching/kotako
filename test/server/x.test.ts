@@ -138,6 +138,19 @@ describe("a post that names Pikku", () => {
     });
   });
 
+  it("loses anything that reads as a key or the number of an account", () => {
+    const keyed = post(`@pikku_world is this yours? 7x${"Kp4Q".repeat(8)} ok`);
+
+    expect(sift(keyed, ME)).toMatchObject({
+      take: true,
+      text: "is this yours? ok",
+    });
+    expect(sift(post(`@pikku_world a1${"b2c3".repeat(8)}`), ME)).toMatchObject({
+      take: false,
+      why: "empty",
+    });
+  });
+
   it("is cut to length", () => {
     const long = sift(post(`@pikku_world ${"tide ".repeat(200)}`), ME);
 

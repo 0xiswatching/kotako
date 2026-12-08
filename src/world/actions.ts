@@ -652,8 +652,10 @@ const UNWRITTEN: Readonly<
 > = {
   address:
     "A post cannot carry a web address, or anything that looks like one. Leave it out, and put a space after every full stop.",
+  code: "A post cannot carry a long run of letters and digits. Leave it out.",
   empty: "You got your phone out with nothing to write.",
   long: `That is too long for one post. Keep it to ${POST_MAX_WEIGHT} characters or fewer.`,
+  tag: "A post cannot carry a tag, which is a word with # or $ in front of it. Say it in plain words.",
 };
 
 /**
