@@ -24,14 +24,41 @@ const TIERS = [
   },
 ] as const;
 
-const timesText = (recalls: number): string => {
-  if (recalls === 0) {
-    return "Has not come to mind since";
+/** How long ago a memory was kept, in the island's days. */
+const keptText = (days: number): string => {
+  if (days <= 0) {
+    return "Kept today";
   }
 
-  return recalls === 1
-    ? "Came to mind on 1 day since"
-    : `Came to mind on ${recalls} days since`;
+  return days === 1 ? "Kept yesterday" : `Kept ${days} days ago`;
+};
+
+/** How a small count of times is said. */
+const TIMES: ReadonlyMap<number, string> = new Map([
+  [1, "once"],
+  [2, "twice"],
+]);
+
+/**
+ * How often a memory has come back to mind since it was kept. It is counted
+ * once for each day it does, which is as often as it is made firmer.
+ */
+const timesText = (recalls: number): string =>
+  recalls === 0
+    ? "Has not come back to mind"
+    : `Has come back to mind ${TIMES.get(recalls) ?? `${recalls} times`}`;
+
+/**
+ * What is said under a memory: when it was kept, and how often it has come
+ * back since. One kept today has had no time to, so nothing is said of that.
+ */
+const lineFor = (memory: MemoryView, today: number): string => {
+  const days = today - memory.madeOn;
+  const kept = keptText(days);
+
+  return days <= 0 && memory.recalls === 0
+    ? `${kept}.`
+    : `${kept}. ${timesText(memory.recalls)}.`;
 };
 
 interface SlotsProps {
@@ -71,9 +98,11 @@ const Slots = ({ memories, room }: SlotsProps) => (
 
 interface MemoryProps {
   memory: MemoryView;
+  /** The day it is on the island, which says how long ago it was kept. */
+  today: number;
 }
 
-const Memory = ({ memory }: MemoryProps) => {
+const Memory = ({ memory, today }: MemoryProps) => {
   const percent = Math.round(memory.strength * PERCENT);
   const faint = memory.strength < FAINT;
 
@@ -101,7 +130,7 @@ const Memory = ({ memory }: MemoryProps) => {
       </div>
       <p className={`${SMALL} text-ink/70 tabular-nums`}>
         {faint ? "Nearly gone. " : ""}
-        {timesText(memory.recalls)}
+        {lineFor(memory, today)}
       </p>
     </li>
   );
@@ -158,7 +187,11 @@ const Held = ({ page }: HeldProps) => {
               {memories.length === 0 ? null : (
                 <ul className="flex flex-col gap-5 pt-3">
                   {memories.map((memory) => (
-                    <Memory key={memory.id} memory={memory} />
+                    <Memory
+                      key={memory.id}
+                      memory={memory}
+                      today={page.today}
+                    />
                   ))}
                 </ul>
               )}

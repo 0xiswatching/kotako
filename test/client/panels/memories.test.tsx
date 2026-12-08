@@ -20,10 +20,11 @@ const memory = (
   id: string,
   tier: MemoryView["tier"],
   strength: number,
-  recalls: number
+  recalls: number,
+  madeOn = 2
 ): MemoryView => ({
   id,
-  madeOn: 2,
+  madeOn,
   recalls,
   strength,
   text: `A test memory, ${id}.`,
@@ -235,21 +236,39 @@ describe("the page of what Pikku remembers", () => {
     ]);
   });
 
-  it("says on how many days each memory has come to mind since", async () => {
+  it("says how long ago each memory was kept, and how often it has come back to mind", async () => {
     const within = await open(SOME);
 
     expect(kept(within, "Lasting").map((line) => line[1])).toStrictEqual([
-      "Came to mind on 4 days since",
-      "Came to mind on 1 day since",
+      "Kept 7 days ago. Has come back to mind 4 times.",
+      "Kept 7 days ago. Has come back to mind once.",
     ]);
-    expect(kept(within, "Recent")[0]?.[1]).toBe("Has not come to mind since");
+    expect(kept(within, "Recent")[0]?.[1]).toBe(
+      "Kept 7 days ago. Has not come back to mind."
+    );
+  });
+
+  it("says of one kept yesterday or today that it was, and nothing of what there has been no time for", async () => {
+    const within = await open(
+      holding([
+        memory("firm", "short", 0.9, 2, 8),
+        memory("new", "short", 0.5, 0, 9),
+        memory("old", "short", 0.4, 1, 9),
+      ])
+    );
+
+    expect(kept(within, "Recent").map((line) => line[1])).toStrictEqual([
+      "Kept yesterday. Has come back to mind twice.",
+      "Kept today.",
+      "Kept today. Has come back to mind once.",
+    ]);
   });
 
   it("says of a memory that is nearly gone that it is, and of no other", async () => {
     const within = await open(SOME);
 
     expect(kept(within, "Recent")[1]?.[1]).toBe(
-      "Nearly gone. Has not come to mind since"
+      "Nearly gone. Kept 7 days ago. Has not come back to mind."
     );
     expect(within.textContent?.split("Nearly gone.")).toHaveLength(2);
     expect(within.querySelectorAll("[data-faint]")).toHaveLength(1);
