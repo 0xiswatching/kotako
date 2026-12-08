@@ -25,7 +25,7 @@ info:
 
     # How often
 
-    One address may make 600 requests that only read in a minute, and 30 of the others: leaving a gift, and anything under `/api/admin`. Opening the live connection counts as reading. One request over, and every address is answered the same way until the minute is up, whatever it asked for:
+    One address may make 600 requests that only read in a minute, and 30 of the others: leaving a gift, coming back from a sign-in at X, and anything under `/api/admin`. Opening the live connection counts as reading. One request over, and every address is answered the same way until the minute is up, whatever it asked for:
 
     ```txt
     HTTP/1.1 429 Too Many Requests
@@ -73,6 +73,8 @@ tags:
       ```
 
       With no secret set they answer 404, as if nothing were there. With the wrong one they answer 401. None is ever cached.
+
+      One address here carries no secret, as it is a browser that X sends to it: [where a sign-in at X comes back to](/api/looking-after/finish-sign-in). It does nothing without a ticket that a request with the secret made a moment before.
 
 paths:
   /api/diary:
@@ -622,6 +624,114 @@ paths:
                     type: string
                     const: unsent
 
+  /api/admin/x/connect:
+    post:
+      operationId: beginSignIn
+      tags: [Looking after]
+      summary: Begin signing Pikku in to X
+      description: |
+        Begins signing Pikku in to [X](/docs/running/x), and answers with the address at X to open in a browser that is signed in there as Pikku's account. It takes no body.
+
+        The address carries a ticket made for this sign-in alone, which is good once and for ten minutes. Nothing is asked of X by this request.
+      security:
+        - adminSecret: []
+      responses:
+        "200":
+          description: Where to go to say that the app may post as the account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, url]
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                  url:
+                    type: string
+                    format: uri
+                    description: The address at X to open.
+        "401":
+          $ref: "#/components/responses/WrongSecret"
+        "404":
+          $ref: "#/components/responses/NoSecret"
+        "409":
+          description: X is not set up. The account's name or one of the app's two keys is missing.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, why]
+                properties:
+                  ok:
+                    type: boolean
+                    const: false
+                  why:
+                    type: string
+                    const: "off"
+
+  /api/admin/x/disconnect:
+    post:
+      operationId: signOut
+      tags: [Looking after]
+      summary: Sign Pikku out of X
+      description: Throws away the tokens Pikku holds for X, and tells X they are done with. Whatever X says to that, they are gone from the island. It takes no body, and does no harm to a Pikku that is not signed in.
+      security:
+        - adminSecret: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Admin"
+        "401":
+          $ref: "#/components/responses/WrongSecret"
+        "404":
+          $ref: "#/components/responses/NoSecret"
+
+  /api/x/callback:
+    get:
+      operationId: finishSignIn
+      tags: [Looking after]
+      summary: Come back from a sign-in at X
+      description: |
+        Where X sends a browser back to once the person there has said yes or no to [a sign-in](/docs/running/x#what-the-sign-in-is). It is for a browser and not for a script.
+
+        It carries no admin secret, as a browser coming from X has none to show. The ticket stands in for it: nothing is done for one that [beginning a sign-in](/api/looking-after/begin-sign-in) did not just make, and each is good once. With a good ticket, the code is exchanged at X for tokens, and they are kept only if they are for the one account Pikku is to have.
+
+        Whatever comes of it, the answer sends the browser on to the admin page, which says how it went. It is counted with the requests that change something.
+      security: []
+      parameters:
+        - name: state
+          in: query
+          description: The ticket, as beginning the sign-in made it and X handed it back.
+          schema:
+            type: string
+            maxLength: 1024
+        - name: code
+          in: query
+          description: What X gives to be exchanged for tokens. Left out when the person said no.
+          schema:
+            type: string
+            maxLength: 1024
+      responses:
+        "303":
+          description: |
+            The browser is sent to `/admin?x=…`, with one word for how it went:
+
+            - `connected`: Pikku is signed in.
+            - `refused`: the person said no at X.
+            - `expired`: no sign-in with this ticket was under way. It took more than ten minutes, was finished already or was never begun, or X is not set up.
+            - `wrong`: the browser was signed in to X as an account other than Pikku's. Nothing was kept.
+            - `failed`: X would not exchange the code, or could not be reached.
+          headers:
+            Location:
+              description: The admin page, with how the sign-in went.
+              schema:
+                type: string
+                examples: ["/admin?x=connected"]
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+
 components:
   securitySchemes:
     adminSecret:
@@ -1147,7 +1257,7 @@ components:
               description: The work beside the mind that is under way.
               items:
                 type: string
-                enum: [heartbeat, sleep, read, gift, make]
+                enum: [heartbeat, sleep, read, gift, make, post, mentions]
             standIn:
               type: boolean
               description: Whether the scripted stand-in is running in place of a model.
@@ -1223,6 +1333,47 @@ components:
             trouble:
               type: [string, "null"]
               description: What is wrong now, in a sentence or two, or null if nothing is.
+        x:
+          type: object
+          required: [handle, account, posts, replies, waiting, read, trouble]
+          description: Pikku's name on [X](/docs/running/x). A Pikku from before it could have one says nothing of it. The tokens are never part of it.
+          properties:
+            handle:
+              type: [string, "null"]
+              description: The one account Pikku may be signed in as, as it is set. Null if X is not set up, which is when the name or one of the app's two keys is missing.
+            account:
+              type: [object, "null"]
+              required: [handle, since]
+              description: Who Pikku is signed in as, if Pikku is.
+              properties:
+                handle:
+                  type: string
+                  description: The account's name, as X gives it.
+                since:
+                  type: integer
+                  description: The real time Pikku was signed in.
+            posts:
+              type: integer
+              description: How many posts of its own Pikku has written today, of three.
+            replies:
+              type: integer
+              description: How many answers Pikku has given today, of a hundred.
+            waiting:
+              type: integer
+              description: How many things written to Pikku are waiting for an answer.
+            read:
+              type: integer
+              description: How many posts X has handed over today, which is what it charges for. Two hundred are read in a day at most.
+            trouble:
+              type: [object, "null"]
+              required: [why, at]
+              description: What went wrong the last time asking X for something went wrong, or null if nothing has since Pikku was last signed in or out.
+              properties:
+                why:
+                  type: string
+                at:
+                  type: integer
+                  description: The real time it went wrong.
 
     AdminGift:
       type: object

@@ -25,6 +25,7 @@ These are in `vars`, in `wrangler.jsonc`. Each is a string.
 | `JUDGE_MODEL` | `gpt-6-luna` | The model that looks at what a visitor has left. It must be able to see pictures |
 | `MAKER_MODEL` | `gpt-6-luna` | The model that draws what Pikku makes at the workbench |
 | `TURNSTILE_SITE_KEY` | The key for `pikku.world` | The public key of the Turnstile widget that checks a visitor is a person. Replace it with your own |
+| `X_HANDLE` | `pikku_world` | The one account on X that Pikku may be signed in as, without the `@`. Replace it with your own, or leave it empty for a Pikku with no name there. It does nothing without the two keys below. See [Giving Pikku a name on X](/docs/running/x) |
 
 A model has to be in the table of prices in `src/server/mind/cost.ts`. See [Using another model](/docs/running/costs#using-another-model).
 
@@ -36,10 +37,12 @@ A model has to be in the table of prices in `src/server/mind/cost.ts`. See [Usin
 | `ADMIN_SECRET` | To deploy, and for the admin page | Opens [the admin page](/docs/running/admin). One shorter than sixteen characters opens nothing |
 | `TURNSTILE_SECRET_KEY` | For gifts, on a deployed Pikku | The secret key of the Turnstile widget. Not needed on `localhost` |
 | `ALERT_WEBHOOK_URL` | To be told of trouble, on a deployed Pikku | The address of an incoming webhook, over HTTPS, that word is sent to when turns stop or the day's money is spent. See [Keeping watch](/docs/running/watching) |
+| `X_CLIENT_ID` | For a name on X, on a deployed Pikku | The Client ID of the app at X that Pikku posts through. See [Giving Pikku a name on X](/docs/running/x) |
+| `X_CLIENT_SECRET` | For a name on X, on a deployed Pikku | The Client Secret of the same app |
 
 The first two are named as required in `wrangler.jsonc`, and are given with the first deploy. See [Deploying](/docs/running/deploying).
 
-Locally, the first two go in `.dev.vars`. The third is not needed there, as the check for a person uses Cloudflare's testing keys on `localhost`. The fourth is not read there: Wrangler hands a local Worker only the secrets that are named as required.
+Locally, the first two go in `.dev.vars`. The third is not needed there, as the check for a person uses Cloudflare's testing keys on `localhost`. The rest are not read there: Wrangler hands a local Worker only the secrets that are named as required. So a Pikku on your own machine sends no word of trouble and has no name on X.
 
 ```sh title=".dev.vars"
 OPENAI_API_KEY=sk-...
@@ -118,3 +121,4 @@ Most of what shapes Pikku's life is in code, on purpose, because the server and 
 - who Pikku is: `PERSONA` in `src/server/mind/brief.ts`
 - how much room memory has: `src/server/memory/memory.ts`
 - the limits on gifts: `src/world/gifts.ts`
+- how much Pikku may post on X, and how much of what is written to it is read: `src/world/posts.ts` and `src/server/x.ts`

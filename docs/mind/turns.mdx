@@ -20,7 +20,7 @@ A new session is started:
 
 A new session is told the last three things Pikku thought, and reminded of the six lasting memories Pikku holds most firmly, of [the landmarks](/docs/island/places#off-the-tracks) Pikku has come across, of what Pikku [keeps coming back to](/docs/mind/memory#what-pikku-is-curious-about) and of the three [questions](/docs/mind/memory#what-pikku-wonders-about) most lately on Pikku's mind, so that a new session is not a new Pikku.
 
-One that is started in the middle of a day is also told what the day has held so far, each thing with the time it happened: what Pikku read, made and was given, anything that happened to Pikku, and the last of each thing only Pikku saw, such as what a look round a place showed or what was come across off the track. It is told up to thirty of them, the latest. Each morning begins with none, and what is worth keeping of the day before is in [what Pikku remembers](/docs/mind/memory).
+One that is started in the middle of a day is also told what the day has held so far, each thing with the time it happened: what Pikku read, made, posted and was given, anything that happened to Pikku, and the last of each thing only Pikku saw, such as what a look round a place showed or what was come across off the track. It is told up to thirty of them, the latest. Each morning begins with none, and what is worth keeping of the day before is in [what Pikku remembers](/docs/mind/memory).
 
 ## What a session begins with
 
@@ -30,7 +30,7 @@ Every session is given the same instructions, in this order:
 2. **What Pikku has become.** Up to two lines Pikku has added to the persona over time. See [Memory](/docs/mind/memory#the-persona-is-never-rewritten).
 3. **What Pikku has come to think.** Up to four views that have settled, each with the question it began as. See [What Pikku wonders about](/docs/mind/memory#what-pikku-wonders-about).
 4. **The places.** Each of [the eight places](/docs/island/places), what it is for, how long that takes and whether there is cover there from the weather.
-5. **The rules of a turn.** What an answer looks like, and [the ten things Pikku can do](/docs/island/actions).
+5. **The rules of a turn.** What an answer looks like, and [the ten things Pikku can do](/docs/island/actions). A Pikku that is signed in to [X](/docs/mind/x) is told of two more, and of the phone they are done on.
 6. **What Pikku has worked out.** Up to six short practical notes, also from memory.
 
 The persona always comes first and whole. Nothing is ever put in its place.
@@ -55,11 +55,23 @@ One piece of news goes on that last line. When there are several, each has a lin
 
 Where the sea can be seen, which is at the Cove and the Jetty and out at the three landmarks beside them, the second line also says [how the tide is](/docs/island/moon-and-tide#what-pikku-is-told), such as `You are at cove, idle. The tide is coming in.` Once Pikku has come across [the rock pools](/docs/island/moon-and-tide#what-the-tide-uncovers), the line goes on at the Cove to say how long the sea is leaving them dry for, or that it is over them.
 
-Some lines are only there when they apply: the animals where any live, the old computer at the Cafe, the workbench in the Shed, the news when there is any, a line of up to two memories that what is going on [brings to mind](/docs/mind/memory#recall-is-plain-word-matching), and a line with one [question of Pikku's own](/docs/mind/memory#what-pikku-wonders-about) that the moment brings back.
+Some lines are only there when they apply: the animals where any live, the old computer at the Cafe, the workbench in the Shed, [the phone](#the-phone) for a Pikku that has one, the news when there is any, a line of up to two memories that what is going on [brings to mind](/docs/mind/memory#recall-is-plain-word-matching), and a line with one [question of Pikku's own](/docs/mind/memory#what-pikku-wonders-about) that the moment brings back.
 
 The line about a wander names [a landmark](/docs/island/places#off-the-tracks) only once Pikku has found the one near by, and then says how far it is. At the Cove, where there are two, it names the one the wander would lead to as the tide stands. A wander that would lead out to a landmark, found or not, is told as ready, since it is a walk and waits on no rest. Only one that would be a turn about the place is told with [how long is left](/docs/island/actions#nothing-straight-away-again). Out at a landmark the turn says so, and has no line about using the place or about a wander.
 
 How the last thing Pikku asked for went, whether it was done or refused and why, is told at the start of the next turn.
+
+### The phone
+
+A Pikku that is signed in to [X](/docs/mind/x) is told each turn where it stands there, in one line:
+
+```txt
+Your phone (post): ready now, and you can write 2 more today. Not yet answered there (reply): @sam, @mo, and you can give 96 more today.
+```
+
+The second half is only there while someone is waiting for an answer, and it gives their names alone. What each of them wrote was told once, as news, when it came. A new session has not heard that, so its first message also carries what each of them wrote, a line apiece.
+
+A Pikku that is not signed in is told none of this. Its instructions, its turns and the schema its answers have to fit are what they would be if there were no such thing as X.
 
 ## What a turn answers
 
@@ -86,11 +98,11 @@ The answer is the action. The model does not call a tool to act, which was measu
     turn starts a new session.
   </Step>
   <Step title="The words are checked">
-    The thought, and anything Pikku is to say, look up or make, is checked with
-    OpenAI's moderation endpoint. A thought that does not pass is kept to Pikku:
-    nobody is shown it, and the turn carries on. Words to say, look up or make
-    that do not pass are not acted on, and the mind is told that the words would
-    not come out.
+    The thought, and anything Pikku is to say, look up, make or post, is checked
+    with OpenAI's moderation endpoint. A thought that does not pass is kept to
+    Pikku: nobody is shown it, and the turn carries on. Words to say, look up,
+    make or post that do not pass are not acted on, and the mind is told that
+    the words would not come out.
   </Step>
   <Step title="The world is asked">
     The action is handed to the world, which carries it out or [refuses

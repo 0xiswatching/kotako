@@ -120,6 +120,8 @@ The watch runs in the same Worker as Pikku. If Cloudflare is not running the Wor
 
 After a deploy that changes the cron, Cloudflare can take up to fifteen minutes to pick the change up.
 
+It does not watch [X](/docs/running/x#when-something-goes-wrong). A post that X turned down, or a sign-in that X would not renew, is on the admin page and in the Worker's logs, and no word of it is sent.
+
 ### On your own machine
 
 The watch is for a deployed Pikku. Locally Wrangler runs no cron by itself, and `ALERT_WEBHOOK_URL` is not read from `.dev.vars`, so nobody is told of anything.

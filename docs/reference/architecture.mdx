@@ -46,6 +46,7 @@ flowchart TD
 - **OpenAI** is the only other service the world is built on. The mind, the night's remembering, the reader, the maker and the judge are sessions on its Agents API, and every word shown is checked with its moderation endpoint. The docs' [assistant](/docs/running/costs#the-docs-assistant) asks it too, with the same key.
 
 - **Two smaller things are asked of others.** Cloudflare's Turnstile is asked whether a visitor leaving a gift is a person, and word of trouble is posted to the webhook whoever runs Pikku has set, if they have set one.
+- **X is asked, for a Pikku that has an account there.** The Durable Object posts what Pikku writes and reads what is written to Pikku, through X's API. A Pikku with no account asks X for nothing. See [A name on X](/docs/mind/x).
 - **A cron** runs the Worker every five minutes to have the world look itself over, and to send word to whoever runs it if something is wrong. See [Keeping watch](/docs/running/watching).
 
 There is no database server, no queue and no second host.
@@ -59,6 +60,7 @@ There is no database server, no queue and no second host.
 | `/api/ask` | The site's code: the docs' assistant |
 | `/api/docs/…` | The site: the docs as JSON, and a search over them |
 | `/api`, and `/api/reading/…`, `/api/giving/…` and `/api/looking-after/…` | The site: [the API's reference](/api) and its pages, which sit in a folder for each group of requests. The world answers nothing that begins with one of those |
+| `/api/x/callback` | The world's code. It is where X sends a browser back to after [a sign-in](/docs/running/x#what-the-sign-in-is), and it answers by sending the browser on to the admin page |
 | Anything else under `/api/` | The world's code, which asks the Durable Object. See [the API](/api) |
 | `/agents/creature-agent/pikku` | The Durable Object itself, as a WebSocket. See [Following the world](/docs/viewer/live) |
 | Anything else | The site's 404 page |
@@ -136,6 +138,10 @@ Everything is in the Durable Object's SQLite storage. Each step of a turn is sav
 | `interests` | What Pikku is curious about, and how many days each subject has come up on |
 | `gifts` | What visitors have left, and what became of each |
 | `makes` | What Pikku has made, and each attempt that did not come together |
+| `x` | Pikku's sign-in at X: the account, its tokens, a sign-in that is under way and the last thing that went wrong. One row, shown to nobody |
+| `x_posts` | What Pikku has written for X, and what became of each |
+| `x_mentions` | What has been written to Pikku on X, and what became of each. Kept for thirty days, and what was let go is kept without its words |
+| `x_quiet` | Who has asked Pikku not to answer them, by the number X knows them by |
 | `seal` | The secret that visitors' cookies are signed with, and that the [marks for where gifts were sent from](/docs/mind/gifts#what-is-kept-of-an-address) are made with. The world makes its own, and it never leaves this database |
 | `watch` | The trouble the watch last sent word of, if it has not yet said that all is well |
 | `pause` | When whoever runs Pikku paused it, while it is paused |
@@ -147,13 +153,15 @@ Pictures are not in SQLite. They are in the R2 bucket, by key.
 
 Most of the design is about what is allowed to cross from one part to another.
 
-- **Browser to server:** nothing from a visitor, but for leaving a gift. The live connection is read-only, and every other request of a visitor's only reads. [The admin page](/docs/running/admin) is the one other thing that changes anything from a browser, and every request of its own carries the admin secret.
+- **Browser to server:** nothing from a visitor, but for leaving a gift. The live connection is read-only, and every other request of a visitor's only reads. [The admin page](/docs/running/admin) is the one other thing that changes anything from a browser, and every request of its own carries the admin secret. A browser that X sends back from a sign-in cannot carry it, so it carries a ticket that the admin's own request made a moment before, which is good once.
 - **Browser to the docs' assistant:** a question, which goes to the model that answers it and nowhere else. It never reaches the world or the mind.
 - **Server to viewer:** one small state, and the pages when asked for.
 - **Server to the mind:** a few plain lines about the world each turn. No picture, and no text a stranger wrote that has not been cut to length and checked.
 - **The mind to the world:** one action a turn, which the world may refuse.
 - **The mind to viewers:** a thought, and only once it has been checked.
 - **The web to the mind:** a short summary written by a separate session, checked, with any address removed.
+- **X to the mind:** what someone wrote to Pikku, cut to length, tidied and checked, and only if a separate session would have Pikku keep it.
+- **The mind to X:** one line of words, checked, with no address in it, that calls nobody. A few a day.
 
 ## Why Cloudflare, and why one of everything
 

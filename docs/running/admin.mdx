@@ -49,6 +49,8 @@ Make it long and random, such as the output of `openssl rand -base64 32`.
 
 **Sessions and models.** Which session the mind is in and the day it was opened, any session that is making something, and the model each job runs on.
 
+**X.** Whether Pikku is signed in to [X](/docs/running/x), and as whom. How many posts and answers Pikku has written today, how many things are waiting for an answer, and how many posts have been read from X today, which is what X charges for. The last thing that went wrong there, and when. A button signs Pikku in or out. The tokens are never shown.
+
 The page asks the island again every ten seconds. If the island cannot be reached, the page keeps what it last heard and says so at the top, until an answer comes.
 
 ## Pausing Pikku
@@ -104,7 +106,7 @@ bun run admin remove-gift 0b9f6c1e-52a7-4d0c-9e8b-3a1f5c7d2e4b
 
 | Command | What it does |
 | --- | --- |
-| `status` | How Pikku is doing: the loop, the money and what is under way |
+| `status` | How Pikku is doing: the loop, the money and what is under way, and how Pikku stands at X where it has an account |
 | `gifts` | The latest twenty gifts, whatever became of them, each with its ID. `--limit` asks for more, up to 100 |
 | `remove-gift <id>` | Takes a gift off the island for good, and says what went |
 | `pause` | Puts Pikku to bed until resumed |
@@ -137,7 +139,7 @@ What the commands print is plain lines, so they suit an assistant as well as a p
 
 ## Its API
 
-The page is a thin layer over four requests, which you can make yourself. Two more are for gifts, and one sends a test line to where word of trouble goes. Each has to carry the secret as a bearer token.
+The page is a thin layer over six requests, which you can make yourself: four for Pikku and two that begin and end [a sign-in to X](/docs/running/x#what-the-sign-in-is). Two more are for gifts, and one sends a test line to where word of trouble goes. Each has to carry the secret as a bearer token.
 
 ```sh
 curl https://your-pikku.example/api/admin \
@@ -155,4 +157,6 @@ curl https://your-pikku.example/api/admin/gifts/remove \
   -d '{ "id": "0b9f6c1e-52a7-4d0c-9e8b-3a1f5c7d2e4b" }'
 ```
 
-See [the API reference](/api#looking-after) for all seven.
+See [the API reference](/api#looking-after) for all nine.
+
+One address beside them takes no secret: `/api/x/callback`, where X sends the browser back to after a sign-in. It does nothing without the ticket that beginning a sign-in made, which is good once and for ten minutes.
