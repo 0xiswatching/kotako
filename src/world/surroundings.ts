@@ -386,10 +386,15 @@ const standingSeen = (standing: readonly string[]): string => {
   return `${opening} ${listed(standing)}.`;
 };
 
+/** What a wander says of the things it did not take in. */
+const REST_STANDS = " The rest of what stands here is where it always is.";
+
 /**
  * A few of the things that stand at a place, as a wander round it takes
  * them in. It is said as what the wander took in, and not as what is there,
- * so that the next wander can take in others.
+ * so that the next wander can take in others. It says too that the rest has
+ * gone nowhere: left unsaid, a thing the last wander took in and this one
+ * did not is taken to have gone.
  */
 const wanderSeen = (
   standing: readonly string[],
@@ -397,8 +402,10 @@ const wanderSeen = (
   salted: number
 ): string => {
   const moment = hash32(Math.floor(at / SECOND), salted);
+  const taken = some(standing, SEEN_ON_A_WANDER, moment);
+  const rest = taken.length < standing.length ? REST_STANDS : "";
 
-  return `The wander took in ${listed(some(standing, SEEN_ON_A_WANDER, moment))}.`;
+  return `The wander took in ${listed(taken)}.${rest}`;
 };
 
 const ORANGES: Readonly<Record<Oranges, string>> = {

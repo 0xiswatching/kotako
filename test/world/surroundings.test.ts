@@ -244,11 +244,25 @@ describe("having a look round", () => {
   it("takes in some of a place on a wander round it, and how the day is", () => {
     for (const place of PLACE_IDS) {
       expect(lookAbout(place, MID_MORNING, SEED)).toMatch(
-        /^The wander took in .+ and .+\. The morning light is clear\./u
+        /^The wander took in [^.]+ and [^.]+\. .*The morning light is clear\./u
       );
     }
 
     expect(lookAbout("soak", LATE, SEED)).not.toMatch(/frogs/iu);
+  });
+
+  it("says on a wander that what it did not take in has gone nowhere", () => {
+    const told = SLOTS.slice(0, 40).map((at) => lookAbout("cove", at, SEED));
+    const without = told.filter((wander) => !wander.includes("a small crate"));
+
+    expect(without.length).toBeGreaterThan(5);
+    expect(without.length).toBeLessThan(35);
+
+    for (const wander of told) {
+      expect(wander).toMatch(
+        /^The wander took in [^.]+\. The rest of what stands here is where it always is\. /u
+      );
+    }
   });
 
   it("says how the moon is on a clear night", () => {
