@@ -74,6 +74,14 @@
     // can be left, except on a developer's own machine, where Cloudflare's
     // testing keys are used.
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGg5Rf8GG8ZHk3Lt",
+    // The one name on X that Pikku may be signed in under, without the @.
+    // A sign-in as anyone else is turned away, so Pikku can never post as
+    // whoever happens to be signed in to X in the browser it is done from.
+    // It does nothing until the app's two keys are set, with
+    // `wrangler secret put X_CLIENT_ID` and `wrangler secret put
+    // X_CLIENT_SECRET`, and Pikku is signed in from the admin page. Leave
+    // it empty for a Pikku with no name there.
+    "X_HANDLE": "pikku_world",
   },
   // Both are set with `wrangler secret put`, and for local development in
   // `.dev.vars`, which only hands over the secrets named here.

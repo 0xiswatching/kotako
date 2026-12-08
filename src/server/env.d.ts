@@ -14,4 +14,12 @@ interface Env {
    * an incoming webhook, over HTTPS. Without it nobody is told.
    */
   ALERT_WEBHOOK_URL?: string;
+  /**
+   * The Client ID of the app at X that Pikku posts through. Without it, and
+   * the secret below, Pikku has no name on X and is offered nothing to do
+   * there.
+   */
+  X_CLIENT_ID?: string;
+  /** The Client Secret of the same app. */
+  X_CLIENT_SECRET?: string;
 }

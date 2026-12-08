@@ -14,6 +14,8 @@ import type { QuestionState } from "../memory/questions.ts";
 import { emptyQuestions } from "../memory/questions.ts";
 import type { Settled, Spend } from "../mind/mind.ts";
 import type { SessionState } from "../mind/session-mind.ts";
+import type { XState } from "../x.ts";
+import { NO_X } from "../x.ts";
 
 /**
  * Pikku's tables in the Durable Object's SQLite database. The Agents SDK
@@ -312,6 +314,51 @@ const MIGRATIONS: readonly string[] = [
   ALTER TABLE gifts ADD COLUMN source TEXT;
   CREATE INDEX gifts_source ON gifts (source) WHERE source IS NOT NULL;
   `,
+  // Pikku's name on X: the sign-in, what has been written to Pikku there,
+  // what Pikku has written, and who has asked not to be written to.
+  `
+  CREATE TABLE x (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    state TEXT NOT NULL
+  );
+  CREATE TABLE x_mentions (
+    id TEXT PRIMARY KEY,
+    author TEXT,
+    handle TEXT,
+    text TEXT,
+    real_at INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    why TEXT,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    judged_real_at INTEGER,
+    told_at INTEGER,
+    model TEXT,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    cached_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    reasoning_tokens INTEGER NOT NULL DEFAULT 0,
+    dollars REAL NOT NULL DEFAULT 0
+  );
+  CREATE INDEX x_mentions_real_at ON x_mentions (real_at);
+  CREATE TABLE x_posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    call_id TEXT NOT NULL UNIQUE,
+    day INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    real_at INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    mention TEXT,
+    handle TEXT,
+    status TEXT NOT NULL,
+    post TEXT,
+    error TEXT,
+    told_at INTEGER
+  );
+  CREATE TABLE x_quiet (
+    author TEXT PRIMARY KEY,
+    real_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 /**
@@ -361,6 +408,7 @@ interface Saved {
   questions: QuestionState;
   seal: string;
   world: World;
+  x: XState;
 }
 
 type StateTable = keyof Saved;
@@ -408,6 +456,19 @@ export const saveWorld = (sql: SqlStorage, world: World): void => {
 
 export const loadClock = (sql: SqlStorage): ClockAnchor | null =>
   loadState(sql, "clock");
+
+/**
+ * What is kept about Pikku's name on X. A Pikku that has never had one has
+ * nothing kept, and one kept before a field was added is given its default.
+ */
+export const loadX = (sql: SqlStorage): XState => ({
+  ...NO_X,
+  ...loadState(sql, "x"),
+});
+
+export const saveX = (sql: SqlStorage, state: XState): void => {
+  saveState(sql, "x", state);
+};
 
 export const saveClock = (sql: SqlStorage, anchor: ClockAnchor): void => {
   saveState(sql, "clock", anchor);
@@ -653,8 +714,12 @@ export const spentSince = (sql: SqlStorage, realAt: number): number =>
          COALESCE(
            (SELECT SUM(dollars) FROM gifts WHERE judged_real_at >= ?), 0
          ) +
-         COALESCE((SELECT SUM(dollars) FROM makes WHERE real_at >= ?), 0)
+         COALESCE((SELECT SUM(dollars) FROM makes WHERE real_at >= ?), 0) +
+         COALESCE(
+           (SELECT SUM(dollars) FROM x_mentions WHERE judged_real_at >= ?), 0
+         )
          AS dollars`,
+      realAt,
       realAt,
       realAt,
       realAt,

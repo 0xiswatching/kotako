@@ -4,6 +4,7 @@ import type {
   GiftRemoval,
   HappeningAnswer,
   TestTold,
+  XConnect,
 } from "../world/admin.ts";
 import { ADMIN_GIFTS_MOST, ADMIN_GIFTS_SHOWN } from "../world/admin.ts";
 import { accessFor } from "./admin.ts";
@@ -24,6 +25,8 @@ export interface AdminWorld {
   listGifts: (limit: number) => Promise<AdminGifts>;
   removeGift: (id: string) => Promise<GiftRemoval>;
   testAlert: () => Promise<TestTold>;
+  connectX: (origin: string) => Promise<XConnect>;
+  disconnectX: () => Promise<AdminPage | null>;
 }
 
 const ADMIN_PATH = "/api/admin";
@@ -138,6 +141,20 @@ export const answerAdmin = async (
         headers: PRIVATE,
         status: answer.ok ? 200 : UNTOLD_STATUS[answer.why],
       });
+    }
+
+    case `POST ${ADMIN_PATH}/x/connect`: {
+      // X sends the browser back to the address this was asked at.
+      const answer = await world.connectX(new URL(request.url).origin);
+
+      return Response.json(answer, {
+        headers: PRIVATE,
+        status: answer.ok ? 200 : 409,
+      });
+    }
+
+    case `POST ${ADMIN_PATH}/x/disconnect`: {
+      return shown(await world.disconnectX());
     }
 
     default: {

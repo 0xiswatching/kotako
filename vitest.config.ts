@@ -11,15 +11,28 @@ const refuse = (request: { url: string }): Response =>
   });
 
 // The clock is pinned to real time, whatever a local .dev.vars has set, and
-// the admin secret is one made up for the tests.
+// the admin secret is one made up for the tests. So is the name Pikku is to
+// have on X.
 const BINDINGS = {
   ADMIN_SECRET: "a-secret-only-the-tests-know",
   CLOCK_SCALE: "1",
+  X_HANDLE: "pikku_world",
 };
 
 // The mind is pinned to the stand-in and there is no key, whatever a local
 // .dev.vars has set, so that no test can spend money.
-const STAND_IN = { MIND_MODEL: "none", OPENAI_API_KEY: "" };
+//
+// This is the lot that takes itself to have an app at X, so that signing in,
+// posting and reading what is written to Pikku are tested. The app is made
+// up, and what it shows X for a secret is not one. A world that signs in is
+// given a pretend X to talk to (`test/fake-x-api.ts`), and one that is given
+// none is refused the network like anything else.
+const STAND_IN = {
+  MIND_MODEL: "none",
+  OPENAI_API_KEY: "",
+  X_CLIENT_ID: "pikkus-app",
+  X_CLIENT_SECRET: "not-a-secret-the-tests-made-it-up",
+};
 
 // A world that takes itself to have a key, so that what it builds to talk to
 // OpenAI is built and tested. The key is not one. Each test gives its world
@@ -34,6 +47,10 @@ const KEYED = {
   OPENAI_API_KEY: "not-a-key-the-tests-made-it-up",
   READER_MODEL: "gpt-6.2-astra",
   SLEEP_MODEL: "gpt-6.1-terra",
+  // This lot has no app at X, whatever a local .dev.vars has set: it is the
+  // Pikku most people run, which knows nothing of X.
+  X_CLIENT_ID: "",
+  X_CLIENT_SECRET: "",
 };
 
 // The world is tested alone, from its own entry: the deployed one also

@@ -1,5 +1,6 @@
 import { getAgentByName, routeAgentRequest } from "agents";
 
+import { X_CALLBACK } from "../world/admin.ts";
 import { CREATURE_NAME } from "../world/viewer.ts";
 import { answerAdmin, isAdminPath } from "./admin-routes.ts";
 import { madeIdOf, showMade } from "./gallery-routes.ts";
@@ -15,6 +16,7 @@ import { guarded } from "./headers.ts";
 import { isTooMany, tooMany } from "./limits.ts";
 import { keysFor } from "./turnstile.ts";
 import { lookIn, tellerFor } from "./watch.ts";
+import { finishSignIn } from "./x-routes.ts";
 
 export { CreatureAgent } from "./creature-agent.ts";
 
@@ -112,6 +114,10 @@ const answer = async (
       return page(await pikku.readGallery());
     }
 
+    case X_CALLBACK: {
+      return await finishSignIn(url, pikku);
+    }
+
     default: {
       const picture = pictureIdOf(url.pathname);
       const made = madeIdOf(url.pathname);
@@ -134,7 +140,8 @@ const isAllowed = (request: Request, url: URL): boolean =>
 
 /**
  * Whether a request could change something, or tries the admin secret:
- * leaving a gift, and anything under the admin's address. There are few of
+ * leaving a gift, coming back from a sign-in at X with a ticket to try, and
+ * anything under the admin's address. There are few of
  * these from anyone who means well, so far fewer are let through. Anything
  * else is counted with what only reads, whatever its method: a `HEAD` or a
  * stray `POST` is answered that there is nothing there, and should not use
@@ -142,6 +149,7 @@ const isAllowed = (request: Request, url: URL): boolean =>
  */
 const isChange = (request: Request, url: URL): boolean =>
   (request.method === "POST" && url.pathname === "/api/gifts") ||
+  url.pathname === X_CALLBACK ||
   isAdminPath(url.pathname);
 
 /** Answers a request, whichever part of the world it is for. */

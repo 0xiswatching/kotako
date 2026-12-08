@@ -86,6 +86,20 @@ const pretend = (told: TestTold = TAKEN) => {
 
       return Promise.resolve(told);
     },
+    connectX: (origin) => {
+      asked.push(`connect: ${origin}`);
+
+      return Promise.resolve(
+        told.ok
+          ? { ok: true, url: "https://x.com/i/oauth2/authorize?state=a-ticket" }
+          : { ok: false, why: "off" }
+      );
+    },
+    disconnectX: () => {
+      asked.push("disconnect");
+
+      return Promise.resolve(pageWith(false));
+    },
   };
 
   return { asked, find: () => Promise.resolve(world) };
@@ -350,6 +364,63 @@ describe("what the admin page can ask for", () => {
       ["alert"],
       ["alert"],
     ]);
+  });
+
+  it("is for a sign-in to X to be begun, from the address it was asked at", async () => {
+    const { asked, find } = pretend();
+    const path = "/api/admin/x/connect";
+
+    const begun = await answerAdmin(
+      ask(path, { method: "POST" }),
+      path,
+      SECRET,
+      find
+    );
+
+    expect(begun.status).toBe(200);
+    expect(begun.headers.get("Cache-Control")).toBe("no-store");
+    await expect(begun.json()).resolves.toStrictEqual({
+      ok: true,
+      url: "https://x.com/i/oauth2/authorize?state=a-ticket",
+    });
+    expect(asked).toStrictEqual([`connect: ${ORIGIN}`]);
+  });
+
+  it("says so when a sign-in cannot be begun, since X is not set up", async () => {
+    const { find } = pretend({ ok: false, why: "off" });
+    const path = "/api/admin/x/connect";
+
+    const refused = await answerAdmin(
+      ask(path, { method: "POST" }),
+      path,
+      SECRET,
+      find
+    );
+
+    expect(refused.status).toBe(409);
+    await expect(refused.json()).resolves.toStrictEqual({
+      ok: false,
+      why: "off",
+    });
+  });
+
+  it("is for Pikku to be signed out of X, and shows the page as it then is", async () => {
+    const { asked, find } = pretend();
+    const path = "/api/admin/x/disconnect";
+
+    const done = await answerAdmin(
+      ask(path, { method: "POST" }),
+      path,
+      SECRET,
+      find
+    );
+
+    const got = await answerAdmin(ask(path), path, SECRET, find);
+
+    expect(done.status).toBe(200);
+    await expect(done.json()).resolves.toStrictEqual({ paused: null });
+    expect(got.status).toBe(404);
+    expect(asked).toStrictEqual(["disconnect"]);
   });
 
   it("is nothing else", async () => {

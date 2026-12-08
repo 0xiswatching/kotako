@@ -2,6 +2,7 @@ import { Agent } from "agents";
 import type { Connection } from "agents";
 import OpenAI from "openai";
 
+import type { Action } from "../world/actions.ts";
 import { rouse } from "../world/actions.ts";
 import type {
   AdminGifts,
@@ -10,12 +11,21 @@ import type {
   GiftRemoval,
   HappeningAnswer,
   TestTold,
+  XConnect,
+  XOutcome,
+  XSeen,
 } from "../world/admin.ts";
-import { FAILURES_SHOWN, SPEND_DAYS_SHOWN } from "../world/admin.ts";
+import {
+  FAILURES_SHOWN,
+  SPEND_DAYS_SHOWN,
+  X_CALLBACK,
+} from "../world/admin.ts";
 import {
   DAY_MS,
   MINUTE,
+  SECOND,
   dayStartAt,
+  describeSpan,
   isLastSleep,
   isSleepTime,
   nextDayAt,
@@ -49,6 +59,14 @@ import type {
   MemoriesPage,
   OwnGiftsPage,
 } from "../world/pages.ts";
+import {
+  POSTS_PER_DAY,
+  POST_REST_MS,
+  REPLIES_PER_DAY,
+  sameHandle,
+  tidyHandle,
+  tidyPost,
+} from "../world/posts.ts";
 import type { ClockMessage, ViewerState } from "../world/viewer.ts";
 import { CLOCK_MESSAGE, VIEWER_EVENTS } from "../world/viewer.ts";
 import type { World, WorldEvent } from "../world/world.ts";
@@ -135,6 +153,7 @@ import {
   loadMind,
   loadSeal,
   loadWorld,
+  loadX,
   logThought,
   logTurn,
   migrate,
@@ -148,6 +167,7 @@ import {
   saveMind,
   saveSeal,
   saveWorld,
+  saveX,
   loadInterests,
   markTold,
   nextRead,
@@ -160,6 +180,33 @@ import {
   untoldReads,
 } from "./db/store.ts";
 import type { Looked } from "./db/store.ts";
+import type { Mention, Queued } from "./db/x.ts";
+import {
+  abandonPosts,
+  abandonWeighing,
+  beginPost,
+  beginWeighing,
+  endPost,
+  endWeighing,
+  forgetMentions,
+  hush,
+  isQuiet,
+  lapseMentions,
+  markMentionTold,
+  markPostTold,
+  mentionFrom,
+  mentionsHeld,
+  mentionsReadSince,
+  nextMention,
+  nextPost,
+  queuePost,
+  takeMention,
+  takenInFrom,
+  untoldMentions,
+  untoldPosts,
+  waitingMentions,
+  writtenOn,
+} from "./db/x.ts";
 import { diaryOf } from "./diary.ts";
 import type { Found } from "./gifts.ts";
 import {
@@ -208,6 +255,7 @@ import {
   createPictureModerator,
   isFitToShow,
 } from "./mind/moderation.ts";
+import type { Observation } from "./mind/observation.ts";
 import { createSessionMind } from "./mind/session-mind.ts";
 import { createWanderer } from "./mind/wanderer.ts";
 import { cleanDrawing, cleanPicture } from "./pictures.ts";
@@ -220,6 +268,37 @@ import {
   tellerFor,
   troubleOf,
 } from "./watch.ts";
+import type { Ask, Mentioned, XAccount, XApp } from "./x-api.ts";
+import {
+  XError,
+  authorizeUrl,
+  challengeFor,
+  exchangeCode,
+  randomWord,
+  readMentions,
+  refreshTokens,
+  revokeToken,
+  sendPost,
+  whoAmI,
+} from "./x-api.ts";
+import type { Dropped, XSettings } from "./x.ts";
+import {
+  MENTIONS_ASKED,
+  MENTIONS_EVERY_MS,
+  MENTIONS_KEPT_DAYS,
+  MENTIONS_PER_AUTHOR,
+  MENTIONS_READ_PER_DAY,
+  MENTIONS_WAITING,
+  MENTION_ATTEMPTS,
+  MENTION_RETRY_MS,
+  MENTION_WAITS_MS,
+  SIGN_IN_MS,
+  needsRenewing,
+  newsOfMention,
+  newsOfPost,
+  readXSettings,
+  sift,
+} from "./x.ts";
 
 /** How often the loop checks whether a heartbeat is due, in seconds. */
 const TICK_SECONDS = 2;
@@ -434,6 +513,17 @@ const warn = (line: string): void => {
   console.warn(line);
 };
 
+/** Why something went wrong, in a line. */
+const whyOf = (cause: unknown): string =>
+  cause instanceof Error ? cause.message : String(cause);
+
+/** X turning something down is final. Not being reached at all may pass. */
+const isRefused = (cause: unknown): boolean =>
+  cause instanceof XError && cause.status >= 400 && cause.status < 500;
+
+/** What stands between the world and X: the real thing, unless a test says. */
+const askX: Ask = async (url, init) => await fetch(url, init);
+
 /**
  * Waits for work that was begun without being waited on, a heartbeat or one
  * of the jobs beside it, then makes room for the next of its kind.
@@ -505,6 +595,21 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   /** When the thing being made was last looked in on, in real time. */
   #madeCheckedAt = 0;
+
+  /** How X is asked for things. Only tests swap it for something else. */
+  #xAsk: Ask = askX;
+
+  /** The post that is being sent to X, if one is. */
+  #posting: Promise<void> | null = null;
+
+  /** The look at what has been written to Pikku on X, if one is under way. */
+  #asking: Promise<void> | null = null;
+
+  /** The thing written to Pikku that is being looked at, if one is. */
+  #weighing: Promise<void> | null = null;
+
+  /** The renewal of the sign-in to X that is under way, if one is. */
+  #renewing: Promise<string | null> | null = null;
 
   /** The real time of the last tick, if there has been one since a restart. */
   #tickedAt: number | null = null;
@@ -587,6 +692,10 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     abandonSleeps(this.#sql);
     abandonReads(this.#sql);
     abandonJudging(this.#sql);
+    // A post that was on its way to X is never sent again, and what was
+    // being looked at from there is looked at afresh.
+    abandonPosts(this.#sql);
+    abandonWeighing(this.#sql);
 
     if (loadWorld(this.#sql) === null) {
       const at = this.#now();
@@ -677,9 +786,14 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     this.tellReads(at);
     this.tellGifts(at);
     this.tellMakes(at);
+    this.tellPosts(at);
+    this.tellMentions(at, real);
     this.startRead();
     this.startJudging(at);
     this.tendMake();
+    this.startPost();
+    this.checkMentions(real);
+    this.startWeighing(real);
     this.startSleep(at);
     this.startBeat(at);
   }
@@ -803,6 +917,634 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     this.#publish();
 
     return true;
+  }
+
+  /**
+   * The app at X that Pikku posts through, and the one name Pikku may have
+   * there, if the settings for them are all given. Null means Pikku has no
+   * name on X, and nothing here ever asks X for anything.
+   */
+  #x(): (XApp & XSettings) | null {
+    const handle: string = this.env.X_HANDLE;
+
+    const settings = readXSettings(
+      this.env.X_CLIENT_ID,
+      this.env.X_CLIENT_SECRET,
+      handle
+    );
+
+    return settings === null ? null : { ...settings, ask: this.#xAsk };
+  }
+
+  /** Swaps how X is asked for things. Only tests do this. */
+  useX(ask: Ask): void {
+    this.#xAsk = ask;
+  }
+
+  /** Who Pikku is signed in to X as, if X is set up and Pikku is signed in. */
+  #signedIn(): (XAccount & { since: number }) | null {
+    const { account, tokens } = loadX(this.#sql);
+
+    return this.#x() === null || tokens === null ? null : account;
+  }
+
+  /** Notes what went wrong when X was asked for something, and when. */
+  #noteX(why: string): void {
+    saveX(this.#sql, {
+      ...loadX(this.#sql),
+      trouble: { at: Date.now(), why },
+    });
+  }
+
+  /**
+   * Begins signing Pikku in to X, on an admin's word. It answers with the
+   * address to go to, in a browser that is signed in to X as Pikku, to say
+   * there that the app may post. X sends the browser back with a ticket
+   * that only this could have made, which is good once and for a few
+   * minutes.
+   */
+  async connectX(origin: string): Promise<XConnect> {
+    const app = this.#x();
+
+    if (app === null) {
+      return { ok: false, why: "off" };
+    }
+
+    const state = randomWord();
+    const verifier = randomWord();
+    const redirect = `${origin}${X_CALLBACK}`;
+    const challenge = await challengeFor(verifier);
+
+    saveX(this.#sql, {
+      ...loadX(this.#sql),
+      signingIn: { redirect, state, until: Date.now() + SIGN_IN_MS, verifier },
+    });
+
+    return {
+      ok: true,
+      url: authorizeUrl({ challenge, clientId: app.clientId, redirect, state }),
+    };
+  }
+
+  /**
+   * Finishes a sign-in with what X sent the browser back with. A browser
+   * coming back from X cannot show the admin secret, so the ticket stands in
+   * for it: nothing is done for one that an admin's request did not just
+   * make. The code is exchanged for tokens, X is asked whose they are, and
+   * they are kept only if they are the one account Pikku is to have. An
+   * empty code means the person said no.
+   */
+  async finishX(state: string, code: string): Promise<XOutcome> {
+    const app = this.#x();
+    const kept = loadX(this.#sql);
+    const { signingIn } = kept;
+
+    if (
+      app === null ||
+      signingIn === null ||
+      signingIn.state !== state ||
+      signingIn.until < Date.now()
+    ) {
+      return "expired";
+    }
+
+    // The ticket is good once, however this goes.
+    saveX(this.#sql, { ...kept, signingIn: null });
+
+    if (code === "") {
+      return "refused";
+    }
+
+    try {
+      const tokens = await exchangeCode(
+        app,
+        { code, redirect: signingIn.redirect, verifier: signingIn.verifier },
+        Date.now()
+      );
+
+      const account = await whoAmI(app.ask, tokens.access);
+
+      if (!sameHandle(account.handle, app.handle)) {
+        return "wrong";
+      }
+
+      saveX(this.#sql, {
+        ...loadX(this.#sql),
+        // Only what is written to Pikku from now on is read.
+        account: { ...account, since: Date.now() },
+        sinceId: null,
+        tokens,
+        trouble: null,
+      });
+
+      return "connected";
+    } catch (error) {
+      warn(`Signing in to X failed: ${whyOf(error)}`);
+
+      return "failed";
+    }
+  }
+
+  /**
+   * Signs Pikku out of X on an admin's word, and tells X that the tokens
+   * are done with. Whatever X says to that, they are gone from here.
+   */
+  async disconnectX(): Promise<AdminPage | null> {
+    const app = this.#x();
+    const kept = loadX(this.#sql);
+
+    saveX(this.#sql, {
+      ...kept,
+      account: null,
+      signingIn: null,
+      tokens: null,
+      trouble: null,
+    });
+
+    if (app !== null && kept.tokens !== null) {
+      try {
+        await revokeToken(app, kept.tokens.refresh ?? kept.tokens.access);
+      } catch (error) {
+        warn(`X was not told that Pikku has signed out: ${whyOf(error)}`);
+      }
+    }
+
+    return this.readAdmin();
+  }
+
+  /**
+   * Renews the sign-in to X. If X will not renew it, the sign-in is over,
+   * and Pikku stays signed out until an admin signs in again. If X could
+   * not be reached, it is tried again the next time a token is wanted.
+   */
+  async #renew(app: XApp, refresh: string | null): Promise<string | null> {
+    try {
+      if (refresh === null) {
+        throw new XError("X gave no way to renew the sign-in.", 401);
+      }
+
+      const tokens = await refreshTokens(app, refresh, Date.now());
+      saveX(this.#sql, { ...loadX(this.#sql), tokens, trouble: null });
+
+      return tokens.access;
+    } catch (error) {
+      const why = whyOf(error);
+      const kept = loadX(this.#sql);
+
+      saveX(
+        this.#sql,
+        isRefused(error)
+          ? {
+              ...kept,
+              account: null,
+              tokens: null,
+              trouble: { at: Date.now(), why: `Signed out: ${why}` },
+            }
+          : { ...kept, trouble: { at: Date.now(), why } }
+      );
+      warn(`The sign-in to X could not be renewed: ${why}`);
+
+      return null;
+    }
+  }
+
+  /**
+   * A token to show X, renewed first if it is about to run out. Null if
+   * Pikku is not signed in or the sign-in could not be renewed. Two things
+   * that want one at the same moment share a renewal: X may take the old
+   * token back as it hands over the new, and a second renewal with the old
+   * one would then be turned away, and the sign-in lost.
+   */
+  async #xAccess(): Promise<string | null> {
+    const app = this.#x();
+    const { tokens } = loadX(this.#sql);
+
+    if (app === null || tokens === null) {
+      return null;
+    }
+
+    if (!needsRenewing(tokens, Date.now())) {
+      return tokens.access;
+    }
+
+    this.#renewing ??= this.#renew(app, tokens.refresh);
+
+    try {
+      return await this.#renewing;
+    } finally {
+      this.#renewing = null;
+    }
+  }
+
+  /**
+   * Starts sending the next thing Pikku wrote for X, if anything is
+   * waiting, and returns without waiting for it. A post is marked as being
+   * sent before X is asked, so that one cut short by a restart is never
+   * sent a second time.
+   */
+  startPost(): boolean {
+    const next = this.#posting === null ? nextPost(this.#sql) : null;
+
+    if (next === null) {
+      return false;
+    }
+
+    beginPost(this.#sql, next.id);
+    this.#posting = settle(
+      this.runFiber("post", () => this.#send(next)),
+      "Sending a post to X failed.",
+      () => {
+        this.#posting = null;
+      }
+    );
+
+    return true;
+  }
+
+  /**
+   * Sends one post and notes what X calls it, or why it did not go. Nothing
+   * goes out while Pikku is paused or the day's money is spent.
+   */
+  async #send(next: Queued): Promise<void> {
+    let post: string | null = null;
+    let error: string | null = null;
+
+    try {
+      const access =
+        this.#restUntil(Date.now()) === null ? await this.#xAccess() : null;
+
+      if (access === null) {
+        error = "Pikku is not signed in to X, or is being kept in bed.";
+      } else {
+        post = await sendPost(this.#xAsk, access, {
+          replyTo: next.mention,
+          text: next.text,
+        });
+      }
+    } catch (error_) {
+      error = whyOf(error_);
+      this.#noteX(error);
+      warn(`A post could not be sent to X: ${error}`);
+    }
+
+    endPost(this.#sql, next.id, { error, post });
+  }
+
+  /** Waits for whatever is being asked of X, or looked at from it, if anything is. */
+  async whenX(): Promise<void> {
+    await Promise.all([this.#posting, this.#asking, this.#weighing]);
+  }
+
+  /**
+   * Tells Pikku, and viewers, what became of anything Pikku wrote for X. It
+   * is told as news, as what Pikku reads is, and never while a heartbeat is
+   * running.
+   */
+  tellPosts(at: number): boolean {
+    const loop = loadLoop(this.#sql);
+    const over = this.#beating === null ? untoldPosts(this.#sql) : [];
+
+    if (loop === null || over.length === 0) {
+      return false;
+    }
+
+    const news = over.map((sent) => newsOfPost(sent, at));
+    this.ctx.storage.transactionSync(() => {
+      appendEvents(this.#sql, news);
+      saveLoop(this.#sql, { ...loop, inbox: [...loop.inbox, ...news] });
+
+      for (const sent of over) {
+        markPostTold(this.#sql, sent.id, at);
+      }
+    });
+    this.#publish();
+
+    return true;
+  }
+
+  /**
+   * Starts asking X what has been written to Pikku, if it is time to, and
+   * returns without waiting for the answer. X charges for every post it
+   * hands over, so it is asked only so often, for only so many at a time,
+   * and not at all once a day's share has been read. Nothing is asked for
+   * that there is nothing to look at it with, or while Pikku is paused or
+   * the day's money is spent.
+   *
+   * It goes by real time, which is given so that the tests can choose it.
+   */
+  checkMentions(real: number = Date.now()): boolean {
+    const world = loadWorld(this.#sql);
+    const me = this.#signedIn();
+    const kept = loadX(this.#sql);
+
+    if (
+      world === null ||
+      me === null ||
+      this.#asking !== null ||
+      real - kept.askedAt < MENTIONS_EVERY_MS ||
+      this.#judgeFor(world.seed) === null ||
+      this.#restUntil(real) !== null ||
+      mentionsReadSince(this.#sql, spendingDayStart(real)) >=
+        MENTIONS_READ_PER_DAY
+    ) {
+      return false;
+    }
+
+    // It has been asked now, whatever comes of the asking.
+    saveX(this.#sql, { ...kept, askedAt: real });
+    this.#asking = settle(
+      this.runFiber("mentions", () => this.#ask(me, real)),
+      "Reading what was written to Pikku on X failed.",
+      () => {
+        this.#asking = null;
+      }
+    );
+
+    return true;
+  }
+
+  /** Asks X what has been written to Pikku since the last look, and takes it in. */
+  async #ask(me: XAccount & { since: number }, real: number): Promise<void> {
+    try {
+      const access = await this.#xAccess();
+      const { sinceId } = loadX(this.#sql);
+
+      const { newestId, posts } =
+        access === null
+          ? { newestId: null, posts: [] }
+          : await readMentions(this.#xAsk, access, {
+              most: MENTIONS_ASKED,
+              sinceId,
+              startAt: me.since,
+              userId: me.id,
+            });
+
+      this.ctx.storage.transactionSync(() => {
+        // X hands them over newest first. Whoever wrote first is looked at
+        // first.
+        for (const post of posts.toReversed()) {
+          this.#takeIn(post, me, real);
+        }
+
+        saveX(this.#sql, {
+          ...loadX(this.#sql),
+          sinceId: newestId ?? sinceId,
+        });
+      });
+    } catch (error) {
+      const why = whyOf(error);
+      this.#noteX(why);
+      warn(`What was written to Pikku on X could not be read: ${why}`);
+    }
+  }
+
+  /**
+   * Writes down one post that names Pikku: to be looked at, or let go at
+   * the door. Someone who asks Pikku to stop is never written to again, and
+   * nobody has more than a few things taken in a day, however much they
+   * write. What is let go is kept without its words.
+   */
+  #takeIn(post: Mentioned, me: XAccount, real: number): void {
+    const sifted = sift(post, me);
+    let why: Dropped | null = sifted.take ? null : sifted.why;
+
+    if (sifted.take && isQuiet(this.#sql, sifted.author)) {
+      why = "quiet";
+    } else if (
+      sifted.take &&
+      (takenInFrom(this.#sql, sifted.author, spendingDayStart(real)) >=
+        MENTIONS_PER_AUTHOR ||
+        mentionsHeld(this.#sql) >= MENTIONS_WAITING)
+    ) {
+      why = "crowded";
+    }
+
+    if (why === "stop" && sifted.author !== null) {
+      hush(this.#sql, sifted.author, real);
+    }
+
+    takeMention(this.#sql, {
+      author: sifted.author,
+      handle: sifted.take && why === null ? sifted.handle : null,
+      id: post.id,
+      realAt: real,
+      text: sifted.take && why === null ? sifted.text : null,
+      why,
+    });
+  }
+
+  /**
+   * Starts looking at the next thing written to Pikku on X, if there is one
+   * and something to look at it with, and returns without waiting.
+   *
+   * It goes by real time, which is given so that the tests can choose it.
+   */
+  startWeighing(real: number = Date.now()): boolean {
+    const world = loadWorld(this.#sql);
+    const judge = world === null ? null : this.#judgeFor(world.seed);
+
+    if (
+      world === null ||
+      judge === null ||
+      this.#weighing !== null ||
+      this.#restUntil(real) !== null
+    ) {
+      return false;
+    }
+
+    const next = nextMention(this.#sql, real, MENTION_RETRY_MS);
+
+    if (next === null) {
+      return false;
+    }
+
+    beginWeighing(this.#sql, next.id);
+    this.#mind ??= this.#createMind(world.seed);
+    const { moderate } = this.#mind;
+    this.#weighing = settle(
+      this.runFiber("mention", () => this.#weigh(judge, moderate, next)),
+      "Looking at what was written to Pikku on X failed.",
+      () => {
+        this.#weighing = null;
+      }
+    );
+
+    return true;
+  }
+
+  /**
+   * Looks at one thing written to Pikku, as a note in the letterbox is
+   * looked at. The words and the name they came under are checked first,
+   * with the check that Pikku's own words get, which costs nothing. What
+   * passes goes to the judge that looks at gifts, as a note from a visitor,
+   * and only what the judge would have Pikku keep is ever told to Pikku.
+   */
+  async #weigh(
+    judge: Judge,
+    moderate: Moderate,
+    mention: Mention
+  ): Promise<void> {
+    let spend: Spend | null = null;
+    let why: Dropped | null = "unfit";
+    let failed = false;
+
+    try {
+      if (await isFitToShow(moderate, `${mention.handle}: ${mention.text}`)) {
+        const judging = await judge(
+          {
+            from: mention.handle,
+            kind: "note",
+            note: mention.text,
+            picture: null,
+          },
+          AbortSignal.timeout(JUDGE_LIMIT_MS)
+        );
+
+        ({ spend } = judging);
+        const { outcome } = judging.judged;
+        why = outcome === "kept" ? null : outcome;
+      }
+    } catch (error) {
+      failed = true;
+      spend = error instanceof TurnError ? error.spend : spend;
+      warn(`Looking at what was written to Pikku on X failed: ${whyOf(error)}`);
+    }
+
+    endWeighing(this.#sql, mention.id, {
+      attempts: MENTION_ATTEMPTS,
+      failed,
+      realAt: Date.now(),
+      spend,
+      why,
+    });
+  }
+
+  /**
+   * Tells Pikku, and viewers, of anything written to Pikku on X that has
+   * been looked at and is fit to hear, and lets go of what has waited a day
+   * for an answer. It is told as news, and never while a heartbeat is
+   * running. Unlike a gift, it does not bring the mind's next turn forward:
+   * what is written from far away can wait until Pikku next looks up.
+   *
+   * What has waited too long is judged by real time, which is given so that
+   * the tests can choose it.
+   */
+  tellMentions(at: number, real: number = Date.now()): boolean {
+    lapseMentions(this.#sql, real - MENTION_WAITS_MS);
+
+    const loop = loadLoop(this.#sql);
+    const fresh = this.#beating === null ? untoldMentions(this.#sql) : [];
+
+    if (loop === null || fresh.length === 0) {
+      return false;
+    }
+
+    const news = fresh.map((mention) => newsOfMention(mention, at));
+    this.ctx.storage.transactionSync(() => {
+      appendEvents(this.#sql, news);
+      saveLoop(this.#sql, { ...loop, inbox: [...loop.inbox, ...news] });
+
+      for (const mention of fresh) {
+        markMentionTold(this.#sql, mention.id, at);
+      }
+    });
+    this.#publish();
+
+    return true;
+  }
+
+  /**
+   * What there is to do on X, for a Pikku that is signed in: how much of
+   * the day's writing is left, and who is waiting for an answer.
+   */
+  #xFor(observation: Observation): Observation["x"] {
+    if (this.#signedIn() === null) {
+      return null;
+    }
+
+    const written = writtenOn(this.#sql, observation.day);
+
+    const readyAt =
+      (written.postedAt ?? Number.NEGATIVE_INFINITY) + POST_REST_MS;
+
+    return {
+      postReadyInSeconds: Math.max(
+        0,
+        Math.ceil((readyAt - observation.at) / SECOND)
+      ),
+      postsLeft: Math.max(0, POSTS_PER_DAY - written.posts),
+      repliesLeft: Math.max(0, REPLIES_PER_DAY - written.replies),
+      waiting: waitingMentions(this.#sql).map(({ handle, text }) => ({
+        from: handle,
+        text,
+      })),
+    };
+  }
+
+  /** Why an answer cannot be given, as Pikku is told it, or null if it can. */
+  #unanswerable(to: string, replies: number): string | null {
+    if (replies >= REPLIES_PER_DAY) {
+      return "You have given all your answers for today.";
+    }
+
+    const name = tidyHandle(to) ?? "";
+
+    return mentionFrom(this.#sql, name) === null
+      ? `Nothing from @${name} is waiting for an answer.`
+      : null;
+  }
+
+  /**
+   * Why Pikku cannot write for X just now, as Pikku is told it, or null if
+   * Pikku can, or if the action is nothing to do with X. The world has
+   * already said the words could go out. This says whether there is
+   * anywhere for them to go: Pikku is signed in, the day's share is not
+   * used up, and an answer has something to answer.
+   */
+  #barred(action: Action, at: number, day: number): string | null {
+    if (action.type !== "post" && action.type !== "reply") {
+      return null;
+    }
+
+    if (this.#signedIn() === null) {
+      return "Your phone cannot reach X just now.";
+    }
+
+    const written = writtenOn(this.#sql, day);
+
+    if (action.type === "reply") {
+      return this.#unanswerable(action.to, written.replies);
+    }
+
+    if (written.posts >= POSTS_PER_DAY) {
+      return "You have written all your posts for today.";
+    }
+
+    const readyAt =
+      (written.postedAt ?? Number.NEGATIVE_INFINITY) + POST_REST_MS;
+
+    return readyAt > at
+      ? `You wrote a post not long ago. Give it another ${describeSpan(readyAt - at)}.`
+      : null;
+  }
+
+  /** Pikku's name on X, for the admin page. */
+  #xSeen(real: number, day: number): XSeen {
+    const { account, trouble } = loadX(this.#sql);
+    const written = writtenOn(this.#sql, day);
+
+    return {
+      account:
+        account === null
+          ? null
+          : { handle: account.handle, since: account.since },
+      handle: this.#x()?.handle ?? null,
+      posts: written.posts,
+      read: mentionsReadSince(this.#sql, spendingDayStart(real)),
+      replies: written.replies,
+      trouble,
+      waiting: waitingMentions(this.#sql).length,
+    };
   }
 
   /**
@@ -1955,6 +2697,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           ),
         };
       },
+      // A Pikku signed in to X is offered what is done there, under the name
+      // it is signed in as.
+      abilities: () => ({ x: this.#signedIn()?.handle ?? null }),
       memory: {
         load: () => loadMind(this.#sql),
         save: (state) => {
@@ -2005,6 +2750,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           recordAction(this.#sql, step.done);
           this.#queueLook(step);
           this.#queueMake(step);
+          this.#queuePost(step);
         }
 
         if (step.turn !== null) {
@@ -2029,6 +2775,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     };
 
     await beat(world, loop, this.#mind, at, {
+      barred: (action, when) =>
+        this.#barred(action, when, dayNumber(world.creature, when)),
       progress: {
         resultOf: (callId) => findAction(this.#sql, callId),
         save,
@@ -2058,6 +2806,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           curious: keenest(interests, observation.day, CURIOUS_SHOWN),
           lasting: lastingOf(interests, observation.day, LASTING_SHOWN),
           made: madeTitles(this.#sql, MADE_RECALLED),
+          x: this.#xFor(observation),
         };
       },
       restUntil: this.#restUntil(realAt),
@@ -2097,6 +2846,43 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       realAt: Date.now(),
       what: done.action.what,
     });
+  }
+
+  /**
+   * Puts what Pikku sat down to write for X in the queue to be sent, as the
+   * words would go out. An answer is queued with what it answers, which is
+   * then answered: each thing written to Pikku gets one answer at most,
+   * whether or not it goes out.
+   */
+  #queuePost(step: Step): void {
+    const { done } = step;
+
+    if (
+      done === null ||
+      !done.result.ok ||
+      (done.action.type !== "post" && done.action.type !== "reply")
+    ) {
+      return;
+    }
+
+    const written = tidyPost(done.action.text);
+
+    const answers =
+      done.action.type === "reply"
+        ? mentionFrom(this.#sql, tidyHandle(done.action.to) ?? "")
+        : null;
+
+    // An answer with nothing to answer is never sent as a post of its own.
+    if (done.action.type === "post" || answers !== null) {
+      queuePost(this.#sql, {
+        answers,
+        at: done.at,
+        callId: done.callId,
+        day: dayNumber(step.world.creature, done.at),
+        realAt: Date.now(),
+        text: written.ok ? written.text : done.action.text.trim(),
+      });
+    }
   }
 
   /** Writes the thought a turn ended with, if it had one, into the diary. */
@@ -2239,6 +3025,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
     this.#prunedOn = today;
     forgetSources(this.#sql, today);
+    // What strangers wrote to Pikku on X is not kept for ever either.
+    forgetMentions(this.#sql, today - MENTIONS_KEPT_DAYS * REAL_DAY_MS);
 
     return pruneTurns(this.#sql, today - TURN_LOG_DAYS * REAL_DAY_MS);
   }
@@ -2455,6 +3243,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       ["read", this.#reading],
       ["gift", this.#judging],
       ["make", this.#making],
+      ["post", this.#posting],
+      ["mentions", this.#asking ?? this.#weighing],
     ];
 
     return under.flatMap(([name, work]) => (work === null ? [] : [name]));
@@ -2544,6 +3334,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
             : { day: mind.day, id: mind.sessionId, stale: mind.stale },
       },
       watch: this.#watchSeen(real),
+      x: this.#xSeen(real, dayNumber(world.creature, at)),
     };
   }
 
