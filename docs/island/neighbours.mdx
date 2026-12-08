@@ -26,9 +26,29 @@ Afterwards the animals go shy for forty minutes. Coming back sooner is refused.
 
 ## What Pikku sees
 
-When the five minutes are up, the mind is told one thing the animals got up to while Pikku watched. Once the rabbits and the birds have gone to ground for the night, it is told one thing about them asleep. It is told to Pikku and to nobody else: the diary says only that Pikku sat with them.
+When the five minutes are up, the mind is told one thing the animals got up to while Pikku watched. It is told to Pikku and to nobody else: the diary says only that Pikku sat with them.
 
 Here the world hands the mind a small scene, as it does when Pikku [has a look round](/docs/island/actions#what-pikku-sees). It is news about the animals, written plainly, for Pikku to think about or not. What Pikku makes of it is Pikku's own.
+
+Pikku sits with them many times a day, so there is a good deal it might be: 212 things are written, and each lot has between 43 and 54 of them. Some are true of a kind of animal wherever it lives. The rest belong to one lot alone, as they lean on where it lives and how many of them the picture has there. The three rabbits at the Shed are in long grass beside a washing line, and the four at the Leafy Patch have a fence with cabbages behind it.
+
+Each lot has 18 things it might be seen doing at any time it is up. The rest belong to a time:
+
+| When | Who has things of their own for it |
+| --- | --- |
+| In the rain, in the heat and in the wind | Every lot |
+| Early, from sunrise until seven | Every lot |
+| Late, once the lamps are coming on | Every lot |
+| After dark | The frogs and the fish |
+| On a bright night, with most of the moon lit and no rain | The frogs and the fish |
+| At high water, at low water, and as the tide comes in and goes out | The fish |
+| Asleep, from eight in the evening to a quarter past five | The rabbits and the birds |
+
+The rabbits and the birds are told as asleep and as nothing else once they have gone to ground. Otherwise, when a moment is one or more of these times, half the watches are told something of the moment and the other half something the lot might do at any time. The weather, the tide and the moon are the world's own, and the lamps and the dark go by [the hours the picture has them](/docs/island/a-day#the-suns-own-hours).
+
+A lot is not seen doing the same thing twice close together. Time is cut into turns of 45 minutes, which is one watch and the forty minutes they are shy for after it, so no two watches of a lot fall in the same turn. Each lot goes through what is written for it in an order of its own, which comes from the world's seed, and nothing comes up again until everything else written for that time has had its turn. So one of the 18 cannot be told of the same lot again for thirteen and a half hours.
+
+None of it is acted out in the picture, which has them sitting, nibbling, croaking and hopping whatever the mind was told.
 
 ## In the picture
 
@@ -42,4 +62,4 @@ The viewer also puts fourteen more schools in the sea round the island. They are
 
 ## Where it is written
 
-`src/world/animals.ts` says who lives where. In the viewer, `src/client/scene/animals.ts` builds the ones on the land and `src/client/scene/roaming.ts` works out where each one is. The fish are built in `src/client/scene/fish.ts`, and `src/client/scene/schools.ts` works out where each one swims.
+`src/world/animals.ts` says who lives where, and `src/world/sights.ts` has what they are seen getting up to and works out which of it a watch is told. In the viewer, `src/client/scene/animals.ts` builds the ones on the land and `src/client/scene/roaming.ts` works out where each one is. The fish are built in `src/client/scene/fish.ts`, and `src/client/scene/schools.ts` works out where each one swims.

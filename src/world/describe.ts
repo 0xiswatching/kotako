@@ -1,10 +1,11 @@
 import type { Activity, ActivityKind } from "./activities.ts";
-import { animalsAt, sightOf } from "./animals.ts";
+import { animalsAt } from "./animals.ts";
 import { DAY_MS, describeSpan } from "./clock.ts";
 import type { DayPhase } from "./clock.ts";
 import { LANDMARKS } from "./landmarks.ts";
 import type { Place } from "./map.ts";
 import { PLACES } from "./map.ts";
+import { sightOf } from "./sights.ts";
 import { lookAbout, lookAround } from "./surroundings.ts";
 import type { Weather } from "./weather.ts";
 
@@ -145,10 +146,8 @@ export const describeSeen = (
     return LANDMARKS[activity.landmark].blurb;
   }
 
-  const animals = animalsAt(activity.placeId);
-
-  return activity.kind === "watching" && animals !== null
-    ? sightOf(animals, activity.startedAt)
+  return activity.kind === "watching"
+    ? sightOf(activity.placeId, activity.startedAt, seed)
     : null;
 };
 
