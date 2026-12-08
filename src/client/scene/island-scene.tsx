@@ -515,13 +515,19 @@ export const IslandScene = ({
 
         turned = thisMonth;
         setOwnMonth(thisMonth);
+        // What Pikku is busy with is heard once Pikku has got to it, and
+        // not on the way over.
+        const doing = pikku.stance === "walking" ? null : pikku.kind;
+
         hear(
           mixFor({
             ...built.ear(),
-            eating: pikku.kind === "eat" && pikku.stance !== "walking",
+            browsing: doing === "browsing",
+            eating: doing === "eat",
             hour,
-            radio: pikku.kind === "listen" && pikku.stance !== "walking",
+            radio: doing === "listen",
             weather,
+            writing: doing === "posting",
           })
         );
       }

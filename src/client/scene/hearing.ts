@@ -34,6 +34,10 @@ export interface Heard extends Ear {
   radio: boolean;
   /** Whether Pikku is eating, which is where the camera is looking. */
   eating: boolean;
+  /** Whether Pikku has the phone out, and is writing on it. */
+  writing: boolean;
+  /** Whether Pikku is at the old computer, looking something up. */
+  browsing: boolean;
 }
 
 /** How far a point is from the nearest stretch of shore, in metres. */
@@ -138,20 +142,23 @@ const nearRadio = (point: Point): number =>
   );
 
 /**
- * Pikku is heard eating from as close as the camera usually is, and not at
- * all from this far back, in metres.
+ * What Pikku is busy with makes a small sound: eating, the phone, the old
+ * computer. Each is heard from as close as the camera usually is, and not
+ * at all from this far back, in metres.
  */
-const MUNCH_FROM = 7;
-const MUNCH_GONE = 24;
+const SMALL_FROM = 7;
+const SMALL_GONE = 24;
 
 /** How loud each of the island's sounds is, from where the camera is. */
 export const mixFor = ({
   at,
   back,
+  browsing,
   eating,
   hour,
   radio,
   weather,
+  writing,
 }: Heard): Mix => {
   const far = smoothstep((back - WHOLE_FROM) / (WHOLE_BY - WHOLE_FROM));
   const wet = weather === "rain";
@@ -160,18 +167,20 @@ export const mixFor = ({
   const night = nightAt(hour);
   const beach = 1 - smoothstep((shoreFrom(at) - SURF_FROM) / SURF_REACH);
 
+  const small = 1 - smoothstep((back - SMALL_FROM) / (SMALL_GONE - SMALL_FROM));
+
   return {
     birds:
       birdsongAt(hour) *
       (wet ? 0.15 : 1) *
       (0.3 + 0.7 * Math.max(nearTo("birds", at), trees * 0.6)) *
       (1 - 0.6 * far),
+    computer: browsing ? small : 0,
     crickets: night * (wet ? 0.15 : 1) * (1 - 0.75 * far),
     frogs: nearTo("frogs", at) * (wet ? 1 : 0.3 + 0.7 * night) * (1 - far),
     leaves: wind * (0.3 + 0.7 * trees) * (1 - 0.4 * far),
-    munching: eating
-      ? 1 - smoothstep((back - MUNCH_FROM) / (MUNCH_GONE - MUNCH_FROM))
-      : 0,
+    munching: eating ? small : 0,
+    phone: writing ? small : 0,
     radio: radio ? nearRadio(at) * (1 - far) : 0,
     rain: wet ? 1 : 0,
     surf:

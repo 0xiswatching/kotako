@@ -27,10 +27,12 @@ const WHOLE_ISLAND = 215;
 const heard = (over: Partial<Heard> = {}): Heard => ({
   at: INLAND,
   back: CLOSE,
+  browsing: false,
   eating: false,
   hour: NOON,
   radio: false,
   weather: "clear",
+  writing: false,
   ...over,
 });
 
@@ -72,10 +74,12 @@ describe("what the island sounds like", () => {
                 mixFor({
                   at,
                   back,
+                  browsing: true,
                   eating: true,
                   hour,
                   radio: true,
                   weather,
+                  writing: true,
                 })[bed]
             )
           )
@@ -126,6 +130,30 @@ describe("what the island sounds like", () => {
       0
     );
     expect(mixFor(heard({ back: WHOLE_ISLAND, eating: true })).munching).toBe(
+      0
+    );
+  });
+
+  it("has the phone heard only while Pikku writes on it, and only from near by", () => {
+    expect(mixFor(heard()).phone).toBe(0);
+    expect(mixFor(heard({ browsing: true, eating: true })).phone).toBe(0);
+    expect(mixFor(heard({ writing: true })).phone).toBe(1);
+    expect(mixFor(heard({ back: 15, writing: true })).phone).toBeLessThan(1);
+    expect(mixFor(heard({ back: 15, writing: true })).phone).toBeGreaterThan(0);
+    expect(mixFor(heard({ back: WHOLE_ISLAND, writing: true })).phone).toBe(0);
+  });
+
+  it("has the old computer heard only while Pikku is at it, and only from near by", () => {
+    expect(mixFor(heard()).computer).toBe(0);
+    expect(mixFor(heard({ eating: true, writing: true })).computer).toBe(0);
+    expect(mixFor(heard({ browsing: true })).computer).toBe(1);
+    expect(mixFor(heard({ back: 15, browsing: true })).computer).toBeLessThan(
+      1
+    );
+    expect(
+      mixFor(heard({ back: 15, browsing: true })).computer
+    ).toBeGreaterThan(0);
+    expect(mixFor(heard({ back: WHOLE_ISLAND, browsing: true })).computer).toBe(
       0
     );
   });

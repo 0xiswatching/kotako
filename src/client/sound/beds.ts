@@ -1,5 +1,11 @@
 import { createRandom } from "../../world/random.ts";
 import { TAU, smoothstep } from "../scene/maths.ts";
+import {
+  COMPUTER_SECONDS,
+  PHONE_SECONDS,
+  computer,
+  phone,
+} from "./machines.ts";
 import type { Bed } from "./mix.ts";
 import { RADIO_SECONDS, radio } from "./radio.ts";
 import {
@@ -20,16 +26,19 @@ import type { Random, Sound } from "./samples.ts";
  * The island's sounds, made here rather than recorded: each is worked out
  * once, sample by sample, as a few seconds that can be played round and
  * round without a join to be heard. Nothing here plays anything. The tune
- * on the radio is the longest of them, and is written in `radio.ts`.
+ * on the radio is the longest of them, and is written in `radio.ts`, and
+ * what the phone and the old computer say is in `machines.ts`.
  */
 
 /** How long each sound runs before it comes round again, in seconds. */
 export const SECONDS: Readonly<Record<Bed, number>> = {
   birds: 23,
+  computer: COMPUTER_SECONDS,
   crickets: 7,
   frogs: 17,
   leaves: 13,
   munching: 6,
+  phone: PHONE_SECONDS,
   radio: RADIO_SECONDS,
   rain: 7,
   surf: 19,
@@ -508,10 +517,12 @@ const munching = (random: Random): Sound => {
 
 const RENDERERS: Readonly<Record<Bed, (random: Random) => Sound>> = {
   birds,
+  computer,
   crickets,
   frogs,
   leaves,
   munching,
+  phone,
   radio,
   rain,
   surf,
@@ -520,10 +531,12 @@ const RENDERERS: Readonly<Record<Bed, (random: Random) => Sound>> = {
 /** Where each sound's chance starts, so that each comes out the same again. */
 const SEEDS: Readonly<Record<Bed, number>> = {
   birds: 61,
+  computer: 59,
   crickets: 23,
   frogs: 47,
   leaves: 31,
   munching: 97,
+  phone: 71,
   radio: 83,
   rain: 13,
   surf: 7,

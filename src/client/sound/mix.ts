@@ -12,6 +12,8 @@ export const BEDS = [
   "birds",
   "radio",
   "munching",
+  "phone",
+  "computer",
 ] as const;
 
 export type Bed = (typeof BEDS)[number];
@@ -20,10 +22,12 @@ export type Mix = Readonly<Record<Bed, number>>;
 
 export const SILENCE: Mix = {
   birds: 0,
+  computer: 0,
   crickets: 0,
   frogs: 0,
   leaves: 0,
   munching: 0,
+  phone: 0,
   radio: 0,
   rain: 0,
   surf: 0,

@@ -30,13 +30,15 @@ const BEAT = SECONDS_IN_A_MINUTE / TEMPO;
 export const RADIO_SECONDS = BARS * BEATS * BEAT;
 
 /** A key on a piano, counted in half steps: 69 is the A above middle C. */
-type Key = number;
+export type Key = number;
 
 const CONCERT_A = 440;
 const A_KEY = 69;
 export const OCTAVE = 12;
 
-const pitchOf = (key: Key): number => CONCERT_A * 2 ** ((key - A_KEY) / OCTAVE);
+/** The pitch of a key, or of anywhere between two of them. */
+export const pitchOf = (key: Key): number =>
+  CONCERT_A * 2 ** ((key - A_KEY) / OCTAVE);
 
 /** A chord: the two notes the bass has under it, and what the keys play. */
 export interface Chord {
