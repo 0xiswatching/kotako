@@ -45,8 +45,67 @@ export interface TurnSeen {
   action: string | null;
 }
 
-/** Work beside the mind that can be under way. */
-export type Busy = "heartbeat" | "sleep" | "read" | "gift" | "make";
+/**
+ * Work beside the mind that can be under way. The last two are on X: a post
+ * being sent, and what has been written to Pikku being read or looked at.
+ */
+export type Busy =
+  | "heartbeat"
+  | "sleep"
+  | "read"
+  | "gift"
+  | "make"
+  | "post"
+  | "mentions";
+
+/** Where X sends someone back to once they have said yes or no to a sign-in. */
+export const X_CALLBACK = "/api/x/callback";
+
+/**
+ * How a sign-in to X ended: Pikku is signed in, the person said no, the
+ * sign-in was not one that was under way or took too long, the account was
+ * not the one Pikku is to have, or X would not go through with it.
+ */
+export const X_OUTCOMES = [
+  "connected",
+  "refused",
+  "expired",
+  "wrong",
+  "failed",
+] as const;
+
+export type XOutcome = (typeof X_OUTCOMES)[number];
+
+/**
+ * What comes of asking to sign Pikku in to X: the address to go to, to say
+ * yes there, or that X is not set up.
+ */
+export type XConnect = { ok: true; url: string } | { ok: false; why: "off" };
+
+/** Pikku's name on X, as an admin is shown it. */
+export interface XSeen {
+  /**
+   * The one name Pikku may be signed in under, as it is set. Null if X is
+   * not set up: the name or one of the app's two keys is missing.
+   */
+  handle: string | null;
+  /** Who Pikku is signed in as, and since what real time. */
+  account: { handle: string; since: number } | null;
+  /** How many posts of its own Pikku has written today, of how many. */
+  posts: number;
+  /** How many answers Pikku has given today. */
+  replies: number;
+  /** How many things written to Pikku are waiting for an answer. */
+  waiting: number;
+  /** How many posts X has handed over today, which is what it charges for. */
+  read: number;
+  /**
+   * What went wrong the last time asking X for something went wrong, and
+   * the real time it did. Null if nothing has since Pikku was last signed
+   * in or out.
+   */
+  trouble: { why: string; at: number } | null;
+}
 
 export interface AdminPage {
   /** The real time this was read. */
@@ -119,6 +178,8 @@ export interface AdminPage {
     /** What is wrong now, in a sentence or two, or null if nothing is. */
     trouble: string | null;
   };
+  /** Pikku's name on X. A Pikku from before it could have one says nothing. */
+  x?: XSeen;
 }
 
 /**
