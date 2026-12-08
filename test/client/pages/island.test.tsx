@@ -43,6 +43,7 @@ const TROUBLE = "This page could not be shown just now. Try again.";
 /** The ways to things on the page, as a visitor would pick them out. */
 const MENU = 'nav[aria-label="More about Pikku"]';
 const SWITCH = 'button[aria-label="Only the island"]';
+const CODE = 'a[aria-label="Pikku on GitHub, in a new tab"]';
 const NOTE = '[aria-labelledby="welcome-title"]';
 const PAGE = "dialog";
 
@@ -545,14 +546,16 @@ describe("the switch in the bottom corner", () => {
       seek("meter"),
       seek('button[aria-label="Sound"]'),
       seek("p", describeDoing(world.creature.activity)),
+      seek(CODE),
     ];
 
     const pressed = find(SWITCH).getAttribute("aria-pressed");
     await press(find(SWITCH));
 
-    expect(away).toStrictEqual([null, null, null, null]);
+    expect(away).toStrictEqual([null, null, null, null, null]);
     expect(pressed).toBe("true");
     expect(seek(MENU)).not.toBeNull();
+    expect(seek(CODE)).not.toBeNull();
     expect(document.querySelectorAll("meter")).toHaveLength(7);
     expect(find(SWITCH).getAttribute("aria-pressed")).toBe("false");
   });

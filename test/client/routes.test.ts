@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+  CODE,
   DOCS,
   SUPPORT,
   PAGES,
@@ -92,5 +93,13 @@ describe("the way to support Pikku", () => {
     expect(SUPPORT.href).toBe("https://github.com/sponsors/haydenbleasel");
     expect(SUPPORT.label).toBe("Support Pikku");
     expect(pageFor(new URL(SUPPORT.href).pathname)).toBeNull();
+  });
+});
+
+describe("the way to Pikku's code", () => {
+  it("is somewhere else, and no page or panel of the viewer", () => {
+    expect(CODE.href).toBe("https://github.com/haydenbleasel/pikku");
+    expect(CODE.label).toBe("Pikku on GitHub");
+    expect(pageFor(new URL(CODE.href).pathname)).toBeNull();
   });
 });

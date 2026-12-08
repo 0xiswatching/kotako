@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 
 import { Menu } from "../../../src/client/hud/menu.tsx";
-import { SUPPORT } from "../../../src/client/routes.ts";
+import { CODE, SUPPORT } from "../../../src/client/routes.ts";
 import type { PanelId } from "../../../src/client/routes.ts";
 import { draw, withPage } from "../page.ts";
 import { click, named, wordsOf } from "./on-the-page.ts";
@@ -24,7 +24,7 @@ describe("the buttons in the top corner", () => {
     opened.length = 0;
   });
 
-  it("has a way to each page of the almanac, then to the docs and to supporting Pikku", async () => {
+  it("has a way to each page of the almanac, then to the docs, to supporting Pikku and to its code", async () => {
     const within = await draw(<Menu onOpen={onOpen} open={null} waiting={0} />);
     const menu = named(within, "More about Pikku");
 
@@ -36,6 +36,7 @@ describe("the buttons in the top corner", () => {
       "Brain at /brain",
       "Docs, in a new tab at /docs",
       `Support Pikku, in a new tab at ${SUPPORT.href}`,
+      `Pikku on GitHub, in a new tab at ${CODE.href}`,
     ]);
   });
 
@@ -89,6 +90,7 @@ describe("the buttons in the top corner", () => {
       "Brain",
       "Docs",
       "Support Pikku",
+      "Pikku on GitHub",
     ]);
   });
 
@@ -125,14 +127,24 @@ describe("the buttons in the top corner", () => {
     expect(named(waiting, "Diary").textContent).toBe("");
   });
 
-  it("opens the docs and the way to support Pikku in a tab of their own", async () => {
+  it("opens the docs, the way to support Pikku and its code in a tab of their own", async () => {
     const within = await draw(<Menu onOpen={onOpen} open={null} waiting={0} />);
-    const docs = named(within, "Docs, in a new tab");
-    const support = named(within, "Support Pikku, in a new tab");
 
-    expect(docs.getAttribute("target")).toBe("_blank");
-    expect(docs.getAttribute("rel")).toBe("noopener noreferrer");
-    expect(support.getAttribute("target")).toBe("_blank");
-    expect(support.getAttribute("rel")).toBe("noopener noreferrer");
+    const apart = [
+      named(within, "Docs, in a new tab"),
+      named(within, "Support Pikku, in a new tab"),
+      named(within, "Pikku on GitHub, in a new tab"),
+    ];
+
+    expect(apart.map((link) => link.getAttribute("target"))).toStrictEqual([
+      "_blank",
+      "_blank",
+      "_blank",
+    ]);
+    expect(apart.map((link) => link.getAttribute("rel"))).toStrictEqual([
+      "noopener noreferrer",
+      "noopener noreferrer",
+      "noopener noreferrer",
+    ]);
   });
 });

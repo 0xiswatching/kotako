@@ -12,6 +12,7 @@ import type { CSSProperties } from "react";
 
 import { DOCS, PANELS, SUPPORT } from "../routes.ts";
 import type { Panel, PanelId } from "../routes.ts";
+import { GitHubLink } from "./github-link.tsx";
 import { FOCUS, ICON, PAPER, PRESSED } from "./surface.ts";
 import { Tip } from "./tip.tsx";
 import { isForBrowser } from "./use-panel.ts";
@@ -117,9 +118,11 @@ interface MenuProps {
 /**
  * The way to everything else there is to see about Pikku. Each is a link to
  * its own address, which opens it over the island. The way to the gifts has
- * how many are in the letterbox printed at its corner. The last two are
- * apart from the island and open in a tab of their own: the docs, and the
- * way to help pay for Pikku's keep.
+ * how many are in the letterbox printed at its corner. The last three are
+ * apart from the island and open in a tab of their own: the docs, the way
+ * to help pay for Pikku's keep, and Pikku's code. The button for the code
+ * is in the row only on a narrow screen, and has a corner to itself
+ * anywhere wider.
  */
 export const Menu = ({ open, onOpen, waiting }: MenuProps) => (
   <nav aria-label="More about Pikku" className="flex gap-2.5 max-sm:flex-col">
@@ -165,5 +168,6 @@ export const Menu = ({ open, onOpen, waiting }: MenuProps) => (
         </Tip>
       </div>
     </div>
+    <GitHubLink />
   </nav>
 );

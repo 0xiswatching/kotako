@@ -29,6 +29,16 @@ export const SUPPORT = {
   label: "Support Pikku",
 } as const;
 
+/**
+ * Where Pikku's code is kept, for anyone who would read it or run a Pikku
+ * of their own. It is somewhere else altogether too, and the last button of
+ * the menu opens it in a tab of its own.
+ */
+export const CODE = {
+  href: "https://github.com/haydenbleasel/pikku",
+  label: "Pikku on GitHub",
+} as const;
+
 /** Pages that have an address and no place in the menu. */
 const UNLISTED = [{ href: "/admin", id: "admin" }] as const;
 
