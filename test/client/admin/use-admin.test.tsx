@@ -7,7 +7,7 @@ import { useAdmin } from "../../../src/client/admin/use-admin.ts";
 import type { AdminPage, HappeningAnswer } from "../../../src/world/admin.ts";
 import { asked, draw, serve, withPage } from "../page.ts";
 import type { Island } from "./island.ts";
-import { NOW, QUIET, SECRET, hear, islandWith } from "./island.ts";
+import { NOW, QUIET, SECRET, X_ASKS, hear, islandWith } from "./island.ts";
 
 withPage();
 
@@ -138,6 +138,28 @@ const happen = async (
   text: string
 ): Promise<HappeningAnswer | null> => {
   const answering = tools().happen(text);
+  await hear(island);
+
+  return await answering;
+};
+
+/** An island on which Pikku has a name on X, and is signed in under it or not. */
+const onX = (signedIn: boolean): AdminPage => ({
+  ...QUIET,
+  x: {
+    account: signedIn ? { handle: "pikku_world", since: NOW - 60_000 } : null,
+    handle: "pikku_world",
+    posts: 0,
+    read: 0,
+    replies: 0,
+    trouble: null,
+    waiting: 0,
+  },
+});
+
+/** Asks to begin a sign-in to X, and gives the address the island answers with. */
+const connect = async (island: Island): Promise<string | null> => {
+  const answering = tools().connectX();
   await hear(island);
 
   return await answering;
@@ -452,5 +474,60 @@ describe("what an admin can do from the page", () => {
     expect(answer).toBeNull();
     expect(asked).toHaveLength(0);
     expect(door()).toStrictEqual(LOCKED);
+  });
+});
+
+describe("Pikku's name on X, from the admin page", () => {
+  it("begins a sign-in, and gives the address at X to go to", async () => {
+    const island = islandWith(onX(false));
+    await begin(island);
+    await open(island, SECRET);
+    const address = await connect(island);
+    const last = asked.at(-1);
+
+    expect(address).toBe(
+      `${X_ASKS}&redirect_uri=http://localhost/api/x/callback`
+    );
+    expect(last?.method).toBe("POST");
+    expect(last?.url).toBe("http://localhost/api/admin/x/connect");
+    expect(last?.headers.get("Authorization")).toBe(`Bearer ${SECRET}`);
+  });
+
+  it("has no address to give where X is not set up, or the island is away", async () => {
+    const island = islandWith();
+    await begin(island);
+    await open(island, SECRET);
+    const off = await connect(island);
+    island.trouble = "away";
+    const away = await connect(island);
+
+    expect(off).toBeNull();
+    expect(away).toBeNull();
+    expect(asked).toHaveLength(3);
+  });
+
+  it("signs Pikku out, and shows the island as it then is", async () => {
+    const island = islandWith(onX(true));
+    await begin(island);
+    await open(island, SECRET);
+    const before = shown()?.x?.account;
+    const leaving = tools().disconnectX();
+    await hear(island);
+    await leaving;
+
+    expect(before?.handle).toBe("pikku_world");
+    expect(asked.at(-1)?.url).toBe("http://localhost/api/admin/x/disconnect");
+    expect(shown()?.x?.account).toBeNull();
+  });
+
+  it("asks the island for nothing while the door is locked", async () => {
+    const island = islandWith(onX(true));
+    await begin(island);
+    const address = await connect(island);
+    await tools().disconnectX();
+
+    expect(address).toBeNull();
+    expect(asked).toHaveLength(0);
+    expect(island.page.x?.account).not.toBeNull();
   });
 });

@@ -1,12 +1,19 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 
 import { act } from "react";
 
 import { Admin } from "../../../src/client/pages/admin.tsx";
-import type { AdminPage } from "../../../src/world/admin.ts";
+import type { AdminPage, XSeen } from "../../../src/world/admin.ts";
 import { HOUR, MINUTE } from "../../../src/world/clock.ts";
 import type { Island } from "../admin/island.ts";
-import { NOW, QUIET, SECRET, hear, islandWith } from "../admin/island.ts";
+import {
+  NOW,
+  QUIET,
+  SECRET,
+  X_ASKS,
+  hear,
+  islandWith,
+} from "../admin/island.ts";
 import { asked, draw, press, serve, type, withPage } from "../page.ts";
 
 withPage();
@@ -567,6 +574,130 @@ describe("pausing Pikku from the admin page", () => {
     expect(field(within, "Admin secret").value).toBe("");
     expect(told(within)).toStrictEqual([]);
     expect(within.textContent).not.toContain("Running.");
+  });
+});
+
+/** Stands in for the page leaving for another address, and keeps where to. */
+const leaving = () =>
+  spyOn(location, "assign").mockImplementation(() => {
+    // The page stays where it is.
+  });
+
+describe("Pikku's name on X, on the admin page", () => {
+  /** Pikku with a name on X and nobody signed in under it. */
+  const OUT: XSeen = {
+    account: null,
+    handle: "pikku_world",
+    posts: 0,
+    read: 0,
+    replies: 0,
+    trouble: null,
+    waiting: 0,
+  };
+
+  const IN: XSeen = {
+    ...OUT,
+    account: { handle: "pikku_world", since: NOW - 3 * HOUR },
+    posts: 2,
+    read: 7,
+    replies: 1,
+    waiting: 1,
+  };
+
+  const SIGN_IN = "Sign in to X as @pikku_world";
+
+  it("is not there for a Pikku that says nothing of X", async () => {
+    const within = await openOn(islandWith());
+
+    expect(() => part(within, "X")).toThrow("The page has no part headed “X”.");
+    expect(part(within, "Sessions and models")).toBeDefined();
+  });
+
+  it("says so where X is not set up, and offers no way in", async () => {
+    const island = islandWith({ ...QUIET, x: { ...OUT, handle: null } });
+    const x = part(await openOn(island), "X");
+
+    expect(against(x, "Account")).toBe(
+      "Not set up. Pikku has no name there until X_HANDLE and the app’s two keys are set."
+    );
+    expect(x.querySelectorAll("button")).toHaveLength(0);
+    expect(against(x, "Last trouble")).toBeNull();
+  });
+
+  it("offers to sign Pikku in, and leaves for X to do it", async () => {
+    const left = leaving();
+    const island = islandWith({ ...QUIET, x: OUT });
+    const x = part(await openOn(island), "X");
+    await press(button(x, SIGN_IN));
+    const waiting = button(x, SIGN_IN).disabled;
+    await hear(island);
+    const went = left.mock.calls;
+    left.mockRestore();
+
+    expect(against(x, "Account")).toBe(
+      "Not signed in. Pikku is to be @pikku_world there."
+    );
+    expect(waiting).toBeTruthy();
+    expect(asked.at(-1)?.url).toBe("http://localhost/api/admin/x/connect");
+    expect(went).toStrictEqual([
+      [`${X_ASKS}&redirect_uri=http://localhost/api/x/callback`],
+    ]);
+    expect(button(x, SIGN_IN).disabled).toBeFalsy();
+  });
+
+  it("stays where it is when the island gives it nowhere to go", async () => {
+    const left = leaving();
+    const island = islandWith({ ...QUIET, x: OUT });
+    const x = part(await openOn(island), "X");
+    island.trouble = "broken";
+    await press(button(x, SIGN_IN));
+    await hear(island);
+    const went = left.mock.calls;
+    left.mockRestore();
+
+    expect(went).toStrictEqual([]);
+    expect(button(x, SIGN_IN).disabled).toBeFalsy();
+  });
+
+  it("says who Pikku is signed in as, what the day has held, and the last trouble", async () => {
+    const trouble = {
+      at: NOW - 20 * MINUTE,
+      why: "X answered 402: CreditsDepleted",
+    };
+
+    const island = islandWith({ ...QUIET, x: { ...IN, trouble } });
+    const x = part(await openOn(island), "X");
+
+    expect(againstEach(x, ["Account", "Today", "Last trouble"])).toStrictEqual([
+      "Signed in as @pikku_world, 3 h ago.",
+      "2 of 3 posts and 1 of 100 answers written. 1 waiting for an answer. 7 read from X.",
+      "X answered 402: CreditsDepleted (20 min ago)",
+    ]);
+    expect(hasButton(x, SIGN_IN)).toBeFalsy();
+  });
+
+  it("signs Pikku out when asked, and then offers the way back in", async () => {
+    const island = islandWith({ ...QUIET, x: IN });
+    const within = await openOn(island);
+    await press(button(part(within, "X"), "Sign out of X"));
+    await hear(island);
+
+    expect(asked.at(-1)?.url).toBe("http://localhost/api/admin/x/disconnect");
+    expect(against(part(within, "X"), "Account")).toBe(
+      "Not signed in. Pikku is to be @pikku_world there."
+    );
+    expect(hasButton(part(within, "X"), SIGN_IN)).toBeTruthy();
+  });
+
+  it("says how a sign-in went to whoever X has just sent back, before the page is opened", async () => {
+    history.replaceState(null, "", "/admin?x=connected");
+    const back = told(await visit(islandWith()));
+    history.replaceState(null, "", "/admin?x=%3Cb%3Enonsense");
+    const odd = told(await visit(islandWith()));
+    history.replaceState(null, "", "/");
+
+    expect(back).toStrictEqual(["Pikku is signed in to X."]);
+    expect(odd).toStrictEqual([]);
   });
 });
 

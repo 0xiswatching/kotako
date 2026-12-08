@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
-import type { AdminPage, SpendDay } from "../../world/admin.ts";
+import type { AdminPage, SpendDay, XSeen } from "../../world/admin.ts";
 import { HAPPENING_MAX_LENGTH } from "../../world/admin.ts";
 import { formatClock } from "../../world/clock.ts";
 import { useAdmin } from "../admin/use-admin.ts";
@@ -16,7 +16,11 @@ import {
   describeTick,
   describeWatch,
   describeTurn,
+  describeX,
+  describeXDay,
+  describeXTrouble,
   dollars,
+  returnedFromX,
   share,
   until,
 } from "../admin/words.ts";
@@ -298,6 +302,64 @@ const Sessions = ({ page }: SeenProps) => {
   );
 };
 
+interface OnXProps {
+  x: XSeen;
+  /** The real time the page was read. */
+  now: number;
+  /** Begins a sign-in, and answers with where at X to go. */
+  onConnect: () => Promise<string | null>;
+  onDisconnect: () => Promise<void>;
+}
+
+/**
+ * Pikku's name on X: whether Pikku is signed in, what has been written
+ * there today, and the way in and out. Signing in leaves this page for X,
+ * which sends the browser back here once its owner has said yes or no.
+ */
+const OnX = ({ x, now, onConnect, onDisconnect }: OnXProps) => {
+  const [changing, setChanging] = useState(false);
+  const signedIn = x.account !== null;
+  const trouble = describeXTrouble(x, now);
+
+  const change = async (): Promise<void> => {
+    setChanging(true);
+
+    if (signedIn) {
+      await onDisconnect();
+    } else {
+      const address = await onConnect();
+
+      if (address !== null) {
+        window.location.assign(address);
+      }
+    }
+
+    setChanging(false);
+  };
+
+  return (
+    <Section title="X">
+      <Rows>
+        <Row term="Account">{describeX(x, now)}</Row>
+        <Row term="Today">{describeXDay(x)}</Row>
+        {trouble === null ? null : <Row term="Last trouble">{trouble}</Row>}
+      </Rows>
+      {x.handle === null ? null : (
+        <div>
+          <button
+            className={SOFT}
+            disabled={changing}
+            onClick={change}
+            type="button"
+          >
+            {signedIn ? "Sign out of X" : `Sign in to X as @${x.handle}`}
+          </button>
+        </div>
+      )}
+    </Section>
+  );
+};
+
 const SAID = {
   empty: "Say what happens first.",
   failed: "The island could not be reached. Try again in a moment.",
@@ -378,7 +440,7 @@ interface OpenProps {
 }
 
 const Open = ({ page, admin, lost }: OpenProps) => {
-  const { happen, lock, pause, resume } = admin;
+  const { connectX, disconnectX, happen, lock, pause, resume } = admin;
   const [changing, setChanging] = useState(false);
   const paused = page.paused !== null;
 
@@ -425,6 +487,14 @@ const Open = ({ page, admin, lost }: OpenProps) => {
       <Loop page={page} />
       <Money page={page} />
       <Sessions page={page} />
+      {page.x === undefined ? null : (
+        <OnX
+          now={page.now}
+          onConnect={connectX}
+          onDisconnect={disconnectX}
+          x={page.x}
+        />
+      )}
       <Happen onHappen={happen} />
     </>
   );
@@ -448,6 +518,8 @@ const useUnlisted = (): void => {
 export const Admin = () => {
   const admin = useAdmin();
   const { door, open } = admin;
+  // What X sent the browser back with, if it has just come from a sign-in.
+  const returned = returnedFromX(window.location.search);
   useUnlisted();
 
   return (
@@ -456,6 +528,11 @@ export const Admin = () => {
         How Pikku is running and what it has cost, with a way to pause Pikku and
         to make something happen on the island.
       </PageHeading>
+      {returned === null ? null : (
+        <output className={`${LINE} block max-w-[65ch] text-stone-950`}>
+          {returned}
+        </output>
+      )}
       {door.status === "opening" ? <Note>Opening&hellip;</Note> : null}
       {door.status === "locked" ? (
         <SignIn onOpen={open} why={door.why} />

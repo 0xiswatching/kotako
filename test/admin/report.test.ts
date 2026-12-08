@@ -133,6 +133,58 @@ describe("how Pikku is doing, as the admin commands say it", () => {
     ]);
   });
 
+  it("says how Pikku is getting on at X, where Pikku has a name there", () => {
+    const x = {
+      account: { handle: "pikku_world", since: NOW - 3 * 3_600_000 },
+      handle: "pikku_world",
+      posts: 1,
+      read: 4,
+      replies: 2,
+      trouble: null,
+      waiting: 1,
+    };
+
+    const well = reportStatus({ ...A_PAGE, x }, LAYOUT).split("\n");
+
+    const badly = reportStatus(
+      {
+        ...A_PAGE,
+        x: {
+          ...x,
+          account: null,
+          trouble: { at: NOW - 300_000, why: "X answered 401." },
+        },
+      },
+      LAYOUT
+    ).split("\n");
+
+    expect(well[9]).toBe(
+      "X: Signed in as @pikku_world, 3 h ago. 1 of 3 posts and 2 of 100 answers written. 1 waiting for an answer. 4 read from X."
+    );
+    expect(well).toHaveLength(12);
+    expect(badly.slice(9, 11)).toStrictEqual([
+      "X: Not signed in. Pikku is to be @pikku_world there. 1 of 3 posts and 2 of 100 answers written. 1 waiting for an answer. 4 read from X.",
+      "Trouble at X: X answered 401. (5 min ago)",
+    ]);
+  });
+
+  it("says nothing of X for a Pikku that has no name there", () => {
+    const off = {
+      account: null,
+      handle: null,
+      posts: 0,
+      read: 0,
+      replies: 0,
+      trouble: null,
+      waiting: 0,
+    };
+
+    expect(reportStatus({ ...A_PAGE, x: off }, LAYOUT)).toBe(
+      reportStatus(A_PAGE, LAYOUT)
+    );
+    expect(reportStatus(A_PAGE, LAYOUT)).not.toContain("X:");
+  });
+
   it("says that a paused Pikku is not watched", () => {
     const said = reportStatus(
       { ...A_PAGE, paused: { since: NOW - 120_000 } },

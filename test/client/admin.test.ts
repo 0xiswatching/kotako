@@ -8,12 +8,17 @@ import {
   describeState,
   describeTick,
   describeTurn,
+  describeX,
+  describeXDay,
+  describeXTrouble,
   dollars,
+  returnedFromX,
   share,
   span,
   until,
 } from "../../src/client/admin/words.ts";
-import type { AdminPage } from "../../src/world/admin.ts";
+import type { AdminPage, XSeen } from "../../src/world/admin.ts";
+import { X_OUTCOMES } from "../../src/world/admin.ts";
 
 const NOW = 1_800_000_000_000;
 
@@ -112,5 +117,75 @@ describe("the loop on the admin page", () => {
       "money is spent"
     );
     expect(describeState(paused)).toContain("Paused 2 min ago.");
+  });
+});
+
+describe("X on the admin page", () => {
+  const off: XSeen = {
+    account: null,
+    handle: null,
+    posts: 0,
+    read: 0,
+    replies: 0,
+    trouble: null,
+    waiting: 0,
+  };
+
+  const out: XSeen = { ...off, handle: "pikku_world" };
+
+  const signedIn: XSeen = {
+    ...out,
+    account: { handle: "Pikku_World", since: NOW - 2 * 3_600_000 },
+    posts: 1,
+    read: 12,
+    replies: 3,
+    waiting: 2,
+  };
+
+  it("says whether Pikku has a name there, and is signed in under it", () => {
+    expect(describeX(off, NOW)).toBe(
+      "Not set up. Pikku has no name there until X_HANDLE and the app’s two keys are set."
+    );
+    expect(describeX(out, NOW)).toBe(
+      "Not signed in. Pikku is to be @pikku_world there."
+    );
+    expect(describeX(signedIn, NOW)).toBe(
+      "Signed in as @Pikku_World, 2 h ago."
+    );
+  });
+
+  it("says what last went wrong there, and how long ago", () => {
+    const failed = {
+      ...signedIn,
+      trouble: { at: NOW - 90_000, why: "X answered 429." },
+    };
+
+    expect(describeXTrouble(signedIn, NOW)).toBeNull();
+    expect(describeXTrouble(failed, NOW)).toBe("X answered 429. (1 min ago)");
+  });
+
+  it("says what has been written there today, against what may be", () => {
+    expect(describeXDay(signedIn)).toBe(
+      "1 of 3 posts and 3 of 100 answers written. 2 waiting for an answer. 12 read from X."
+    );
+  });
+
+  it("says how a sign-in went, to whoever X has just sent back", () => {
+    expect(returnedFromX("?x=connected")).toBe("Pikku is signed in to X.");
+    expect(returnedFromX("?x=refused")).toContain("turned down at X");
+    expect(returnedFromX("?x=wrong")).toContain(
+      "not the account Pikku is to have"
+    );
+
+    for (const outcome of X_OUTCOMES) {
+      expect(returnedFromX(`?x=${outcome}`)).not.toBeNull();
+    }
+  });
+
+  it("says nothing to anyone else, and never shows a word from the address", () => {
+    expect(returnedFromX("")).toBeNull();
+    expect(returnedFromX("?y=connected")).toBeNull();
+    expect(returnedFromX("?x=%3Cb%3Ehello")).toBeNull();
+    expect(returnedFromX("?x=toString")).toBeNull();
   });
 });

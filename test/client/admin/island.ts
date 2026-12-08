@@ -25,6 +25,9 @@ export const SECRET = "a-secret-only-the-tests-know";
 /** The real time the island's page is read: noon on the island. */
 export const NOW = Date.UTC(2026, 11, 6, 20);
 
+/** Where the pretend island sends whoever asks to sign Pikku in to X. */
+export const X_ASKS = "https://x.com/i/oauth2/authorize?state=a-ticket";
+
 /** An island on which little has happened yet, and nothing is wrong. */
 export const QUIET: AdminPage = {
   island: { at: NOW, clockScale: 1, day: 12, doing: "Sitting by the water" },
@@ -131,6 +134,23 @@ export const islandWith = (page: AdminPage = QUIET): Island => {
       return Promise.resolve(island.page);
     },
     testAlert: () => Promise.resolve({ ok: false, why: "off" }),
+    // As a running Pikku does: a sign-in is begun only where X is set up.
+    connectX: (origin) =>
+      Promise.resolve(
+        island.page.x?.handle
+          ? { ok: true, url: `${X_ASKS}&redirect_uri=${origin}/api/x/callback` }
+          : { ok: false, why: "off" }
+      ),
+    disconnectX: () => {
+      if (island.page.x) {
+        island.page = {
+          ...island.page,
+          x: { ...island.page.x, account: null },
+        };
+      }
+
+      return Promise.resolve(island.page);
+    },
   };
 
   const respond = async (request: Request): Promise<Response> => {

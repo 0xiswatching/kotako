@@ -6,6 +6,9 @@ import {
   describeTick,
   describeTurn,
   describeWatch,
+  describeX,
+  describeXDay,
+  describeXTrouble,
   dollars,
 } from "../../src/client/admin/words.ts";
 import type {
@@ -147,6 +150,23 @@ export const reportRemoval = (
   ].join("\n");
 };
 
+/**
+ * How Pikku is getting on at X, for a Pikku that is set up to have a name
+ * there. One that is not has nothing to say of it.
+ */
+const reportX = ({ now, x }: AdminPage): string[] => {
+  if (x === undefined || x.handle === null) {
+    return [];
+  }
+
+  const trouble = describeXTrouble(x, now);
+
+  return [
+    `X: ${describeX(x, now)} ${describeXDay(x)}`,
+    ...(trouble === null ? [] : [`Trouble at X: ${trouble}`]),
+  ];
+};
+
 /** How Pikku is doing, in a few lines. */
 export const reportStatus = (page: AdminPage, layout: Layout): string => {
   const { island, loop, models, money, now } = page;
@@ -165,6 +185,7 @@ export const reportStatus = (page: AdminPage, layout: Layout): string => {
     ...failures,
     `Under way now: ${describeBusy(loop.busy)}`,
     `Watch: ${describeWatch(page)}`,
+    ...reportX(page),
     `Spent today: ${describeSpent(money)}, until ${when(money.dayEndsAt, layout)}`,
     `Spent ever: ${dollars(money.ever)}`,
   ].join("\n");

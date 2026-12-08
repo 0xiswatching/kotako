@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { AdminPage, HappeningAnswer } from "../../world/admin.ts";
+import type {
+  AdminPage,
+  HappeningAnswer,
+  XConnect,
+} from "../../world/admin.ts";
 
 const REFRESH_MS = 10_000;
 
@@ -98,6 +102,13 @@ export interface AdminTools {
   resume: () => Promise<void>;
   /** Asks for something to happen. Null if no answer came back. */
   happen: (text: string) => Promise<HappeningAnswer | null>;
+  /**
+   * Begins signing Pikku in to X, and answers with the address at X to go
+   * to. Null if X is not set up, or no answer came back.
+   */
+  connectX: () => Promise<string | null>;
+  /** Signs Pikku out of X. */
+  disconnectX: () => Promise<void>;
 }
 
 /**
@@ -209,5 +220,24 @@ export const useAdmin = (): AdminTools => {
     [secret]
   );
 
-  return { door, happen, lock, open, pause, resume };
+  const disconnectX = useCallback(() => change("/x/disconnect"), [change]);
+
+  const connectX = useCallback(async (): Promise<string | null> => {
+    const response =
+      secret === null
+        ? null
+        : await ask({ path: "/x/connect", post: true, secret });
+
+    if (!response?.ok) {
+      return null;
+    }
+
+    // SAFETY: the server answers this with a 200 only from `connectX`, which
+    // gives an `XConnect` from the same file.
+    const answer = (await response.json()) as XConnect;
+
+    return answer.ok ? answer.url : null;
+  }, [secret]);
+
+  return { connectX, disconnectX, door, happen, lock, open, pause, resume };
 };

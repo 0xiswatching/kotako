@@ -1,5 +1,6 @@
-import type { AdminPage, Busy, TurnSeen } from "../../world/admin.ts";
+import type { AdminPage, Busy, TurnSeen, XSeen } from "../../world/admin.ts";
 import { formatClock } from "../../world/clock.ts";
+import { POSTS_PER_DAY, REPLIES_PER_DAY } from "../../world/posts.ts";
 
 /**
  * How the admin page says things: money, lengths of time, and what the loop
@@ -78,6 +79,8 @@ const BUSY: Readonly<Record<Busy, string>> = {
   gift: "looking at a gift",
   heartbeat: "a turn",
   make: "making something",
+  mentions: "reading what was written to Pikku on X",
+  post: "sending a post to X",
   read: "looking something up",
   sleep: "going over the day",
 };
@@ -144,3 +147,48 @@ export const describeSpent = (money: AdminPage["money"]): string =>
 /** The island's time and the day of Pikku's life. */
 export const describeIsland = (island: AdminPage["island"]): string =>
   `${formatClock(island.at)}, day ${island.day}`;
+
+/** Whether Pikku has a name on X and is signed in under it, in a line. */
+export const describeX = (x: XSeen, now: number): string => {
+  if (x.handle === null) {
+    return "Not set up. Pikku has no name there until X_HANDLE and the app\u2019s two keys are set.";
+  }
+
+  return x.account === null
+    ? `Not signed in. Pikku is to be @${x.handle} there.`
+    : `Signed in as @${x.account.handle}, ${ago(now, x.account.since)}.`;
+};
+
+/** What last went wrong at X, and how long ago, if anything has. */
+export const describeXTrouble = (x: XSeen, now: number): string | null =>
+  x.trouble === null ? null : `${x.trouble.why} (${ago(now, x.trouble.at)})`;
+
+/** What has been written on X today, by Pikku and to Pikku, in a line. */
+export const describeXDay = (x: XSeen): string =>
+  `${x.posts} of ${POSTS_PER_DAY} posts and ${x.replies} of ${REPLIES_PER_DAY} answers written. ${x.waiting} waiting for an answer. ${x.read} read from X.`;
+
+/**
+ * How a sign-in to X ended, as the page says it to whoever X has just sent
+ * back. The word comes from the address, so it is looked up and never shown
+ * as it came.
+ */
+const RETURNED: ReadonlyMap<string, string> = new Map([
+  ["connected", "Pikku is signed in to X."],
+  [
+    "expired",
+    "That sign-in to X was no longer under way, so nothing has changed. Begin it again from here.",
+  ],
+  [
+    "failed",
+    "X would not go through with the sign-in, so nothing has changed. The Worker\u2019s logs say why.",
+  ],
+  ["refused", "The sign-in was turned down at X, so nothing has changed."],
+  [
+    "wrong",
+    "That was not the account Pikku is to have, so nothing was kept. Sign in to X as the right one, and begin again from here.",
+  ],
+]);
+
+/** What to say to someone X has just sent back, going by the page's address. */
+export const returnedFromX = (search: string): string | null =>
+  RETURNED.get(new URLSearchParams(search).get("x") ?? "") ?? null;
