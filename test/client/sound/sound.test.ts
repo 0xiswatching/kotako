@@ -60,6 +60,18 @@ const touch = (gesture: "pointerdown" | "pointerup"): void => {
   document.body.dispatchEvent(new PointerEvent(gesture, { bubbles: true }));
 };
 
+/** The say Safari gives a page in what kind of sound it makes. */
+const safarisSay = () => {
+  const session = { type: "auto" };
+
+  Object.defineProperty(navigator, "audioSession", {
+    configurable: true,
+    value: session,
+  });
+
+  return session;
+};
+
 /** A finger lifted, as an older phone tells of it. */
 const lift = (): void => {
   document.body.dispatchEvent(new Event("touchend", { bubbles: true }));
@@ -68,6 +80,7 @@ const lift = (): void => {
 describe("the island's sound", () => {
   afterEach(() => {
     localStorage.removeItem(KEPT);
+    Reflect.deleteProperty(navigator, "audioSession");
   });
 
   it("is off until it is asked for, whatever is tapped or pressed", async () => {
@@ -261,6 +274,34 @@ describe("the island's sound", () => {
       { did: "start" },
       { did: "mix", levels: SILENCE },
     ]);
+  });
+
+  it("is said to be sound to be played, as a video's is, for as long as it is on", async () => {
+    const session = safarisSay();
+    const sound = await openSound();
+    const before = session.type;
+    sound.setSound(true);
+    const turnedOn = session.type;
+    await settle();
+    const playing = session.type;
+    sound.setSound(false);
+
+    expect(before).toBe("auto");
+    expect(turnedOn).toBe("playback");
+    expect(playing).toBe("playback");
+    expect(session.type).toBe("auto");
+  });
+
+  it("is said to be that when it comes back at the first tap, having been left on", async () => {
+    localStorage.setItem(KEPT, "on");
+    const session = safarisSay();
+    await openSound();
+    await settle();
+    const untouched = session.type;
+    touch("pointerdown");
+
+    expect(untouched).toBe("auto");
+    expect(session.type).toBe("playback");
   });
 
   it("is let go inside the very tap that turns it on, before anything is waited for", async () => {

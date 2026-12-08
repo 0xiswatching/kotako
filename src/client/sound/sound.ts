@@ -13,6 +13,27 @@ import type { Mix } from "./mix.ts";
 const KEY = "pikku-sound";
 const ON = "on";
 
+/**
+ * What a phone takes a page's sound to be. Safari sorts it into kinds, and
+ * lets a page say which. No other browser does, and TypeScript's own list
+ * of what a browser has does not know of it yet.
+ */
+interface AudioSession {
+  type: string;
+}
+
+declare global {
+  interface Navigator {
+    readonly audioSession?: AudioSession;
+  }
+}
+
+/** The kind a video's sound is: it is heard when a phone is on silent. */
+const PLAYED = "playback";
+
+/** Whichever kind the browser would choose by itself. */
+const THE_BROWSERS_OWN = "auto";
+
 const remember = (wanted: boolean): void => {
   keep(KEY, wanted ? ON : null);
 };
@@ -25,6 +46,30 @@ let starting = false;
 let opening: AudioContext | null = null;
 let levels: Mix = SILENCE;
 const listeners = new Set<() => void>();
+
+/**
+ * Says what kind of sound the island's is. An iPhone takes sound made in
+ * code for the kind that goes quiet when the phone is on silent, and so it
+ * was never heard on one that is. Whoever turns the sound on has asked to
+ * hear it, as whoever starts a video has, so for as long as it is on it is
+ * said to be the kind a video's is. A browser with no say in it is left be.
+ *
+ * Sound of that kind has the phone to itself: music from another app stops
+ * when the island's begins.
+ *
+ * Safari heeds this only from a page that may ask for the microphone, which
+ * nothing here ever does. The site's own `Permissions-Policy` header says no
+ * page may (`scripts/finish-build.ts`), and Safari does not read that header
+ * yet. If it comes to, this will do nothing until the header lets the site
+ * itself ask.
+ */
+const claim = (kind: string): void => {
+  const session = navigator.audioSession;
+
+  if (session) {
+    session.type = kind;
+  }
+};
 
 /** Lets a way out go that the browser is holding back. Nobody waits for it. */
 const letGo = async (context: AudioContext): Promise<void> => {
@@ -62,6 +107,7 @@ const start = async (): Promise<void> => {
   let context: AudioContext | null = null;
 
   try {
+    claim(PLAYED);
     context = new AudioContext();
     opening = context;
     void letGo(context);
@@ -150,6 +196,7 @@ export const setSound = (wanted: boolean): void => {
   } else {
     engine?.stop();
     engine = null;
+    claim(THE_BROWSERS_OWN);
   }
 
   for (const listener of listeners) {

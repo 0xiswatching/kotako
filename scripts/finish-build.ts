@@ -47,7 +47,16 @@ const ENTRY = "pikku-worker.mjs";
 const CLASS = "CreatureAgent";
 const HEADERS = "dist/client/_headers";
 
-/** What goes with every page of the site, as Cloudflare reads it. */
+/**
+ * What goes with every page of the site, as Cloudflare reads it.
+ *
+ * The island's sound is heard on an iPhone that is on silent because the page
+ * tells Safari what kind of sound it is (`src/client/sound/sound.ts`), and
+ * Safari heeds that only from a page that may ask for the microphone. It
+ * does not read `Permissions-Policy` yet, so `microphone=()` costs nothing
+ * there. If it comes to read it, the sound will go quiet on a silent iPhone
+ * again until this says `microphone=(self)`.
+ */
 const WITH_EVERY_PAGE = [
   "/*",
   "  X-Content-Type-Options: nosniff",

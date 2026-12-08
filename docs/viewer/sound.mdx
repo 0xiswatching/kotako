@@ -17,6 +17,21 @@ Some phones are stricter, and let a page be heard only if it asks while a tap is
 
 Sound can fail to start: a browser may refuse it, or what makes it may not arrive. The island is then silent, and the next click, tap or key tries again.
 
+## A phone on silent still hears it
+
+An iPhone sorts a page's sound into kinds. Sound made in code, as all of this is, is taken for the kind that goes quiet when the phone is on silent, where a video's sound plays whatever the switch says.
+
+Someone who turns the island's sound on has asked to hear it, as someone who starts a video has. So for as long as the sound is on, the page tells Safari that it is sound to be played, and it is heard with the phone on silent. Turning it off takes that back.
+
+Two things follow from it:
+
+- Sound of that kind has the phone to itself, so music playing from another app stops when the island's begins.
+- Sound that was left on last time comes back at the first tap, whether the phone is on silent or not.
+
+Safari has let a page say this since iOS 17. On an older iPhone the island still goes quiet with the phone.
+
+Safari heeds it only from a page that may ask for the microphone, though nothing here ever does. The site's `Permissions-Policy` header says that no page may (`microphone=()`), and Safari does not read that header yet. If it comes to, the header will have to let the site itself ask (`microphone=(self)`) for this to go on working.
+
 ## Everything is made in code
 
 The sea, the wind in the leaves, the rain, the crickets, the frogs, the birds, Pikku eating and the tune on the radio are each worked out once, sample by sample, as a few seconds that go round and round without a join.
