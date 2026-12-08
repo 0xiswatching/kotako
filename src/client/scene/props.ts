@@ -11,7 +11,7 @@ import {
   slab,
   triangle,
 } from "./kit.ts";
-import type { Form, Vec } from "./kit.ts";
+import type { Form, Outline, Vec } from "./kit.ts";
 import { TAU } from "./maths.ts";
 import type { Rgb } from "./palette.ts";
 import {
@@ -145,6 +145,35 @@ export interface StoneLook {
 /** The island's stone, dry and in the sun. */
 const LIMESTONE: StoneLook = { side: STONE_FACE, top: STONE_PALE };
 
+/** A ledge can reach this many times further than its size, at its longest. */
+export const LONGEST = 1.62;
+
+/**
+ * The outline of a ledge about a spot on the ground, as the points it has
+ * its corners at. The same seed cuts the same stone every time.
+ */
+export const ledgeOutline = (
+  [x, z]: readonly [number, number],
+  radius: number,
+  seed: number
+): Outline => {
+  const sides = 6 + Math.floor(roll(seed, 1) * 3);
+  const turn = roll(seed, 2) * TAU;
+  const long = between(1, 1.5, roll(seed, 3));
+
+  return Array.from({ length: sides }, (_, index) => {
+    const angle = ((index + roll(seed, 10 + index) * 0.5) / sides) * TAU;
+    const reach = radius * between(0.78, 1.08, roll(seed, 30 + index));
+    const along = Math.cos(angle) * reach * long;
+    const across = Math.sin(angle) * reach;
+
+    return [
+      x + along * Math.cos(turn) - across * Math.sin(turn),
+      z + along * Math.sin(turn) + across * Math.cos(turn),
+    ] as const;
+  });
+};
+
 /**
  * A slab of limestone lying flat: a ledge at the water's edge, a paver on a
  * track, a step. `sunk` is how far down into the ground it goes.
@@ -156,23 +185,7 @@ export const ledge = (
   seed: number,
   look: StoneLook = LIMESTONE
 ): void => {
-  const sides = 6 + Math.floor(roll(seed, 1) * 3);
-  const turn = roll(seed, 2) * TAU;
-  const long = between(1, 1.5, roll(seed, 3));
-
-  const outline = Array.from({ length: sides }, (_, index) => {
-    const angle = ((index + roll(seed, 10 + index) * 0.5) / sides) * TAU;
-    const reach = radius * between(0.78, 1.08, roll(seed, 30 + index));
-    const along = Math.cos(angle) * reach * long;
-    const across = Math.sin(angle) * reach;
-
-    return [
-      x + along * Math.cos(turn) - across * Math.sin(turn),
-      z + along * Math.sin(turn) + across * Math.cos(turn),
-    ] as const;
-  });
-
-  slab(into, outline, [y - sunk, y + height], {
+  slab(into, ledgeOutline([x, z], radius, seed), [y - sunk, y + height], {
     bevel: Math.min(0.1, height * 0.45),
     side: vary(look.side, roll(seed, 4), 0.05),
     top: vary(look.top, roll(seed, 5), 0.05),

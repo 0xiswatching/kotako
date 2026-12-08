@@ -318,13 +318,16 @@ export interface SlabLook {
   bevel?: number;
 }
 
+/** The outline of something on the ground: the points it has its corners at. */
+export type Outline = readonly (readonly [number, number])[];
+
 /**
  * A flat-topped block standing on an outline, which is given as points on
  * the ground: a paver, a ledge, a tabletop. Its underside is left open.
  */
 export const slab = (
   into: Form,
-  outline: readonly (readonly [number, number])[],
+  outline: Outline,
   [bottom, top]: readonly [number, number],
   { top: topColour, side, bevel = 0 }: SlabLook
 ): void => {
@@ -376,21 +379,19 @@ export const disc = (
   add(into, facingOut(part));
 };
 
-/** A box standing on the ground at a spot, turned about the upright. */
-export const box = (
-  into: Form,
-  [x, y, z]: Vec,
-  [width, height, depth]: Vec,
-  colour: Rgb | SlabLook,
+/**
+ * The ground a box covers: its four corners about a spot, for a box so wide
+ * and so deep, turned about the upright.
+ */
+export const boxOutline = (
+  [x, z]: readonly [number, number],
+  [width, depth]: readonly [number, number],
   turn = 0
-): void => {
-  const look: SlabLook =
-    "top" in colour ? colour : { side: colour, top: colour };
-
+): Outline => {
   const cos = Math.cos(turn);
   const sin = Math.sin(turn);
 
-  const outline = (
+  return (
     [
       [-1, -1],
       [1, -1],
@@ -403,8 +404,20 @@ export const box = (
 
     return [x + dx * cos + dz * sin, z - dx * sin + dz * cos];
   });
+};
 
-  slab(into, outline, [y, y + height], look);
+/** A box standing on the ground at a spot, turned about the upright. */
+export const box = (
+  into: Form,
+  [x, y, z]: Vec,
+  [width, height, depth]: Vec,
+  colour: Rgb | SlabLook,
+  turn = 0
+): void => {
+  const look: SlabLook =
+    "top" in colour ? colour : { side: colour, top: colour };
+
+  slab(into, boxOutline([x, z], [width, depth], turn), [y, y + height], look);
 };
 
 /** Whether a thickness is one width all the way along, and not one for each end. */

@@ -59,6 +59,44 @@ export const isInside = (loop: readonly Point[], point: Point): boolean => {
   return inside;
 };
 
+/** Which side of the line from a to b a point is on: its sign says which. */
+const sideOf = (a: Point, b: Point, point: Point): number =>
+  (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x);
+
+/** Whether the piece from a to b and the piece from c to d cross. */
+const cross = (a: Point, b: Point, c: Point, d: Point): boolean =>
+  sideOf(a, b, c) * sideOf(a, b, d) < 0 &&
+  sideOf(c, d, a) * sideOf(c, d, b) < 0;
+
+/** Whether any side of one closed loop crosses any side of another. */
+const sidesCross = (one: readonly Point[], other: readonly Point[]): boolean =>
+  one.some((b, index) => {
+    const a = one.at(index - 1) ?? b;
+
+    return other.some((d, at) => cross(a, b, other.at(at - 1) ?? d, d));
+  });
+
+/**
+ * Whether two closed loops of points lie over one another anywhere. Two
+ * loops whose sides never cross overlap only if one is wholly inside the
+ * other, and then any one of its points is.
+ */
+export const overlap = (
+  one: readonly Point[],
+  other: readonly Point[]
+): boolean => {
+  const [first] = one;
+  const [start] = other;
+
+  if (!(first && start)) {
+    return false;
+  }
+
+  return (
+    isInside(other, first) || isInside(one, start) || sidesCross(one, other)
+  );
+};
+
 const distanceToSegment = (point: Point, a: Point, b: Point): number => {
   const lengthSquared = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
 

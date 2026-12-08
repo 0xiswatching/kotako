@@ -1,5 +1,4 @@
 import type { Point } from "../../world/map.ts";
-import { PLACES, PLACE_IDS, TRACK_LINES } from "../../world/map.ts";
 import { hashUnit } from "../../world/random.ts";
 import { coveShare, heightAt, inlandOf, nearestOnTracks } from "./ground.ts";
 import {
@@ -17,14 +16,15 @@ import type { Vec } from "./kit.ts";
 import { SHED, CAFE, offStands, outsideHaunts } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import { lushAt, wetAt } from "./meadow.ts";
+import { pave } from "./paving.ts";
 import { growAgave, growPine } from "./plants.ts";
-import { boulder, ledge, mossed } from "./props.ts";
+import { LONGEST, boulder, ledge, mossed } from "./props.ts";
 import type { Site } from "./site.ts";
 
 /**
  * The stone of the island: the slabs along the water's edge, the shelves
- * that show under the shallows, the boulders, the pavers on the tracks, and
- * the rocky islets out to sea.
+ * that show under the shallows, the boulders, and the rocky islets out to
+ * sea. The paving is laid with them, and is worked out in `paving.ts`.
  */
 
 const between = (low: number, high: number, chance: number): number =>
@@ -92,9 +92,6 @@ interface Slab {
   size: Vec;
   seed: number;
 }
-
-/** A ledge can reach this many times further than its size, at its longest. */
-const LONGEST = 1.62;
 
 /** How far apart the slabs at the water's edge are, in map units. */
 const LEDGE_GAP = 13;
@@ -281,85 +278,6 @@ const scatter = (site: Site): void => {
   }
 };
 
-/** How far apart the pavers on a track are, in map units. */
-const PAVER_GAP = 7;
-
-/** A track steeper than this is left as bare worn ground. */
-const PAVED_SLOPE = 0.1;
-
-const pave = (site: Site): void => {
-  for (const [line, track] of TRACK_LINES.entries()) {
-    let since = PAVER_GAP / 2;
-
-    for (const [index, at] of track.points.entries()) {
-      const before = track.points[index - 1];
-
-      if (before) {
-        const run = Math.hypot(at.x - before.x, at.y - before.y) || 1;
-        since += run;
-
-        const slope =
-          Math.abs(heightAt(at) - heightAt(before)) / (run * METRES_PER_UNIT);
-
-        if (since >= PAVER_GAP && slope < PAVED_SLOPE && coveShare(at) < 0.4) {
-          since = 0;
-          const seed = line * 1000 + index;
-          const aside = (hashUnit(seed, 1) - 0.5) * 5;
-
-          const spot = toGround({
-            x: at.x - ((at.y - before.y) / run) * aside,
-            y: at.y + ((at.x - before.x) / run) * aside,
-          });
-
-          ledge(
-            site.solid,
-            [spot.x, site.ground.heightAt(spot.x, spot.z), spot.z],
-            [
-              between(0.42, 0.72, hashUnit(seed, 2)),
-              between(0.025, 0.05, hashUnit(seed, 3)),
-              0.3,
-            ],
-            seed
-          );
-        }
-      }
-    }
-  }
-};
-
-/** How many slabs are laid at each place, and how far out they go. */
-const TERRACE_SLABS = 16;
-const TERRACE_REACH = 19;
-
-const layTerraces = (site: Site): void => {
-  for (const [place, id] of PLACE_IDS.entries()) {
-    for (let index = 0; index < TERRACE_SLABS; index += 1) {
-      const seed = place * 100 + index + 4000;
-      const round = ((index + hashUnit(seed, 1)) / TERRACE_SLABS) * 4 * Math.PI;
-      const out = Math.sqrt((index + 0.5) / TERRACE_SLABS) * TERRACE_REACH;
-
-      const at = {
-        x: PLACES[id].x + Math.cos(round) * out,
-        y: PLACES[id].y + Math.sin(round) * out,
-      };
-
-      if (coveShare(at) < 0.4 && inlandOf(at) > 6) {
-        const spot = toGround(at);
-        ledge(
-          site.solid,
-          [spot.x, site.ground.heightAt(spot.x, spot.z), spot.z],
-          [
-            between(0.6, 1.05, hashUnit(seed, 2)),
-            between(0.025, 0.055, hashUnit(seed, 3)),
-            0.3,
-          ],
-          seed
-        );
-      }
-    }
-  }
-};
-
 interface Islet extends Point {
   /** How far it reaches, in metres. */
   size: number;
@@ -454,7 +372,6 @@ export const layStone = (site: Site): void => {
   laySlabs(site);
   scatter(site);
   pave(site);
-  layTerraces(site);
 
   for (const islet of ISLETS) {
     raiseIslet(site, islet);

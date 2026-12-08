@@ -15,25 +15,17 @@ import type { Material } from "three";
 
 import type { GiftOnMap } from "../../world/gifts.ts";
 import { waitingIn } from "../../world/gifts.ts";
-import { PLACES } from "../../world/map.ts";
-import { hashUnit } from "../../world/random.ts";
 import { buildFerry } from "./ferry.ts";
 import type { Ferry } from "./ferry.ts";
 import type { Ground } from "./ground.ts";
 import { toGround } from "./island.ts";
-import { add, beam, box, createForm, toGeometry, triangle } from "./kit.ts";
+import { layKept } from "./kept.ts";
+import { add, createForm, toGeometry, triangle } from "./kit.ts";
 import type { Form, Vec } from "./kit.ts";
-import { GIFTS_AT, LETTERBOX_AT, PAPER_BOAT_AT, RADIO_AT } from "./layout.ts";
+import { LETTERBOX_AT, PAPER_BOAT_AT, RADIO_AT } from "./layout.ts";
 import { LETTERBOX_TOP, letterboxForm } from "./letterbox.ts";
 import { TAU } from "./maths.ts";
-import {
-  PAPER,
-  STONE_PALE,
-  TERRACOTTA,
-  TIMBER,
-  blend,
-  shade,
-} from "./palette.ts";
+import { PAPER, shade } from "./palette.ts";
 import type { Rgb } from "./palette.ts";
 import type { Staged } from "./staging.ts";
 
@@ -85,47 +77,6 @@ const paperBoat = (): Form => {
   return form;
 };
 
-/** How many of the things Pikku kept at one place are drawn, in rows of three. */
-const DRAWN_PER_PLACE = 6;
-const IN_A_ROW = 3;
-
-/** A note in its envelope, or a picture in its frame, on the ground. */
-const giftForm = (into: Form, gift: GiftOnMap, at: Vec, turn: number): void => {
-  const fade = gift.state === "kept" ? 0.45 : 0;
-  const paper = blend(PAPER, STONE_PALE, fade);
-  const trim = blend(TERRACOTTA, STONE_PALE, fade);
-  const [x, y, z] = at;
-
-  if (gift.kind === "note") {
-    box(into, [x, y, z], [0.36, 0.035, 0.25], paper, turn);
-    box(into, [x, y + 0.035, z], [0.09, 0.012, 0.09], trim, turn);
-
-    return;
-  }
-
-  const lean: Vec = [
-    x + Math.sin(turn) * 0.1,
-    y + 0.3,
-    z + Math.cos(turn) * 0.1,
-  ];
-
-  box(
-    into,
-    [x, y, z],
-    [0.4, 0.34, 0.04],
-    blend(TIMBER, STONE_PALE, fade),
-    turn
-  );
-  box(
-    into,
-    [x - Math.sin(turn) * 0.022, y + 0.05, z - Math.cos(turn) * 0.022],
-    [0.3, 0.24, 0.01],
-    paper,
-    turn
-  );
-  beam(into, [x, y + 0.3, z], [lean[0], y, lean[2] + 0.12], 0.03, trim);
-};
-
 interface Stood {
   at: Vec;
   /** How far round the upright it is turned. */
@@ -151,7 +102,6 @@ const letterboxOn = (ground: Ground): Stood => {
  */
 const giftsForm = (ground: Ground, gifts: readonly GiftOnMap[]): Form => {
   const form = createForm();
-  const drawn = new Map<string, number>();
   const stood = letterboxOn(ground);
 
   add(
@@ -159,28 +109,7 @@ const giftsForm = (ground: Ground, gifts: readonly GiftOnMap[]): Form => {
     letterboxForm(waitingIn(gifts)),
     new Matrix4().makeRotationY(stood.turn).setPosition(...stood.at)
   );
-
-  for (const gift of gifts) {
-    const count = drawn.get(gift.place) ?? 0;
-
-    if (gift.state === "kept" && count < DRAWN_PER_PLACE) {
-      drawn.set(gift.place, count + 1);
-      const base = GIFTS_AT[gift.place] ?? PLACES[gift.place];
-      const along = count % IN_A_ROW;
-
-      const spot = toGround({
-        x: base.x + (along - 1) * 2.6,
-        y: base.y + (along % 2) * 2.2 + Math.floor(count / IN_A_ROW) * 3.4,
-      });
-
-      giftForm(
-        form,
-        gift,
-        [spot.x, ground.heightAt(spot.x, spot.z), spot.z],
-        hashUnit(count, 5) * 1.2 - 0.6
-      );
-    }
-  }
+  layKept(form, ground, gifts);
 
   return form;
 };

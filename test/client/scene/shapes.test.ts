@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import {
   distanceToLine,
   isInside,
+  overlap,
   roundedLoop,
 } from "../../../src/client/scene/shapes.ts";
 import type { Point } from "../../../src/world/map.ts";
@@ -25,6 +26,29 @@ const BAY: readonly Point[] = [
   { x: 4, y: 4 },
   { x: 4, y: 10 },
   { x: 0, y: 10 },
+];
+
+/** A smaller square with its first corner at a spot. */
+const squareAt = (x: number, y: number, side: number): Point[] => [
+  { x, y },
+  { x: x + side, y },
+  { x: x + side, y: y + side },
+  { x, y: y + side },
+];
+
+/** Two long strips laid across one another, with no corner of either in the other. */
+const ACROSS: readonly Point[] = [
+  { x: 0, y: 4 },
+  { x: 10, y: 4 },
+  { x: 10, y: 6 },
+  { x: 0, y: 6 },
+];
+
+const DOWN: readonly Point[] = [
+  { x: 4, y: 0 },
+  { x: 6, y: 0 },
+  { x: 6, y: 10 },
+  { x: 4, y: 10 },
 ];
 
 /** Along the top of the square, then down its east side. */
@@ -137,5 +161,30 @@ describe("how far a point is from a line", () => {
   it("has no end when there is no line to measure to", () => {
     expect(distanceToLine([], { x: 4, y: 5 })).toBe(Infinity);
     expect(distanceToLine([{ x: 1, y: 1 }], { x: 4, y: 5 })).toBe(Infinity);
+  });
+});
+
+describe("two loops", () => {
+  it("lie over one another where their sides cross", () => {
+    expect(overlap(SQUARE, squareAt(8, 8, 4))).toBe(true);
+    expect(overlap(squareAt(8, 8, 4), SQUARE)).toBe(true);
+    expect(overlap(ACROSS, DOWN)).toBe(true);
+  });
+
+  it("lie over one another where one is wholly inside the other", () => {
+    expect(overlap(SQUARE, squareAt(3, 3, 4))).toBe(true);
+    expect(overlap(squareAt(3, 3, 4), SQUARE)).toBe(true);
+  });
+
+  it("do not where they lie apart, however near", () => {
+    expect(overlap(SQUARE, squareAt(10.5, 0, 4))).toBe(false);
+    expect(overlap(squareAt(10.5, 0, 4), SQUARE)).toBe(false);
+    // Inside the square's corners, but in the bay cut out of it.
+    expect(overlap(BAY, squareAt(4.5, 6, 1))).toBe(false);
+  });
+
+  it("do not where either has no points at all", () => {
+    expect(overlap([], SQUARE)).toBe(false);
+    expect(overlap(SQUARE, [])).toBe(false);
   });
 });
