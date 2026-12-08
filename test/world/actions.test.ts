@@ -1300,16 +1300,18 @@ describe("making something", () => {
     });
   });
 
-  it("makes one thing a day at the most", () => {
+  it("has done a day's making with one thing, and keeps another idea for tomorrow", () => {
     const first = complete(act(worldAt("shed"), make, START).world, START);
     const sameDay = act(first.world, make, START + 10 * 60 * MINUTE);
     const nextDay = act(first.world, make, START + DAY_MS);
 
     expect(sameDay.result).toStrictEqual({
       ok: false,
-      reason:
-        "You have made your one thing for today. The workbench is put away until tomorrow.",
+      reason: "Today's making is done. This idea will keep until tomorrow.",
     });
+    expect(sameDay.events.map((event) => event.text)).toStrictEqual([
+      "Pikku came to the workbench with another idea, and kept it for tomorrow.",
+    ]);
     expect(nextDay.result.ok).toBeTruthy();
   });
 

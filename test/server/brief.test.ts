@@ -560,9 +560,16 @@ describe("what Pikku is told about its own time", () => {
     );
   });
 
-  it("says a thing is made once a day at most, and often not at all", () => {
-    expect(INSTRUCTIONS).toContain("one thing a day at the very most");
-    expect(INSTRUCTIONS).toContain("on plenty of days nothing at all");
+  it("says one thing is a day's making, as a thing done, and often there is none", () => {
+    expect(INSTRUCTIONS).toContain("One thing is a whole day's making.");
+    expect(INSTRUCTIONS).toContain(
+      "the day's making is done and you are glad of it"
+    );
+    expect(INSTRUCTIONS).toContain(
+      "an idea that comes to you in the meantime keeps"
+    );
+    expect(INSTRUCTIONS).toContain("On plenty of days you make nothing at all");
+    expect(INSTRUCTIONS).not.toContain("at the very most");
   });
 
   it("lets a turn go by with nothing said", () => {
@@ -744,17 +751,40 @@ describe("the workbench", () => {
     );
   });
 
-  it("says when it will be clear, and what Pikku made last", () => {
+  it("says there that the day's making is done, by name, and what Pikku made last", () => {
     const covered = { ...atShed, cooldowns: { make: START + 2 * 60 * MINUTE } };
 
     const seen = {
       ...observe(covered, START, 1, []),
       made: ["Tins and Shells", "Leaf Kite"],
+      madeToday: "Tins and Shells",
     };
 
     expect(describeObservation(seen)).toContain(
-      "The workbench (make): put away until tomorrow, as you have made today's thing. The last things you made: Tins and Shells, Leaf Kite."
+      "The workbench (make): today's making is done, with \u201CTins and Shells\u201D made, and the bench is tomorrow's now. The last things you made: Tins and Shells, Leaf Kite."
     );
+    expect(describeObservation(seen)).not.toContain("Made today");
+  });
+
+  it("says the day's making is done when nothing came of it, with no name", () => {
+    const covered = { ...atShed, cooldowns: { make: START + 2 * 60 * MINUTE } };
+    const seen = { ...observe(covered, START, 1, []), made: ["Leaf Kite"] };
+
+    expect(describeObservation(seen)).toContain(
+      "The workbench (make): today's making is done, and the bench is tomorrow's now. The last things you made: Leaf Kite."
+    );
+  });
+
+  it("says what was made today wherever Pikku is, and nothing on a day with nothing made", () => {
+    const away = { ...observe(world, START, 1, []), madeToday: "Leaf Kite" };
+
+    expect(describeObservation(away)).toContain(
+      "Made today: \u201CLeaf Kite\u201D. That is today's making done."
+    );
+    expect(describeObservation(observe(world, START, 1, []))).not.toContain(
+      "Made today"
+    );
+    expect(observe(world, START, 1, []).madeToday).toBeNull();
   });
 
   it("says there what Pikku has been curious about, as at the computer", () => {

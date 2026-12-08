@@ -133,6 +133,21 @@ export const madeCount = (sql: SqlStorage): number =>
     )
     .one().total;
 
+/**
+ * What the thing Pikku made on a day is called, once Pikku has been told of
+ * it. Null on a day with nothing made, and on one when what Pikku set out
+ * to make would not come together.
+ */
+export const thingMadeOn = (sql: SqlStorage, day: number): string | null =>
+  sql
+    .exec<{ title: string }>(
+      `SELECT title FROM makes
+       WHERE day = ? AND status = 'done' AND told_at IS NOT NULL
+       ORDER BY id DESC LIMIT 1`,
+      day
+    )
+    .toArray()[0]?.title ?? null;
+
 /** What the last few things Pikku made are called, newest first. */
 export const madeTitles = (sql: SqlStorage, limit: number): string[] =>
   madeThings(sql, limit).map((row) => row.title);

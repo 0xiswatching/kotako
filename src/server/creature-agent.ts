@@ -134,6 +134,7 @@ import {
   nextMake,
   queueMake,
   shownMade,
+  thingMadeOn,
   untoldMakes,
 } from "./db/makes.ts";
 import {
@@ -2806,6 +2807,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           curious: keenest(interests, observation.day, CURIOUS_SHOWN),
           lasting: lastingOf(interests, observation.day, LASTING_SHOWN),
           made: madeTitles(this.#sql, MADE_RECALLED),
+          madeToday: thingMadeOn(this.#sql, observation.day),
           x: this.#xFor(observation),
         };
       },

@@ -125,6 +125,11 @@ export interface Observation {
   lasting: string[];
   /** What the last few things Pikku made are called, newest first. */
   made: string[];
+  /**
+   * What the thing Pikku made today is called, if today's thing is made.
+   * It is told wherever Pikku is, and memory fills it in.
+   */
+  madeToday: string | null;
 }
 
 /** What memory adds to an observation. */
@@ -132,7 +137,13 @@ export type Remembered = Pick<Observation, "recalled" | "known"> &
   Partial<
     Pick<
       Observation,
-      "curious" | "lasting" | "made" | "wondering" | "wonders" | "x"
+      | "curious"
+      | "lasting"
+      | "made"
+      | "madeToday"
+      | "wondering"
+      | "wonders"
+      | "x"
     >
   >;
 
@@ -257,6 +268,7 @@ export const observe = (
     known: [],
     landmark: out ?? null,
     made: [],
+    madeToday: null,
     lookReadyInSeconds: toSeconds(
       (world.cooldowns[inspectKeyFor(out ?? place)] ?? 0) - at
     ),

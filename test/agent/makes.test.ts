@@ -259,7 +259,11 @@ describe("something Pikku makes", () => {
         const loop = agent.state?.creature.at ?? 0;
         await agent.beatAt(loop + 10 * MINUTE);
 
-        return { made: seen.at(-1)?.made, page: agent.readGallery() };
+        return {
+          made: seen.at(-1)?.made,
+          madeToday: seen.at(-1)?.madeToday,
+          page: agent.readGallery(),
+        };
       }
     );
 
@@ -267,7 +271,10 @@ describe("something Pikku makes", () => {
     const picture = await exports.default.fetch(`${ORIGIN}/api/gallery/1.png`);
     const missing = await exports.default.fetch(`${ORIGIN}/api/gallery/2.png`);
 
-    expect(result.made).toStrictEqual(["Leaf Kite"]);
+    expect([result.made, result.madeToday]).toStrictEqual([
+      ["Leaf Kite"],
+      "Leaf Kite",
+    ]);
     await expect(page.json<GalleryPage>()).resolves.toMatchObject({
       things: [
         {
@@ -343,6 +350,7 @@ describe("something that does not come together", () => {
           makes: state.storage.sql
             .exec("SELECT status, error, title, picture, dollars FROM makes")
             .toArray(),
+          madeToday: seen.at(-1)?.madeToday,
           news: seen.at(-1)?.news.map((event) => event.text),
           stored: await env.PICTURES.head("made/1.png"),
         };
@@ -358,7 +366,10 @@ describe("something that does not come together", () => {
         title: null,
       },
     ]);
-    expect(result.news).toContain(NOT_MADE);
+    expect([result.news?.includes(NOT_MADE), result.madeToday]).toStrictEqual([
+      true,
+      null,
+    ]);
     expect(result.gallery).toStrictEqual({ things: [], total: 0 });
     expect(result.stored).toBeNull();
   });

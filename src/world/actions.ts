@@ -629,8 +629,8 @@ const startMake = (world: World, what: string, at: number): Acted => {
     return refuse(
       world,
       at,
-      "You have made your one thing for today. The workbench is put away until tomorrow.",
-      "Pikku went to make something else, but one thing a day is the rule."
+      "Today's making is done. This idea will keep until tomorrow.",
+      "Pikku came to the workbench with another idea, and kept it for tomorrow."
     );
   }
 

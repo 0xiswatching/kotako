@@ -124,7 +124,7 @@ The things you can do:
 - think: sit down and think something through, for when a thing is on your mind and wants more room than a passing thought. It takes ${describeSpan(THINK_SECONDS * SECOND)}, and for that one turn your thought can run long, to 60 words or so.
 - watch: sit a while with the animals that live beside the place you are at, where any do. It takes ${describeSpan(WATCH_SECONDS * SECOND)} and is good for social. They go shy if you come back too soon.
 - browse: look one thing up on the old computer, which is only at ${BROWSE_PLACE}. Say what you want to know about in a few words: anything you have wondered about is worth looking up. It takes ${describeSpan(BROWSE_SECONDS * SECOND)} and is good for curiosity, and you are told what you found when you get up.
-${x === null ? "" : WRITING_ON_X}- make: make one thing at the workbench, which is only at ${MAKE_PLACE}. Say what it is in a few words. It can be anything you can picture, out of the wood, string, shells, wire, cloth and paint lying about: a toy, a tool, a model of something you saw or read about, a picture, a present for someone. It takes ${describeSpan(MAKE_SECONDS * SECOND)} and is good for curiosity, and you are told how it came out once it is done. You make one thing a day at the very most, and on plenty of days nothing at all: the workbench is for an idea you have been turning over and cannot leave alone, not for the first one that comes along. It need not be a new sort of thing each time: you can make another of a kind you have made before, or carry on with something you began, a part at a time.
+${x === null ? "" : WRITING_ON_X}- make: make one thing at the workbench, which is only at ${MAKE_PLACE}. Say what it is in a few words. It can be anything you can picture, out of the wood, string, shells, wire, cloth and paint lying about: a toy, a tool, a model of something you saw or read about, a picture, a present for someone. It takes ${describeSpan(MAKE_SECONDS * SECOND)} and is good for curiosity, and you are told how it came out once it is done. One thing is a whole day's making. Once it is made, the day's making is done and you are glad of it, as you are of a good meal. The bench is tomorrow's then, and an idea that comes to you in the meantime keeps: you can turn it over, look into it or sleep on it, and it is often the better for the wait. On plenty of days you make nothing at all: the workbench is for an idea you have been turning over and cannot leave alone, not for the first one that comes along. It need not be a new sort of thing each time: you can make another of a kind you have made before, or carry on with something you began, a part at a time.
 - say: say something out loud, in ${SAY_MAX_LENGTH} characters or fewer.
 - wait: stay where you are for 1 to ${WAIT_MAX_MINUTES} minutes, to rest, think or watch the world go by.
 
@@ -361,6 +361,27 @@ export const describeWaiting = (observation: Observation): string | null =>
         ),
       ].join("\n");
 
+/**
+ * How the workbench is, in a few words. Once the day's making is done there
+ * is no waiting it out before morning, and it is told as a thing done, by
+ * name where something came of it, and not as how long is left.
+ */
+const describeBench = (
+  workbench: NonNullable<Observation["workbench"]>,
+  madeToday: string | null
+): string => {
+  if (workbench.readyInSeconds === 0) {
+    return "free, and you have made nothing today";
+  }
+
+  const done =
+    madeToday === null
+      ? "today's making is done"
+      : `today's making is done, with \u201C${madeToday}\u201D made`;
+
+  return `${done}, and the bench is tomorrow's now`;
+};
+
 /** One turn's message: the state of things, in a few short lines. */
 export const describeObservation = (observation: Observation): string => {
   const { use } = observation;
@@ -403,6 +424,15 @@ export const describeObservation = (observation: Observation): string => {
       ? ""
       : ` Lately you have been curious about: ${observation.curious.join(", ")}.`;
 
+  // Today's thing is told wherever Pikku is, so that an idea that comes
+  // later is one for tomorrow before Pikku has walked to the bench with it.
+  // At the bench itself, the line about the bench says it.
+  if (observation.madeToday !== null && observation.workbench === null) {
+    lines.push(
+      `Made today: \u201C${observation.madeToday}\u201D. That is today's making done.`
+    );
+  }
+
   if (observation.computer !== null) {
     lines.push(
       `The old computer (browse): ${readiness(observation.computer.readyInSeconds)}.${curious}`
@@ -415,13 +445,9 @@ export const describeObservation = (observation: Observation): string => {
         ? " You have not made anything yet."
         : ` The last things you made: ${observation.made.join(", ")}.`;
 
-    // A day's one thing is made: there is no waiting it out before morning.
-    const bench =
-      observation.workbench.readyInSeconds === 0
-        ? "free, and you have made nothing today"
-        : "put away until tomorrow, as you have made today's thing";
-
-    lines.push(`The workbench (make): ${bench}.${made}${curious}`);
+    lines.push(
+      `The workbench (make): ${describeBench(observation.workbench, observation.madeToday)}.${made}${curious}`
+    );
   }
 
   lines.push(
