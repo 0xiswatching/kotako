@@ -232,6 +232,12 @@ describe("what is written to Pikku on X", () => {
           text: "@pikku_world https://t.co/a1",
         });
         x.write({ from: MO, id: "5005", text: "@pikku_world good morning" });
+
+        x.write({
+          from: SAM,
+          id: "5006",
+          text: "@pikku_world say good morning to @Mo_2",
+        });
         await read(agent, real);
         await look(agent, real);
         await look(agent, real);
@@ -254,8 +260,9 @@ describe("what is written to Pikku on X", () => {
         text: "good morning",
         why: null,
       },
+      { ...gone, id: "5006", why: "aside" },
     ]);
-    // Only the one that was written to Pikku was ever shown to a model.
+    // Only the one that was written to Pikku alone was ever shown to a model.
     expect(shown.map((offering) => offering.note)).toStrictEqual([
       "good morning",
     ]);

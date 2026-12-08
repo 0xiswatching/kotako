@@ -94,19 +94,35 @@ describe("a post that names Pikku", () => {
       text: "hello from the mainland!",
     });
     expect(
-      sift(post("Good morning to @Pikku_World and @mo"), ME)
-    ).toMatchObject({ take: true, text: "Good morning to and" });
+      sift(post("Good morning to @Pikku_World from here"), ME)
+    ).toMatchObject({ take: true, text: "Good morning to from here" });
   });
 
-  it("is taken if it answers Pikku, whoever else it names first", () => {
-    const answer = post("@mo @pikku_world I think so too", {
-      inReplyTo: "2001",
-    });
+  it("is taken if it answers Pikku and calls nobody else", () => {
+    const answer = post("@pikku_world I think so too", { inReplyTo: "2001" });
 
     expect(sift(answer, ME)).toMatchObject({
       take: true,
       text: "I think so too",
     });
+  });
+
+  it("is let go if it calls anyone else, since an answer would go to them too", () => {
+    const answer = post("@mo @pikku_world I think so too", {
+      inReplyTo: "2001",
+    });
+
+    const along = post("@pikku_world say hello to ＠mo");
+
+    expect(sift(answer, ME)).toStrictEqual({
+      author: "301",
+      take: false,
+      why: "aside",
+    });
+    expect(sift(along, ME)).toMatchObject({ take: false, why: "aside" });
+    expect(
+      sift(post("Good morning to @Pikku_World and @mo"), ME)
+    ).toMatchObject({ take: false, why: "aside" });
   });
 
   it("loses any address in it, and has its marks as they were written", () => {

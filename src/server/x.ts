@@ -131,7 +131,8 @@ export const readXSettings = (
  * - `unnamed`: X did not say who wrote it.
  * - `own`: Pikku wrote it.
  * - `repost`: it passes on someone else's post.
- * - `aside`: it is part of a conversation with someone else.
+ * - `aside`: it is part of a conversation with someone else, or calls
+ *   someone else as well.
  * - `stop`: it asks Pikku to stop, and its author is never answered again.
  * - `quiet`: its author asked that before.
  * - `empty`: there was nothing in it but names and addresses.
@@ -165,9 +166,6 @@ const REPOST = /^RT [@＠]/u;
 /** A name being called, anywhere in a post. */
 const CALLED = /[@＠][A-Za-z0-9_]{1,15}/gu;
 
-/** The first name a post calls, if it begins by calling one. */
-const FIRST_CALLED = /^\s*[@＠](?<first>[A-Za-z0-9_]{1,15})/u;
-
 /** A web address. X writes every link in a post as one of its own. */
 const ADDRESS_IN_TEXT = /\b(?:https?:\/\/|www\.)\S+/giu;
 
@@ -179,20 +177,17 @@ const ESCAPED: readonly (readonly [RegExp, string])[] = [
 ];
 
 /**
- * Whether a post is part of a conversation with someone else, in which
- * Pikku is only named in passing. X says whose post it answers. Where it
- * does not say, a post that begins by calling someone else is taken for an
- * answer to them.
+ * Whether a post is not to Pikku alone: an answer to someone else, or one
+ * that calls anyone besides Pikku. X sends an answer to everyone the post
+ * it answers called, so answering such a post would be writing to people
+ * who never wrote to Pikku, and to anyone among them who asked Pikku to
+ * stop.
  */
-const isAside = (post: Mentioned, me: XAccount): boolean => {
-  if (post.inReplyTo !== null) {
-    return post.inReplyTo !== me.id;
-  }
-
-  const first = FIRST_CALLED.exec(post.text)?.groups?.first;
-
-  return first !== undefined && !sameHandle(first, me.handle);
-};
+const isAside = (post: Mentioned, me: XAccount): boolean =>
+  (post.inReplyTo !== null && post.inReplyTo !== me.id) ||
+  [...post.text.matchAll(CALLED)].some(
+    ([called]) => !sameHandle(called.slice(1), me.handle)
+  );
 
 const NOT_WORDS = /[^\p{L}\p{N}']+/gu;
 const CURLY = /[‘’]/gu;
@@ -258,9 +253,10 @@ const wordsOf = (text: string): string => {
 
 /**
  * Decides whether a post that names Pikku is something written to Pikku,
- * and tidies it if it is. Only a post of someone's own that names Pikku, or
- * an answer to one of Pikku's, is taken: never Pikku's own, a post passed
- * on, or a word in someone else's conversation.
+ * and tidies it if it is. Only a post of someone's own that calls Pikku and
+ * nobody else, or such an answer to one of Pikku's, is taken: never Pikku's
+ * own, a post passed on, a word in someone else's conversation, or a post
+ * that calls others too.
  */
 export const sift = (post: Mentioned, me: XAccount): Sifted => {
   const author = post.authorId;
