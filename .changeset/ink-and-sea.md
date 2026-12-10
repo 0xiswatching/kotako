@@ -1,5 +1,0 @@
----
-"kotako": patch
----
-
-What is laid over the picture has a look and a layout of its own: small and quiet, in the colours of Kotako's own prints, so that the reef is what is looked at. It is flat panes of forest green with cream type, and terracotta only for what wants looking at. Kotako has a card in the top corner with what it is doing, and a line for each need and feeling with its name and its figure. The clock and the state of the sea are in the other corner, beside round keys for the sound and for putting everything away. The ways to the diary, memories, gallery, gifts and brain are their names in one small row along the foot of the screen, which stays put when a page opens. The pages beside the reef are sheets of cream paper with the reef printed along their foot, and thoughts bloom as clouds of ink. Left alone for five seconds, all of it draws back and leaves the reef to itself, until someone moves. The reef now says that its sound is off, and offers to turn it on, until that has been answered once. The link to GitHub is gone, and Kotako's X account is in its place.
