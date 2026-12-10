@@ -101,11 +101,13 @@ X charges by what is asked of it. These were its prices on 6 December 2026, from
 | A post written to Kotako, read by the account's own app | A tenth of a cent | Two hundred: 20 cents |
 | The same, read by an app that is not the account's own | Half a cent | Two hundred: a dollar |
 
+X is asked what has been written to Kotako every half a minute, which is 2,880 askings a day. X's list charges for each post handed over and nothing for an asking that hands over none, so the askings themselves come to nothing, and the two hundred posts a day are the most that reading can cost.
+
 So a day at X comes to about a dollar and seventy cents at the very most with an app of Kotako's own, and about two dollars and fifty cents with an app of yours, most of it for answers on a day when a hundred people get one. It comes to nothing on a day when Kotako posts nothing and nobody writes. A post with a web address in it would be 20 cents, which is one reason Kotako's never have one. X's list gave no price for putting a picture up: look at the usage its console shows once Kotako has posted a drawing or two.
 
 :::warning
 
-X charges for each thing it hands over, and with every post it is asked who wrote it. If X counts that name as a thing of its own, at a cent, reading comes to more than the table says: up to $2.20 on a day when two hundred posts are read. Look at the usage X's console shows after the first few days.
+X charges for each thing it hands over, and with every post it is asked who wrote it. If X counts that name as a thing of its own, at a cent, reading comes to more than the table says: up to $2.20 on a day when two hundred posts are read. And if X ever charges for an asking that hands over nothing, half a minute between askings is what to change: `MENTIONS_EVERY_MS` in `src/server/x.ts`. Look at the usage X's console shows after the first few days.
 
 :::
 
@@ -122,7 +124,8 @@ The first four are in `src/world/posts.ts`, the fifth in `src/world/actions.ts`,
 | Between one post and the next | Half an hour |
 | Answers | A hundred a day |
 | What a drawing to go with a post shows | 80 characters |
-| How often X is asked what was written to Kotako | Every fifteen minutes |
+| How often X is asked what was written to Kotako | Every half a minute |
+| How long X is left alone after it could not be asked | A quarter of an hour |
 | Posts asked for at a time | Ten |
 | Posts read | Two hundred a day |
 | Things taken in from one person | Four a day |
@@ -146,7 +149,7 @@ That reads what was written to Kotako in the three hours before it was last sign
 
 - **It is one asking of X, for ten posts at most:** the ten written last in that time. Asking again for the same hours reads the same ten, and costs what reading them costs.
 - **It goes back a week at most**, in whole hours.
-- **It is asked the next time Kotako looks**, without the quarter of an hour's wait, but not while Kotako is paused or the day's share of posts has been read.
+- **It is asked the next time Kotako looks**, without the half a minute's wait, but not while Kotako is paused or the day's share of posts has been read.
 - **What it finds is taken in as anything is.** It is sifted at the door, checked and judged, with four things from one person and ten waiting at once, and what is kept is told to Kotako, who may answer it or not.
 - **It is tried once.** If X cannot be asked, the admin page says what went wrong, and you can ask again.
 
@@ -175,7 +178,7 @@ What people write to Kotako is sent to Anthropic to be checked and judged. Nobod
 The admin page keeps the last thing that went wrong at X, and when: a post X turned down, a read it refused, a sign-in it would not renew. `bun run admin status` prints the same. The Worker's logs have each one.
 
 - **X answers 402** when the credit has run out. Nothing is lost but what Kotako wrote meanwhile, which is told as not sent.
-- **X answers 429** when it has been asked too often, which fifteen minutes between looks should never come to.
+- **X answers 429** when it has been asked too often. Half a minute between looks is thirty askings in a quarter of an hour, and X allowed an account three hundred when this was written. After any asking that goes wrong, X is left alone for a quarter of an hour.
 - **A post that could not be sent is not tried again.** Kotako is told the phone could not send it, and may write another.
 
 [The watch](/docs/running/watching) does not send word of trouble at X. It tells you when turns stop or the day's money is spent, and a Kotako that cannot post is still a Kotako that is well.

@@ -334,6 +334,12 @@ const MAX_ATTEMPTS = 3;
 export const isGiftNews = (event: WorldEvent): boolean => event.kind === "gift";
 
 /**
+ * News that will not wait for anything Kotako is doing to end: something
+ * written to Kotako on X, which can be answered without leaving off.
+ */
+const isMentionNews = (event: WorldEvent): boolean => event.kind === "mention";
+
+/**
  * The world with what Kotako last said taken down. What Kotako says is up for
  * as long as the thought of the same turn is, and goes when that does.
  */
@@ -404,9 +410,14 @@ const settle = (
 
   // Part-way through something with nothing new to react to: leave Kotako be.
   // A sit can be dropped, so it is cut short for news of a gift. Anything
-  // else is finished first, and the news is heard when it is.
+  // else is finished first, and the news is heard when it is. Something
+  // written to Kotako on X is heard at once, whatever Kotako is doing, as
+  // an answer to it can be written without leaving off.
   const { activity } = world.creature;
-  const roused = activity.kind === "waiting" && loop.inbox.some(isGiftNews);
+
+  const roused =
+    (activity.kind === "waiting" && loop.inbox.some(isGiftNews)) ||
+    loop.inbox.some(isMentionNews);
 
   if (isUnderWay(activity, at) && events.length === 0 && !roused) {
     return {

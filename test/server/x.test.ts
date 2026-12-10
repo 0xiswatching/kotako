@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import type { Mentioned } from "../../src/server/x-api.ts";
 import {
   MENTIONS_ASKED,
+  MENTIONS_AFTER_TROUBLE_MS,
   MENTIONS_EVERY_MS,
   MENTIONS_KEPT_DAYS,
   MENTIONS_PER_AUTHOR,
@@ -68,8 +69,9 @@ describe("the settings for X", () => {
 });
 
 describe("the limits on what X is asked", () => {
-  it("are a few posts a quarter of an hour, and so many a day", () => {
-    expect(MENTIONS_EVERY_MS).toBe(15 * MINUTE_MS);
+  it("are a few posts every half a minute, and so many a day", () => {
+    expect(MENTIONS_EVERY_MS).toBe(MINUTE_MS / 2);
+    expect(MENTIONS_AFTER_TROUBLE_MS).toBe(15 * MINUTE_MS);
     expect(MENTIONS_ASKED).toBe(10);
     expect(MENTIONS_READ_PER_DAY).toBe(200);
     expect(MENTIONS_PER_AUTHOR).toBe(4);

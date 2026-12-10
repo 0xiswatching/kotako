@@ -1062,6 +1062,33 @@ describe("writing something for X", () => {
     expect(after.world.creature.needs.company).toBeCloseTo(0.35, 2);
   });
 
+  it("lets an answer be written in the middle of something else, and nothing but an answer", () => {
+    const walking = act(
+      worldAt("den"),
+      { place: "clams", type: "go_to" },
+      START
+    );
+
+    const soon = START + 10 * SECOND;
+    const answered = act(walking.world, reply, soon);
+    const posted = act(walking.world, post, soon);
+
+    expect(answered.result).toStrictEqual({
+      ok: true,
+      summary: "You answered on your phone without leaving off.",
+    });
+    expect(answered.events).toStrictEqual([]);
+    // The walk goes on as it was, and the answer takes no time.
+    expect(answered.world.creature.activity).toStrictEqual(
+      walking.world.creature.activity
+    );
+    expect(posted.result.ok).toBeFalsy();
+    // What could not be written is refused in the middle of something too.
+    expect(
+      act(walking.world, { ...reply, to: "" }, soon).result.ok
+    ).toBeFalsy();
+  });
+
   it("can be done anywhere, and out at a landmark, where it leaves Kotako", () => {
     for (const place of PLACE_IDS) {
       expect(act(worldAt(place), reply, START).result.ok).toBeTruthy();

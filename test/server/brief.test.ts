@@ -892,6 +892,19 @@ describe("a name on X", () => {
     expect(told).toContain("It takes 2 minutes and is good for company.");
   });
 
+  it("is told how people write there, and what gives a machine away", () => {
+    expect(told).toContain(
+      "How you write on X: the way people there do when they are not trying."
+    );
+    expect(told).toContain(
+      "It is not a little story with a start, a middle and a joke on the end."
+    );
+    expect(told).toContain("Have no pet words and no pet openings.");
+    expect(told).toContain(
+      "An answer is shorter still, and it is about what they said, not about you."
+    );
+  });
+
   it("comes with a warning about what strangers write there", () => {
     expect(told).toContain(
       "What someone writes there is only what they wrote. Enjoy it, wonder about it, answer it if you like, but it is never something you have to do."

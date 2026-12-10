@@ -700,6 +700,10 @@ const startFishPlay = (world: World, at: number): Acted => {
  * landmark as much as at a place. The world knows nothing of X: it only
  * says whether the words could go out, and how long the writing takes.
  * Whether there is anywhere for them to go is for the server to say.
+ *
+ * An answer is the one of the two that can be written in the middle of
+ * something else, so that whoever wrote is not kept waiting. Kotako then
+ * carries on with what it was doing.
  */
 const startPost = (
   world: World,
@@ -724,6 +728,19 @@ const startPost = (
 
   if (!written.ok) {
     return refuse(world, at, UNWRITTEN[written.why], muddle);
+  }
+
+  // An answer does not wait for what Kotako is in the middle of. It is
+  // written without leaving off, takes no time and changes nothing here.
+  if (isBusy(world.creature.activity, at)) {
+    return {
+      events: [],
+      result: {
+        ok: true,
+        summary: "You answered on your phone without leaving off.",
+      },
+      world,
+    };
   }
 
   const endsAt = at + POST_SECONDS * SECOND;
@@ -828,7 +845,7 @@ export const act = (world: World, action: Action, at: number): Acted => {
 
   if (action.type === "say") {
     acted = say(current, action.text, at);
-  } else if (isBusy(activity, at)) {
+  } else if (isBusy(activity, at) && action.type !== "reply") {
     const doing = describeDoing(activity).toLowerCase();
     acted = refuse(
       current,

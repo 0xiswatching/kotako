@@ -568,6 +568,35 @@ describe("news that comes while Kotako is in the middle of something", () => {
     );
   });
 
+  it("gives the mind a turn at once for something written on X, whatever Kotako is doing", async () => {
+    const mention: WorldEvent = {
+      ...gift,
+      kind: "mention",
+      text: "@sam wrote to Kotako on X: “hello!”",
+    };
+
+    const walking = await midway({ place: "clams", type: "go_to" }, mention);
+
+    const { mind, results, seen } = scripted([
+      { text: "Hello, Sam.", to: "sam", type: "reply" },
+    ]);
+
+    const next = await beat(walking.world, walking.loop, mind, SOON);
+
+    expect(seen[0]?.news).toStrictEqual([mention]);
+    // The answer is written on the way, and the walk goes on.
+    expect(results).toStrictEqual([
+      { ok: true, summary: "You answered on your phone without leaving off." },
+    ]);
+    expect(next.world.creature.activity).toStrictEqual(
+      walking.world.creature.activity
+    );
+    expect(next.loop.inbox).toHaveLength(0);
+    expect(next.loop.nextBeatAt).toBe<number | null>(
+      walking.world.creature.activity.endsAt
+    );
+  });
+
   it("does not cut a sit short for news of any other kind", async () => {
     const read: WorldEvent = { ...gift, kind: "read", text: "Kotako read it." };
     const sitting = await midway({ minutes: 10, type: "wait" }, read);

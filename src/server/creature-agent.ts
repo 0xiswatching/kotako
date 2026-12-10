@@ -361,6 +361,7 @@ import {
 } from "./x-api.ts";
 import type { Dropped, XSettings } from "./x.ts";
 import {
+  MENTIONS_AFTER_TROUBLE_MS,
   MENTIONS_ASKED,
   MENTIONS_EVERY_MS,
   MENTIONS_KEPT_DAYS,
@@ -1893,7 +1894,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    * Has Kotako read what was written to it on X in the hours before it was
    * signed in, on an admin's word. Nothing written before a sign-in is read
    * otherwise. It is asked for the next time X is asked anything, without
-   * the quarter of an hour's wait, and is taken in as anything else is:
+   * the usual wait, and is taken in as anything else is:
    * sifted, checked and judged, a few from each person and so many at once.
    */
   lookBackOnX(hours: number): LookBack {
@@ -1917,10 +1918,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /**
    * Starts asking X what has been written to Kotako, if it is time to, and
    * returns without waiting for the answer. X charges for every post it
-   * hands over, so it is asked only so often, for only so many at a time,
-   * and not at all once a day's share has been read. Nothing is asked for
-   * that there is nothing to look at it with, or while Kotako is paused or
-   * the day's money is spent.
+   * hands over, so it is asked for only so many at a time, and not at all
+   * once a day's share has been read. Being asked costs nothing, so it is
+   * asked often, and left alone for a while after an asking that went
+   * wrong. Nothing is asked for that there is nothing to look at it with,
+   * or while Kotako is paused or the day's money is spent.
    *
    * It goes by real time, which is given so that the tests can choose it.
    */
@@ -2002,6 +2004,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     } catch (error) {
       const why = whyOf(error);
       this.#noteX(why);
+      // X is left alone for a while, and not asked again in a moment.
+      saveX(this.#sql, {
+        ...loadX(this.#sql),
+        askedAt: real + MENTIONS_AFTER_TROUBLE_MS - MENTIONS_EVERY_MS,
+      });
       warn(`What was written to Kotako on X could not be read: ${why}`);
     }
   }
@@ -2133,8 +2140,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    * Tells Kotako, and viewers, of anything written to Kotako on X that has
    * been looked at and is fit to hear, and lets go of what has waited a day
    * for an answer. It is told as news, and never while a heartbeat is
-   * running. Unlike a gift, it does not bring the mind's next turn forward:
-   * what is written from far away can wait until Kotako next looks up.
+   * running. Like a gift, it brings the mind's next turn forward, so that
+   * whoever wrote is not kept waiting: the heartbeat gives the mind a turn
+   * at once, in the middle of anything but a sleep.
    *
    * What has waited too long is judged by real time, which is given so that
    * the tests can choose it.
@@ -2152,7 +2160,13 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     const news = fresh.map((mention) => newsOfMention(mention, at));
     this.ctx.storage.transactionSync(() => {
       appendEvents(this.#sql, news);
-      saveLoop(this.#sql, { ...loop, inbox: [...loop.inbox, ...news] });
+      saveLoop(this.#sql, {
+        ...loop,
+        inbox: [...loop.inbox, ...news],
+        // A mind that is failing keeps to its own pace.
+        nextBeatAt:
+          loop.failures === 0 ? Math.min(loop.nextBeatAt, at) : loop.nextBeatAt,
+      });
 
       for (const mention of fresh) {
         markMentionTold(this.#sql, mention.id, at);

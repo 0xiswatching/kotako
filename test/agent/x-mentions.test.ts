@@ -3,16 +3,17 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 
 import type { CreatureAgent } from "../../src/server/creature-agent.ts";
-import { loadX } from "../../src/server/db/store.ts";
+import { loadLoop, loadWorld, loadX } from "../../src/server/db/store.ts";
 import type { Judge, Offering, Outcome } from "../../src/server/jobs/gifts.ts";
 import { TurnError } from "../../src/server/mind/mind.ts";
 import {
+  MENTIONS_AFTER_TROUBLE_MS,
   MENTIONS_EVERY_MS,
   MENTIONS_READ_PER_DAY,
   MENTION_RETRY_MS,
   MENTION_WAITS_MS,
 } from "../../src/server/x.ts";
-import { MINUTE } from "../../src/world/clock.ts";
+import { MINUTE, SECOND } from "../../src/world/clock.ts";
 import { REPLIES_PER_DAY } from "../../src/world/posts.ts";
 import type { Account, FakeX } from "../fake-x-api.ts";
 import { KOTAKO } from "../fake-x-api.ts";
@@ -166,7 +167,7 @@ describe("what is written to Kotako on X", () => {
     });
   });
 
-  it("is asked for again a quarter of an hour on, and only for what is newer", async () => {
+  it("is asked for again half a minute on, and only for what is newer", async () => {
     const x = pretendX();
 
     const result = await runInDurableObject(
@@ -667,11 +668,16 @@ describe("what is written to Kotako on X", () => {
         x.answerNext(429, { title: "Too Many Requests" });
         await read(agent, real);
         const during = { ...loadX(state.storage.sql) };
-        await read(agent, real + MENTIONS_EVERY_MS);
 
-        return { during, taken: mentionsIn(state.storage.sql) };
+        // X is left alone for a quarter of an hour, and then asked again.
+        const soon = await read(agent, real + MENTIONS_AFTER_TROUBLE_MS - 1);
+        const later = await read(agent, real + MENTIONS_AFTER_TROUBLE_MS);
+
+        return { during, later, soon, taken: mentionsIn(state.storage.sql) };
       }
     );
+
+    expect(result).toMatchObject({ later: true, soon: false });
 
     const said = warned.mock.calls.map(([line]) => String(line));
     warned.mockRestore();
@@ -778,7 +784,7 @@ describe("what was written to Kotako on X before it was signed in", () => {
         x.answerNext(429, { title: "Too Many Requests" });
         await read(agent, real);
         const tried = loadX(sql).backTo;
-        await read(agent, real + MENTIONS_EVERY_MS);
+        await read(agent, real + MENTIONS_AFTER_TROUBLE_MS);
         const taken = mentionsIn(sql);
         // Signing in again begins afresh, and so does signing out.
         agent.lookBackOnX(3);
@@ -869,6 +875,69 @@ describe("an answer of Kotako's on X", () => {
         kind: "posted",
         link: "https://x.com/i/status/9001",
         text: `Kotako answered @sam on X: “${reply.text}”`,
+      },
+    ]);
+  });
+
+  it("is written at once, in the middle of whatever Kotako is doing", async () => {
+    const x = pretendX();
+
+    const played = playing([
+      { place: "clams", type: "go_to" },
+      { text: "Hello, Sam. On my way to the clams.", to: "sam", type: "reply" },
+    ]);
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("answers-at-once"),
+      async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        const morning = await wakeOnX(agent, x, played);
+        const real = Date.now();
+        await agent.beatAt(morning);
+        const walking = loadWorld(sql)?.creature.activity;
+        const soon = morning + 10 * SECOND;
+        x.write({ from: SAM, id: "5001", text: "@kotako_world hello!" });
+        await read(agent, real);
+        await look(agent, real);
+        // The news brings the mind's turn forward from the end of the walk.
+        const before = loadLoop(sql)?.nextBeatAt;
+        agent.tellMentions(soon, real);
+        const due = loadLoop(sql)?.nextBeatAt;
+        await agent.beatAt(soon);
+        agent.startPost();
+        await agent.whenX();
+
+        return {
+          after: loadWorld(sql)?.creature.activity,
+          before,
+          due,
+          sent: postsIn(sql),
+          soon,
+          walking,
+        };
+      }
+    );
+
+    expect(result).toMatchObject({
+      sent: [{ handle: "sam", mention: "5001", status: "sent" }],
+      walking: { kind: "walking" },
+    });
+    // The turn was due when the walk ended, and then at once.
+    expect([result.before, result.due]).toStrictEqual([
+      result.walking?.endsAt,
+      result.soon,
+    ]);
+    // The walk goes on as it was.
+    expect(result.after).toStrictEqual(result.walking);
+    expect(played.results[1]).toStrictEqual({
+      ok: true,
+      summary: "You answered on your phone without leaving off.",
+    });
+    expect(x.posted).toStrictEqual([
+      {
+        answers: "5001",
+        id: "9001",
+        text: "Hello, Sam. On my way to the clams.",
       },
     ]);
   });

@@ -35,7 +35,10 @@ export interface XState {
   tokens: Tokens | null;
   /** The newest thing written to Kotako that has been read. */
   sinceId: string | null;
-  /** The real time X was last asked what has been written to Kotako. */
+  /**
+   * The real time X was last asked what has been written to Kotako. After
+   * an asking that went wrong it is set ahead, so that the next waits longer.
+   */
   askedAt: number;
   /**
    * The real time to read back to, when an admin has asked for what was
@@ -60,7 +63,8 @@ export const NO_X: XState = {
   trouble: null,
 };
 
-const REAL_MINUTE_MS = 60_000;
+const REAL_SECOND_MS = 1000;
+const REAL_MINUTE_MS = 60 * REAL_SECOND_MS;
 const REAL_HOUR_MS = 60 * REAL_MINUTE_MS;
 
 /** How long a sign-in may take, from being begun to X sending word back. */
@@ -69,8 +73,20 @@ export const SIGN_IN_MS = 10 * REAL_MINUTE_MS;
 /** Tokens are renewed when they have less than this left. */
 export const RENEW_WITHIN_MS = 5 * REAL_MINUTE_MS;
 
-/** How often X is asked what has been written to Kotako, in real time. */
-export const MENTIONS_EVERY_MS = 15 * REAL_MINUTE_MS;
+/**
+ * How often X is asked what has been written to Kotako, in real time. X
+ * charges for the posts it hands over and not for being asked, and lets an
+ * account be asked three hundred times a quarter of an hour, so it is asked
+ * often: whoever writes to Kotako is not kept waiting.
+ */
+export const MENTIONS_EVERY_MS = 30 * REAL_SECOND_MS;
+
+/**
+ * How long X is left alone after it could not be asked, in real time: out
+ * of credit, asked too often, or not there. Asking again at once would only
+ * be turned away again.
+ */
+export const MENTIONS_AFTER_TROUBLE_MS = 15 * REAL_MINUTE_MS;
 
 /** How many posts are asked for at a time. */
 export const MENTIONS_ASKED = 10;
