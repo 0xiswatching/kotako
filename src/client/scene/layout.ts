@@ -4,12 +4,12 @@ import { LANDMARKS, LANDMARK_IDS } from "../../world/landmarks.ts";
 import type { PlaceId, Point } from "../../world/map.ts";
 import { PLACES, PLACE_IDS } from "../../world/map.ts";
 import { BED_AT } from "./bed.ts";
-import { BED, METRES_PER_UNIT, PATCH, POOL, onJetty } from "./island.ts";
+import { BED, METRES_PER_UNIT, PATCH, POOL, onSpur } from "./island.ts";
 
 /**
  * Where things stand on the island, on the world's flat map: the buildings,
- * and the spot Pikku steps over to for each thing Pikku does. The world only
- * knows which place Pikku is at; this is the staging on top of it.
+ * and the spot Kotako steps over to for each thing Kotako does. The world only
+ * knows which place Kotako is at; this is the staging on top of it.
  */
 
 export interface Building {
@@ -31,19 +31,19 @@ const towards = (from: Point, to: Point): Point => {
 const SHED_AT: Point = { x: 733, y: 258 };
 const CAFE_AT: Point = { x: 800, y: 398 };
 
-/** The workshop at the Shed, open at the front, which looks at the place. */
+/** The workshop at the Wreck, open at the front, which looks at the place. */
 export const SHED: Building = {
   at: SHED_AT,
   depth: 22,
-  front: towards(SHED_AT, PLACES.shed),
+  front: towards(SHED_AT, PLACES.wreck),
   width: 32,
 };
 
-/** The Cafe, whose door and awning look at the place. */
+/** The Mooring, whose door and awning look at the place. */
 export const CAFE: Building = {
   at: CAFE_AT,
   depth: 25,
-  front: towards(CAFE_AT, PLACES.cafe),
+  front: towards(CAFE_AT, PLACES.mooring),
   width: 38,
 };
 
@@ -73,11 +73,11 @@ export const clearOf = (building: Building, point: Point): number => {
   );
 };
 
-/** The way the shelter at the Lookout opens, as an angle on the map. */
+/** The way the shelter at the Drop-off opens, as an angle on the map. */
 const SHELTER_FACES = 1.75;
 
 /**
- * The shelter at the Lookout, as the ground it covers: a tiled roof on four
+ * The shelter at the Drop-off, as the ground it covers: a tiled roof on four
  * posts with a bench under it, a little way down the hill from the top. Its
  * bench looks south, over the rest of the island, and the end of it
  * towards the top of the hill is the way in.
@@ -90,19 +90,19 @@ export const SHELTER: Building = {
 };
 
 /**
- * The table out the front of the Cafe: how far across the front it stands,
+ * The table out the front of the Mooring: how far across the front it stands,
  * and how far out from the wall, in map units.
  */
 export const CAFE_TABLE = { across: 3.75, out: 6.75 } as const;
 
-/** The table out the front of the Cafe, on the map. */
+/** The table out the front of the Mooring, on the map. */
 export const CAFE_TABLE_AT: Point = fromBuilding(
   CAFE,
   CAFE.depth / 2 + CAFE_TABLE.out,
   CAFE_TABLE.across
 );
 
-/** How far the parasol over the Cafe's table reaches from its pole. */
+/** How far the parasol over the Mooring's table reaches from its pole. */
 export const CAFE_SHADE = 6.5;
 
 /** A thing set down on the map, and the way it is turned. */
@@ -112,53 +112,50 @@ export interface Set {
   towards: number;
 }
 
-/** The beach parasol at the Cove. Its towel lies on the side it faces. */
+/** The beach parasol at the Shallows. Its towel lies on the side it faces. */
 export const PARASOL: Set = { at: { x: 262, y: 520 }, towards: 0.6 };
 
-/** How far the parasol at the Cove reaches from its middle. */
+/** How far the parasol at the Shallows reaches from its middle. */
 export const PARASOL_SHADE = 6.25;
 
 /** How far from its pole the middle of the towel under it lies. */
 export const TOWEL_OUT = 5.5;
 
-/** A point out from the parasol at the Cove, on the side it faces. */
+/** A point out from the parasol at the Shallows, on the side it faces. */
 const fromParasol = (out: number): Point => ({
   x: PARASOL.at.x + Math.cos(PARASOL.towards) * out,
   y: PARASOL.at.y + Math.sin(PARASOL.towards) * out,
 });
 
-/** The middle of the towel under the parasol, where Pikku sits at the Cove. */
+/** The middle of the towel under the parasol, where Kotako sits at the Shallows. */
 export const TOWEL_AT: Point = fromParasol(TOWEL_OUT);
 
-/** The post with the flag on it, up at the Lookout. */
+/** The post with the flag on it, up at the Drop-off. */
 export const FLAG_AT: Point = { x: 612, y: 108 };
 
-/** Where the ferry ties up, alongside the far end of the jetty. */
-export const FERRY_BERTH: Point = onJetty(86, -17);
+/** Where the ferry ties up, alongside the far end of the spur. */
+export const FERRY_BERTH: Point = onSpur(86, -17);
 
 /**
  * Where the ferry comes in from, far out and off to one side: the way
- * straight out from the jetty has an islet in it.
+ * straight out from the spur has an islet in it.
  */
-export const FERRY_OFFING: Point = onJetty(1900, 500);
+export const FERRY_OFFING: Point = onSpur(1900, 500);
 
 /**
  * What the ferry steers by, straight out from its berth. It comes round
- * towards this, so that it is in line with the jetty by the time it ties up.
+ * towards this, so that it is in line with the spur by the time it ties up.
  */
-export const FERRY_LINE_UP: Point = onJetty(226, -17);
-
-/** Where a paper boat drifts about, on the water beside the jetty. */
-export const PAPER_BOAT_AT: Point = onJetty(38, 27);
+export const FERRY_LINE_UP: Point = onSpur(226, -17);
 
 export interface Stand {
-  /** Where Pikku stands. */
+  /** Where Kotako stands. */
   at: Point;
-  /** What Pikku looks at from there. */
+  /** What Kotako looks at from there. */
   facing: Point;
 }
 
-/** The radio on the Cafe's counter. */
+/** The radio on the Mooring's counter. */
 export const RADIO_AT: Point = fromBuilding(CAFE, CAFE.depth / 2 + 1, -10);
 
 /** A part of a building's roof that reaches out past its walls. */
@@ -174,7 +171,7 @@ const reaching = (
 });
 
 /**
- * The tarp pitched over Pikku's bed in the Hollow, as the ground it covers.
+ * The tarp pitched over Kotako's bed in the Den, as the ground it covers.
  * Its high side, the front, looks south, and it reaches further that way
  * than the bed does: there is dry ground to sit on in front of the cushion.
  * It stops short of the track on its east side.
@@ -206,8 +203,8 @@ const shadeOf = (middle: Point, reach: number): Building => ({
 });
 
 /**
- * Everything with a roof over it, as the ground it covers: the Shed, the
- * Cafe, the awning over the Cafe's counter, the lean-to at its side, each
+ * Everything with a roof over it, as the ground it covers: the Wreck, the
+ * Cafe, the awning over the Mooring's counter, the lean-to at its side, each
  * cover and the two parasols. The rain stays off what is under them.
  */
 export const ROOFS: readonly Building[] = [
@@ -220,16 +217,10 @@ export const ROOFS: readonly Building[] = [
   shadeOf(fromParasol(0.85), PARASOL_SHADE),
 ];
 
-/** The old computer under the lean-to at the side of the Cafe. */
+/** The old computer under the lean-to at the side of the Mooring. */
 export const COMPUTER_AT: Point = fromBuilding(CAFE, 3, CAFE.width / 2 + 5);
 
-/**
- * The fire at the Leafy Patch, with a pot hung over it. It is straight
- * ahead of Pikku at the spot Pikku eats from, a few steps into the leaves.
- */
-export const HEARTH_AT: Point = { x: 379, y: 195 };
-
-/** The workbench in the Shed, which Pikku stands at the end of. */
+/** The workbench in the Wreck, which Kotako stands at the end of. */
 export const BENCH_AT: Point = fromBuilding(SHED, 2, 6.5);
 
 const SHED_SPOT: Stand = {
@@ -238,19 +229,19 @@ const SHED_SPOT: Stand = {
 };
 
 /**
- * Where Pikku lies on the bed. Pikku's nose reaches further forward than the
+ * Where Kotako lies on the bed. Kotako's nose reaches further forward than the
  * rump does back, so the spot is a little short of the cushion's middle, and
- * it is the whole of Pikku that lies in the middle of it.
+ * it is the whole of Kotako that lies in the middle of it.
  */
 const BED_SPOT: Stand = {
   at: { x: BED_AT.x - 1.1, y: BED_AT.y },
-  facing: PLACES.hollow,
+  facing: PLACES.den,
 };
 
-/** Where Pikku stands to eat: a few steps into the leaves, with the fire beyond. */
+/** Where Kotako settles to eat: at the near edge of the sand, facing the clams. */
 const EAT_SPOT: Stand = { at: { x: 386, y: 207 }, facing: PATCH };
 
-/** How far ahead of its feet Pikku's nose comes down to eat, in metres. */
+/** How far ahead of Kotako its front arms come down to eat, in metres. */
 const NOSE_DOWN = 0.74;
 
 /** A point so far from where something stands, towards what it faces. */
@@ -265,45 +256,46 @@ const aheadOf = ({ at, facing }: Stand, metres: number): Point => {
 };
 
 /**
- * Pikku's bowl: on the ground just where Pikku's nose comes down at the
- * spot Pikku eats from, so that it is the bowl Pikku eats out of.
+ * The flat rock at the Clam Garden, good for cracking a shell on: just
+ * where Kotako's front arms come down at the spot Kotako eats from, so that
+ * it is what lies on the rock that Kotako eats.
  */
-export const BOWL_AT: Point = aheadOf(EAT_SPOT, NOSE_DOWN);
+export const CRACKING_ROCK_AT: Point = aheadOf(EAT_SPOT, NOSE_DOWN);
 
-/** The spot each thing Pikku does happens at, where it is not the place. */
+/** The spot each thing Kotako does happens at, where it is not the place. */
 export const SPOTS: Readonly<Partial<Record<ActivityKind, Stand>>> = {
   browsing: {
     at: fromBuilding(CAFE, 3, CAFE.width / 2 + 12),
     facing: COMPUTER_AT,
   },
-  drink: { at: { x: 508, y: 405 }, facing: POOL },
+  soak: { at: { x: 508, y: 405 }, facing: POOL },
   eat: EAT_SPOT,
   gaze: { at: { x: 594, y: 114 }, facing: { x: 720, y: 96 } },
-  greet: { at: onJetty(72, 0), facing: onJetty(72, -17) },
+  greet: { at: onSpur(72, 0), facing: onSpur(72, -17) },
   listen: {
     at: fromBuilding(CAFE, CAFE.depth / 2 + 9, -10),
     facing: RADIO_AT,
   },
   making: SHED_SPOT,
   nap: BED_SPOT,
-  paddle: { at: { x: 300, y: 590 }, facing: { x: 300, y: 700 } },
+  play: { at: { x: 300, y: 590 }, facing: { x: 300, y: 700 } },
   sleeping: BED_SPOT,
   tinker: SHED_SPOT,
 };
 
 /**
- * What Pikku looks at when standing at a place with nothing in particular
+ * What Kotako looks at when standing at a place with nothing in particular
  * to do: the thing the place is for.
  */
 export const OUTLOOK: Readonly<Record<PlaceId, Point>> = {
-  cove: { x: 300, y: 700 },
-  hollow: BED,
-  jetty: { x: 800, y: 647 },
-  lookout: FLAG_AT,
-  cafe: CAFE_AT,
-  patch: PATCH,
-  shed: SHED_AT,
-  soak: POOL,
+  shallows: { x: 300, y: 700 },
+  den: BED,
+  pass: { x: 800, y: 647 },
+  dropoff: FLAG_AT,
+  mooring: CAFE_AT,
+  clams: PATCH,
+  wreck: SHED_AT,
+  seep: POOL,
 };
 
 /** Somewhere to sit down at a place. */
@@ -312,16 +304,16 @@ export interface Seat extends Stand {
   covered: boolean;
 }
 
-/** How far from the middle of the Cafe's table Pikku sits, in map units. */
+/** How far from the middle of the Mooring's table Kotako sits, in map units. */
 const AT_TABLE = 4.75;
 
 /**
- * Where Pikku sits down at each place with nothing in particular to do. Five
+ * Where Kotako sits down at each place with nothing in particular to do. Five
  * of them have something overhead, and the other three are out in the open.
  */
 export const SEATS: Readonly<Record<PlaceId, Seat>> = {
   // At the table out the front, on the side of it nearest the hatch.
-  cafe: {
+  mooring: {
     at: fromBuilding(
       CAFE,
       CAFE.depth / 2 + CAFE_TABLE.out,
@@ -331,32 +323,32 @@ export const SEATS: Readonly<Record<PlaceId, Seat>> = {
     facing: CAFE_TABLE_AT,
   },
   // On the towel under the parasol, looking out to sea.
-  cove: { at: TOWEL_AT, covered: true, facing: OUTLOOK.cove },
+  shallows: { at: TOWEL_AT, covered: true, facing: OUTLOOK.shallows },
   // On the mat in front of the bed, under the tarp, looking out at the track.
-  hollow: {
+  den: {
     at: fromBuilding(TARP, 6.25, -1.5),
     covered: true,
     facing: fromBuilding(TARP, 6.25, -60),
   },
-  // On the planks of the jetty, between two of its posts, looking out to sea.
-  jetty: { at: onJetty(39, -3), covered: false, facing: onJetty(200, -3) },
+  // On the flat top of the spur, looking out through the gap.
+  pass: { at: onSpur(39, -3), covered: false, facing: onSpur(200, -3) },
   // Under the shelter, looking out of it, and far enough in front of its
-  // bench that Pikku's rump, which is 0.73 m behind it, is clear of the seat.
-  lookout: {
+  // bench that Kotako's rump, which is 0.73 m behind it, is clear of the seat.
+  dropoff: {
     at: fromBuilding(SHELTER, 2.75, 0),
     covered: true,
     facing: fromBuilding(SHELTER, 60, 0),
   },
-  // By the fire.
-  patch: { at: { x: 390, y: 201 }, covered: false, facing: HEARTH_AT },
-  // Just inside the open front of the Shed, across from the workbench.
-  shed: {
+  // At the near edge of the sand, looking over the clams.
+  clams: { at: { x: 390, y: 201 }, covered: false, facing: PATCH },
+  // Just inside the open front of the Wreck, across from the workbench.
+  wreck: {
     at: fromBuilding(SHED, 6, -7),
     covered: true,
     facing: fromBuilding(SHED, 6, 6.5),
   },
   // On the bank, back from the water, looking over the pool.
-  soak: { at: { x: 534, y: 401 }, covered: false, facing: POOL },
+  seep: { at: { x: 534, y: 401 }, covered: false, facing: POOL },
 };
 
 /**
@@ -368,25 +360,25 @@ export interface Haunt {
   at: Point;
   /** How far from the middle they stray, in map units. */
   reach: number;
-  /** Where Pikku sits to watch them. */
+  /** Where Kotako sits to watch them. */
   from: Point;
 }
 
 export const HAUNTS: Readonly<Partial<Record<PlaceId, Haunt>>> = {
-  // On the open ground off the Cafe's front corner, a hop from the table.
-  cafe: { at: { x: 797, y: 434 }, from: { x: 783, y: 434 }, reach: 9 },
+  // On the open ground off the Mooring's front corner, a hop from the table.
+  mooring: { at: { x: 797, y: 434 }, from: { x: 783, y: 434 }, reach: 9 },
   // In the shallows, where the fish are, watched from the water's edge.
-  cove: { at: { x: 284, y: 597 }, from: { x: 286, y: 570 }, reach: 12 },
+  shallows: { at: { x: 284, y: 597 }, from: { x: 286, y: 570 }, reach: 12 },
   // In the damp ground under the tea-trees.
-  hollow: { at: { x: 244, y: 316 }, from: { x: 233, y: 307 }, reach: 9 },
+  den: { at: { x: 244, y: 316 }, from: { x: 233, y: 307 }, reach: 9 },
   // On the level top of the hill, with the island laid out beyond.
-  lookout: { at: { x: 582, y: 146 }, from: { x: 585, y: 131 }, reach: 10 },
+  dropoff: { at: { x: 582, y: 146 }, from: { x: 585, y: 131 }, reach: 10 },
   // In the meadow, a hop from the leaves.
-  patch: { at: { x: 372, y: 250 }, from: { x: 386, y: 238 }, reach: 13 },
+  clams: { at: { x: 372, y: 250 }, from: { x: 386, y: 238 }, reach: 13 },
   // In the long grass between the two tracks.
-  shed: { at: { x: 690, y: 310 }, from: { x: 695, y: 294 }, reach: 12 },
+  wreck: { at: { x: 690, y: 310 }, from: { x: 695, y: 294 }, reach: 12 },
   // On the bank at the near end of the pool.
-  soak: { at: { x: 479, y: 409 }, from: { x: 487, y: 401 }, reach: 7 },
+  seep: { at: { x: 479, y: 409 }, from: { x: 487, y: 401 }, reach: 7 },
 };
 
 /**
@@ -407,21 +399,21 @@ export const outsideHaunts = (point: Point): number => {
 };
 
 /**
- * How far up the Cove's sand the water's edge comes between the middle of
+ * How far up the Shallows's sand the water's edge comes between the middle of
  * the tide and the highest there is, in map units. It goes as far down it
  * at the lowest. The sand there shelves so gently that the edge moves a
  * long way; everywhere else the shore is too steep for it to show.
  */
 export const TIDE_RUN = 18;
 
-/** A point on the Cove's sand, moved up or down it as far as the tide is. */
+/** A point on the Shallows's sand, moved up or down it as far as the tide is. */
 const withTide = (point: Point, tide: number): Point => ({
   x: point.x,
   y: point.y - tide * TIDE_RUN,
 });
 
 /**
- * Where Pikku paddles at the Cove: as deep in the water wherever the tide
+ * Where Kotako paddles at the Shallows: as deep in the water wherever the tide
  * has it. `tide` is how high the sea stands, from -1 to 1.
  */
 const paddlingAt = (spot: Stand, tide: number): Stand =>
@@ -430,14 +422,14 @@ const paddlingAt = (spot: Stand, tide: number): Stand =>
     : { at: withTide(spot.at, tide), facing: withTide(spot.facing, tide) };
 
 /**
- * A place's haunt, with the tide where it is. The Cove's is the shallows
+ * A place's haunt, with the tide where it is. The Shallows's is the shallows
  * and the water's edge they are watched from, and both go up and down the
  * sand with the sea.
  */
 export const hauntAt = (place: PlaceId, tide = 0): Haunt | undefined => {
   const haunt = HAUNTS[place];
 
-  if (!haunt || place !== "cove" || tide === 0) {
+  if (!haunt || place !== "shallows" || tide === 0) {
     return haunt;
   }
 
@@ -452,7 +444,7 @@ export const hauntAt = (place: PlaceId, tide = 0): Haunt | undefined => {
 const SAT_WITHIN = 3;
 
 /**
- * The haunt Pikku is sat watching from a point on the map, if any. `tide`
+ * The haunt Kotako is sat watching from a point on the map, if any. `tide`
  * is how high the sea stands, from -1 to 1.
  */
 export const hauntWatchedFrom = (
@@ -474,8 +466,8 @@ export const hauntWatchedFrom = (
 };
 
 /**
- * What Pikku comes in out of the rain to do, where the place's seat has
- * something over it: the things with nothing to keep Pikku out in the open.
+ * What Kotako comes in out of the rain to do, where the place's seat has
+ * something over it: the things with nothing to keep Kotako out in the open.
  */
 const UNDER_COVER: ReadonlySet<ActivityKind> = new Set([
   "gaze",
@@ -484,7 +476,7 @@ const UNDER_COVER: ReadonlySet<ActivityKind> = new Set([
 ]);
 
 /**
- * Where Pikku sits out of the rain to do a thing at a place, or null where
+ * Where Kotako sits out of the rain to do a thing at a place, or null where
  * there is nothing overhead or the thing cannot be done sat down.
  */
 export const shelterFor = (kind: ActivityKind, place: PlaceId): Seat | null => {
@@ -494,8 +486,8 @@ export const shelterFor = (kind: ActivityKind, place: PlaceId): Seat | null => {
 };
 
 /**
- * The spot Pikku steps over to for a thing done at a place, or null where
- * it is done at the place itself. Pikku waits sat down at the place's seat.
+ * The spot Kotako steps over to for a thing done at a place, or null where
+ * it is done at the place itself. Kotako waits sat down at the place's seat.
  * `tide` is how high the sea stands, from -1 to 1: what is done at the
  * water's edge follows it up and down the sand.
  */
@@ -508,8 +500,8 @@ export const standFor = (
     return SEATS[place];
   }
 
-  if (kind === "paddle" && SPOTS.paddle) {
-    return paddlingAt(SPOTS.paddle, tide);
+  if (kind === "play" && SPOTS.play) {
+    return paddlingAt(SPOTS.play, tide);
   }
 
   if (kind === "wandering") {
@@ -526,41 +518,41 @@ export const standFor = (
 };
 
 /**
- * The middle of the rock pools, low on the Cove's sand. They are far
+ * The middle of the tide pools, low on the Shallows's sand. They are far
  * enough down it to be under the sea but when the tide is well out.
  */
 export const ROCK_POOLS_AT: Point = { x: 327, y: 589 };
 
 /**
- * What Pikku looks at from each landmark. The world says where Pikku
+ * What Kotako looks at from each landmark. The world says where Kotako
  * stands at one; this is the thing itself, a step or two off.
  */
 const LANDMARK_FACES: Readonly<Record<LandmarkId, Point>> = {
-  // Out to sea, with the bench at Pikku's back.
-  bench: { x: 932, y: 601 },
+  // Out to sea, with the bench at Kotako's back.
+  arch: { x: 932, y: 601 },
   // The boat, pulled up on the sand.
-  boat: { x: 246, y: 548 },
+  anchor: { x: 246, y: 548 },
   // The pile of stones.
-  cairn: { x: 626, y: 102 },
+  fan: { x: 626, y: 102 },
   // The middle one of the three.
-  hives: { x: 574, y: 370 },
+  vents: { x: 574, y: 370 },
   // The tree the ladder leans on, in among the rows.
-  orchard: { x: 380, y: 322 },
+  anemones: { x: 380, y: 322 },
   // The biggest of the rocks, a step further down the sand.
   pools: ROCK_POOLS_AT,
   // The middle of the run of wall.
-  wall: { x: 298, y: 261 },
+  coral: { x: 298, y: 261 },
 };
 
-/** Where Pikku stands at each landmark, and what Pikku looks at from there. */
+/** Where Kotako stands at each landmark, and what Kotako looks at from there. */
 export const LANDMARK_STANDS: Readonly<Record<LandmarkId, Stand>> = {
-  bench: { at: LANDMARKS.bench, facing: LANDMARK_FACES.bench },
-  boat: { at: LANDMARKS.boat, facing: LANDMARK_FACES.boat },
-  cairn: { at: LANDMARKS.cairn, facing: LANDMARK_FACES.cairn },
-  hives: { at: LANDMARKS.hives, facing: LANDMARK_FACES.hives },
-  orchard: { at: LANDMARKS.orchard, facing: LANDMARK_FACES.orchard },
+  arch: { at: LANDMARKS.arch, facing: LANDMARK_FACES.arch },
+  anchor: { at: LANDMARKS.anchor, facing: LANDMARK_FACES.anchor },
+  fan: { at: LANDMARKS.fan, facing: LANDMARK_FACES.fan },
+  vents: { at: LANDMARKS.vents, facing: LANDMARK_FACES.vents },
+  anemones: { at: LANDMARKS.anemones, facing: LANDMARK_FACES.anemones },
   pools: { at: LANDMARKS.pools, facing: LANDMARK_FACES.pools },
-  wall: { at: LANDMARKS.wall, facing: LANDMARK_FACES.wall },
+  coral: { at: LANDMARKS.coral, facing: LANDMARK_FACES.coral },
 };
 
 /** How far along the way out to a landmark a wander that finds nothing gets. */
@@ -573,39 +565,39 @@ const partWay = (from: Point, to: Point, share: number): Point => ({
 });
 
 /**
- * Where a wander that goes nowhere in particular takes Pikku from each
+ * Where a wander that goes nowhere in particular takes Kotako from each
  * place: part of the way towards its landmark for most, and to the washing
  * line, the stacked barrels and the stores on the shore for the rest.
  */
 export const WANDERS: Readonly<Record<PlaceId, Stand>> = {
-  cafe: {
+  mooring: {
     at: fromBuilding(CAFE, 13, -24),
     facing: fromBuilding(CAFE, 3, -24),
   },
-  cove: {
-    at: partWay(PLACES.cove, LANDMARKS.boat, TURNS_BACK),
-    facing: LANDMARKS.boat,
+  shallows: {
+    at: partWay(PLACES.shallows, LANDMARKS.anchor, TURNS_BACK),
+    facing: LANDMARKS.anchor,
   },
-  hollow: {
-    at: partWay(PLACES.hollow, LANDMARKS.wall, TURNS_BACK),
-    facing: LANDMARKS.wall,
+  den: {
+    at: partWay(PLACES.den, LANDMARKS.coral, TURNS_BACK),
+    facing: LANDMARKS.coral,
   },
-  // Down to the barrels and crates stacked where the jetty leaves the shore.
-  jetty: { at: { x: 846, y: 571 }, facing: onJetty(-9, 16) },
+  // Down to where the spur leaves the wall of the reef.
+  pass: { at: { x: 846, y: 571 }, facing: onSpur(-9, 16) },
   // Along the top of the hill, on the side of the flag away from the shelter.
-  lookout: { at: { x: 600, y: 98 }, facing: LANDMARKS.cairn },
-  patch: {
-    at: partWay(PLACES.patch, LANDMARKS.orchard, TURNS_BACK),
-    facing: LANDMARKS.orchard,
+  dropoff: { at: { x: 600, y: 98 }, facing: LANDMARKS.fan },
+  clams: {
+    at: partWay(PLACES.clams, LANDMARKS.anemones, TURNS_BACK),
+    facing: LANDMARKS.anemones,
   },
-  shed: { at: { x: 702, y: 240 }, facing: { x: 722, y: 225 } },
-  soak: {
-    at: partWay(PLACES.soak, LANDMARKS.hives, TURNS_BACK),
-    facing: LANDMARKS.hives,
+  wreck: { at: { x: 702, y: 240 }, facing: { x: 722, y: 225 } },
+  seep: {
+    at: partWay(PLACES.seep, LANDMARKS.vents, TURNS_BACK),
+    facing: LANDMARKS.vents,
   },
 };
 
-/** Every spot Pikku steps over to, for whatever it is. */
+/** Every spot Kotako steps over to, for whatever it is. */
 export const STANDS: readonly Stand[] = [
   ...Object.values(SPOTS),
   ...PLACE_IDS.flatMap((place) => standFor("watching", place) ?? []),
@@ -614,7 +606,7 @@ export const STANDS: readonly Stand[] = [
   ...PLACE_IDS.map((place) => WANDERS[place]),
 ];
 
-/** How far a point is from the nearest spot Pikku steps over to. */
+/** How far a point is from the nearest spot Kotako steps over to. */
 export const offStands = (point: Point): number => {
   let least = Number.POSITIVE_INFINITY;
 
@@ -626,12 +618,12 @@ export const offStands = (point: Point): number => {
 };
 
 /**
- * Where the letterbox stands: beside the paving at the Hollow, a few steps
+ * Where the letterbox stands: beside the paving at the Den, a few steps
  * from the bed, and what it has its mouth towards, which is the camp.
  */
 export const LETTERBOX_AT: Stand = {
-  at: { x: PLACES.hollow.x + 7, y: PLACES.hollow.y - 13 },
-  facing: { x: PLACES.hollow.x + 1, y: PLACES.hollow.y + 9 },
+  at: { x: PLACES.den.x + 7, y: PLACES.den.y - 13 },
+  facing: { x: PLACES.den.x + 1, y: PLACES.den.y + 9 },
 };
 
 /** How far from a place the things visitors leave there lie, on the map. */
@@ -639,18 +631,21 @@ const GIFT_STEP: Point = { x: 9, y: -9 };
 
 /** Where the things visitors leave lie, at each place. */
 export const GIFTS_AT: Readonly<Record<PlaceId, Point>> = {
-  cove: { x: PLACES.cove.x + GIFT_STEP.x, y: PLACES.cove.y + GIFT_STEP.y },
-  hollow: {
-    x: PLACES.hollow.x + GIFT_STEP.x,
-    y: PLACES.hollow.y + GIFT_STEP.y,
+  shallows: {
+    x: PLACES.shallows.x + GIFT_STEP.x,
+    y: PLACES.shallows.y + GIFT_STEP.y,
   },
-  jetty: { x: PLACES.jetty.x - 12, y: PLACES.jetty.y - 4 },
-  lookout: { x: PLACES.lookout.x + 2, y: PLACES.lookout.y + 9 },
-  cafe: {
-    x: PLACES.cafe.x + GIFT_STEP.x,
-    y: PLACES.cafe.y + GIFT_STEP.y,
+  den: {
+    x: PLACES.den.x + GIFT_STEP.x,
+    y: PLACES.den.y + GIFT_STEP.y,
   },
-  patch: { x: PLACES.patch.x + GIFT_STEP.x, y: PLACES.patch.y + GIFT_STEP.y },
-  shed: { x: PLACES.shed.x + 2, y: PLACES.shed.y + 11 },
-  soak: { x: PLACES.soak.x + GIFT_STEP.x, y: PLACES.soak.y + GIFT_STEP.y },
+  pass: { x: PLACES.pass.x - 12, y: PLACES.pass.y - 4 },
+  dropoff: { x: PLACES.dropoff.x + 2, y: PLACES.dropoff.y + 9 },
+  mooring: {
+    x: PLACES.mooring.x + GIFT_STEP.x,
+    y: PLACES.mooring.y + GIFT_STEP.y,
+  },
+  clams: { x: PLACES.clams.x + GIFT_STEP.x, y: PLACES.clams.y + GIFT_STEP.y },
+  wreck: { x: PLACES.wreck.x + 2, y: PLACES.wreck.y + 11 },
+  seep: { x: PLACES.seep.x + GIFT_STEP.x, y: PLACES.seep.y + GIFT_STEP.y },
 };

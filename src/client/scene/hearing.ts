@@ -1,10 +1,11 @@
-import { animalsAt } from "../../world/animals.ts";
-import type { AnimalKind } from "../../world/animals.ts";
 import { SUNRISE, SUNSET } from "../../world/daylight.ts";
 import { PLACE_IDS } from "../../world/map.ts";
 import type { Point } from "../../world/map.ts";
 import type { Weather } from "../../world/weather.ts";
 import type { Mix } from "../sound/mix.ts";
+import { bubbleSources } from "./adrift.ts";
+import { drawnAt } from "./drawn.ts";
+import type { Drawn } from "./drawn.ts";
 import { METRES_PER_UNIT, SHORE } from "./island.ts";
 import { HAUNTS, RADIO_AT } from "./layout.ts";
 import { clamp, smoothstep } from "./maths.ts";
@@ -13,10 +14,17 @@ import { offLine } from "./sight.ts";
 import { STRENGTH } from "./wind.ts";
 
 /**
- * What the island sounds like from where the camera is. Close in, it is what
- * is near Pikku: the sea if the shore is, leaves if trees are, whoever lives
- * by, and the radio while Pikku listens to it. Pulled back to take in the
- * whole island, it is mostly the sea.
+ * What the reef sounds like from where the camera is. Close in, it is what
+ * is near Kotako: the open water if the reef's edge is, the current if
+ * anything grows there for it to move, whoever lives by, a string of bubbles
+ * if one comes up, and the buoy's hum while Kotako listens to it. Pulled
+ * back to take in the whole reef, it is mostly the deep.
+ *
+ * Some of what this is worked out from keeps the names the code had when
+ * the reef was an island (see `drawn.ts`): `SHORE` is the reef's edge,
+ * `TREES` is what stands tall on it, `STRENGTH` is how hard the current
+ * runs, `frogs` are the garden eels of the Clam Garden, and `RADIO_AT` is
+ * where the buoy's hum comes from.
  */
 
 /** What the camera is trained on, and how far back from it the camera is. */
@@ -27,21 +35,21 @@ export interface Ear {
 }
 
 export interface Heard extends Ear {
-  /** The hour on the island's clock, from 0 up to 24. */
+  /** The hour on the reef's clock, from 0 up to 24. */
   hour: number;
   weather: Weather;
-  /** Whether the radio at the Cafe is on, which it is while Pikku listens. */
-  radio: boolean;
-  /** Whether Pikku is eating, which is where the camera is looking. */
+  /** Whether Kotako is listening to the buoy's hum at the Mooring. */
+  listening: boolean;
+  /** Whether Kotako is eating, which is where the camera is looking. */
   eating: boolean;
-  /** Whether Pikku has the phone out, and is writing on it. */
+  /** Whether Kotako has the phone out, and is writing on it. */
   writing: boolean;
-  /** Whether Pikku is at the old computer, looking something up. */
+  /** Whether Kotako is at the panel on the buoy, looking something up. */
   browsing: boolean;
 }
 
-/** How far a point is from the nearest stretch of shore, in metres. */
-export const shoreFrom = (point: Point): number => {
+/** How far a point is from the nearest stretch of the reef's edge, in metres. */
+export const edgeFrom = (point: Point): number => {
   let least = Number.POSITIVE_INFINITY;
 
   for (const [index, from] of SHORE.entries()) {
@@ -52,37 +60,64 @@ export const shoreFrom = (point: Point): number => {
   return least * METRES_PER_UNIT;
 };
 
-/** A tree is heard from this far off, in metres. */
-const TREE_REACH = 14;
+/** The current is heard in what grows from this far off, in metres. */
+const GROWTH_REACH = 14;
 
-/** This many trees right beside it are as leafy as a spot gets. */
-const TREES_FULL = 4;
+/** This many tall things right beside it are as overgrown as a spot gets. */
+const GROWTH_FULL = 4;
 
-/** How much there is in leaf round a point: 0 in the open, 1 in a grove. */
-export const treesBy = (point: Point): number => {
-  let leafy = 0;
+/** How much there is growing round a point: 0 on open sand, 1 in a thicket. */
+export const growthBy = (point: Point): number => {
+  let grown = 0;
 
   for (const tree of TREES) {
     const away =
       Math.hypot(tree.x - point.x, tree.y - point.y) * METRES_PER_UNIT;
 
-    leafy += Math.max(0, 1 - away / TREE_REACH);
+    grown += Math.max(0, 1 - away / GROWTH_REACH);
   }
 
-  return Math.min(1, leafy / TREES_FULL);
+  return Math.min(1, grown / GROWTH_FULL);
 };
 
-/** The animals are heard from this far off, in metres. */
+/** Where the strings of bubbles come up, which never changes. */
+const STRINGS = bubbleSources();
+
+/** One string of bubbles is heard from this far off, in metres. */
+const BUBBLE_REACH = 16;
+
+/** This many strings right beside it are as bubbly as a spot gets. */
+const STRINGS_FULL = 2;
+
+/**
+ * How much is bubbling up round a point: nothing away from every string, a
+ * little beside one, and 1 among the vents of the Warm Seep, where three
+ * come up together.
+ */
+export const bubblesBy = (point: Point): number => {
+  let rising = 0;
+
+  for (const source of STRINGS) {
+    const away =
+      Math.hypot(source.x - point.x, source.y - point.y) * METRES_PER_UNIT;
+
+    rising += Math.max(0, 1 - away / BUBBLE_REACH);
+  }
+
+  return Math.min(1, rising / STRINGS_FULL);
+};
+
+/** Whoever lives at a place is heard from this far off, in metres. */
 const ANIMAL_REACH = 28;
 
-/** How near a point is to where a kind of animal lives: 1 is among them. */
-const nearTo = (kind: AnimalKind, point: Point): number => {
+/** How near a point is to where one kind of neighbour lives: 1 is among them. */
+const nearTo = (kind: Drawn, point: Point): number => {
   let nearest = 0;
 
   for (const place of PLACE_IDS) {
     const haunt = HAUNTS[place];
 
-    if (haunt !== undefined && animalsAt(place) === kind) {
+    if (haunt !== undefined && drawnAt(place) === kind) {
       const away =
         Math.hypot(haunt.at.x - point.x, haunt.at.y - point.y) *
         METRES_PER_UNIT;
@@ -104,91 +139,90 @@ export const nightAt = (hour: number): number =>
     ? 1 - smoothstep((hour - (SUNRISE - HALF_LIGHT)) / HALF_LIGHT)
     : smoothstep((hour - (SUNSET - HALF_LIGHT / 2)) / HALF_LIGHT);
 
-/** The birds are at their loudest a little after the sun comes up. */
-const CHORUS_AT = SUNRISE + 0.9;
-const CHORUS_LASTS = 1.3;
+/** The whales are heard most a little after the sun comes up. */
+const SONG_AT = SUNRISE + 0.9;
+const SONG_LASTS = 1.3;
 
-/** How much the birds have to say at an hour: most at dawn, nothing at night. */
-const birdsongAt = (hour: number): number => {
+/** How much the whales sing at an hour: most at dawn, and not at night. */
+const songAt = (hour: number): number => {
   const up =
     smoothstep((hour - (SUNRISE - 0.6)) / 1) *
     (1 - smoothstep((hour - (SUNSET - 1.6)) / HALF_LIGHT));
 
-  const chorus = Math.exp(-(((hour - CHORUS_AT) / CHORUS_LASTS) ** 2));
+  const chorus = Math.exp(-(((hour - SONG_AT) / SONG_LASTS) ** 2));
 
-  return up * (0.55 + 0.45 * chorus);
+  return up * (0.25 + 0.75 * chorus);
 };
 
-/** The sea is heard this faintly from anywhere on the island. */
-const SEA_EVERYWHERE = 0.14;
+/** The deep is heard this much from anywhere on the reef: it is all round. */
+const DEEP_EVERYWHERE = 0.45;
 
-/** From the water's edge it is at its loudest, and from this far it is gone. */
-const SURF_FROM = 3;
-const SURF_REACH = 42;
+/** At the reef's edge it is at its loudest, and from this far in it is least. */
+const EDGE_FROM = 3;
+const EDGE_REACH = 42;
 
-/** How far back the camera is as the whole island starts to be heard at once. */
+/** How far back the camera is as the whole reef starts to be heard at once. */
 const WHOLE_FROM = 40;
 const WHOLE_BY = 160;
 
-/** The radio is a small one: it is heard from this far off, in metres. */
-const RADIO_REACH = 30;
+/** The buoy's hum is a small sound: it is heard from this far off, in metres. */
+const HUM_REACH = 30;
 
-/** How near a point is to the radio: 1 is beside it. */
-const nearRadio = (point: Point): number =>
+/** How near a point is to where the buoy hums: 1 is beside it. */
+const nearHum = (point: Point): number =>
   1 -
   smoothstep(
     (Math.hypot(RADIO_AT.x - point.x, RADIO_AT.y - point.y) * METRES_PER_UNIT) /
-      RADIO_REACH
+      HUM_REACH
   );
 
 /**
- * What Pikku is busy with makes a small sound: eating, the phone, the old
- * computer. Each is heard from as close as the camera usually is, and not
- * at all from this far back, in metres.
+ * What Kotako is busy with makes a small sound: eating, the phone, the
+ * panel. Each is heard from as close as the camera usually is, and not at
+ * all from this far back, in metres.
  */
 const SMALL_FROM = 7;
 const SMALL_GONE = 24;
 
-/** How loud each of the island's sounds is, from where the camera is. */
+/** How loud each of the reef's sounds is, from where the camera is. */
 export const mixFor = ({
   at,
   back,
   browsing,
   eating,
   hour,
-  radio,
+  listening,
   weather,
   writing,
 }: Heard): Mix => {
   const far = smoothstep((back - WHOLE_FROM) / (WHOLE_BY - WHOLE_FROM));
-  const wet = weather === "rain";
-  const wind = STRENGTH[weather];
-  const trees = treesBy(at);
+  const surging = weather === "surge";
+  // A surge drowns the small sounds of the reef, and the far ones.
+  const hushed = surging ? 0.15 : 1;
+  const flow = STRENGTH[weather];
   const night = nightAt(hour);
-  const beach = 1 - smoothstep((shoreFrom(at) - SURF_FROM) / SURF_REACH);
+  const edge = 1 - smoothstep((edgeFrom(at) - EDGE_FROM) / EDGE_REACH);
 
   const small = 1 - smoothstep((back - SMALL_FROM) / (SMALL_GONE - SMALL_FROM));
 
   return {
-    birds:
-      birdsongAt(hour) *
-      (wet ? 0.15 : 1) *
-      (0.3 + 0.7 * Math.max(nearTo("birds", at), trees * 0.6)) *
-      (1 - 0.6 * far),
-    computer: browsing ? small : 0,
-    crickets: night * (wet ? 0.15 : 1) * (1 - 0.75 * far),
-    frogs: nearTo("frogs", at) * (wet ? 1 : 0.3 + 0.7 * night) * (1 - far),
-    leaves: wind * (0.3 + 0.7 * trees) * (1 - 0.4 * far),
-    munching: eating ? small : 0,
-    phone: writing ? small : 0,
-    radio: radio ? nearRadio(at) * (1 - far) : 0,
-    rain: wet ? 1 : 0,
-    surf:
+    bubbles: bubblesBy(at) * (1 - far),
+    current: flow * (0.3 + 0.7 * growthBy(at)) * (1 - 0.4 * far),
+    deep:
       clamp(
-        SEA_EVERYWHERE + (1 - SEA_EVERYWHERE) * Math.max(beach, far * 0.85),
+        DEEP_EVERYWHERE + (1 - DEEP_EVERYWHERE) * Math.max(edge, far * 0.85),
         0,
         1
       ) *
-      (0.8 + 0.2 * wind),
+      (0.8 + 0.2 * flow),
+    eating: eating ? small : 0,
+    fish: nearTo("frogs", at) * hushed * (0.3 + 0.7 * night) * (1 - far),
+    hum: listening ? nearHum(at) * (1 - far) : 0,
+    panel: browsing ? small : 0,
+    phone: writing ? small : 0,
+    shrimp: night * hushed * (1 - 0.75 * far),
+    surge: surging ? 1 : 0,
+    // They are a long way off, so they are heard as well from far back.
+    whales: songAt(hour) * hushed * (0.6 + 0.4 * far),
   };
 };

@@ -76,15 +76,15 @@ describe("the landmarks", () => {
     }
   });
 
-  it("are one to a place, with a second at the Cove and none at the Shed or the Cafe", () => {
+  it("are one to a place, with a second at the Shallows and none at the Wreck or the Mooring", () => {
     const near = PLACE_IDS.flatMap((place) => landmarksNear(place));
 
     expect(near.toSorted()).toStrictEqual(LANDMARK_IDS.toSorted());
-    expect(landmarksNear("patch")).toStrictEqual(["orchard"]);
-    expect(landmarksNear("shed")).toStrictEqual([]);
-    expect(landmarksNear("cafe")).toStrictEqual([]);
+    expect(landmarksNear("clams")).toStrictEqual(["anemones"]);
+    expect(landmarksNear("wreck")).toStrictEqual([]);
+    expect(landmarksNear("mooring")).toStrictEqual([]);
     // The one the sea covers comes first: it cannot always be gone to.
-    expect(landmarksNear("cove")).toStrictEqual(["pools", "boat"]);
+    expect(landmarksNear("shallows")).toStrictEqual(["pools", "anchor"]);
   });
 
   it("are named, and say what they are in a sentence", () => {
@@ -96,10 +96,12 @@ describe("the landmarks", () => {
   });
 });
 
-describe("the rock pools", () => {
+describe("the tide pools", () => {
   it("are the only landmark the sea is ever over", () => {
     expect(LANDMARK_IDS.filter((id) => isTidal(id))).toStrictEqual(["pools"]);
-    expect(FORTNIGHT.every((at) => isUncovered("boat", at, SEED))).toBeTruthy();
+    expect(
+      FORTNIGHT.every((at) => isUncovered("anchor", at, SEED))
+    ).toBeTruthy();
   });
 
   it("are out of the sea only while the tide is well out", () => {
@@ -146,41 +148,41 @@ describe("the rock pools", () => {
 
 describe("walking to and from a landmark", () => {
   it("goes out from the place and comes back the same way", () => {
-    const out = walkLine({ landmark: "cairn", route: ["lookout"] });
-    const back = walkLine({ leaving: "cairn", route: ["lookout"] });
+    const out = walkLine({ landmark: "fan", route: ["dropoff"] });
+    const back = walkLine({ leaving: "fan", route: ["dropoff"] });
 
-    expect(out).toStrictEqual(wayOut("cairn"));
-    expect(out.at(0)).toStrictEqual(PLACES.lookout);
-    expect(out.at(-1)).toStrictEqual(LANDMARKS.cairn);
+    expect(out).toStrictEqual(wayOut("fan"));
+    expect(out.at(0)).toStrictEqual(PLACES.dropoff);
+    expect(out.at(-1)).toStrictEqual(LANDMARKS.fan);
     expect(back).toStrictEqual(out.toReversed());
   });
 
   it("goes back by way of the place to get anywhere else", () => {
-    const route = findRoute("patch", "hollow");
-    const line = walkLine({ leaving: "orchard", route });
-    const spur = walkDuration({ landmark: "orchard", route: ["patch"] });
+    const route = findRoute("clams", "den");
+    const line = walkLine({ leaving: "anemones", route });
+    const spur = walkDuration({ landmark: "anemones", route: ["clams"] });
 
-    expect(line.at(0)).toStrictEqual(LANDMARKS.orchard);
-    expect(line).toContainEqual(PLACES.patch);
-    expect(line.at(-1)).toStrictEqual(PLACES.hollow);
-    expect(walkDuration({ leaving: "orchard", route })).toBeCloseTo(
+    expect(line.at(0)).toStrictEqual(LANDMARKS.anemones);
+    expect(line).toContainEqual(PLACES.clams);
+    expect(line.at(-1)).toStrictEqual(PLACES.den);
+    expect(walkDuration({ leaving: "anemones", route })).toBeCloseTo(
       routeDuration(route) + spur,
       -1
     );
   });
 
   it("takes as long as a walk between places when no landmark is in it", () => {
-    const route = findRoute("jetty", "lookout");
+    const route = findRoute("pass", "dropoff");
 
     expect(walkDuration({ route })).toBe(routeDuration(route));
     expect(walkLine({})).toStrictEqual([]);
   });
 });
 
-describe("naming where Pikku was", () => {
+describe("naming where Kotako was", () => {
   it("names a place or a landmark by its id, and leaves anything else", () => {
-    expect(nameOf("patch")).toBe(PLACES.patch.name);
-    expect(nameOf("orchard")).toBe("the old orchard");
+    expect(nameOf("clams")).toBe(PLACES.clams.name);
+    expect(nameOf("anemones")).toBe("the anemone field");
     expect(nameOf("nowhere")).toBe("nowhere");
   });
 });

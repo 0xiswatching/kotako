@@ -1,10 +1,10 @@
 import type { JsonObject } from "../src/server/json.ts";
-import { isText, readRecord } from "../src/server/json.ts";
+import { isList, isText, readRecord } from "../src/server/json.ts";
 import type { Ask } from "../src/server/x-api.ts";
 
 /**
- * A pretend X, good enough to sign Pikku in, hand over what has been written
- * to Pikku and take what Pikku posts, with nothing leaving the machine. It
+ * A pretend X, good enough to sign Kotako in, hand over what has been written
+ * to Kotako and take what Kotako posts, with nothing leaving the machine. It
  * keeps a note of everything it was asked.
  *
  * It only proves our own logic. It was written from X's docs, as the code it
@@ -32,7 +32,7 @@ export interface Account {
   username: string;
 }
 
-/** A post on the pretend X that names the account Pikku is signed in as. */
+/** A post on the pretend X that names the account Kotako is signed in as. */
 export interface Naming {
   id: string;
   from: Account;
@@ -47,12 +47,24 @@ export interface Naming {
   at?: number;
 }
 
-/** What Pikku posted to the pretend X. */
+/** What Kotako posted to the pretend X. */
 export interface Posted {
   id: string;
   text: string;
   /** The post it answers, if it is an answer. */
   answers: string | null;
+  /** The pictures that went with it, by what X called them. Left out if none did. */
+  media?: string[];
+}
+
+/** A picture put up on the pretend X. */
+export interface Uploaded {
+  id: string;
+  /** How big it was, once its text was read back into bytes. */
+  bytes: number;
+  category: string;
+  /** What it was said to show, once that was said. */
+  alt: string | null;
 }
 
 export interface FakeXOptions {
@@ -62,14 +74,21 @@ export interface FakeXOptions {
   account?: Account;
   /** Whether X hands over a token to renew the sign-in with. */
   renewable?: boolean;
+  /**
+   * What X says the tokens are good for. By default, what the sign-in asked
+   * for, as X says when the person says yes to all of it.
+   */
+  scope?: string | null;
 }
 
 export interface FakeX {
   ask: Ask;
   /** Everything it was asked, in order. */
   sent: Sent[];
-  /** What Pikku posted, in order. */
+  /** What Kotako posted, in order. */
   posted: Posted[];
+  /** The pictures put up, in order. */
+  uploaded: Uploaded[];
   /** The account whose browser says yes, which a test may change. */
   account: Account;
   /**
@@ -94,11 +113,14 @@ export interface FakeX {
 
 const API = "https://api.x.com/2";
 
-/** The account the tests sign Pikku in as, unless they say otherwise. */
-export const PIKKU: Account = { id: "2001", username: "pikku_world" };
+/** The account the tests sign Kotako in as, unless they say otherwise. */
+export const KOTAKO: Account = { id: "2001", username: "kotako_world" };
 
-/** The first post Pikku makes is called this, and each one after it one more. */
+/** The first post Kotako makes is called this, and each one after it one more. */
 const FIRST_POST = 9001;
+
+/** The first picture put up is called this, and each one after it one more. */
+const FIRST_MEDIA = 7001;
 
 const TWO_HOURS = 7200;
 
@@ -129,6 +151,8 @@ const isNewer = (id: string, than: string): boolean =>
 interface Allowed {
   challenge: string;
   redirect: string;
+  /** What the sign-in asked to be allowed. */
+  scope: string;
 }
 
 export const createFakeX = (options: FakeXOptions): FakeX => {
@@ -139,6 +163,8 @@ export const createFakeX = (options: FakeXOptions): FakeX => {
   let access: string | null = null;
   let refresh: string | null = null;
   let issued = 0;
+  // What the tokens are good for: what the sign-in asked, unless a test says.
+  let granted = "";
 
   const issue = (): Response => {
     issued += 1;
@@ -148,9 +174,13 @@ export const createFakeX = (options: FakeXOptions): FakeX => {
     const handed: JsonObject = {
       access_token: access,
       expires_in: TWO_HOURS,
-      scope: "tweet.read tweet.write users.read offline.access",
       token_type: "bearer",
     };
+
+    // X may leave out what they are good for, which is then as it was.
+    if (options.scope !== null) {
+      handed.scope = granted;
+    }
 
     if (refresh !== null) {
       handed.refresh_token = refresh;
@@ -176,6 +206,8 @@ export const createFakeX = (options: FakeXOptions): FakeX => {
         { status: 400 }
       );
     }
+
+    granted = options.scope ?? sign.scope;
 
     return issue();
   };
@@ -271,18 +303,92 @@ export const createFakeX = (options: FakeXOptions): FakeX => {
     return Response.json(answer);
   };
 
+  /** Whether the tokens shown may put pictures up. */
+  const mayUpload = (): boolean =>
+    granted.split(" ").some((one) => one === "media" || one === "media.write");
+
+  const upload = (json: JsonObject | null): Response => {
+    const media = json?.media;
+    const category = json?.media_category;
+
+    if (!mayUpload()) {
+      return problem(403, "You are not permitted to perform this action.");
+    }
+
+    if (!isText(media) || media === "" || !isText(category)) {
+      return problem(400, "A picture needs its bytes and what it is for.");
+    }
+
+    const id = String(FIRST_MEDIA + fake.uploaded.length);
+    fake.uploaded.push({
+      alt: null,
+      bytes: Buffer.from(media, "base64").length,
+      category,
+      id,
+    });
+
+    return Response.json({
+      data: { expires_after_secs: 86_400, id, media_key: `3_${id}` },
+    });
+  };
+
+  const describe = (json: JsonObject | null): Response => {
+    const id = json?.id;
+    const alt = readRecord(readRecord(json?.metadata)?.alt_text)?.text;
+    const uploaded = fake.uploaded.find((one) => one.id === id);
+
+    if (uploaded === undefined || !isText(alt)) {
+      return problem(400, "There is no such picture, or nothing said of it.");
+    }
+
+    uploaded.alt = alt;
+
+    return Response.json({ data: { associated_metadata: true, id } });
+  };
+
   const post = (json: JsonObject | null): Response => {
     const text = json?.text;
     const answers = readRecord(json?.reply)?.in_reply_to_tweet_id;
+    const media = readRecord(json?.media)?.media_ids;
 
     if (!isText(text) || text === "") {
       return problem(400, "A post needs words.");
     }
 
     const id = String(FIRST_POST + fake.posted.length);
-    fake.posted.push({ answers: isText(answers) ? answers : null, id, text });
+
+    const posted: Posted = {
+      answers: isText(answers) ? answers : null,
+      id,
+      text,
+    };
+
+    if (isList(media)) {
+      posted.media = media.filter((one) => isText(one));
+    }
+
+    fake.posted.push(posted);
 
     return Response.json({ data: { id, text } }, { status: 201 });
+  };
+
+  /** What is answered at the addresses that take a post or a picture. */
+  const take = (sent: Sent): Response => {
+    if (sent.method !== "POST") {
+      return problem(404, "There is nothing at that address.");
+    }
+
+    if (sent.address === `${API}/media/upload`) {
+      return upload(sent.json);
+    }
+
+    if (sent.address === `${API}/media/metadata`) {
+      return describe(sent.json);
+    }
+
+    return sent.address === `${API}/tweets`
+      ? post(sent.json)
+      : problem(404, "There is nothing at that address.");
   };
 
   const asApp = `Basic ${btoa(`${options.clientId}:${options.clientSecret}`)}`;
@@ -322,13 +428,11 @@ export const createFakeX = (options: FakeXOptions): FakeX => {
       return handOver(sent.query);
     }
 
-    return sent.address === `${API}/tweets` && sent.method === "POST"
-      ? post(sent.json)
-      : problem(404, "There is nothing at that address.");
+    return take(sent);
   };
 
   const fake: FakeX = {
-    account: options.account ?? PIKKU,
+    account: options.account ?? KOTAKO,
     allow: (address) => {
       const asked = new URL(address).searchParams;
       const code = `code-${allowed.size + 1}-${issued}`;
@@ -336,6 +440,7 @@ export const createFakeX = (options: FakeXOptions): FakeX => {
       allowed.set(code, {
         challenge: asked.get("code_challenge") ?? "",
         redirect: asked.get("redirect_uri") ?? "",
+        scope: asked.get("scope") ?? "",
       });
 
       return { code, state: asked.get("state") ?? "" };
@@ -350,7 +455,7 @@ export const createFakeX = (options: FakeXOptions): FakeX => {
     ask: async (address, init) => {
       const url = new URL(address);
       const headers = new Headers(init.headers);
-      // Everything Pikku sends X is sent as text.
+      // Everything Kotako sends X is sent as text.
       const body = String(init.body ?? "");
       const isForm = headers.get("Content-Type")?.includes("form") ?? false;
 
@@ -376,6 +481,7 @@ export const createFakeX = (options: FakeXOptions): FakeX => {
     forgetful: false,
     posted: [],
     sent: [],
+    uploaded: [],
     write: (written) => {
       naming.push(written);
     },

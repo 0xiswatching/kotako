@@ -6,12 +6,12 @@ import {
   SUNSET,
 } from "../../world/daylight.ts";
 import type { Weather } from "../../world/weather.ts";
-import { mix, smoothstep } from "./maths.ts";
+import { clamp, mix, smoothstep } from "./maths.ts";
 import type { Rgb } from "./palette.ts";
 import { blend, hex, shade } from "./palette.ts";
 
 /**
- * The light over the island at each hour on Pikku's clock. There is one sun.
+ * The light over the island at each hour on Kotako's clock. There is one sun.
  * It rises in the east, crosses the south and sets in the west, and after
  * dark the moon stands in for it, brighter the more of it is lit. The rest
  * is the glow of the sky above
@@ -200,7 +200,7 @@ const underWeather = (
   moment: Omit<Moment, "hour">,
   weather: Weather
 ): Omit<Moment, "hour"> => {
-  if (weather === "rain") {
+  if (weather === "surge") {
     return {
       bounce: shade(moment.bounce, 0.86),
       horizon: blend(moment.horizon, shade(RAIN_GREY, 0.9), 0.75),
@@ -210,7 +210,7 @@ const underWeather = (
     };
   }
 
-  if (weather === "hot") {
+  if (weather === "warm") {
     return {
       ...moment,
       horizon: blend(moment.horizon, hex("#F3E3C2"), 0.35),
@@ -238,7 +238,7 @@ const STARS_UNTIL = SUNRISE - 1;
 
 /** How brightly the stars show at an hour, from 0 to 1. */
 const starsAt = (hour: number, weather: Weather): number => {
-  if (weather === "rain") {
+  if (weather === "surge") {
     return 0;
   }
 
@@ -256,7 +256,7 @@ export const heatAt = (hour: number): number =>
  * low, faint at noon and under the moon, and gone in the rain.
  */
 export const shaftsAt = (hour: number, weather: Weather): number => {
-  if (weather === "rain") {
+  if (weather === "surge") {
     return 0;
   }
 
@@ -282,7 +282,7 @@ const MIST_LIFTS = 2.6;
  * the sun burns it off; rain brings its own.
  */
 export const mistAt = (hour: number, weather: Weather): number => {
-  if (weather === "rain") {
+  if (weather === "surge") {
     return 0.6;
   }
 
@@ -291,7 +291,7 @@ export const mistAt = (hour: number, weather: Weather): number => {
       ? smoothstep((hour - (MIST_AT - MIST_GATHERS)) / MIST_GATHERS)
       : 1 - smoothstep((hour - MIST_AT) / MIST_LIFTS);
 
-  return morning * (weather === "hot" ? 0.4 : 1);
+  return morning * (weather === "warm" ? 0.4 : 1);
 };
 
 /** When the last of the day has gone, and when the first of it comes back. */
@@ -331,7 +331,7 @@ const underMoon = (
 /** How much a full moon takes from the stars. */
 const MOON_HIDES = 0.4;
 
-/** The light at an hour on Pikku's clock, in the given weather. */
+/** The light at an hour on Kotako's clock, in the given weather. */
 export const lightAt = (
   hour: number,
   weather: Weather,
@@ -343,11 +343,73 @@ export const lightAt = (
     ...moment,
     day: hour > SUNRISE && hour < SUNSET ? 1 : 0,
     moon,
-    moonShown: weather === "rain" ? 0 : nightAt(hour),
+    moonShown: weather === "surge" ? 0 : nightAt(hour),
     lamps: lampGlowAt(hour),
     mist: mistAt(hour, weather),
     stars: starsAt(hour, weather) * (1 - MOON_HIDES * moon.lit),
     towardsMoon: MOON_SEEN,
     towardsSun: sunAt(hour),
+  };
+};
+
+/** The colour of the sea a long way off, at noon and in the dead of night. */
+const DEEP_DAY = hex("#1F93AE");
+const DEEP_NIGHT = hex("#0B2A4A");
+
+/** The colour of its surface, seen from underneath. */
+const SURFACE_DAY = hex("#9BE8E2");
+const SURFACE_NIGHT = hex("#1B3B63");
+
+/** How much of each colour the water lets down: least of the red. */
+const LET_DOWN: Rgb = [0.62, 0.96, 1];
+
+/** How many times brighter the glow of the water is by night than the sky's. */
+const NIGHT_GLOW = 1.5;
+
+/** How much of a sunrise or a sunset gets into the colour of the water. */
+const WARMTH = 0.16;
+
+const brightness = ([red, green, blue]: Rgb): number =>
+  (red + green + blue) / 3;
+
+const letDown = ([red, green, blue]: Rgb): Rgb => [
+  red * LET_DOWN[0],
+  green * LET_DOWN[1],
+  blue * LET_DOWN[2],
+];
+
+/**
+ * A light as it is under the sea, where the reef is. The water takes the
+ * red out of whatever comes down through it, and stands in for the sky:
+ * overhead is the underside of the surface, and all round is the water
+ * itself, bright by day and dark by night. Neither the moon nor a star is
+ * seen from down here, only what light they give.
+ */
+export const underWater = (light: Light): Light => {
+  const dark = brightness(NIGHT.zenith);
+
+  const bright = clamp(
+    (brightness(light.zenith) - dark) / (brightness(DAY.zenith) - dark),
+    0,
+    1
+  );
+
+  // Water scatters what little light a night has, so there is more to see
+  // by down here in the dark than the sky alone would give.
+  const glow = mix(NIGHT_GLOW, 1, bright);
+
+  return {
+    ...light,
+    bounce: shade(letDown(light.bounce), glow),
+    horizon: blend(blend(DEEP_NIGHT, DEEP_DAY, bright), light.horizon, WARMTH),
+    moonShown: 0,
+    sky: shade(letDown(light.sky), glow),
+    stars: 0,
+    sun: letDown(light.sun),
+    zenith: blend(
+      blend(SURFACE_NIGHT, SURFACE_DAY, bright),
+      light.zenith,
+      WARMTH
+    ),
   };
 };

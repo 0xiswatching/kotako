@@ -20,7 +20,7 @@ const onCloseAnother = (): void => {
 };
 
 interface IslandProps {
-  /** Whether the panel is open over the island. */
+  /** Whether the panel is open over the reef. */
   open: boolean;
   /** Whether the button that opens it is still on the page. */
   button?: boolean;
@@ -28,8 +28,8 @@ interface IslandProps {
   onClose?: () => void;
 }
 
-/** The island's page: a button of its own, and the panel while it is open. */
-const Island = ({
+/** The reef's page: a button of its own, and the panel while it is open. */
+const Reef = ({
   open,
   button = true,
   stamp = null,
@@ -45,14 +45,14 @@ const Island = ({
   </>
 );
 
-describe("a page of the almanac, open over the island", () => {
+describe("a page of the almanac, open over the reef", () => {
   afterEach(() => {
     shut.another = 0;
     shut.times = 0;
   });
 
   it("is a dialog that takes its name from the title at its top", async () => {
-    const within = await draw(<Island open />);
+    const within = await draw(<Reef open />);
     const panel = found(within.querySelector("dialog"));
 
     const title = document.querySelector(
@@ -65,35 +65,43 @@ describe("a page of the almanac, open over the island", () => {
   });
 
   it("shows what it was given under its name", async () => {
-    const within = await draw(<Island open />);
+    const within = await draw(<Reef open />);
     const panel = found(within.querySelector("dialog"));
 
     expect(panel.textContent).toBe("DiaryWhat a test wrote in it.");
   });
 
   it("prints a stamp beside its name when it has one, as decoration", async () => {
-    const within = await draw(<Island open stamp="/stamps/test.webp" />);
-    const stamp = found(within.querySelector("img"));
+    const within = await draw(<Reef open stamp="/stamps/test.webp" />);
+    const stamp = found(within.querySelector("header img"));
 
     expect(stamp.getAttribute("src")).toBe("/stamps/test.webp");
     expect(stamp.getAttribute("alt")).toBe("");
   });
 
   it("prints no stamp when it has none", async () => {
-    const within = await draw(<Island open />);
+    const within = await draw(<Reef open />);
 
-    expect(within.querySelector("img")).toBeNull();
+    expect(within.querySelector("header img")).toBeNull();
+  });
+
+  it("has the reef printed at its foot, under what it was given, as decoration", async () => {
+    const within = await draw(<Reef open />);
+    const foot = found(within.querySelector("dialog img"));
+
+    expect(foot.getAttribute("alt")).toBe("");
+    expect(foot.previousSibling?.textContent).toBe("What a test wrote in it.");
   });
 
   it("asks to be shut when its cross is pressed", async () => {
-    const within = await draw(<Island open />);
+    const within = await draw(<Reef open />);
     await press(named(within, "Close"));
 
     expect(shut.times).toBe(1);
   });
 
   it("is not shut by an Escape that only cancels words being composed", async () => {
-    await draw(<Island open />);
+    await draw(<Reef open />);
 
     await act(() => {
       document.dispatchEvent(
@@ -109,7 +117,7 @@ describe("a page of the almanac, open over the island", () => {
   });
 
   it("asks to be shut at Escape, and at no other key", async () => {
-    await draw(<Island open />);
+    await draw(<Reef open />);
     await key("Enter");
     const before = shut.times;
     await key("Escape");
@@ -119,39 +127,39 @@ describe("a page of the almanac, open over the island", () => {
   });
 
   it("takes whoever opened it inside, and puts them back when it shuts", async () => {
-    const within = await draw(<Island open={false} />);
+    const within = await draw(<Reef open={false} />);
     const button = worded(within, "button", "Open the diary");
     button.focus();
-    await draw(<Island open />, within);
+    await draw(<Reef open />, within);
     const panel = found(within.querySelector("dialog"));
     const inside = document.activeElement;
-    await draw(<Island open={false} />, within);
+    await draw(<Reef open={false} />, within);
 
     expect(inside).toBe(panel);
     expect(document.activeElement).toBe(button);
   });
 
   it("puts nobody back on a button that has gone by the time it shuts", async () => {
-    const within = await draw(<Island open={false} />);
+    const within = await draw(<Reef open={false} />);
     worded(within, "button", "Open the diary").focus();
-    await draw(<Island open />, within);
-    await draw(<Island button={false} open />, within);
-    await draw(<Island button={false} open={false} />, within);
+    await draw(<Reef open />, within);
+    await draw(<Reef button={false} open />, within);
+    await draw(<Reef button={false} open={false} />, within);
 
     expect(document.activeElement).toBe(document.body);
   });
 
   it("is shut the way it was last told to be", async () => {
-    const within = await draw(<Island open />);
-    await draw(<Island onClose={onCloseAnother} open />, within);
+    const within = await draw(<Reef open />);
+    await draw(<Reef onClose={onCloseAnother} open />, within);
     await key("Escape");
 
     expect(shut).toStrictEqual({ another: 1, times: 0 });
   });
 
   it("no longer listens for Escape once it has been shut", async () => {
-    const within = await draw(<Island open />);
-    await draw(<Island open={false} />, within);
+    const within = await draw(<Reef open />);
+    await draw(<Reef open={false} />, within);
     await key("Escape");
 
     expect(shut.times).toBe(0);

@@ -1,78 +1,128 @@
 ---
-title: The Agents API test
-description: A script that measures how fast OpenAI's Agents API is and what a long session costs, by rehearsing real turns. What it does, how to run it and what it found.
+title: Claude's API
+description: What Kotako uses of Claude's API, which job goes through which part of it, and what has and has not been checked against the live service.
 sidebar:
   icon: flask-conical
 ---
 
-Pikku's mind runs on OpenAI's Agents API, which is in beta and publishes no figures for how fast it is or what a long session costs. Before the mind was built on it, a script measured both by rehearsing real heartbeats against the real world. It is kept so that the figures can be checked again.
+Kotako's mind and the jobs beside it run on Claude, through Anthropic's API. They use two parts of it: Managed Agents, where a session is a long conversation that Anthropic keeps, and the Messages API, where one question gets one answer.
 
 :::warning
 
-This is the one thing in the project that spends real money when you run it. It does nothing until you give it a budget.
+The code was written against the types of version 1.18.0 of the `@anthropic-ai/sdk` package and against Anthropic's documentation, both read on 8 December 2026. It has not yet been run against the live service. The tests run it against a pretend one. Until a Kotako with a key has lived a day on it, take what this page says the API does as what its documentation says.
 
 :::
 
-## Running it
+## Which job uses which part
+
+| Job | Part of the API | Why |
+| --- | --- | --- |
+| [The mind](/docs/mind/turns) | A Managed Agents session | It is one long conversation, which remembers its own turns |
+| [Making a thing](/docs/mind/making) | A Managed Agents session | It needs a small computer to draw on |
+| [Going over the day](/docs/mind/memory) | One call to the Messages API | One question, and an answer held to a schema |
+| [Judging a gift](/docs/mind/gifts), and what is written to Kotako on [X](/docs/mind/x) | One call to the Messages API | The same, with a picture to look at |
+| [Reading the web](/docs/mind/web) | One call to the Messages API, with its web search tool | The search runs on Anthropic's side, inside the one call |
+| [Checking what is shown](/docs/mind/loop#words-are-checked-first) | One call to the Messages API | A yes or a no |
+
+## Sessions
+
+### One agent and one environment for each world
+
+A session cannot be opened by itself. It is opened for an agent, in an environment, and Anthropic keeps both until they are done away with. So each world has one of each:
+
+- **They are made once,** the first time a session is wanted, and both are named `kotako-` and the world's seed.
+- **They are remembered** in the `fixtures` table of the Durable Object's database, by the IDs Anthropic gave them.
+- **A world that has lost what it remembered** looks through the key's agents and environments for ones with its name before it makes any, so it never makes a second of either.
+- **If either has gone,** opening a session fails as not found. What was remembered is then forgotten, and the next session looks again.
+
+The environment is a hosted one whose computer can reach the places packages are fetched from and nowhere else, and comes with Pillow, which is what a thing is drawn with.
+
+### What a session is opened with
+
+The agent says almost nothing. What a session is to be is said when it is opened, in place of whatever the agent says (`agent_with_overrides`): its model and how hard it thinks, its instructions and its tools. The mind's session has no tools. The maker's has the computer's tools, a shell and files, with the two that reach the web turned off.
+
+Every session also carries:
+
+- **A spending limit** (`budget`), which Anthropic holds it to: five dollars for the mind's, twenty-five cents for the maker's.
+- **Two labels** (`metadata`): `purpose`, which is `kotako-mind` or `kotako-maker`, and `world`, the world's seed.
+
+### One turn
+
+A turn of the mind is one message in and one answer out.
+
+1. **The event stream is opened first,** and the message sent after. The stream shows only what happens once it is open, so the other way round the start of a turn could be missed.
+2. **What the agent says is collected** from its `agent.message` events. The answer is the last of them.
+3. **What the turn used is added up** from each `span.model_request_end`, which carries the tokens of one request to the model: read, read from the cache, written to the cache and written out.
+4. **The turn is over** when the session says it is idle. Idle with `end_turn` is an answer. Idle for any other reason, or a session that has ended, is a turn that failed: it reached its spending limit, the model would not answer, or the session gave up after trying again.
+
+A turn's cost is known when it ends: its tokens at [the model's prices](/docs/running/costs#the-prices), and the time between the session starting work and going idle at eight cents an hour. A stream that stops before the turn does is a failed turn, with what it had used by then still counted.
+
+### The answer is JSON, in text
+
+A session cannot be told to hold its answer to a schema, as a call to the Messages API can. So the form of the answer is spelt out at the end of the instructions, and the answer is checked when it is read: an action that does not exist, or one without a detail it needs, is a turn that failed. The reading is forgiving of one thing: words or a code fence round the object are ignored.
+
+The maker's answer is read the same way.
+
+### What the maker saves
+
+The maker is set to work by the message it is opened with, and looked in on until its session is no longer running. Then:
+
+- **Its events are read back** from the start, for its answer and what it used.
+- **The picture is fetched** through the Files API. The session is told to save it as `/mnt/session/outputs/picture.png`, and what a session saves there is listed by asking for the files whose `scope_id` is the session. A saved file takes a moment to turn up, so one that is not there is asked for once more, two and a half seconds later.
+- **The session is deleted.**
+
+### Clearing up
+
+A session that is being left is interrupted if it is still running, and deleted.
+
+A request to open a session can fail on our side and still open one, and a server stopped half-way leaves one behind. Sessions cannot be listed by their labels, so strays are found by listing the sessions of the world's agent and reading the labels of each. The mind clears its own each morning, and the maker clears its own before it begins.
+
+## Single calls
+
+Going over the day, judging a gift and checking what is shown each ask one question and are held to a schema for the answer (`output_config.format`), so what comes back is always an object of the right form. An answer that stopped for any reason but having finished, such as one that ran out of room or that the model would not give, is a failure.
+
+Reading the web is one call too, with Anthropic's web search tool (`web_search_20260318`) and at most three searches. The model asks for each search itself and reads what it finds, all inside the one call. An answer cannot be held to a schema while the tool is in use, so the reader answers with JSON in text, as the sessions do. Whatever the model says before its last search is it talking while it works, and is left out.
+
+A check is the smallest of them: `claude-haiku-5-5`, no thinking, and an answer of one field. Only a plain yes passes. Anything else, and any check that could not be made, is a no.
+
+## The paid check
+
+`bun run spike` is the one thing in the project that spends real money when it is run by hand. It runs a few turns of the real mind against the live service, with the key from `.dev.vars`, and does nothing until it is given a budget:
 
 ```sh
 bun run spike              # says what it would do, and sends nothing
-bun run spike --budget 5   # runs it, spending no more than five dollars
+bun run spike --budget 1   # runs it, spending no more than a dollar
 ```
 
-It uses the same key as the mind, from `.dev.vars`. `bun run spike --help` lists the options.
+It takes twenty turns of the mind on `claude-haiku-5-5` unless told otherwise (`--turns`, `--model`), in a world that stands still but for the clock, and checks each thought as the world does. Then it says how many turns worked and why any did not, how long a turn took, how much of what was read came from the cache, what it all cost, and what a day of turns at that rate would. It stops early if the budget is spent.
 
-It reports:
+Its session is removed when it is done, unless it is asked to leave it (`--keep`). Its agent and environment, both named `kotako-rehearsal`, are left in place for the next run: they cost nothing to keep. `bun run spike --help` lists the rest.
 
-- which models the API accepts;
-- how long a turn takes;
-- what a turn costs, and what that comes to over a day.
+Never run it without being asked to.
 
-It does this for two kinds of turn: one where the model acts by calling a tool, and one where its answer is the action. The full results are saved under `.spike/`, which git ignores.
+## What has not been measured
 
-## How it keeps to its budget
+Before Kotako ran on Claude, its mind ran on OpenAI's Agents API, and a script measured that API by rehearsing real turns. Two things were learned there that the mind still goes by, and neither has been measured again on Claude:
 
-The script keeps its own count of what it has spent and stops at the budget. Every session it opens also carries what is left of the budget as a spending limit of its own, so the API itself will stop a session that runs away.
+- **The answer is the action.** The model does not call a tool to act. A turn that acted through a tool was slower and dearer, and its thought tended to describe what Kotako was already doing and not why.
+- **Sessions are long** so that most of what a turn reads comes from the prompt cache.
 
-## Inside the Workers runtime
-
-To run a short rehearsal inside the local Workers runtime instead of Node:
-
-```sh
-bun run spike:worker
-curl "http://localhost:8799/run?budget=0.5"
-```
-
-## What it found
-
-Run in December 2026 with version 7.69 of the `openai` package: 100 heartbeats for each row, with a day's cost worked out at 5,000 heartbeats. That was the pace planned at the time. Pikku now lives in real time and takes a few hundred turns a day, so a day costs a small fraction of these figures.
-
-| Model | Kind of turn | Median | 95th percentile | Cost a day |
-| --- | --- | --- | --- | --- |
-| `gpt-6-luna` | Tool call | 5.7s | 7.8s | $1.55 |
-| `gpt-6-luna` | Answer is the action | 3.8s | 5.8s | $0.92 |
-| `gpt-6.1-terra` | Tool call | 6.0s | 8.7s | $10 |
-| `gpt-6.1-terra` | Answer is the action | 4.0s | 5.8s | $5.53 |
-
-Pikku's mind uses `gpt-6-luna` with the answer as the action. It was the quickest and the cheapest, and the thoughts read best: written together with the action, a thought says why Pikku is doing something. Written after a tool call, it tends to describe what Pikku is already doing.
-
-## What the documentation does not say
-
-A few things the test turned up:
-
-- **The API's built-in instructions add about 7,000 input tokens to every model call.** Nearly all of them are cached after a session's first turn.
-- **The event stream never carries a turn's token usage.** It is added to the turn about a second after the turn ends, so the cost of a turn has to be asked for afterwards.
-- **An `Idempotency-Key` does not stop a second session being created.** So the server writes down which session it opened, and does not rely on the API to notice a repeat.
-- **More than half of a short turn passes before the model starts.**
-
-Each of these shaped the mind: sessions are long so that the instructions stay cached, a turn's cost is collected after the turn, and every step is saved so that a restart never opens a second session by mistake. See [The loop](/docs/mind/loop).
+How long a turn takes on Claude, how much of a turn is read from the cache and what a day comes to are still to be found out. [What a day is expected to cost](/docs/running/costs#where-the-days-figure-comes-from) is worked out from prices.
 
 ## Before changing the mind's code
 
-The shapes in `src/server/mind/` were checked against the installed `openai` package's types and the live service. The API is in beta and moves. Before writing code against it, read its current docs and the installed package's types, and do not work from memory.
+The API moves, and Managed Agents is in beta. Before writing code against it, read its current docs and the installed package's types, and do not work from memory.
 
-The tests never call OpenAI. Anything that talks to the Agents API is tested against a pretend one, in `test/fake-agents-api.ts`.
+The tests never call Anthropic. Anything that talks to Claude's API is tested against a pretend one, in `test/fake-claude-api.ts`.
 
 ## Where it is written
 
-`scripts/spike-agents-api.ts` is the script, and `scripts/spike/` holds its parts, including a version of the mind that can take either kind of turn.
+| File | What |
+| --- | --- |
+| `src/server/mind/sessions.ts` | The agent and the environment, opening a session, removing one and clearing up strays |
+| `src/server/mind/turn.ts` | Following one turn's events to its end |
+| `src/server/mind/session-mind.ts` | The mind's long session |
+| `src/server/mind/ask-once.ts` | One question to the Messages API, with a picture, a schema or web search |
+| `src/server/mind/moderation.ts` | The check on what is shown |
+| `src/server/mind/cost.ts` | The prices, and what a turn costs |
+| `src/server/jobs/` | The maker, the reader, the judge and the night's going-over |

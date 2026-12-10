@@ -1,93 +1,143 @@
-import type OpenAI from "openai";
-import type { SessionCreateParams } from "openai/resources/beta/agents/sessions/sessions";
+import type Anthropic from "@anthropic-ai/sdk";
 
-import { noTools, removeSession, removeStrays } from "./session-mind.ts";
-import type { ToolResult, TurnOutcome } from "./turn.ts";
-import { followTurn, usageOf } from "./turn.ts";
+import type { Schema } from "../json.ts";
+import type { Usage } from "./cost.ts";
+import { toUsage } from "./cost.ts";
+import { pictureFrom } from "./moderation.ts";
 
 /**
- * Asks a model one question in a session of its own, and removes the session
- * once it has answered. It is for jobs beside the mind, such as the one that
- * goes over the day while Pikku sleeps.
+ * Asks a model one question and takes its one answer. It is for the jobs
+ * beside the mind that are over in a single go: going over the day while
+ * Kotako sleeps, looking at what a visitor left, and looking something up.
+ *
+ * It is one request to Claude's Messages API, which keeps nothing: there is
+ * no session to open, to pay for by the hour or to clear away afterwards.
  */
+
+/** How hard a model thinks before it answers. */
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+
+export type Effort = (typeof EFFORTS)[number];
 
 export interface AskOptions {
-  client: OpenAI;
-  agent: SessionCreateParams.Agent;
-  /** The question: plain text, or messages that may carry a picture. */
-  input: NonNullable<SessionCreateParams["input"]>;
-  /** Says what the session is for, so that a stray one can be found. */
-  metadata: Record<string, string>;
-  /** The most the session may spend, in cents. */
-  limitCents: number;
+  client: Anthropic;
+  model: string;
+  effort: Effort;
+  /** What the model is, and what it is to answer with. */
+  instructions: string;
+  /** The question, in words. */
+  input: string;
+  /** A picture to go with the question, as a data URL. */
+  picture?: string | null;
+  /**
+   * What the answer must look like. Claude holds itself to it, so the answer
+   * is always JSON of this form. It cannot be asked for along with a search
+   * of the web, whose answer says where each thing was read: an answer that
+   * was searched for is read out of the text afterwards.
+   */
+  schema?: Schema;
+  /** How many times the web may be searched. Left out, it may not be. */
+  searches?: number;
+  /**
+   * The most the answer may run to, in tokens, with the thinking before it.
+   * A request can spend no more than this: it is the one limit there is.
+   */
+  maxTokens: number;
   signal?: AbortSignal;
-  log: (line: string) => void;
 }
 
+export interface Asked {
+  /** The answer. Empty if there was none. */
+  text: string;
+  /** Why there is no answer to use, or null if there is one. */
+  error: string | null;
+  usage: Usage;
+  /** How many times the web was searched. */
+  searches: number;
+}
+
+/** Why an answer that did not simply end cannot be used. */
+const WHY_NOT: ReadonlyMap<string, string> = new Map([
+  ["max_tokens", "The answer was cut short."],
+  ["model_context_window_exceeded", "There was too much to read."],
+  ["pause_turn", "The search was not finished."],
+  ["refusal", "The model would not answer."],
+]);
+
 /**
- * A session with the same labels that is older than this was left behind by
- * an earlier question, and is removed. It is far longer than a question is
- * given, so one that is still being answered is never taken for a stray.
+ * How long one answer is waited for at the most, whatever the client waits
+ * for anything else. Whoever asks gives up sooner, by its own signal: this
+ * only stops a question nobody is waiting on from hanging.
  */
-const STRAY_AFTER_SECONDS = 600;
+const ASK_LIMIT_MS = 180_000;
 
-/** How long to wait for the answer's cost, which the API adds afterwards. */
-const COST_WAIT = { everyMs: 300, forMs: 8000 };
+type Shown = Anthropic.TextBlockParam | Anthropic.ImageBlockParam;
 
 /**
- * The model's answer, with what it cost if that could be found out. It throws
- * if the question could not be asked at all.
+ * The model's answer, with what it cost. It throws if the question could
+ * not be asked at all, or a picture was not one Claude can look at.
  */
-export const askOnce = async (options: AskOptions): Promise<TurnOutcome> => {
-  const { client, log, signal } = options;
-  const { sessions: api } = client.beta.agents;
-  const sentAt = performance.now();
-  let opened: string | null = null;
+export const askOnce = async (options: AskOptions): Promise<Asked> => {
+  const { client, effort, schema, searches = 0 } = options;
+  const shown: Shown[] = [];
 
-  try {
-    const events = await api.create(
-      {
-        agent: options.agent,
-        environment: { type: "none" },
-        input: options.input,
-        metadata: options.metadata,
-        spend_control: { limit: options.limitCents },
-        stream: true,
-        stream_options: { include_obfuscation: false },
-      },
-      { signal }
-    );
+  if (options.picture !== undefined && options.picture !== null) {
+    const picture = pictureFrom(options.picture);
 
-    const outcome = await followTurn({
-      elapsed: () => performance.now() - sentAt,
-      events,
-      onCall: noTools,
-      onSession: (id) => {
-        opened = id;
-      },
-      reply: async (id: string, result: ToolResult) => {
-        await api.events.create(id, { events: [result] });
-      },
-      sessionId: null,
-    });
-
-    if (outcome.turnId === null) {
-      return outcome;
+    if (picture === null) {
+      throw new Error("The picture is not of a kind that can be looked at.");
     }
 
-    // The cost has to be read before the session goes, and its turns with it.
-    const usage = await usageOf(
-      api.turns,
-      { sessionId: outcome.sessionId, turnId: outcome.turnId },
-      COST_WAIT
-    );
-
-    return { ...outcome, usage };
-  } finally {
-    if (opened !== null) {
-      await removeSession(api, opened, log);
-    }
-
-    await removeStrays(api, options.metadata, STRAY_AFTER_SECONDS, log);
+    shown.push(picture);
   }
+
+  shown.push({ text: options.input, type: "text" });
+
+  const answer = await client.messages.create(
+    {
+      max_tokens: options.maxTokens,
+      messages: [{ content: shown, role: "user" }],
+      model: options.model,
+      output_config:
+        schema === undefined || searches > 0
+          ? { effort }
+          : { effort, format: { schema, type: "json_schema" } },
+      system: options.instructions,
+      ...(searches > 0 && {
+        tools: [
+          {
+            // The model asks for each search itself, and reads what it finds.
+            allowed_callers: ["direct"],
+            max_uses: searches,
+            name: "web_search",
+            type: "web_search_20260318",
+          },
+        ],
+      }),
+    },
+    { signal: options.signal, timeout: ASK_LIMIT_MS }
+  );
+
+  // What comes before the last thing looked up is the model talking while
+  // it works. The answer is what it says once it has finished reading.
+  const lastRead = answer.content.findLastIndex(
+    (block) => block.type === "web_search_tool_result"
+  );
+
+  const text = answer.content
+    .slice(lastRead + 1)
+    .map((block) => (block.type === "text" ? block.text : ""))
+    .join("");
+
+  const stopped = answer.stop_reason ?? "end_turn";
+
+  return {
+    error:
+      stopped === "end_turn"
+        ? null
+        : (WHY_NOT.get(stopped) ?? `The answer stopped at "${stopped}".`),
+    searches: answer.usage.server_tool_use?.web_search_requests ?? 0,
+    text,
+    usage: toUsage(answer.usage),
+  };
 };

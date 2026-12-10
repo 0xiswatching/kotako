@@ -6,14 +6,14 @@ import type { MadeThing } from "../world/pages.ts";
 import type { WorldEvent } from "../world/world.ts";
 
 /**
- * How what Pikku makes is told: to Pikku and anyone watching once a thing is
- * finished, and on the page that shows everything Pikku has made.
+ * How what Kotako makes is told: to Kotako and anyone watching once a thing is
+ * finished, and on the page that shows everything Kotako has made.
  */
 
 // The rows below are type aliases, not interfaces, so that they fit the row
 // type SQLite expects.
 
-/** Something Pikku has set out to make, and how far along it is. */
+/** Something Kotako has set out to make, and how far along it is. */
 // oxlint-disable-next-line typescript/consistent-type-definitions
 export type Making = {
   id: number;
@@ -24,9 +24,11 @@ export type Making = {
   session: string | null;
   /** When that session was started, in real time. */
   begun_real_at: number | null;
+  /** 1 for a drawing to go with a post, 0 for a thing made at the workbench. */
+  for_post: number;
 };
 
-/** Something Pikku set out to make, now that it is over. */
+/** Something Kotako set out to make, now that it is over. */
 // oxlint-disable-next-line typescript/consistent-type-definitions
 export type Finished = {
   id: number;
@@ -36,7 +38,7 @@ export type Finished = {
   shows: string | null;
 };
 
-/** Something Pikku made, as it is shown to anyone. */
+/** Something Kotako made, as it is shown to anyone. */
 // oxlint-disable-next-line typescript/consistent-type-definitions
 export type MadeRow = {
   id: number;
@@ -48,24 +50,24 @@ export type MadeRow = {
   told_at: number;
 };
 
-/** The page that shows what Pikku has made. */
+/** The page that shows what Kotako has made. */
 export const GALLERY_PATH = "/gallery";
 
 /** Where in the bucket the picture of a made thing is kept. */
 export const madeKey = (id: number): string => `made/${id}.png`;
 
 /**
- * What Pikku is told, and viewers are shown, once a thing is finished or has
+ * What Kotako is told, and viewers are shown, once a thing is finished or has
  * come to nothing. What it shows is the maker's line, already checked.
  */
 export const newsOfMake = (finished: Finished, at: number): WorldEvent => {
-  const shed = PLACES[MAKE_PLACE].name;
+  const wreck = PLACES[MAKE_PLACE].name;
 
   if (finished.status !== "done" || finished.title === null) {
     return {
       at,
       kind: "made",
-      text: `Pikku tried to make ${finished.what} at the workbench in ${shed}, but it would not come together.`,
+      text: `Kotako tried to make ${finished.what} at the workbench in ${wreck}, but it would not come together.`,
     };
   }
 
@@ -73,7 +75,7 @@ export const newsOfMake = (finished: Finished, at: number): WorldEvent => {
     at,
     kind: "made",
     link: GALLERY_PATH,
-    text: `Pikku made “${finished.title}” at the workbench in ${shed}. ${finished.shows ?? ""}`.trim(),
+    text: `Kotako made “${finished.title}” at the workbench in ${wreck}. ${finished.shows ?? ""}`.trim(),
   };
 };
 

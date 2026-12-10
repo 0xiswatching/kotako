@@ -1,12 +1,12 @@
 /**
- * Pikku's five needs. Each is a number from 0 (desperate) to 1 (content), and
- * each runs down over time until Pikku does something about it.
+ * Kotako's five needs. Each is a number from 0 (desperate) to 1 (content), and
+ * each runs down over time until Kotako does something about it.
  */
 
 export const NEED_IDS = [
   "belly",
   "rest",
-  "social",
+  "company",
   "curiosity",
   "comfort",
 ] as const;
@@ -18,7 +18,7 @@ export type Needs = Record<NeedId, number>;
 export const NEED_LABELS: Readonly<Record<NeedId, string>> = {
   belly: "Belly",
   comfort: "Comfort",
-  social: "Social",
+  company: "Company",
   curiosity: "Curiosity",
   rest: "Rest",
 };
@@ -27,19 +27,19 @@ const MS_PER_SECOND = 1000;
 const SECONDS_PER_HOUR = 3600;
 
 /**
- * How many hours each need takes to run from content to desperate while Pikku
- * is awake and not doing anything about it. A need starts to weigh on Pikku
+ * How many hours each need takes to run from content to desperate while Kotako
+ * is awake and not doing anything about it. A need starts to weigh on Kotako
  * at about half way. Curiosity and hunger come round soonest. Tiredness
  * builds slowly, and never gets half way between one sleep and the next:
  * five and a half hours awake take a little over a quarter of it.
  *
  * These are long on purpose. Looking after all five takes a few hours of a
- * day, and the rest of the day is Pikku's own.
+ * day, and the rest of the day is Kotako's own.
  */
 export const HOURS_TO_EMPTY: Readonly<Needs> = {
   belly: 6,
   comfort: 10,
-  social: 8,
+  company: 8,
   curiosity: 5,
   rest: 20,
 };
@@ -50,7 +50,7 @@ const perSecond = (hours: number): number => 1 / (hours * SECONDS_PER_HOUR);
 export const BASE_DRAIN: Readonly<Needs> = {
   belly: perSecond(HOURS_TO_EMPTY.belly),
   comfort: perSecond(HOURS_TO_EMPTY.comfort),
-  social: perSecond(HOURS_TO_EMPTY.social),
+  company: perSecond(HOURS_TO_EMPTY.company),
   curiosity: perSecond(HOURS_TO_EMPTY.curiosity),
   rest: perSecond(HOURS_TO_EMPTY.rest),
 };

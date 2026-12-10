@@ -13,32 +13,35 @@ import { HOUR, dayStartOf } from "../../src/world/clock.ts";
 const NOON = dayStartOf(20_000) + 6 * HOUR;
 const NIGHT = NOON + 10 * HOUR;
 
-describe("the animals on the island", () => {
-  it("has every kind living somewhere, and two lots of all but the fish", () => {
+describe("the animals on the reef", () => {
+  it("has every kind living somewhere, and two lots of all but the eels", () => {
     const living = ANIMAL_PLACES.map((place) => animalsAt(place));
 
     const lots = ANIMAL_KINDS.map(
       (kind) => living.filter((found) => found === kind).length
     );
 
-    expect(ANIMAL_KINDS).toStrictEqual(["rabbits", "frogs", "birds", "fish"]);
-    expect(lots).toStrictEqual([2, 2, 2, 1]);
+    expect(ANIMAL_KINDS).toStrictEqual(["eels", "crabs", "shrimp", "fish"]);
+    expect(lots).toStrictEqual([1, 2, 2, 2]);
   });
 
-  it("has the fish at the Cove, the birds by the Cafe and none at the Jetty", () => {
-    expect(animalsAt("cove")).toBe("fish");
-    expect(animalsAt("cafe")).toBe("birds");
-    expect(animalsAt("lookout")).toBe("birds");
-    expect(animalsAt("soak")).toBe("frogs");
-    expect(animalsAt("jetty")).toBeNull();
+  it("has the eels at the Clam Garden, the fish over the Shallows and none at the Pass", () => {
+    expect(animalsAt("clams")).toBe("eels");
+    expect(animalsAt("shallows")).toBe("fish");
+    expect(animalsAt("dropoff")).toBe("fish");
+    expect(animalsAt("mooring")).toBe("shrimp");
+    expect(animalsAt("seep")).toBe("shrimp");
+    expect(animalsAt("wreck")).toBe("crabs");
+    expect(animalsAt("den")).toBe("crabs");
+    expect(animalsAt("pass")).toBeNull();
   });
 
   it("knows which of them sleep, and when they are asleep", () => {
-    expect(ANIMAL_KINDS.filter(isSleeper)).toStrictEqual(["rabbits", "birds"]);
-    expect([
-      isAsleep("rabbits", NIGHT),
-      isAsleep("rabbits", NOON),
-    ]).toStrictEqual([true, false]);
-    expect(isAsleep("frogs", NIGHT)).toBeFalsy();
+    expect(ANIMAL_KINDS.filter(isSleeper)).toStrictEqual(["eels", "fish"]);
+    expect([isAsleep("eels", NIGHT), isAsleep("eels", NOON)]).toStrictEqual([
+      true,
+      false,
+    ]);
+    expect(isAsleep("crabs", NIGHT)).toBeFalsy();
   });
 });

@@ -3,7 +3,7 @@ import { DAY_MS } from "./clock.ts";
 /**
  * The moon is a pure function of the time, as the weather is, so nothing has
  * to be stored or ticked. It keeps the real moon's month, counted on from a
- * new moon that is on record, so the moon over the island is as near as
+ * new moon that is on record, so the moon over the reef is as near as
  * makes no difference the one over anyone watching it.
  */
 

@@ -16,13 +16,13 @@ import { checkTurnstile } from "./turnstile.ts";
 import { visitorCookie } from "./visitors.ts";
 
 /**
- * The requests a visitor's browser makes about gifts: what Pikku has kept,
+ * The requests a visitor's browser makes about gifts: what Kotako has kept,
  * the visitor's own gifts, a kept picture, and leaving something new. This
  * is the door, and it checks that whoever knocks is a person. Everything
  * else about a gift is for the world itself to decide.
  */
 
-/** The parts of Pikku's world these requests use. */
+/** The parts of Kotako's world these requests use. */
 export interface GiftWorld {
   leaveGift: (offer: {
     cookie: string | null;
@@ -31,6 +31,7 @@ export interface GiftWorld {
     kind: GiftKind;
     note: string | null;
     picture: Uint8Array | null;
+    wallet: string;
   }) => Promise<{ answer: GiftAnswer; sealed: string | null }>;
   readGifts: () => Promise<Omit<GiftsPage, "siteKey"> | null>;
   readOwnGifts: (
@@ -69,6 +70,7 @@ const STATUS: Record<GiftRefusal, number> = {
   person: 403,
   picture: 400,
   unfit: 422,
+  wallet: 400,
 };
 
 /** Something about one visitor, which nothing in between may keep a copy of. */
@@ -82,7 +84,7 @@ const personal = <Answer>(data: Answer, init: ResponseInit = {}): Response => {
 const refused = (why: GiftRefusal): Response =>
   personal({ ok: false, why } satisfies GiftAnswer, { status: STATUS[why] });
 
-/** What Pikku has kept, and what a browser needs to leave something. */
+/** What Kotako has kept, and what a browser needs to leave something. */
 export const showGifts = async (door: GiftDoor): Promise<Response> => {
   const page = await door.world.readGifts();
 
@@ -150,7 +152,7 @@ export const servePicture = async (
   });
 };
 
-/** A picture Pikku kept. */
+/** A picture Kotako kept. */
 export const showPicture = async (
   id: string,
   door: GiftDoor
@@ -249,6 +251,7 @@ export const leaveGift = async (
     name: textOf(form, "name"),
     note: kind === "note" ? textOf(form, "note") : null,
     picture,
+    wallet: textOf(form, "wallet"),
   });
 
   return personal(answer, {

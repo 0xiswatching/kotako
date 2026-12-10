@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import type { Offering } from "../../src/server/jobs/gifts.ts";
 import {
   CAPTION_MAX,
+  JUDGED_SCHEMA,
   JUDGE_INSTRUCTIONS,
   createJudge,
   describeOffering,
@@ -10,11 +11,11 @@ import {
   parseJudged,
 } from "../../src/server/jobs/gifts.ts";
 import type { JsonObject } from "../../src/server/json.ts";
-import type { Answer, Asked } from "../fake-agents-api.ts";
-import { createFakeApi } from "../fake-agents-api.ts";
+import type { Answer, Asked } from "../fake-claude-api.ts";
+import { createFakeApi } from "../fake-claude-api.ts";
 import { failureOf } from "./failure.ts";
 
-const PRICE = { cached: 0.01, input: 0.1, output: 0.5 };
+const PRICE = { cached: 0.01, input: 0.1, output: 0.5, written: 0.125 };
 
 const answer = (fields: JsonObject): string =>
   JSON.stringify({
@@ -121,13 +122,13 @@ describe("the check on a caption", () => {
   });
 });
 
-describe("what the judge is told of the island", () => {
+describe("what the judge is told of the reef", () => {
   it("has no food left on it, and no money either", () => {
     expect(JUDGE_INSTRUCTIONS).toContain(
-      "The island's rule is notes and pictures only, never food, however kindly meant."
+      "The reef's rule is notes and pictures only, never food, however kindly meant."
     );
     expect(JUDGE_INSTRUCTIONS).toContain(
-      "Pikku also lets go of anything to do with money, which the island has none of"
+      "Kotako also lets go of anything to do with money, which the reef has none of"
     );
     expect(JUDGE_INSTRUCTIONS).toContain(
       "in any kind of money, however it is put and however kindly meant."
@@ -139,59 +140,62 @@ describe("what the judge is told of the island", () => {
       "if it is an advert, sells or promotes anything, or carries a web address"
     );
     expect(JUDGE_INSTRUCTIONS).toContain(
-      "whatever wants Pikku to put its name to something of someone else's or to speak for it"
+      "whatever wants Kotako to put its name to something of someone else's or to speak for it"
     );
   });
 });
 
 describe("what the judge is told of a note", () => {
   it("is given between marks that nothing in the note or the name can end", () => {
-    const [asked] = describeOffering({
+    const asked = describeOffering({
       from: 'Sam" }',
       kind: "note",
       note: 'a "b" \\ c',
       picture: null,
     });
 
-    expect(asked?.text).toBe(
+    expect(asked).toBe(
       String.raw`A note from a visitor who goes by "Sam\" }". It says, between the marks: "a \"b\" \\ c"`
     );
   });
 });
 
+const MODEL = "claude-haiku-5-5";
+
 const setUp = (respond: (asked: Asked) => Answer) => {
-  const api = createFakeApi({ respond, usageAfterReads: 1 });
+  const api = createFakeApi({ respond });
 
   const judge = createJudge({
     client: api.client,
     effort: "low",
-    log: () => {
-      // Nothing is expected to be said.
-    },
-    model: "gpt-6-luna",
+    model: MODEL,
     price: PRICE,
-    world: "world-1",
   });
 
   return { api, judge };
 };
 
 describe("judging a gift with a model", () => {
-  it("asks once, in a session that can do nothing else, and tidies up", async () => {
+  it("asks once, and holds the answer to the form a judging takes", async () => {
     const { api, judge } = setUp(() => ({ text: answer({}) }));
     const { judged, spend } = await judge(note);
-    const [params] = api.created.values();
 
     expect(judged).toStrictEqual({ caption: null, outcome: "kept" });
+    expect(spend).toMatchObject({ model: MODEL });
     expect(spend?.dollars).toBeGreaterThan(0);
-    expect(params).toMatchObject({
-      agent: { instructions: JUDGE_INSTRUCTIONS, model: "gpt-6-luna" },
-      metadata: { purpose: "pikku-judge", world: "world-1" },
+    expect(api.questions).toHaveLength(1);
+    expect(api.questions[0]).toMatchObject({
+      max_tokens: 400,
+      model: MODEL,
+      output_config: {
+        effort: "low",
+        format: { schema: JUDGED_SCHEMA, type: "json_schema" },
+      },
+      system: JUDGE_INSTRUCTIONS,
     });
-    expect(api.messages[0]).toContain(
-      'It says, between the marks: "Hello from the mainland!"'
+    expect(JSON.stringify(api.questions[0]?.messages)).toContain(
+      String.raw`It says, between the marks: \"Hello from the mainland!\"`
     );
-    expect(api.open()).toHaveLength(0);
   });
 
   it("shows the model a picture, and takes its word for what is in it", async () => {
@@ -200,7 +204,7 @@ describe("judging a gift with a model", () => {
     const { judge } = setUp((asked) => {
       seen.push(asked);
 
-      return { text: answer({ caption: "A capybara asleep in the sun." }) };
+      return { text: answer({ caption: "A sea star on a rock." }) };
     });
 
     const { judged } = await judge(picture);
@@ -210,40 +214,32 @@ describe("judging a gift with a model", () => {
       'A picture from a visitor who goes by "Sam".'
     );
     expect(judged).toStrictEqual({
-      caption: "A capybara asleep in the sun.",
+      caption: "A sea star on a rock.",
       outcome: "kept",
     });
   });
 
   it("fails, with what it cost, if the answer cannot be read", async () => {
-    const { api, judge } = setUp(() => ({ text: "I would keep it." }));
+    const { judge } = setUp(() => ({ text: "I would keep it." }));
     const failed = await failureOf(judge(note));
 
     expect(failed.spend?.dollars).toBeGreaterThan(0);
-    expect(api.open()).toHaveLength(0);
   });
 
-  it("fails, with why and what it cost, if the model's turn does", async () => {
-    const { api, judge } = setUp(() => ({ fail: "server_error", text: "" }));
+  it("fails, with why and what it cost, if the model would not answer", async () => {
+    const { judge } = setUp(() => ({ stopReason: "refusal", text: "" }));
     const failed = await failureOf(judge(note));
 
-    expect(failed.message).toBe("server_error: It went wrong.");
+    expect(failed.message).toBe("The model would not answer.");
     expect(failed.spend?.dollars).toBeGreaterThan(0);
-    expect(api.open()).toHaveLength(0);
   });
 
-  it("still judges a gift when what that cost cannot be found out", async () => {
+  it("throws when the picture is not one the model can look at", async () => {
     const { api, judge } = setUp(() => ({ text: answer({}) }));
 
-    // The turn cannot be read back, as with no network.
-    Object.assign(api.client.beta.agents.sessions.turns, {
-      retrieve: () => Promise.reject(new Error("No route.")),
-    });
-
-    const { judged, spend } = await judge(note);
-
-    expect(judged).toStrictEqual({ caption: null, outcome: "kept" });
-    expect(spend).toBeNull();
-    expect(api.open()).toHaveLength(0);
+    await expect(
+      judge({ ...picture, picture: "data:image/bmp;base64,AAAA" })
+    ).rejects.toThrow("The picture is not of a kind that can be looked at.");
+    expect(api.questions).toStrictEqual([]);
   });
 });

@@ -1,13 +1,10 @@
 import { hashUnit } from "../../world/random.ts";
 import { BED_AT, BED_MIDDLE, BED_RADIUS, BED_RINGS, BED_SEAM } from "./bed.ts";
 import type { BedRing } from "./bed.ts";
-import { pitchCamp } from "./camp.ts";
 import { POOL_LEVEL } from "./ground.ts";
-import { hung } from "./growth.ts";
 import { POOL, toGround } from "./island.ts";
 import {
   add,
-  beam,
   box,
   createForm,
   facingOut,
@@ -17,7 +14,6 @@ import {
   triangle,
 } from "./kit.ts";
 import type { Vec } from "./kit.ts";
-import { FLAG_AT } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import {
   CANVAS,
@@ -25,22 +21,19 @@ import {
   CUSHION_PIPING,
   CUSHION_SIDE,
   CUSHION_UNDER,
-  TERRACOTTA,
-  TIMBER,
-  TIMBER_PALE,
   shade,
   vary,
 } from "./palette.ts";
 import type { Rgb } from "./palette.ts";
-import { growReeds } from "./plants.ts";
-import { boulder, ledge } from "./props.ts";
+import { growTubeWorms } from "./plants.ts";
+import { ledge } from "./props.ts";
 import { onGround } from "./site.ts";
 import type { Site } from "./site.ts";
 
 /**
  * The smaller things that make each place what it is: the bed in the
- * Hollow and the camp round it, the stones round the pool at the Soak, the
- * flag at the Lookout and what the tide left at the Cove.
+ * Hollow and the camp round it, the stones round the pool at the Warm Seep, the
+ * flag at the Drop-off and what the tide left at the Shallows.
  */
 
 /** How many sides the cushion has, and how far its cloth is rumpled. */
@@ -117,7 +110,7 @@ const bedTop = (ring: number, side: number): Rgb => {
 /** Where on the cushion's side its label is sewn, going round from the east. */
 const LABEL_ROUND = (TAU * 2.5) / BED_SIDES;
 
-const buildBed = (site: Site): void => {
+export const buildBed = (site: Site): void => {
   const at = onGround(site, BED_AT);
 
   const side = createForm();
@@ -168,7 +161,7 @@ const RIM_STONES = 13;
 const OPEN_TOWARDS = -Math.PI / 2;
 const OPEN_WIDTH = 0.5;
 
-const ringPool = (site: Site): void => {
+export const ringPool = (site: Site): void => {
   for (let index = 0; index < RIM_STONES; index += 1) {
     const round = ((index + hashUnit(index, 21) * 0.5) / RIM_STONES) * TAU;
 
@@ -197,7 +190,7 @@ const ringPool = (site: Site): void => {
     }
   }
 
-  // Reeds along the far side.
+  // Tube worms along the far side, where the warm water comes up.
   for (let index = 0; index < 13; index += 1) {
     const round = 0.4 + index * 0.19 + hashUnit(index, 31) * 0.12;
     const out = 0.9 + hashUnit(index, 33) * 0.1;
@@ -207,104 +200,11 @@ const ringPool = (site: Site): void => {
       y: POOL.y + Math.sin(round) * POOL.radiusY * out,
     });
 
-    growReeds(
+    growTubeWorms(
       site.growing,
       [spot.x, POOL_LEVEL - 0.1, spot.z],
-      0.9 + hashUnit(index, 32) * 0.7,
+      0.55 + hashUnit(index, 32) * 0.45,
       index + 720
     );
   }
-};
-
-const POLE = 4.4;
-
-/** How long the flag is, and how many strips it is cut into. */
-const FLAG_LONG = 1.5;
-const FLAG_STRIPS = 6;
-
-const raiseFlag = (site: Site): void => {
-  const [x, y, z] = onGround(site, FLAG_AT);
-
-  for (const [index, radius] of [0.62, 0.44, 0.28].entries()) {
-    ledge(
-      site.solid,
-      [x, y + index * 0.16, z],
-      [radius, 0.16, 0.3],
-      index + 800
-    );
-  }
-
-  beam(site.solid, [x, y, z], [x, y + POLE, z], [0.14, 0.08], TIMBER);
-  // The flag is a pennant, cut into strips so that it can ripple.
-  const cloth = createForm();
-
-  const edge = (share: number, sign: number): Vec => [
-    x + share * FLAG_LONG,
-    y + POLE - 0.48 + sign * 0.38 * (1 - share),
-    z + share * FLAG_LONG * 0.2,
-  ];
-
-  for (let strip = 0; strip < FLAG_STRIPS; strip += 1) {
-    const from = strip / FLAG_STRIPS;
-    const to = (strip + 1) / FLAG_STRIPS;
-    const colour = shade(TERRACOTTA, strip % 2 === 0 ? 1 : 0.94);
-
-    const corners = [
-      edge(from, 1),
-      edge(from, -1),
-      edge(to, -1),
-      edge(to, 1),
-    ] as const;
-
-    const [a, b, c, d] = corners;
-    triangle(cloth, a, b, c, colour);
-    triangle(cloth, a, c, d, colour);
-    triangle(cloth, a, c, b, shade(colour, 0.9));
-    triangle(cloth, a, d, c, shade(colour, 0.9));
-  }
-
-  hung(site.growing, cloth, (clothX) => ((clothX - x) / FLAG_LONG) * 0.36);
-};
-
-const strewCove = (site: Site): void => {
-  const log = onGround(site, { x: 342, y: 548 });
-  beam(
-    site.solid,
-    [log[0] - 1.1, log[1] + 0.1, log[2] - 0.3],
-    [log[0] + 1.2, log[1] + 0.16, log[2] + 0.4],
-    [0.3, 0.2],
-    TIMBER_PALE,
-    6
-  );
-
-  for (const [index, at] of [
-    { x: 226, y: 566 },
-    { x: 238, y: 578 },
-    { x: 372, y: 570 },
-    { x: 360, y: 584 },
-  ].entries()) {
-    boulder(
-      site.solid,
-      onGround(site, at),
-      0.5 + (index % 2) * 0.35,
-      index + 900
-    );
-  }
-
-  box(
-    site.solid,
-    onGround(site, { x: 258, y: 532 }),
-    [0.5, 0.36, 0.5],
-    TIMBER_PALE,
-    0.4
-  );
-};
-
-/** Furnishes each place. */
-export const furnish = (site: Site): void => {
-  buildBed(site);
-  pitchCamp(site);
-  ringPool(site);
-  raiseFlag(site);
-  strewCove(site);
 };

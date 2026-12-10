@@ -1,28 +1,28 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import type { SessionCreateParams } from "openai/resources/beta/agents/sessions/sessions";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type {
   CreatureAgent,
   Offer,
 } from "../../../src/server/creature-agent.ts";
 import {
+  loadFixtures,
   loadMemory,
   loadWorld,
+  saveFixtures,
   saveMemory,
   saveQuestions,
+  spentSince,
 } from "../../../src/server/db/store.ts";
-import {
-  CONTAINER_DOLLARS,
-  PICTURE_PATH,
-} from "../../../src/server/jobs/maker.ts";
+import { PICTURE_NAME } from "../../../src/server/jobs/maker.ts";
 import { emptyMemory } from "../../../src/server/memory/memory.ts";
 import { emptyQuestions } from "../../../src/server/memory/questions.ts";
 import {
   PRICES,
   WEB_SEARCH_DOLLARS,
   costOf,
+  runningCost,
 } from "../../../src/server/mind/cost.ts";
 import type { Observation } from "../../../src/server/mind/observation.ts";
 import type { Action } from "../../../src/world/actions.ts";
@@ -32,15 +32,14 @@ import {
   SLEEP_MS,
   nextDayAt,
 } from "../../../src/world/clock.ts";
-import { LETTERBOX_PLACE } from "../../../src/world/gifts.ts";
-import type { Answer, Asked } from "../../fake-agents-api.ts";
-import { clientWith } from "../../fake-agents-api.ts";
+import { DOORSTEP_PLACE } from "../../../src/world/gifts.ts";
+import type { Answer, Asked } from "../../fake-claude-api.ts";
 import { tinyJpeg } from "../../server/fixtures/tiny-jpeg.ts";
 import { tinyPng } from "../../server/fixtures/tiny-png.ts";
-import { pretendChecks, pretendOpenAi, scripted } from "./pretend.ts";
+import { pretendClaude, scripted } from "./pretend.ts";
 
 /**
- * A world that takes itself to have a key builds what talks to OpenAI: a
+ * A world that takes itself to have a key builds what talks to Claude: a
  * client, the mind's session, the checks on what is shown, and each job
  * beside the mind. These tests are of that building. Every world here is
  * given a pretend API to talk to, but for the last, which shows what
@@ -52,12 +51,18 @@ const KEY = "not-a-key-the-tests-made-it-up";
 
 /** The models the tests' configuration puts the mind and each job on. */
 const MODELS = {
-  judge: "gpt-6.2-sol",
-  maker: "gpt-6-sol",
-  mind: "gpt-6-luna",
-  reader: "gpt-6.2-astra",
-  sleep: "gpt-6.1-terra",
+  judge: "claude-fable-5-2",
+  maker: "claude-sonnet-5-5",
+  mind: "claude-haiku-5-5",
+  reader: "claude-opus-5-5",
+  sleep: "claude-sonnet-5-5",
 };
+
+/** What one check costs: 3,000 tokens in and forty out, at the checker's price. */
+const A_CHECK = 0.00032;
+
+/** How long the pretend API has a session at work on each turn. */
+const AT_WORK_MS = 2000;
 
 /** Longer than the walk from anywhere to anywhere. */
 const WALK_MS = 5 * MINUTE;
@@ -80,6 +85,10 @@ type Cost = {
 
 type Costed = "gifts" | "makes" | "reads" | "sleeps" | "turns";
 
+/** What an hour's checks on what is shown are on record as having cost. */
+// oxlint-disable-next-line typescript/consistent-type-definitions -- a row read from SQL has to be a type.
+type Checked = { calls: number; input_tokens: number; dollars: number };
+
 /** What each row of a table says it cost, oldest first. */
 const costsIn = (sql: SqlStorage, table: Costed): Cost[] =>
   sql
@@ -91,10 +100,16 @@ const costsIn = (sql: SqlStorage, table: Costed): Cost[] =>
 
 /**
  * What the tokens on record come to at a model's price, with anything that
- * is charged for besides tokens. It is worked out from the price list, so a
+ * is charged for besides tokens. How many of them were written to the cache
+ * is not on record, so a test that knows says. It is worked out from the price list, so a
  * job that was priced as another model's would not match it.
  */
-const priced = (cost: Cost | undefined, model: string, besides = 0): number => {
+const priced = (
+  cost: Cost | undefined,
+  model: string,
+  besides = 0,
+  written = 0
+): number => {
   const price = PRICES.get(model);
 
   if (cost === undefined || price === undefined) {
@@ -108,23 +123,24 @@ const priced = (cost: Cost | undefined, model: string, besides = 0): number => {
         input: cost.input_tokens,
         output: cost.output_tokens,
         reasoning: 0,
+        written,
       },
       price
     ) + besides
   );
 };
 
-/** A pretend Pikku who walks to the patch and says which turn it is. */
+/** A pretend Kotako who walks to the patch and says which turn it is. */
 const toThePatch = (asked: Asked): Answer => ({
   text: JSON.stringify({
-    do: { action: "go_to", place: "patch" },
+    do: { action: "go_to", place: "clams" },
     thought: `Thought ${asked.turn + 1}.`,
   }),
 });
 
 describe("the mind of a world with a key", () => {
   it("takes its turns in a session of this world's, on the mind's model", async () => {
-    const pretend = pretendOpenAi(toThePatch);
+    const pretend = pretendClaude(toThePatch);
 
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("minded"),
@@ -135,6 +151,7 @@ describe("the mind of a world with a key", () => {
 
         return {
           admin: agent.readAdmin(),
+          fixtures: loadFixtures(state.storage.sql),
           seed: loadWorld(state.storage.sql)?.seed,
           shown: agent.state,
         };
@@ -145,8 +162,19 @@ describe("the mind of a world with a key", () => {
     const [request] = pretend.api.created.values();
 
     expect(request).toMatchObject({
-      agent: { model: MODELS.mind },
-      metadata: { purpose: "pikku-mind", world: String(result.seed) },
+      agent: { model: { id: MODELS.mind }, type: "agent_with_overrides" },
+      metadata: { purpose: "kotako-mind", world: String(result.seed) },
+    });
+    // The session is opened with the world's own agent and environment,
+    // which were made for it and are named for it.
+    expect({
+      agents: [...pretend.api.agents.values()],
+      environments: pretend.api.environments.size,
+      fixtures: result.fixtures,
+    }).toMatchObject({
+      agents: [{ name: `kotako-${result.seed}` }],
+      environments: 1,
+      fixtures: { agentId: "agent_1", environmentId: "env_1" },
     });
     // What the mind keeps of its session is kept in the world's own store.
     expect(result.admin).toMatchObject({
@@ -162,8 +190,8 @@ describe("the mind of a world with a key", () => {
     });
   });
 
-  it("is told who Pikku has become in the instructions its session begins with", async () => {
-    const pretend = pretendOpenAi(toThePatch);
+  it("is told who Kotako has become in the instructions its session begins with", async () => {
+    const pretend = pretendClaude(toThePatch);
 
     await runInDurableObject(
       env.CreatureAgent.getByName("grown"),
@@ -174,7 +202,7 @@ describe("the mind of a world with a key", () => {
         saveMemory(sql, {
           ...emptyMemory(),
           made: 2,
-          skills: [{ id: "s1", madeOn: 1, text: "Push the Cafe door low." }],
+          skills: [{ id: "s1", madeOn: 1, text: "Push the Mooring door low." }],
           traits: [
             {
               id: "t1",
@@ -206,55 +234,111 @@ describe("the mind of a world with a key", () => {
       }
     );
 
-    const [request] = pretend.api.created.values();
-    const instructions = request?.agent?.instructions ?? "";
+    const [id = ""] = pretend.api.created.keys();
+    const instructions = pretend.api.session(id).system;
 
-    expect(instructions).toContain("You are Pikku, a capybara.");
+    expect(instructions).toContain("You are Kotako, a small octopus.");
     expect(instructions).toContain("You have grown fond of early starts.");
-    expect(instructions).toContain("Push the Cafe door low.");
+    expect(instructions).toContain("Push the Mooring door low.");
     // A settled view is told with the question it is a view on.
     expect(instructions).toContain(
       "Why does the tide go out? The moon pulls it."
     );
   });
 
-  it("finds out what a turn cost during the next, at the price of its own model", async () => {
-    const pretend = pretendOpenAi(toThePatch);
+  it("puts on record what each turn cost as it ends, at the price of its own model", async () => {
+    const pretend = pretendClaude(toThePatch);
 
-    const costs = await runInDurableObject(
+    const result = await runInDurableObject(
       env.CreatureAgent.getByName("paying"),
       async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
         await agent.onStart();
         agent.useClient(pretend.client);
         const morning = nextDayAt(Date.now());
         await agent.beatAt(morning);
         await agent.beatAt(morning + WALK_MS);
 
-        return costsIn(state.storage.sql, "turns");
+        return {
+          checks: sql
+            .exec<Checked>("SELECT calls, input_tokens, dollars FROM checks")
+            .toArray(),
+          costs: costsIn(sql, "turns"),
+          spent: spentSince(sql, 0),
+        };
       }
     );
 
-    const [first, second] = costs;
+    const [first, second] = result.costs;
 
-    expect(costs).toHaveLength(2);
-    expect(first).toMatchObject({
-      input_tokens: 3000,
-      model: MODELS.mind,
-      output_tokens: 40,
+    expect(result.costs).toMatchObject([
+      { input_tokens: 3000, model: MODELS.mind, output_tokens: 40 },
+      { cached_tokens: 3060, input_tokens: 3400 },
+    ]);
+    // A session's first turn writes what it read to the cache, and the time
+    // the session was at work is charged for on top of the tokens.
+    expect(first?.dollars).toBeCloseTo(
+      priced(first, MODELS.mind, runningCost(AT_WORK_MS), 2900),
+      9
+    );
+    expect(second?.dollars).toBeCloseTo(
+      priced(second, MODELS.mind, runningCost(AT_WORK_MS)),
+      9
+    );
+    // Each thought was checked before it was shown, and a check is a
+    // question to a model, so what the two cost is on record as well, in
+    // the one line for the hour, and counted in what has been spent.
+    expect(result.checks).toMatchObject([{ calls: 2, input_tokens: 6000 }]);
+    expect(result.spent).toBeCloseTo(
+      (first?.dollars ?? 0) + (second?.dollars ?? 0) + 2 * A_CHECK,
+      9
+    );
+  });
+
+  it("makes its agent and environment again when the ones it remembered have gone", async () => {
+    const pretend = pretendClaude(toThePatch);
+
+    const result = await runInDurableObject(
+      env.CreatureAgent.getByName("forgetful"),
+      async (agent: CreatureAgent, state) => {
+        const { sql } = state.storage;
+        await agent.onStart();
+        agent.useClient(pretend.client);
+        // As after someone has done away with them at Anthropic's end.
+        saveFixtures(sql, { agentId: "agent_gone", environmentId: "env_gone" });
+        const morning = nextDayAt(Date.now());
+        await agent.beatAt(morning);
+        const forgotten = loadFixtures(sql);
+        await agent.beatAt(morning + WALK_MS);
+
+        return {
+          fixtures: loadFixtures(sql),
+          forgotten,
+          turns: sql
+            .exec("SELECT ok, error FROM turns ORDER BY rowid")
+            .toArray(),
+        };
+      }
+    );
+
+    // The turn that found them gone failed, and the next made new ones.
+    expect(result).toMatchObject({
+      fixtures: { agentId: "agent_1", environmentId: "env_1" },
+      forgotten: null,
+      turns: [
+        { error: expect.stringContaining("No agent."), ok: 0 },
+        { ok: 1 },
+      ],
     });
-    expect(first?.dollars).toBeCloseTo(priced(first, MODELS.mind), 9);
-    // The second turn's cost is not known until there is a third.
-    expect(second).toMatchObject({ dollars: 0, input_tokens: 0 });
-    // Both turns were taken in the one session.
     expect(pretend.api.created.size).toBe(1);
   });
 });
 
-/** A mind that stays at home, where the letterbox is. */
+/** A mind that stays at home, where the doorstep is. */
 const homebody = (observation: Observation): Action =>
-  observation.place === LETTERBOX_PLACE
+  observation.place === DOORSTEP_PLACE
     ? { minutes: 1, type: "wait" }
-    : { place: LETTERBOX_PLACE, type: "go_to" };
+    : { place: DOORSTEP_PLACE, type: "go_to" };
 
 const A_PICTURE: Offer = {
   cookie: null,
@@ -286,7 +370,7 @@ const keeping = (): Answer => ({
 
 const JPEG_URL = /^data:image\/jpeg;base64,/u;
 
-/** Has Pikku wake at home and look at the first thing in the letterbox. */
+/** Has Kotako wake at home and look at the first thing on the doorstep. */
 const openPost = async (agent: CreatureAgent): Promise<boolean> => {
   const morning = nextDayAt(Date.now());
   await agent.beatAt(morning);
@@ -297,11 +381,11 @@ const openPost = async (agent: CreatureAgent): Promise<boolean> => {
 };
 
 describe("a gift left in a world with a key", () => {
-  it("is checked, then looked at by a session on the judge's model", async () => {
-    const pretend = pretendOpenAi(keeping);
+  it("is checked, then looked at by the judge's model", async () => {
+    const pretend = pretendClaude(keeping);
 
     const result = await runInDurableObject(
-      env.CreatureAgent.getByName("letterbox"),
+      env.CreatureAgent.getByName("doorstep"),
       async (agent: CreatureAgent, state) => {
         const { sql } = state.storage;
         await agent.onStart();
@@ -322,7 +406,6 @@ describe("a gift left in a world with a key", () => {
       }
     );
 
-    const [request] = pretend.api.created.values();
     const [cost] = result.costs;
 
     // The name and the picture were both checked before anything was kept.
@@ -330,27 +413,23 @@ describe("a gift left in a world with a key", () => {
       pictures: [expect.stringMatching(JPEG_URL)],
       words: ["Sam"],
     });
-    expect({ asked: pretend.asked, request }).toMatchObject({
-      asked: [{ hasImage: true, model: MODELS.judge }],
-      request: {
-        agent: { model: MODELS.judge },
-        metadata: { purpose: "pikku-judge", world: String(result.seed) },
-      },
-    });
+    expect(pretend.asked).toMatchObject([
+      { hasImage: true, model: MODELS.judge, session: null },
+    ]);
     expect(result.gifts).toStrictEqual([
       { caption: "A heron on a post.", outcome: "kept", status: "judged" },
     ]);
     expect(cost?.dollars).toBeCloseTo(priced(cost, MODELS.judge), 9);
-    // The session is cleared away once it has answered.
-    expect({ ...result, open: pretend.api.open() }).toMatchObject({
+    // It is one question on its own, so no session is opened for it.
+    expect({ ...result, opened: pretend.api.created.size }).toMatchObject({
       left: true,
-      open: [],
+      opened: 0,
       started: true,
     });
   });
 
   it("is turned away if the check flags it, before any model is asked", async () => {
-    const pretend = pretendOpenAi(keeping);
+    const pretend = pretendClaude(keeping);
 
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("guarded"),
@@ -375,45 +454,7 @@ describe("a gift left in a world with a key", () => {
       "Sam\nSomething foul.",
       "A foul smell came in.",
     ]);
-    expect(pretend.api.created.size).toBe(0);
-  });
-
-  it("is still judged when its session cannot be cleared away, which is put in the logs", async () => {
-    const pretend = pretendOpenAi(keeping);
-
-    // The same pretend API, but for a session that will not be deleted.
-    const untidy = clientWith(
-      {
-        ...pretend.api.client.beta.agents.sessions,
-        delete: () => Promise.reject(new Error("It would not go.")),
-      },
-      pretend.checks.moderations
-    );
-
-    const logged = vi.spyOn(console, "warn");
-
-    const gifts = await runInDurableObject(
-      env.CreatureAgent.getByName("untidy"),
-      async (agent: CreatureAgent, state) => {
-        await agent.onStart();
-        agent.useClient(untidy);
-        agent.useMind(scripted(homebody));
-        await agent.leaveGift(aNote("Hello from the mainland!"));
-        await openPost(agent);
-
-        return state.storage.sql
-          .exec("SELECT status, outcome FROM gifts")
-          .toArray();
-      }
-    );
-
-    const lines = logged.mock.calls.map(([line]) => String(line));
-    logged.mockRestore();
-
-    expect(lines).toContain(
-      "Could not remove session sess_1: Error: It would not go."
-    );
-    expect(gifts).toStrictEqual([{ outcome: "kept", status: "judged" }]);
+    expect(pretend.asked).toStrictEqual([]);
   });
 });
 
@@ -427,8 +468,8 @@ const dreaming = (): Answer => ({
 });
 
 describe("a day in a world with a key", () => {
-  it("is gone over by a session on the model for sleep", async () => {
-    const pretend = pretendOpenAi(dreaming);
+  it("is gone over by the model for sleep", async () => {
+    const pretend = pretendClaude(dreaming);
 
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("dreamer"),
@@ -454,34 +495,32 @@ describe("a day in a world with a key", () => {
       }
     );
 
-    const [request] = pretend.api.created.values();
     const [cost] = result.costs;
 
-    expect(request).toMatchObject({
-      agent: { model: MODELS.sleep },
-      metadata: { purpose: "pikku-sleep", world: String(result.seed) },
-    });
+    expect(pretend.asked).toMatchObject([
+      { model: MODELS.sleep, session: null },
+    ]);
     // The day's diary is what the model is given to go over.
-    expect(pretend.api.messages[0]).toContain("I shall stay in today.");
+    expect(pretend.asked[0]?.text).toContain("I shall stay in today.");
     expect(result).toMatchObject({
       kept: ["I stayed in all day."],
       sleeps: [{ day: 2, error: null, status: "done" }],
       started: true,
     });
     expect(cost?.dollars).toBeCloseTo(priced(cost, MODELS.sleep), 9);
-    expect(pretend.api.open()).toStrictEqual([]);
+    expect(pretend.api.created.size).toBe(0);
   });
 });
 
-/** A mind that walks to the Cafe and looks something up there. */
+/** A mind that walks to the Mooring and looks something up there. */
 const bookish = (observation: Observation): Action =>
-  observation.place === "cafe"
+  observation.place === "mooring"
     ? { topic: "why the tide goes out", type: "browse" }
-    : { place: "cafe", type: "go_to" };
+    : { place: "mooring", type: "go_to" };
 
 /** A pretend look on the web, which finds a page. */
 const searching = (): Answer => ({
-  search: true,
+  searches: 1,
   text: JSON.stringify({
     subjects: ["tide pools", "crabs"],
     summary: "Tide pools fill when the sea goes out.",
@@ -491,8 +530,8 @@ const searching = (): Answer => ({
 });
 
 describe("something looked up in a world with a key", () => {
-  it("is looked up by a session on the reader's model, which may search the web", async () => {
-    const pretend = pretendOpenAi(searching);
+  it("is looked up by the reader's model, which may search the web", async () => {
+    const pretend = pretendClaude(searching);
 
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("reader"),
@@ -516,18 +555,15 @@ describe("something looked up in a world with a key", () => {
       }
     );
 
-    const [request] = pretend.api.created.values();
     const [cost] = result.costs;
 
-    expect(request).toMatchObject({
-      agent: {
+    expect(pretend.asked).toMatchObject([
+      {
         model: MODELS.reader,
-        tools: [{ type: "web_search" }, { enabled: false }],
+        session: null,
+        text: "Kotako wants to know about: why the tide goes out",
+        tools: ["web_search"],
       },
-      metadata: { purpose: "pikku-reader", world: String(result.seed) },
-    });
-    expect(pretend.api.messages).toStrictEqual([
-      "Pikku wants to know about: why the tide goes out",
     ]);
     expect(result).toMatchObject({
       reads: [
@@ -544,14 +580,13 @@ describe("something looked up in a world with a key", () => {
       priced(cost, MODELS.reader, WEB_SEARCH_DOLLARS),
       9
     );
-    expect(pretend.api.open()).toStrictEqual([]);
   });
 });
 
 /** What a mind that wants to make a kite does next. */
 const towardsKite = (observation: Observation): Action => {
-  if (observation.place !== "shed") {
-    return { place: "shed", type: "go_to" };
+  if (observation.place !== "wreck") {
+    return { place: "wreck", type: "go_to" };
   }
 
   return observation.workbench?.readyInSeconds === 0
@@ -559,80 +594,17 @@ const towardsKite = (observation: Observation): Action => {
     : { minutes: 1, type: "wait" };
 };
 
-const listed = <Item>(items: readonly Item[]): AsyncIterable<Item> => ({
-  async *[Symbol.asyncIterator]() {
-    yield* items;
-  },
-});
-
 const KITE = JSON.stringify({
   made: true,
   shows: "A kite of green leaves on a string.",
   title: "Leaf Kite",
 });
 
-/**
- * A pretend Agents API for making things, which the other pretend one does
- * not do. It has the one session, which has made a kite by the time it is
- * looked in on, and saved a picture of it.
- */
-const pretendWorkshop = () => {
-  const checks = pretendChecks();
-  const created: SessionCreateParams[] = [];
-  const deleted: string[] = [];
-
-  const sessions = {
-    artifacts: {
-      content: () => Promise.resolve(new Response(tinyPng())),
-      list: () => listed([{ id: "0", path: PICTURE_PATH, size_bytes: 456 }]),
-    },
-    create: (params: SessionCreateParams) => {
-      created.push(params);
-
-      return Promise.resolve({ id: "sess_1", status: "in_progress" });
-    },
-    delete: (id: string) => {
-      deleted.push(id);
-
-      return Promise.resolve({ deleted: true, id });
-    },
-    events: { create: () => Promise.resolve({}) },
-    items: {
-      list: () =>
-        listed([
-          {
-            content: [{ text: KITE, type: "output_text" }],
-            role: "assistant",
-            type: "message",
-          },
-        ]),
-    },
-    list: () => listed([]),
-    retrieve: (id: string) =>
-      Promise.resolve({ error: null, id, status: "idle" }),
-    turns: {
-      list: () =>
-        listed([
-          {
-            status: "completed",
-            usage: {
-              input_tokens: 50_000,
-              input_tokens_details: { cached_tokens: 0 },
-              output_tokens: 2000,
-              output_tokens_details: { reasoning_tokens: 0 },
-            },
-          },
-        ]),
-    },
-  };
-
-  return {
-    checks,
-    client: clientWith(sessions, checks.moderations),
-    created,
-    deleted,
-  };
-};
+/** A pretend session that makes a kite and saves a picture of it. */
+const kiteMaking = (): Answer => ({
+  saves: [{ bytes: tinyPng(), name: PICTURE_NAME }],
+  text: KITE,
+});
 
 const PNG_URL = /^data:image\/png;base64,/u;
 
@@ -642,7 +614,7 @@ const LATER = 6000;
 
 describe("something made in a world with a key", () => {
   it("is made by a session on the maker's model, with a small computer of its own", async () => {
-    const workshop = pretendWorkshop();
+    const workshop = pretendClaude(kiteMaking);
 
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("workshop"),
@@ -673,50 +645,59 @@ describe("something made in a world with a key", () => {
 
     const [cost] = result.costs;
 
-    expect(workshop.created).toMatchObject([
+    expect([...workshop.api.created.values()]).toMatchObject([
       {
-        agent: { model: MODELS.maker },
-        environment: { network: { access: "disabled" }, type: "openai_hosted" },
-        input: "Pikku wants to make: a kite out of leaves",
-        metadata: { purpose: "pikku-maker", world: String(result.seed) },
+        agent: {
+          model: { id: MODELS.maker },
+          tools: [{ type: "agent_toolset_20260401" }],
+        },
+        environment_id: "env_1",
+        metadata: { purpose: "kotako-maker", world: String(result.seed) },
       },
     ]);
-    // While it is being made, the admin page says which session is at it.
-    expect(result.making).toStrictEqual({
-      id: "sess_1",
-      what: "a kite out of leaves",
+    // Its small computer can reach where packages are kept and nowhere else.
+    expect({
+      environments: [...workshop.api.environments.values()],
+      messages: workshop.api.messages,
+    }).toMatchObject({
+      environments: [
+        { config: { networking: { type: "limited" }, type: "cloud" } },
+      ],
+      messages: ["Kotako wants to make: a kite out of leaves"],
     });
-    expect(result.makes).toStrictEqual([
-      { picture: "made/1.png", status: "done", title: "Leaf Kite" },
-    ]);
-    // The small computer is charged for on top of the tokens.
+    // While it is being made, the admin page says which session is at it.
+    expect({ makes: result.makes, making: result.making }).toStrictEqual({
+      makes: [{ picture: "made/1.png", status: "done", title: "Leaf Kite" }],
+      making: { id: "session_1", what: "a kite out of leaves" },
+    });
+    // The time the session was at work is charged for on top of the tokens.
     expect(cost?.dollars).toBeCloseTo(
-      priced(cost, MODELS.maker, CONTAINER_DOLLARS),
+      priced(cost, MODELS.maker, runningCost(AT_WORK_MS), 2900),
       9
     );
     // The picture was checked as a visitor's is before it was kept, and the
     // session was cleared away once what it made had been read.
     expect({
       checked: workshop.checks.pictures,
-      deleted: workshop.deleted,
+      deleted: workshop.api.deleted,
       stored: result.stored,
     }).toStrictEqual({
       checked: [expect.stringMatching(PNG_URL)],
-      deleted: ["sess_1"],
+      deleted: ["session_1"],
       stored: "image/png",
     });
   });
 });
 
 /** An address that is nowhere, whether or not the network can be reached. */
-const NOWHERE = "https://api.openai.invalid/v1/models";
+const NOWHERE = "https://api.anthropic.invalid/v1/models";
 
 describe("a world with a key and no pretend API", () => {
   it("is refused the network, so it takes nothing in and spends nothing", async () => {
     const refused = await fetch(NOWHERE);
     const said = await refused.text();
 
-    // What follows asks OpenAI's own address, so it is not gone on with
+    // What follows asks Anthropic's own address, so it is not gone on with
     // unless asking is sure to be refused.
     if (refused.status !== 403) {
       throw new Error("The tests' Worker is not refused the network.");
@@ -740,7 +721,7 @@ describe("a world with a key and no pretend API", () => {
       }
     );
 
-    expect(env.OPENAI_API_KEY).toBe(KEY);
+    expect(env.ANTHROPIC_API_KEY).toBe(KEY);
     expect(said).toBe(`The tests may not reach the network: ${NOWHERE}`);
     expect(result).toStrictEqual({
       answer: { ok: false, why: "unfit" },

@@ -2,12 +2,11 @@ import type { Point } from "../../world/map.ts";
 import { MAP_HEIGHT, MAP_WIDTH } from "../../world/map.ts";
 import { hashUnit } from "../../world/random.ts";
 import { coveShare, inlandOf, nearestOnTracks } from "./ground.ts";
-import { HILL, BED, ORCHARD, PATCH, POOL, reachIn } from "./island.ts";
+import { HILL, BED, ANEMONE_FIELD, PATCH, POOL, reachIn } from "./island.ts";
 import { FLAG_AT, SHED, CAFE, clearOf, outsideHaunts } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import { clearOfCovers, lushAt, wetAt } from "./meadow.ts";
 import { noise, patchy } from "./noise.ts";
-import { ORCHARD_TREES } from "./orchard.ts";
 import type { Rgb } from "./palette.ts";
 import {
   BROOM,
@@ -27,7 +26,6 @@ import {
   growCypress,
   growFern,
   growOlive,
-  growOrange,
   growPine,
   growShrub,
   growTeaTree,
@@ -40,10 +38,11 @@ import { clearOfThings } from "./things.ts";
 /**
  * What grows on the island: the trees, a few set down by hand and the rest
  * wherever there is room for one, and the shrubs and ferns between them.
- * The Leafy Patch is planted in its own file, and the grass in another.
+ * The Clam Garden and the anemone field are grown in files of their own,
+ * and the grass in another.
  */
 
-export type TreeKind = "pine" | "cypress" | "olive" | "orange" | "tea-tree";
+export type TreeKind = "pine" | "cypress" | "olive" | "tea-tree";
 
 export interface Planted extends Point {
   kind: TreeKind;
@@ -62,7 +61,7 @@ const SEA_NORTH: Point = { x: 520, y: -300 };
 
 /** The trees set down by hand, where each place wants one. */
 const SET: readonly Omit<Planted, "kind">[] = [
-  // The Hollow: a ring of them round the bed. These five are tea-trees,
+  // The Den: a ring of them round the bed. These five are tea-trees,
   // whose stems lean apart by themselves, so the lean and the side given
   // here are not used.
   { height: 5.4, lean: 0.34, towards: BED, x: 168, y: 276 },
@@ -70,24 +69,24 @@ const SET: readonly Omit<Planted, "kind">[] = [
   { height: 5.8, lean: 0.28, towards: BED, x: 204, y: 266 },
   { height: 6.2, lean: 0.24, towards: BED, x: 150, y: 300 },
   { height: 4.4, lean: 0.3, towards: BED, x: 236, y: 330 },
-  // The Leafy Patch.
+  // The Clam Garden.
   { height: 4.6, lean: 0.26, towards: PATCH, x: 334, y: 162 },
   { height: 5.2, lean: 0.22, towards: SEA_NORTH, x: 424, y: 158 },
-  // The Lookout: one, bent by the wind.
+  // The Drop-off: one, bent by the wind.
   { height: 4.2, lean: 0.42, towards: SEA_EAST, x: 545, y: 110 },
-  // The Shed.
+  // The Wreck.
   { height: 5.6, lean: 0.3, towards: SEA_NORTH, x: 772, y: 238 },
   { height: 4.4, lean: 0.26, towards: SEA_EAST, x: 746, y: 214 },
-  // The Cafe.
+  // The Mooring.
   { height: 5.4, lean: 0.26, towards: SEA_EAST, x: 846, y: 374 },
   { height: 4.6, lean: 0.3, towards: SEA_SOUTH, x: 806, y: 452 },
-  // The Jetty.
+  // The Pass.
   { height: 5.2, lean: 0.34, towards: SEA_SOUTH, x: 796, y: 598 },
   { height: 4.4, lean: 0.3, towards: SEA_EAST, x: 882, y: 512 },
-  // The Cove.
+  // The Shallows.
   { height: 5, lean: 0.32, towards: SEA_SOUTH, x: 232, y: 504 },
   { height: 4.6, lean: 0.3, towards: SEA_SOUTH, x: 366, y: 508 },
-  // The Soak.
+  // The Warm Seep.
   { height: 5.2, lean: 0.3, towards: POOL, x: 558, y: 446 },
   { height: 4.4, lean: 0.34, towards: POOL, x: 470, y: 452 },
   // Along the shore and across the middle.
@@ -108,7 +107,7 @@ const SET: readonly Omit<Planted, "kind">[] = [
   { height: 4.8, lean: 0.28, towards: SEA_WEST, x: 300, y: 430 },
 ];
 
-/** The trees round the bed in the Hollow are tea-trees; the rest, pines. */
+/** The trees round the bed in the Den are tea-trees; the rest, pines. */
 const HOLLOW_TREES = 5;
 
 const HAND: readonly Planted[] = SET.map((tree, index) => ({
@@ -134,9 +133,9 @@ const TREE_OFF_HAUNTS = 9;
 const TREE_APART = 15;
 const FLAG_CLEAR = 40;
 
-/** How far out of the orchard a wild tree keeps, and a shrub. */
-const TREE_OFF_ORCHARD = 1.25;
-const SHRUB_OFF_ORCHARD = 1.08;
+/** How far out of the anemone field a wild tree keeps, and a shrub. */
+const TREE_OFF_FIELD = 1.25;
+const SHRUB_OFF_FIELD = 1.08;
 
 /** Whether there is room at a point for something as big as a tree. */
 const roomFor = (point: Point): boolean =>
@@ -148,7 +147,7 @@ const roomFor = (point: Point): boolean =>
   reachIn(POOL, point) > 1.5 &&
   reachIn(PATCH, point) > 1.35 &&
   reachIn(BED, point) > 1.7 &&
-  reachIn(ORCHARD, point) > TREE_OFF_ORCHARD &&
+  reachIn(ANEMONE_FIELD, point) > TREE_OFF_FIELD &&
   clearOf(SHED, point) > TREE_OFF_WALLS &&
   clearOf(CAFE, point) > TREE_OFF_WALLS &&
   clearOfCovers(point) > TREE_OFF_WALLS &&
@@ -179,7 +178,6 @@ const kindAt = (point: Point, chance: number): TreeKind => {
 const HEIGHTS: Readonly<Record<TreeKind, readonly [number, number]>> = {
   cypress: [5.4, 9],
   olive: [3.4, 4.8],
-  orange: [3.3, 4.1],
   pine: [5, 7],
   "tea-tree": [4.2, 6],
 };
@@ -235,21 +233,8 @@ const wild = (): Planted[] => {
 /** The trees that came up by themselves, which keep clear of what is set out. */
 export const WILD_TREES: readonly Planted[] = wild();
 
-/** The orange trees of the orchard, which stand up straight in their rows. */
-const ORANGES: readonly Planted[] = ORCHARD_TREES.map((at, index) => {
-  const [short, tall] = HEIGHTS.orange;
-
-  return {
-    ...at,
-    height: short + (tall - short) * hashUnit(index, 4101),
-    kind: "orange",
-    lean: 0,
-    towards: at,
-  };
-});
-
 /** Every tree on the island. None stands on a track or in the camera's way. */
-export const TREES: readonly Planted[] = [...HAND, ...WILD_TREES, ...ORANGES];
+export const TREES: readonly Planted[] = [...HAND, ...WILD_TREES];
 
 /** The trees are drawn this much smaller than they are listed. */
 const SCALE = 0.82;
@@ -267,12 +252,6 @@ const plantTrees = (site: Site): void => {
 
     if (planted.kind === "cypress") {
       growCypress(site.growing, at, { height, seed });
-    } else if (planted.kind === "orange") {
-      growOrange(site.growing, at, {
-        fruit: site.year.oranges,
-        height,
-        seed,
-      });
     } else if (planted.kind === "olive") {
       growOlive(site.growing, at, { height, seed, towards });
     } else if (planted.kind === "tea-tree") {
@@ -282,9 +261,7 @@ const plantTrees = (site: Site): void => {
     }
 
     // Most trees have a tuft or two at their foot: ferns where it is wet.
-    // The orchard is kept clear under its trees.
-    const tufts =
-      planted.kind === "orange" ? 0 : Math.floor(hashUnit(index, 77) * 2.6);
+    const tufts = Math.floor(hashUnit(index, 77) * 2.6);
 
     for (let tuft = 0; tuft < tufts; tuft += 1) {
       const round = hashUnit(index, 80 + tuft) * TAU;
@@ -359,7 +336,7 @@ const roomForShrub = (point: Point): boolean =>
   reachIn(POOL, point) > 1.3 &&
   reachIn(PATCH, point) > 1.2 &&
   reachIn(BED, point) > 1.6 &&
-  reachIn(ORCHARD, point) > SHRUB_OFF_ORCHARD &&
+  reachIn(ANEMONE_FIELD, point) > SHRUB_OFF_FIELD &&
   clearOf(SHED, point) > SHRUB_OFF_WALLS &&
   clearOf(CAFE, point) > SHRUB_OFF_WALLS &&
   clearOfCovers(point) > SHRUB_OFF_WALLS &&

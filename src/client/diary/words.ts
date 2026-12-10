@@ -1,5 +1,5 @@
 /**
- * Which day a page of the diary is, counted back from today. Pikku's days
+ * Which day a page of the diary is, counted back from today. Kotako's days
  * are not numbered for anyone looking on.
  */
 export const describeDay = (daysAgo: number): string => {

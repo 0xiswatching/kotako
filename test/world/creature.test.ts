@@ -24,26 +24,26 @@ import { NEED_IDS } from "../../src/world/needs.ts";
 
 const SEED = 7;
 
-/** A morning, as Pikku wakes. */
+/** A morning, as Kotako wakes. */
 const START = dayStartAt(100 * DAY_MS);
 
 const idleAt = (overrides: Partial<Creature> = {}): Creature => ({
-  activity: { endsAt: null, kind: "idle", placeId: "hollow", startedAt: START },
+  activity: { endsAt: null, kind: "idle", placeId: "den", startedAt: START },
   at: START,
   bornAt: START,
   moodBump: 0,
-  needs: { belly: 0.8, comfort: 0.8, social: 0.8, curiosity: 0.8, rest: 0.8 },
+  needs: { belly: 0.8, comfort: 0.8, company: 0.8, curiosity: 0.8, rest: 0.8 },
   ...overrides,
 });
 
 const walking = (): Creature => {
-  const route = findRoute("hollow", "lookout");
+  const route = findRoute("den", "dropoff");
 
   return idleAt({
     activity: {
       endsAt: START + routeDuration(route),
       kind: "walking",
-      placeId: "hollow",
+      placeId: "den",
       route,
       startedAt: START,
     },
@@ -110,7 +110,7 @@ describe("creature", () => {
     expect(after.creature.activity).toStrictEqual({
       endsAt: null,
       kind: "idle",
-      placeId: "lookout",
+      placeId: "dropoff",
       startedAt: arrival,
     });
   });
@@ -127,25 +127,25 @@ describe("creature", () => {
     const arrival = start.activity.endsAt ?? 0;
     const midway = poseAt(start, (START + arrival) / 2);
     expect(midway.moving).toBeTruthy();
-    expect(midway.x).toBeGreaterThan(PLACES.hollow.x);
-    expect(midway.x).toBeLessThan(PLACES.lookout.x);
+    expect(midway.x).toBeGreaterThan(PLACES.den.x);
+    expect(midway.x).toBeLessThan(PLACES.dropoff.x);
     expect(midway.facing).toBe(1);
 
     const there = poseAt(start, arrival);
     expect(there).toMatchObject({
       moving: false,
-      x: PLACES.lookout.x,
-      y: PLACES.lookout.y,
+      x: PLACES.dropoff.x,
+      y: PLACES.dropoff.y,
     });
   });
 
-  it("stands out at a landmark, off the track, while Pikku is there", () => {
+  it("stands out at a landmark, off the track, while Kotako is there", () => {
     const out = idleAt({
       activity: {
         endsAt: null,
         kind: "idle",
-        landmark: "cairn",
-        placeId: "lookout",
+        landmark: "fan",
+        placeId: "dropoff",
         startedAt: START,
       },
     });
@@ -155,12 +155,12 @@ describe("creature", () => {
     expect(there).toStrictEqual({
       facing: 1,
       moving: false,
-      x: LANDMARKS.cairn.x,
-      y: LANDMARKS.cairn.y,
+      x: LANDMARKS.fan.x,
+      y: LANDMARKS.fan.y,
     });
     expect(there).not.toMatchObject({
-      x: PLACES.lookout.x,
-      y: PLACES.lookout.y,
+      x: PLACES.dropoff.x,
+      y: PLACES.dropoff.y,
     });
   });
 
@@ -169,7 +169,7 @@ describe("creature", () => {
       activity: {
         endsAt: START + USES.eat.seconds * SECOND,
         kind: "eat",
-        placeId: "patch",
+        placeId: "clams",
         rewarding: true,
         startedAt: START,
       },
@@ -199,13 +199,13 @@ describe("creature", () => {
       activity: {
         endsAt: START + SLEEP_MS,
         kind: "sleeping",
-        placeId: "hollow",
+        placeId: "den",
         startedAt: START,
       },
       needs: {
         belly: 0.6,
         comfort: 0.5,
-        social: 0.5,
+        company: 0.5,
         curiosity: 0.5,
         rest: 0.5,
       },
@@ -219,7 +219,7 @@ describe("creature", () => {
 
     expect(creature.needs.rest).toBe(1);
     expect(creature.needs.comfort).toBeCloseTo(0.75);
-    expect(creature.needs.social).toBe(0.5);
+    expect(creature.needs.company).toBe(0.5);
     expect(creature.needs.belly).toBeGreaterThan(0.58);
     expect(finished.map((activity) => activity.kind)).toStrictEqual([
       "sleeping",
@@ -228,7 +228,7 @@ describe("creature", () => {
 
   it("gets back in each sleep more rest than the time up before it took", () => {
     const sleepAt = START + AWAKE_MS;
-    const rested = { belly: 1, comfort: 1, social: 1, curiosity: 1, rest: 1 };
+    const rested = { belly: 1, comfort: 1, company: 1, curiosity: 1, rest: 1 };
     const up = idleAt({ needs: rested });
     const tired = advanceCreature(up, sleepAt, SEED).creature;
 
@@ -237,7 +237,7 @@ describe("creature", () => {
       activity: {
         endsAt: sleepAt + SLEEP_MS,
         kind: "sleeping",
-        placeId: "hollow",
+        placeId: "den",
         startedAt: sleepAt,
       },
     };
@@ -258,13 +258,13 @@ describe("creature", () => {
     expect(wokenLate.needs.rest).toBe(1);
   });
 
-  it("counts the days of Pikku's life from one", () => {
+  it("counts the days of Kotako's life from one", () => {
     const creature = idleAt();
     expect(dayNumber(creature, START)).toBe(1);
     expect(dayNumber(creature, START + DAY_MS)).toBe(2);
   });
 
-  it("knows when each day of Pikku's life began", () => {
+  it("knows when each day of Kotako's life began", () => {
     // Born in the afternoon, part of the way through a day.
     const creature = idleAt({ bornAt: START + 9 * HOUR });
 

@@ -41,11 +41,11 @@ describe("map", () => {
   });
 
   it("takes the direct track between neighbours", () => {
-    expect(findRoute("hollow", "patch")).toStrictEqual(["hollow", "patch"]);
+    expect(findRoute("den", "clams")).toStrictEqual(["den", "clams"]);
   });
 
   it("goes through other places when there is no direct track", () => {
-    const route = findRoute("hollow", "jetty");
+    const route = findRoute("den", "pass");
     expect(route.length).toBeGreaterThan(2);
     expect(new Set(route).size).toBe(route.length);
   });
@@ -63,8 +63,8 @@ describe("map", () => {
   });
 
   it("takes as long to walk back as to walk there", () => {
-    const there = routeDuration(findRoute("cove", "lookout"));
-    const back = routeDuration(findRoute("lookout", "cove"));
+    const there = routeDuration(findRoute("shallows", "dropoff"));
+    const back = routeDuration(findRoute("dropoff", "shallows"));
     expect(there).toBeGreaterThan(0);
     expect(back).toBe(there);
   });
@@ -91,15 +91,15 @@ describe("map", () => {
   });
 
   it("draws nothing between two places that no track joins", () => {
-    // The Hollow and the Jetty are at opposite ends of the island.
-    const apart = routeLine(["hollow", "jetty"]);
-    const onward = routeLine(["hollow", "jetty", "cafe"]);
+    // The Den and the Pass are at opposite ends of the reef.
+    const apart = routeLine(["den", "pass"]);
+    const onward = routeLine(["den", "pass", "mooring"]);
 
-    expect(apart).toStrictEqual([PLACES.hollow]);
-    expect(routeDuration(["hollow", "jetty"])).toBe(0);
+    expect(apart).toStrictEqual([PLACES.den]);
+    expect(routeDuration(["den", "pass"])).toBe(0);
     // The walk goes on from wherever a track next leads.
     expect(onward.slice(1)).toStrictEqual(
-      routeLine(["jetty", "cafe"]).slice(1)
+      routeLine(["pass", "mooring"]).slice(1)
     );
   });
 });

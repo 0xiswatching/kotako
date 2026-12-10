@@ -1,21 +1,27 @@
 ---
 title: The mind and what it costs
-description: Giving Pikku a real mind, which model does which job, what each costs, and the limits that keep the bill small.
+description: Giving Kotako a real mind, which model does which job, what each costs, and the limits that keep the bill small.
 sidebar:
   icon: coins
 ---
 
-With an OpenAI key, Pikku thinks with a model. This costs money, though not much: at the real pace, a few tens of cents a day, and more of that goes on what Pikku reads on the web than on its thinking.
+With a key for Claude's API, Kotako thinks with a model. This costs money: at the real pace, a few dollars a day, nearly all of it on Kotako's thinking, which runs on `claude-opus-5-5`.
 
-## Giving Pikku a mind
+:::warning
 
-Pikku's mind runs on OpenAI's Agents API, so the key needs access to it. Locally, put it in `.dev.vars`:
+Every figure for a day on this page is worked out from Anthropic's prices and from how much a turn, a look and a night are expected to read and write. None of them has been measured on a running Kotako yet. [The admin page](/docs/running/admin) shows what a real day came to.
+
+:::
+
+## Giving Kotako a mind
+
+Kotako's mind runs on Claude, through Anthropic's API, so it needs a key for that. Locally, put it in `.dev.vars`:
 
 ```sh title=".dev.vars"
-OPENAI_API_KEY=sk-...
+ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-For a deployed Pikku, set it as a secret. See [Deploying](/docs/running/deploying).
+For a deployed Kotako, set it as a secret. See [Deploying](/docs/running/deploying).
 
 Without a key, or with `MIND_MODEL=none`, the [stand-in](/docs/mind/turns#the-stand-in) runs in its place and everything costs nothing. The tests never use the key.
 
@@ -25,61 +31,93 @@ Each job has its own setting in `wrangler.jsonc`, so each can be given a model t
 
 | Setting | The job | Default | How often | About what it costs |
 | --- | --- | --- | --- | --- |
-| `MIND_MODEL` | [Pikku's turns](/docs/mind/turns) | `gpt-6-luna` | A few hundred times a day | Under ten cents a day in all |
-| `SLEEP_MODEL` | [Going over the day](/docs/mind/memory) | `gpt-6.1-terra` | Once a day | One call on the day's diary |
-| `READER_MODEL` | [Reading the web](/docs/mind/web) | `gpt-6-luna` | Twenty times a day at most | A cent or two a look |
-| `JUDGE_MODEL` | [Judging a gift](/docs/mind/gifts), and what is written to Pikku on [X](/docs/mind/x) | `gpt-6-luna` | Once for each gift Pikku finds, and for each thing taken in from X: two hundred a day at the very most | A small fraction of a cent |
-| `MAKER_MODEL` | [Making a thing](/docs/mind/making) | `gpt-6-luna` | Once a day at most | About three cents |
+| `MIND_MODEL` | [Kotako's turns](/docs/mind/turns), and so what it writes on X | `claude-opus-5-5` | A few hundred times a day | About a dollar and a half to fourteen dollars a day in all |
+| `SLEEP_MODEL` | [Going over the day](/docs/mind/memory) | `claude-sonnet-5-5` | Once a day | About four cents, and eight at the most |
+| `READER_MODEL` | [Reading the web](/docs/mind/web) | `claude-haiku-5-5` | Twenty times a day at most | One to three and a half cents a look |
+| `JUDGE_MODEL` | [Judging a gift](/docs/mind/gifts), and what is written to Kotako on [X](/docs/mind/x) | `claude-haiku-5-5` | Once for each gift Kotako finds, and for each thing taken in from X: two hundred a day at the very most | A small fraction of a cent |
+| `MAKER_MODEL` | [Making a thing](/docs/mind/making), and drawing what goes with a post on X | `claude-haiku-5-5` | Once a day at most for a thing, and once for each post with a drawing: twenty-five a day at the very most | About a cent |
 
-Going over the day can afford a stronger model, as it runs once a day. The judge has to be a model that can see pictures. For making, a bigger model draws no better and costs far more: nearly all of the three cents is the hosted container, which is three cents each time one is started.
+Going over the day can afford a stronger model, as it runs once a day. The judge has to be a model that can see pictures. Nearly all of what a look costs is its searches of the web, at a cent each and three a look at most, so a bigger model for the reader changes little.
 
-OpenAI makes no charge for the moderation endpoint, and none is counted.
+### The prices
 
-## Where the mind's figure comes from
+What each job costs is worked out from a table of prices in `src/server/mind/cost.ts`, in US dollars for a million tokens:
 
-Before the mind was built, a script [measured the Agents API](/docs/reference/agents-api) by rehearsing real turns. It put 5,000 turns on `gpt-6-luna` at about a dollar. Pikku now lives in real time, is up for twenty-two hours of the day and takes a few hundred turns in it, so the mind comes to under ten cents a day.
+| Model | Input | Written to the cache | Read from the cache | Output |
+| --- | --- | --- | --- | --- |
+| `claude-haiku-5-5` | $0.10 | $0.125 | $0.01 | $0.50 |
+| `claude-sonnet-5-5` | $2 | $2.50 | $0.10 | $10 |
+| `claude-opus-5-5` | $4 | $5 | $0.20 | $20 |
+| `claude-fable-5-2` | $8 | $10 | $0.20 | $40 |
 
-Two whole days were rehearsed on the real mind in December 2026, with [four short sleeps](/docs/island/a-day#four-short-sleeps) in each. A day came to about 23 cents: 8 for the mind's 270 turns, 14 for nine or ten look-ups on the old computer, and a cent and a half for going over the day. The rehearsal's turns came seconds apart, so every one was read from the prompt cache. A real day's turns are minutes apart and some of them miss it, so a real day costs more than that.
+Two things are paid for beside the tokens:
 
-Two things would change that:
+- **A search of the web** is a cent.
+- **A session's time at work** is eight cents an hour, counted to the millisecond and only while the session is running. The mind and the maker are [sessions](/docs/reference/agents-api); a few hundred turns of a few seconds each come to two or three cents a day, and a minute or two of making to a fraction of a cent.
+
+### Checks are paid for too
+
+Every line a model writes that anyone is shown, and every note and picture a visitor leaves, is [checked](/docs/mind/loop#words-are-checked-first) by asking `claude-haiku-5-5` whether it is fit to show, whatever the other jobs run on. A check of some words reads about three hundred tokens and answers in a dozen, which is about a third of a hundredth of a cent, and a few hundred of them a day come to about a cent.
+
+Checks are counted in the daily limit. The admin page shows what they cost with the mind's spending, and does not count them as turns.
+
+## Where the day's figure comes from
+
+Kotako lives in real time, is up for twenty-two hours of the day and takes a few hundred turns in it. Worked out for 270 turns, ten look-ups and one night:
+
+- **The mind: about $1.40 to $14.** A session is replaced once its turns read more than 20,000 tokens each, so a turn reads about 10,000 on average, and 270 of them read 2.7 million. On `claude-opus-5-5`, read from the prompt cache that is 54 cents; written to it afresh every time, $13.50. What Kotako answers, about 150 tokens a turn with the thinking before it, is 81 cents, and the session's time at work is two or three. That is about $1.40 when nearly everything is read from the cache, about $7.90 when half is, and about $14.30 when none is.
+- **Looking things up: twelve to thirty-four cents.** A look is one to three searches at a cent each, and a fraction of a cent for reading what they find and writing four lines about it.
+- **Going over the day: about four cents.** The night reads the day's diary, about 8,000 tokens, and may write 6,000 tokens at the most, on a model that costs twenty times what the mind's does.
+- **Checks and making: about a cent each.**
+
+That is between about a dollar and a half and about fifteen dollars a day. Which end it comes out at turns mostly on the prompt cache, which forgets what has not been read for five minutes: Kotako's turns are a few minutes apart, so some of them will miss it, and how many has yet to be seen on a running Kotako.
+
+Two things would change the figure:
 
 - **A faster clock.** `CLOCK_SCALE=24` is twenty-four days of turns in a day.
-- **A bigger model.** The same test put `gpt-6.1-terra` at about six times the cost.
+- **Another model for the mind.** `claude-sonnet-5-5` costs half as much a token, about 70 cents to $7 a day for the mind, and `claude-haiku-5-5` a fortieth, about 9 to 38 cents.
 
 ## What keeps the bill small
 
-- **A daily limit.** `DAILY_BUDGET_DOLLARS` is the most that may be spent in a day, and is 10 by default. Once it is reached Pikku goes to bed and sleeps until the first waking after the next day of spending begins, at midnight UTC.
-- **A limit on every session.** Each session carries a spending limit that the API itself enforces, from five cents for judging a gift to a dollar for a day of turns.
+- **A daily limit.** `DAILY_BUDGET_DOLLARS` is the most that may be spent in a day, and is 30 by default. Once it is reached Kotako goes to bed and sleeps until the first waking after the next day of spending begins, at midnight UTC.
+- **A limit on every session.** The mind's session and the maker's each carry a spending limit that the API itself enforces: five dollars for the mind's, and twenty-five cents for making a thing.
+- **A limit on every other answer.** The jobs that are one question to a model are held to a length: 6,000 tokens for going over a day, 4,000 tokens and three searches for a look at the web, 400 tokens for judging a gift and 64 for a check.
 - **A slower pace when the cache stops helping.** See [The loop](/docs/mind/loop#spending-has-a-ceiling).
-- **A pause.** From [the admin page](/docs/running/admin), Pikku can be put to bed until resumed. Nothing that costs money is started while Pikku is paused.
+- **A pause.** From [the admin page](/docs/running/admin), Kotako can be put to bed until resumed. Nothing that costs money is started while Kotako is paused.
 
 The admin page shows what has been spent each day, by job, and in total.
 
 ## X is paid for apart
 
-A Pikku with [a name on X](/docs/mind/x) pays X as well, for each post it writes and each one it reads, from credit bought at X. With the limits Pikku keeps to, that is about a dollar and a quarter a day at the very most, nearly all of it for answers on a day when a hundred people get one. See [what X costs](/docs/running/x#what-it-costs).
+A Kotako with [a name on X](/docs/mind/x) pays X as well, for each post it writes and each one it reads, from credit bought at X. With the limits Kotako keeps to, that is about a dollar and seventy cents a day at the very most, most of it for answers on a day when a hundred people get one. See [what X costs](/docs/running/x#what-it-costs).
 
-None of it is counted in the daily limit or shown on the admin page, which know only what OpenAI is paid. What is counted is the judge's look at each thing written to Pikku there: a small fraction of a cent, with the gifts.
+None of it is counted in the daily limit or shown on the admin page, which know only what Anthropic is paid. What is counted is the judge's look at each thing written to Kotako there: a small fraction of a cent, with the gifts.
 
 ## The docs' assistant
 
-These docs have an assistant, which answers a reader's questions from the pages. It uses the same key as the mind, and it is the site's and not Pikku's: a question goes to the model that answers it and nowhere else, and never reaches the island.
+These docs have an assistant, which answers a reader's questions from the pages. It uses the same key as the mind, `ANTHROPIC_API_KEY`, and it is the site's and not Kotako's: a question goes to the model that answers it and nowhere else, and never reaches the reef.
 
-- **It runs on `gpt-6-luna`,** set under `ai.assistant` in `blume.config.ts`. The model searches the docs and reads a page or two before it answers, which comes to a fraction of a cent a question.
+- **It runs on `claude-haiku-5-5`,** set under `ai.assistant` in `blume.config.ts`. The model searches the docs and reads a page or two before it answers, which comes to a fraction of a cent a question.
 - **It is not counted in the daily limit.** `DAILY_BUDGET_DOLLARS` is the world's, and the admin page shows nothing of what the assistant spends.
 - **A reader may ask ten times a minute.** Cloudflare keeps the count. A reader over it is told how long to wait, and a request may carry forty messages of a conversation at most.
-- **It can be turned off.** Set `ai.assistant.enabled` to `false` and build again. Nothing is then asked of OpenAI for the site.
+- **It can be turned off.** Set `ai.assistant.enabled` to `false` and build again. Nothing is then asked of Anthropic for the site.
 
 Without a key the assistant answers that it is not configured, and the rest of the site is as it was.
 
 ## Using another model
 
-What a turn costs is worked out from the tokens it used and a table of prices in `src/server/mind/cost.ts`. A model that is not in that table has no known price, so Pikku will not run on it: with `MIND_MODEL` set to a model the table does not have, the stand-in runs and the Worker logs why.
+What a turn costs is worked out from the tokens it used and a table of prices in `src/server/mind/cost.ts`. A model that is not in that table has no known price, so Kotako will not run on it: with `MIND_MODEL` set to a model the table does not have, the stand-in runs and the Worker logs why.
 
-To use another model, add its prices to the table, in US dollars per million tokens, and then name it in `wrangler.jsonc`.
+The four models in [the table of prices](#the-prices) can be named as they are. To give Kotako a cheaper mind, for one:
+
+```jsonc title="wrangler.jsonc"
+"MIND_MODEL": "claude-sonnet-5-5",
+```
+
+To use a model that is not in the table, add its prices to it, in US dollars per million tokens, and then name it in `wrangler.jsonc`. The checks stay on `claude-haiku-5-5` whatever is set.
 
 :::warning
 
-The prices in the table were read from OpenAI's pricing page on 3 December 2026. Check them before trusting what the admin page says was spent long after that.
+The prices in the table were read from Anthropic's pricing page on 8 December 2026. Check them before trusting what the admin page says was spent long after that.
 
 :::

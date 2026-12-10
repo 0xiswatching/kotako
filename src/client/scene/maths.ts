@@ -50,3 +50,18 @@ export const CARD_TIME_SECONDS = 43_200;
 /** A time for the graphics card: the scene's own, begun again now and then. */
 export const cardTime = (seconds: number): number =>
   seconds % CARD_TIME_SECONDS;
+
+/** A wave that goes round so many times a second, from -1 to 1. */
+export const wave = (seconds: number, perSecond: number, offset = 0): number =>
+  Math.sin((seconds * perSecond + offset) * TAU);
+
+/** A short pulse now and then: 1 while it lasts and 0 otherwise. */
+export const nowAndThen = (
+  seconds: number,
+  every: number,
+  lasts: number
+): number => (seconds % every < lasts ? 1 : 0);
+
+/** A slow look about that holds still at each end, from -1 to 1. */
+export const lookAbout = (seconds: number, perSecond: number): number =>
+  smoothstep(wave(seconds, perSecond) * 1.6 + 0.5) * 2 - 1;

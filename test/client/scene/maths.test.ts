@@ -3,6 +3,9 @@ import { describe, expect, it } from "bun:test";
 import {
   CARD_TIME_SECONDS,
   cardTime,
+  lookAbout,
+  nowAndThen,
+  wave,
 } from "../../../src/client/scene/maths.ts";
 
 /** How many binary digits a graphics card keeps of a number, after the first. */
@@ -34,5 +37,35 @@ describe("a time for the graphics card", () => {
     expect(Math.fround(aFortnight + 1 / 60)).toBe(Math.fround(aFortnight));
     expect(stepAt(cardTime(aFortnight))).toBeLessThanOrEqual(1 / 256);
     expect(stepAt(CARD_TIME_SECONDS - 1)).toBeLessThanOrEqual(1 / 256);
+  });
+});
+
+describe("what moves by the scene's clock", () => {
+  it("goes up and down in a wave, so many times a second", () => {
+    expect(wave(0, 1)).toBe(0);
+    expect(wave(0.25, 1)).toBeCloseTo(1, 10);
+    expect(wave(0.75, 1)).toBeCloseTo(-1, 10);
+    expect(wave(0.5, 0.5)).toBeCloseTo(1, 10);
+    // A wave set off a quarter of the way round begins at its top.
+    expect(wave(0, 1, 0.25)).toBeCloseTo(1, 10);
+  });
+
+  it("comes now and then, for as long as it lasts", () => {
+    expect(
+      [0, 0.9, 1, 4.9, 5, 5.5, 6].map((at) => nowAndThen(at, 5, 1))
+    ).toStrictEqual([1, 1, 0, 0, 1, 1, 0]);
+  });
+
+  it("looks slowly from one side to the other, holding still at each", () => {
+    const looks = Array.from({ length: 100 }, (_, step) =>
+      lookAbout(step / 10, 0.1)
+    );
+
+    expect(looks[0]).toBeCloseTo(0, 10);
+    expect(Math.max(...looks)).toBe(1);
+    expect(Math.min(...looks)).toBe(-1);
+    expect(looks.filter((look) => Math.abs(look) === 1).length).toBeGreaterThan(
+      40
+    );
   });
 });

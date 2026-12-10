@@ -1,6 +1,6 @@
 /**
- * What Pikku writes on X, on the phone Pikku carries: a post of its own, or
- * an answer to someone who wrote to Pikku there. The world knows nothing of
+ * What Kotako writes on X, on the phone Kotako carries: a post of its own, or
+ * an answer to someone who wrote to Kotako there. The world knows nothing of
  * X. It only says what the words may be, how long the writing takes, and
  * how much of it there may be in a day.
  */
@@ -10,17 +10,17 @@ import { MINUTE } from "./clock.ts";
 /** The most a post may weigh, as X weighs one. */
 export const POST_MAX_WEIGHT = 280;
 
-/** How many posts of its own Pikku may write in a day. */
-export const POSTS_PER_DAY = 3;
+/** How many posts of its own Kotako may write in a day. */
+export const POSTS_PER_DAY = 24;
 
 /**
- * How many answers Pikku may give in a day. It is far more than the posts,
+ * How many answers Kotako may give in a day. It is far more than the posts,
  * as an answer is asked for by the one who wrote, and a post by nobody.
  */
 export const REPLIES_PER_DAY = 100;
 
-/** How long Pikku leaves between posts of its own, by the island's clock. */
-export const POST_REST_MS = 60 * MINUTE;
+/** How long Kotako leaves between posts of its own, by the reef's clock. */
+export const POST_REST_MS = 30 * MINUTE;
 
 /**
  * The characters X counts as one: the Latin, Greek, Cyrillic, Hebrew, Arabic
@@ -73,7 +73,7 @@ const ADDRESS = /(?:https?:\/\/|www\.)\S|[\p{L}\p{N}]\.\p{L}{2,}/iu;
 /**
  * A tag: a word with a hash or a dollar sign in front of it. X draws one as
  * a link too, to everything anyone has written under the same tag, and
- * lists the post there among them. A post of Pikku's stands by itself.
+ * lists the post there among them. A post of Kotako's stands by itself.
  */
 const TAG = /[#＃](?=[\p{N}_]*\p{L})|[$＄](?=\p{L})/u;
 
@@ -110,8 +110,8 @@ export type Written =
  * The words of a post as they would go out: on one line, calling nobody.
  * Words that are empty or too long, or that carry an address, a tag or a
  * code, are turned away whole, since a post cut short or changed would be
- * one Pikku never wrote. Pikku has no code to give out, and one that came
- * in a stranger's words is not Pikku's to pass on.
+ * one Kotako never wrote. Kotako has no code to give out, and one that came
+ * in a stranger's words is not Kotako's to pass on.
  */
 export const tidyPost = (raw: string): Written => {
   const text = raw

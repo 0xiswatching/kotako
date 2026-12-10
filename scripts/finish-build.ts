@@ -11,11 +11,11 @@
  *
  * - The Durable Object's class. Without it a deploy is refused.
  * - What answers the cron. Without it a deploy goes through and the cron
- *   finds nothing to run, so the watch kept over Pikku is never kept and no
+ *   finds nothing to run, so the watch kept over Kotako is never kept and no
  *   word of trouble is ever sent.
  *
  * So an entry is written here to go in front of Blume's
- * (dist/server/pikku-worker.mjs), and the built config is pointed at it. It
+ * (dist/server/kotako-worker.mjs), and the built config is pointed at it. It
  * is Blume's Worker with everything this project's Worker answers that
  * Blume's does not, and the class.
  *
@@ -36,21 +36,23 @@
  * the file is copied here, so that a Worker run that way keeps the clock and
  * the mind that development has: `MIND_MODEL=none` left behind would be a
  * real mind, and a bill, that nobody asked for. Nothing in the file is
- * deployed.
+ * deployed. A secret in it that a reef may do without is named in the built
+ * config, or Wrangler would not hand it over: a deploy from this machine
+ * then asks that the deployed Kotako has that secret too.
  */
 import { copyFile, readFile, writeFile } from "node:fs/promises";
 
 const BUILT = "dist/server";
 const CONFIG = `${BUILT}/wrangler.json`;
 const WRAPPER = "blume-worker.mjs";
-const ENTRY = "pikku-worker.mjs";
+const ENTRY = "kotako-worker.mjs";
 const CLASS = "CreatureAgent";
 const HEADERS = "dist/client/_headers";
 
 /**
  * What goes with every page of the site, as Cloudflare reads it.
  *
- * The island's sound is heard on an iPhone that is on silent because the page
+ * The reef's sound is heard on an iPhone that is on silent because the page
  * tells Safari what kind of sound it is (`src/client/sound/sound.ts`), and
  * Safari heeds that only from a page that may ask for the microphone. It
  * does not read `Permissions-Policy` yet, so `microphone=()` costs nothing
@@ -128,6 +130,52 @@ const guardPages = async (): Promise<string> => {
   return `Added to ${HEADERS} what goes with every page.`;
 };
 
+/**
+ * The secrets a reef may do without. Wrangler hands a Worker only the
+ * secrets its config names, and the config names only the two every reef
+ * needs, so that a deploy does not ask for the rest. So one of these that
+ * is in this machine's settings is named in the built config as well, or a
+ * Worker run from the build would never be given it. Only its name goes in
+ * the config, never what it is.
+ */
+const MAY_BE_LEFT_OUT = [
+  "TURNSTILE_SECRET_KEY",
+  "ALERT_WEBHOOK_URL",
+  "X_CLIENT_ID",
+  "X_CLIENT_SECRET",
+  "SHELL_WALLET_SECRET_KEY",
+];
+
+/** The names set in a file of settings, one to a line. */
+const namesIn = (settings: string): string[] =>
+  settings
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#") && line.includes("="))
+    .map((line) => line.slice(0, line.indexOf("=")).trim());
+
+const handOver = async (settings: string): Promise<string> => {
+  const set = new Set(namesIn(settings));
+  const named = MAY_BE_LEFT_OUT.filter((name) => set.has(name));
+
+  if (named.length === 0) {
+    return "";
+  }
+
+  const built: { secrets?: { required?: string[] } } = JSON.parse(
+    await readFile(CONFIG, "utf-8")
+  );
+
+  const required = [...new Set([...(built.secrets?.required ?? []), ...named])];
+
+  await writeFile(
+    CONFIG,
+    JSON.stringify({ ...built, secrets: { ...built.secrets, required } }),
+    "utf-8"
+  );
+
+  return `, and named ${named.join(", ")} in ${CONFIG} to be handed over`;
+};
+
 const carrySettings = async (): Promise<string> => {
   try {
     await copyFile(SETTINGS, `${BUILT}/${SETTINGS}`);
@@ -139,7 +187,9 @@ const carrySettings = async (): Promise<string> => {
     throw error;
   }
 
-  return `Copied ${SETTINGS} to ${BUILT}, for a Worker run from there to read.`;
+  const handed = await handOver(await readFile(SETTINGS, "utf-8"));
+
+  return `Copied ${SETTINGS} to ${BUILT}, for a Worker run from there to read${handed}.`;
 };
 
 process.stdout.write(

@@ -1,10 +1,13 @@
+import { folded } from "./loop.ts";
 import { BEDS, SILENCE } from "./mix.ts";
 import type { Bed, Mix } from "./mix.ts";
-import type { Rendered } from "./render.worker.ts";
+import { POPS, RECORDED } from "./recorded.ts";
 
 /**
- * Plays the island's sounds: each goes round and round at whatever level it
- * is asked for, and a pop is played over the top when one is wanted.
+ * Plays the reef's sounds: each goes round and round at whatever level it
+ * is asked for, and a pop is played over the top when one is wanted. The
+ * sounds are recordings, and each is fetched the first time it is heard,
+ * so a visitor who never sees a surge never pays for the sound of one.
  */
 
 export interface Engine {
@@ -22,31 +25,32 @@ export interface Engine {
 }
 
 /**
- * How loud everything is together, where 1 is as loud as it was made. It is
- * kept low: this is the island in the background, not something to listen to.
+ * How loud everything is together, where 1 is as loud as it was recorded.
+ * It is kept low: this is the reef in the background, not something to
+ * listen to.
  */
-const MASTER = 0.15;
+const MASTER = 0.22;
 
 /**
- * How loud each sound is at its loudest, beside the others. The ones that
- * sing are kept well under the ones that hiss: an ear picks a note out of
- * a hiss easily, and a note that is too loud soon grates.
+ * How loud each sound is at its loudest, beside the others. The ones with
+ * a note in them are kept well under the ones that only hush: an ear picks
+ * a note out of a hush easily, and a note that is too loud soon grates.
  */
 const LOUDEST: Readonly<Record<Bed, number>> = {
-  birds: 0.4,
-  // A machine's notes are the easiest of all to pick out, so the old
-  // computer and the phone are kept under everything else that sings.
-  computer: 0.18,
-  crickets: 0.25,
-  frogs: 0.5,
-  leaves: 0.7,
-  // Only just there: it is Pikku with its nose in a bowl, heard from a way
-  // off. Its chews are about as loud as the crickets and well under a bird.
-  munching: 0.22,
-  phone: 0.16,
-  radio: 0.4,
-  rain: 0.8,
-  surf: 0.9,
+  bubbles: 0.45,
+  current: 0.7,
+  deep: 0.9,
+  // Only just there: it is Kotako cracking a shell, heard from a way off.
+  eating: 0.3,
+  fish: 0.4,
+  hum: 0.4,
+  // A machine's notes are the easiest of all to pick out, so the panel and
+  // the phone are kept under everything else.
+  panel: 0.2,
+  phone: 0.18,
+  shrimp: 0.3,
+  surge: 0.8,
+  whales: 0.3,
 };
 
 const POP = 0.5;
@@ -62,14 +66,33 @@ const MS_PER_SECOND = 1000;
 /** How many fades-out to wait before letting go. */
 const LET_GO_AFTER = 5;
 
-const BED_NAMES = new Set<string>(BEDS);
+/**
+ * A recording as one that goes round with no join: each ear's samples are
+ * trimmed and folded, as `loop.ts` says.
+ */
+const looped = (context: AudioContext, recording: AudioBuffer): AudioBuffer => {
+  const ears = Array.from({ length: recording.numberOfChannels }, (_, ear) =>
+    folded(recording.getChannelData(ear), recording.sampleRate)
+  );
 
-const isBed = (name: Rendered["name"]): name is Bed => BED_NAMES.has(name);
+  const round = context.createBuffer(
+    ears.length,
+    ears[0]?.length ?? 1,
+    recording.sampleRate
+  );
+
+  for (const [ear, samples] of ears.entries()) {
+    round.getChannelData(ear).set(samples);
+  }
+
+  return round;
+};
 
 /**
- * Starts playing. The sounds are made in a worker, and `onFailed` is called
- * if the worker's own script does not arrive or breaks, as it may in a tab
- * left open while the site changed under it: nothing would ever play.
+ * Starts playing. Nothing is heard until its recording has arrived, and
+ * `onFailed` is called if one does not arrive or cannot be read, as may
+ * happen in a tab left open while the site changed under it: the reef is
+ * then left silent, and whoever started this starts afresh.
  */
 export const startEngine = (
   context: AudioContext,
@@ -80,7 +103,9 @@ export const startEngine = (
   master.connect(context.destination);
 
   const beds = new Map<Bed, GainNode>();
+  const asked = new Set<Bed>();
   const pops = new Map<boolean, AudioBuffer>();
+  const leaving = new AbortController();
   let levels: Mix = SILENCE;
 
   const level = (bed: Bed, gain: GainNode): void => {
@@ -91,42 +116,68 @@ export const startEngine = (
     );
   };
 
-  const worker = new Worker(new URL("render.worker.ts", import.meta.url), {
-    type: "module",
-  });
+  const fetched = async (address: string): Promise<AudioBuffer> => {
+    const answer = await fetch(address, { signal: leaving.signal });
 
-  worker.addEventListener("error", () => {
-    onFailed();
-  });
+    if (!answer.ok) {
+      throw new Error(`No recording at ${address}: ${answer.status}.`);
+    }
 
-  worker.addEventListener("message", (event: MessageEvent<Rendered>) => {
-    const { last, left, name, rate, right } = event.data;
-    const buffer = context.createBuffer(2, left.length, rate);
-    buffer.getChannelData(0).set(left);
-    buffer.getChannelData(1).set(right);
+    return await context.decodeAudioData(await answer.arrayBuffer());
+  };
 
-    if (isBed(name)) {
+  /** Has a failure heard of, unless it is only that this was stopped. */
+  const failed = (): void => {
+    if (!leaving.signal.aborted) {
+      onFailed();
+    }
+  };
+
+  const play = async (bed: Bed): Promise<void> => {
+    try {
+      const round = looped(context, await fetched(RECORDED[bed]));
+
+      if (leaving.signal.aborted) {
+        return;
+      }
+
       const source = context.createBufferSource();
       const gain = context.createGain();
-      source.buffer = buffer;
+      source.buffer = round;
       source.loop = true;
       gain.gain.value = 0;
       source.connect(gain).connect(master);
       source.start();
-      beds.set(name, gain);
-      level(name, gain);
-    } else {
-      pops.set(name === "open", buffer);
+      beds.set(bed, gain);
+      level(bed, gain);
+    } catch {
+      failed();
     }
+  };
 
-    if (last) {
-      worker.terminate();
+  const ready = async (rising: boolean): Promise<void> => {
+    try {
+      pops.set(rising, await fetched(rising ? POPS.open : POPS.shut));
+    } catch {
+      failed();
     }
-  });
+  };
+
+  // The pops come first: they are wanted soonest, and are next to nothing.
+  void ready(true);
+  void ready(false);
 
   return {
     mix: (next) => {
       levels = next;
+
+      for (const bed of BEDS) {
+        // A sound is sent for the first time there is any of it to hear.
+        if (next[bed] > 0 && !asked.has(bed)) {
+          asked.add(bed);
+          void play(bed);
+        }
+      }
 
       for (const [bed, gain] of beds) {
         level(bed, gain);
@@ -154,7 +205,7 @@ export const startEngine = (
       }
     },
     stop: () => {
-      worker.terminate();
+      leaving.abort();
       master.gain.setTargetAtTime(0, context.currentTime, FADES_OUT);
       setTimeout(
         () => {

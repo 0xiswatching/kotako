@@ -1,6 +1,6 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { Agent } from "agents";
-import type { Connection } from "agents";
-import OpenAI from "openai";
+import type { Connection, ConnectionContext, WSMessage } from "agents";
 
 import type { Action } from "../world/actions.ts";
 import { rouse } from "../world/actions.ts";
@@ -31,9 +31,17 @@ import {
   isSleepTime,
   nextDayAt,
 } from "../world/clock.ts";
-import { dayBeganAt, dayNumber } from "../world/creature.ts";
+import { dayBeganAt, dayNumber, poseAt } from "../world/creature.ts";
 import { describeDoing } from "../world/describe.ts";
 import { energyOf, moodOf } from "../world/feelings.ts";
+import {
+  FISH_MESSAGE,
+  GLASS_PER_DAY,
+  YOU_MESSAGE,
+  isNearKotako,
+  lookOf,
+} from "../world/fish.ts";
+import type { FishMessage, VisitorFish, YouMessage } from "../world/fish.ts";
 import type { GiftKind } from "../world/gifts.ts";
 import {
   GIFTS_PER_ADDRESS,
@@ -42,9 +50,9 @@ import {
   TRIES_PER_VISITOR,
   GIFTS_SHOWN,
   GIFTS_WAITING,
-  LETTERBOX_PLACE,
+  DOORSTEP_PLACE,
   PICTURE_TYPE,
-  atLetterbox,
+  atDoorstep,
   isAwake,
   tidyName,
   tidyNote,
@@ -59,6 +67,7 @@ import type {
   GiftsPage,
   MemoriesPage,
   OwnGiftsPage,
+  ShellsPage,
 } from "../world/pages.ts";
 import {
   POSTS_PER_DAY,
@@ -93,11 +102,18 @@ import {
   toldOf,
 } from "./db/admin.ts";
 import {
+  glassLeftBy,
+  markDoingsTold,
+  noteDoing,
+  pruneDoings,
+  untoldDoings,
+} from "./db/fish.ts";
+import {
   abandonJudging,
   addGift,
   addRefused,
   beginJudging,
-  emptyLetterbox,
+  emptyDoorstep,
   endJudging,
   forgetPicture,
   forgetSources,
@@ -105,7 +121,7 @@ import {
   giftCount,
   giftsOf,
   giftsOnMap,
-  inLetterbox,
+  inDoorstep,
   keptGifts,
   latestGifts,
   leftBy,
@@ -139,11 +155,26 @@ import {
   untoldMakes,
 } from "./db/makes.ts";
 import {
+  endShell,
+  forgetWallet,
+  landedShells,
+  landedTotals,
+  lapseShells,
+  markShellSent,
+  nextShell,
+  noteShellTrouble,
+  oweShell,
+  takeBackShell,
+  walletOfGift,
+} from "./db/shells.ts";
+import type { ShellRow } from "./db/shells.ts";
+import {
   abandonReads,
   abandonSleeps,
   appendEvents,
   beginRead,
   beginSleep,
+  countCheck,
   endRead,
   endSleep,
   eventsBetween,
@@ -152,9 +183,11 @@ import {
   loadLoop,
   loadMemory,
   loadQuestions,
+  loadFixtures,
   loadMind,
   loadSeal,
   loadWorld,
+  loadCoin,
   loadX,
   logThought,
   logTurn,
@@ -166,9 +199,11 @@ import {
   saveLoop,
   saveMemory,
   saveQuestions,
+  saveFixtures,
   saveMind,
   saveSeal,
   saveWorld,
+  saveCoin,
   saveX,
   loadInterests,
   markTold,
@@ -210,6 +245,14 @@ import {
   writtenOn,
 } from "./db/x.ts";
 import { diaryOf } from "./diary.ts";
+import type { Seat } from "./fishes.ts";
+import {
+  answerAsk,
+  describeDoings,
+  isWords,
+  newsOfGlass,
+  readAsk,
+} from "./fishes.ts";
 import type { Found } from "./gifts.ts";
 import {
   adminView,
@@ -222,14 +265,36 @@ import {
 } from "./gifts.ts";
 import type { LoopState, Step } from "./heartbeat.ts";
 import { beat, createLoop, isGiftNews } from "./heartbeat.ts";
+import {
+  COIN_EVERY_MS,
+  createRpc,
+  lookAtCoin,
+  readCoinSettings,
+} from "./jobs/coin.ts";
+import type { CoinSettings, Send } from "./jobs/coin.ts";
 import type { Judge, Judged } from "./jobs/gifts.ts";
 import { createJudge, fitJudged } from "./jobs/gifts.ts";
 import type { Checked, Maker } from "./jobs/maker.ts";
 import { createMaker, fitMade } from "./jobs/maker.ts";
 import type { Reader } from "./jobs/reader.ts";
 import { createReader, fitReading } from "./jobs/reader.ts";
+import {
+  SHELLS_EVERY_MS,
+  SHELLS_SHOWN,
+  SHELL_KEPT_MS,
+  SHELL_TRIES,
+  fateOfShell,
+  lamportsOf,
+  ledgerOf,
+  prepareShell,
+  purseFor,
+  readShellSettings,
+  sendShell,
+} from "./jobs/shell.ts";
+import type { Purse, ShellSettings } from "./jobs/shell.ts";
 import type { Sleeper } from "./jobs/sleep.ts";
 import { composeDay, createSleeper, fitOnly } from "./jobs/sleep.ts";
+import { networkFrom } from "./limits.ts";
 import type { Making } from "./makes.ts";
 import { madeKey, madeView, newsOfMake } from "./makes.ts";
 import { remember, wonder } from "./memory/cue.ts";
@@ -251,7 +316,7 @@ import { PERSONA } from "./mind/brief.ts";
 import { PRICES } from "./mind/cost.ts";
 import type { Mind, Spend } from "./mind/mind.ts";
 import { TurnError } from "./mind/mind.ts";
-import type { Moderate } from "./mind/moderation.ts";
+import type { CheckOptions, Moderate } from "./mind/moderation.ts";
 import {
   createModerator,
   createPictureModerator,
@@ -259,9 +324,18 @@ import {
 } from "./mind/moderation.ts";
 import type { Observation } from "./mind/observation.ts";
 import { createSessionMind } from "./mind/session-mind.ts";
+import type { Fixed } from "./mind/sessions.ts";
+import { createFixtures } from "./mind/sessions.ts";
 import { createWanderer } from "./mind/wanderer.ts";
 import { cleanDrawing, cleanPicture } from "./pictures.ts";
-import { markOf, newVisitorId, visitorOf } from "./visitors.ts";
+import { isWalletAddress } from "./solana/address.ts";
+import {
+  cookieOf,
+  markOf,
+  newVisitorId,
+  openVisitor,
+  visitorOf,
+} from "./visitors.ts";
 import type { Teller, Vitals } from "./watch.ts";
 import {
   TEST_LINE,
@@ -270,17 +344,19 @@ import {
   tellerFor,
   troubleOf,
 } from "./watch.ts";
-import type { Ask, Mentioned, XAccount, XApp } from "./x-api.ts";
+import type { Ask, Mentioned, Tokens, XAccount, XApp } from "./x-api.ts";
 import {
   XError,
   authorizeUrl,
   challengeFor,
+  describePicture,
   exchangeCode,
   randomWord,
   readMentions,
   refreshTokens,
   revokeToken,
   sendPost,
+  uploadPicture,
   whoAmI,
 } from "./x-api.ts";
 import type { Dropped, XSettings } from "./x.ts";
@@ -306,6 +382,12 @@ import {
 /** How often the loop checks whether a heartbeat is due, in seconds. */
 const TICK_SECONDS = 2;
 
+/** How long a fish's id is. */
+const FISH_ID_LENGTH = 12;
+
+/** How long what a fish did by Kotako is news for, in real time. */
+const FISH_NEWS_MS = 30 * 60 * 1000;
+
 /** With the clock sped up for development, check as often as allowed. */
 const FAST_TICK_SECONDS = 1;
 
@@ -326,13 +408,13 @@ const SLEEP_EFFORT = "low";
 const READ_LIMIT_MS = 30_000;
 const READER_EFFORT = "low";
 
-/** How many of the things Pikku has been curious about the mind is told. */
+/** How many of the things Kotako has been curious about the mind is told. */
 const CURIOUS_SHOWN = 3;
 
-/** How many of the things Pikku keeps coming back to a new session is told. */
+/** How many of the things Kotako keeps coming back to a new session is told. */
 const LASTING_SHOWN = 3;
 
-/** How many of the things Pikku is curious about the page of its mind shows. */
+/** How many of the things Kotako is curious about the page of its mind shows. */
 const CURIOUS_LISTED = 8;
 
 /** Looking at a gift is given up on if it takes longer than this. */
@@ -359,18 +441,18 @@ const MAKE_CHECK_LIMIT_MS = 30_000;
 const MAKE_LIMIT_MS = 5 * 60_000;
 
 /**
- * How long a paused Pikku is sent to bed for, in Pikku's time. Resuming ends
- * it sooner, and a pause that outlasts it sends Pikku back to bed.
+ * How long a paused Kotako is sent to bed for, in Kotako's time. Resuming ends
+ * it sooner, and a pause that outlasts it sends Kotako back to bed.
  */
 const PAUSE_REST_MS = 30 * DAY_MS;
 
 /** How many real days of turns the log keeps. */
 const TURN_LOG_DAYS = 7;
 
-/** How many of the things Pikku has made the gallery shows. */
+/** How many of the things Kotako has made the gallery shows. */
 const MADE_SHOWN = 60;
 
-/** How many of the things Pikku has kept the gifts page shows. */
+/** How many of the things Kotako has kept the gifts page shows. */
 const KEPT_SHOWN = 48;
 
 /** How many of their own gifts a visitor is shown. */
@@ -406,6 +488,12 @@ export interface Offer {
   kind: GiftKind;
   note: string | null;
   picture: Uint8Array | null;
+  /**
+   * The address on Solana to send a shell back to, as the visitor wrote
+   * it. Empty or left out for none. It is never shown to the judge or to
+   * Kotako.
+   */
+  wallet?: string;
 }
 
 /** Who something is left by, as far as the counting of it goes. */
@@ -462,7 +550,7 @@ const tidyOffer = (offer: Offer): Tidy | GiftRefusal => {
     : "picture";
 };
 
-/** What Pikku is told, and viewers are shown, when a look is over. */
+/** What Kotako is told, and viewers are shown, when a look is over. */
 const newsOf = (looked: Looked, at: number): WorldEvent => {
   const { reading } = looked;
 
@@ -471,7 +559,7 @@ const newsOf = (looked: Looked, at: number): WorldEvent => {
       at,
       kind: "read",
       link: reading.url,
-      text: `Pikku read \u201C${reading.title}\u201D on ${reading.site}: ${reading.summary}`,
+      text: `Kotako read \u201C${reading.title}\u201D on ${reading.site}: ${reading.summary}`,
     };
   }
 
@@ -479,8 +567,8 @@ const newsOf = (looked: Looked, at: number): WorldEvent => {
     at,
     kind: "read",
     text: looked.ok
-      ? `Pikku looked up \u201C${looked.topic}\u201D and found nothing worth reading.`
-      : "The old computer froze before Pikku could read anything.",
+      ? `Kotako looked up \u201C${looked.topic}\u201D and found nothing worth reading.`
+      : "The panel went dark before Kotako could read anything.",
   };
 };
 
@@ -490,12 +578,12 @@ const SLEEP_RETRY_MS = 60_000;
 
 /**
  * With this little of the day's last sleep left, the day is gone over even
- * if Pikku has not got to bed. The sleep is only half an hour, and something
+ * if Kotako has not got to bed. The sleep is only half an hour, and something
  * long begun just before it can take the whole of it.
  */
 const LAST_CALL_MS = 5 * MINUTE;
 
-/** A day to go over, and the stretch of the island's time it took up. */
+/** A day to go over, and the stretch of the reef's time it took up. */
 interface Due {
   day: number;
   from: number;
@@ -547,10 +635,19 @@ const settle = async (
 };
 
 /**
- * The whole of Pikku: the world, the loop that keeps it moving, and the state
+ * The whole of Kotako: the world, the loop that keeps it moving, and the state
  * viewers watch. There is one instance, and everything it knows is in its
  * own SQLite database, so it picks up where it left off after a restart.
  */
+/** A viewer's seat on the reef, kept on its own connection. */
+const seatOf = (connection: Connection): Seat | null => {
+  // SAFETY: a viewer's connection is only ever given a seat, in `onConnect`
+  // and `onMessage`, or nothing at all.
+  const seated = connection as Connection<Seat | null>;
+
+  return seated.state ?? null;
+};
+
 export class CreatureAgent extends Agent<Env, ViewerState | null> {
   initialState: ViewerState | null = null;
 
@@ -563,14 +660,17 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** The heartbeat that is running now, if one is. There is only ever one. */
   #beating: Promise<void> | null = null;
 
-  /** What goes over each day while Pikku sleeps, once it is known if anything does. */
+  /** What goes over each day while Kotako sleeps, once it is known if anything does. */
   #sleeper: Sleeper | null | undefined;
 
   /** The going-over that is under way now, if one is. */
   #sleeping: Promise<void> | null = null;
 
-  /** A client for OpenAI's API, once it is known if there is a key for one. */
-  #client: OpenAI | null | undefined;
+  /** A client for Claude's API, once it is known if there is a key for one. */
+  #client: Anthropic | null | undefined;
+
+  /** The agent and environment this world's sessions are opened with. */
+  #fixed: Fixed | undefined;
 
   /** What looks things up on the web, once it is known if anything does. */
   #reader: Reader | null | undefined;
@@ -605,10 +705,28 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** The post that is being sent to X, if one is. */
   #posting: Promise<void> | null = null;
 
-  /** The look at what has been written to Pikku on X, if one is under way. */
+  /** The look at what has been written to Kotako on X, if one is under way. */
   #asking: Promise<void> | null = null;
 
-  /** The thing written to Pikku that is being looked at, if one is. */
+  /** Reading Kotako's coin, while that is going on. */
+  #counting: Promise<void> | null = null;
+
+  /** How Solana is reached. Null for the network itself. */
+  #solana: Send | null = null;
+
+  /** The secret of a wallet to send shells from, in place of the reef's own. */
+  #shellSecret: string | null = null;
+
+  /** Seeing to a shell, while that is going on. */
+  #paying: Promise<void> | null = null;
+
+  /** When the shells were last seen to, in real milliseconds. */
+  #paidAt = 0;
+
+  /** What shells are sent with, once it has been made, and from what secret. */
+  #purse: { secret: string; purse: Purse | null } | null = null;
+
+  /** The thing written to Kotako that is being looked at, if one is. */
   #weighing: Promise<void> | null = null;
 
   /** The renewal of the sign-in to X that is under way, if one is. */
@@ -659,7 +777,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * The world time until which Pikku must stay in bed because the mind has
+   * The world time until which Kotako must stay in bed because the mind has
    * spent its money for the day, or null if it has not.
    */
   #spentUntil(real: number): number | null {
@@ -670,8 +788,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * The world time until which Pikku must stay in bed, or null if Pikku
-   * need not. A paused Pikku is kept there just as one out of money is, and
+   * The world time until which Kotako must stay in bed, or null if Kotako
+   * need not. A paused Kotako is kept there just as one out of money is, and
    * for the same reason nothing that costs money is started.
    */
   #restUntil(real: number): number | null {
@@ -681,12 +799,12 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   async onStart(): Promise<void> {
-    // There is one Pikku, and it is nobody's child. The Agents SDK can start
+    // There is one Kotako, and it is nobody's child. The Agents SDK can start
     // an object inside another, with storage of its own, and a copy of the
     // world begun that way would have a mind and a day's money of its own.
     // Nothing here asks for one, so one that is asked to start does not.
     if (this.parentPath.length > 0) {
-      throw new Error("There is one Pikku, and it has no children.");
+      throw new Error("There is one Kotako, and it has no children.");
     }
 
     migrate(this.#sql);
@@ -769,15 +887,226 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     return Promise.resolve(new Response("Not found", { status: 404 }));
   }
 
-  /** Viewers watch. Nothing a viewer sends can change anything. */
+  /**
+   * Viewers watch. Nothing a viewer sends can change the world: the one
+   * thing listened to is what a visitor asks of the fish they swim as,
+   * which `onMessage` reads, and a fish is not part of the world.
+   */
   // oxlint-disable-next-line class-methods-use-this -- overrides an Agent hook.
   shouldConnectionBeReadonly(): boolean {
     return true;
   }
 
-  onConnect(connection: Connection): void {
+  /**
+   * A viewer comes: it is sent the clock and the fish, and given a seat, so
+   * that it can be a fish if its visitor wants to.
+   */
+  async onConnect(
+    connection: Connection,
+    context: ConnectionContext
+  ): Promise<void> {
     const message: ClockMessage = { now: this.#now(), type: CLOCK_MESSAGE };
     connection.send(JSON.stringify(message));
+
+    const { look, who } = await this.#whoIs(context.request);
+
+    const seat: Seat = {
+      ...lookOf(look),
+      fish: null,
+      gesturedAt: 0,
+      swamAt: 0,
+      who,
+    };
+
+    connection.setState(seat);
+    connection.send(this.#fishMessage());
+  }
+
+  /**
+   * What a viewer asks of its fish. Nothing else a viewer sends is listened
+   * to, and nothing it sends changes the world: a fish is not part of it.
+   */
+  onMessage(connection: Connection, message: WSMessage): void {
+    const ask = isWords(message) ? readAsk(message) : null;
+    const seat = seatOf(connection);
+    const world = loadWorld(this.#sql);
+
+    if (ask === null || seat === null || world === null) {
+      return;
+    }
+
+    const real = Date.now();
+    const at = this.#now();
+    const others = this.#seats(connection);
+
+    const glass = (): number =>
+      Math.max(
+        0,
+        GLASS_PER_DAY - glassLeftBy(this.#sql, seat.who, real - REAL_DAY_MS)
+      );
+
+    const answered = answerAsk(seat, ask, {
+      at,
+      fish: others.filter((other) => other.fish !== null).length,
+      glass: glass(),
+      kotako: poseAt(world.creature, at),
+      newId: newVisitorId().slice(0, FISH_ID_LENGTH),
+      own: others.filter(
+        (other) => other.fish !== null && other.who === seat.who
+      ).length,
+      real,
+    });
+
+    connection.setState(answered.seat);
+
+    if (answered.done !== null) {
+      noteDoing(this.#sql, {
+        at,
+        hue: seat.hue,
+        kind: answered.done,
+        realAt: real,
+        who: seat.who,
+      });
+    }
+
+    const you: YouMessage = {
+      glass: answered.seat.fish === null ? null : glass(),
+      id: answered.seat.fish?.id ?? null,
+      type: YOU_MESSAGE,
+      why: answered.why,
+    };
+
+    connection.send(JSON.stringify(you));
+
+    if (answered.why === null) {
+      this.broadcast(this.#fishMessage());
+    }
+  }
+
+  /** A viewer goes, and its fish with it. */
+  onClose(connection: Connection): void {
+    const gone = seatOf(connection)?.fish ?? null;
+
+    if (gone === null) {
+      return;
+    }
+
+    // A page that has found the reef again has the same id as the one that
+    // went, so the one that went is told apart by being itself, and its fish
+    // by its own id.
+    const message = this.#fishMessage(gone.id);
+
+    for (const other of this.getConnections()) {
+      if (other !== connection && other.readyState === WebSocket.OPEN) {
+        other.send(message);
+      }
+    }
+  }
+
+  /**
+   * Who a viewer is, for the fish: where they are coming from, by the day's
+   * mark for it, which holds them to their share, and who they are by their
+   * cookie, if they have one, which gives their fish its colour.
+   */
+  async #whoIs(request: Request): Promise<{ look: string; who: string }> {
+    const real = Date.now();
+    const network = networkFrom(request);
+    const held = cookieOf(request.headers.get("Cookie"));
+
+    const visitor =
+      held === null ? null : await openVisitor(this.#seal(), held);
+
+    const who =
+      network === null
+        ? `one:${visitor ?? newVisitorId()}`
+        : `from:${await markOf(this.#seal(), network, spendingDayStart(real))}`;
+
+    return { look: visitor ?? who, who };
+  }
+
+  /** The seats of everyone watching, but one. */
+  #seats(except: Connection | null = null): Seat[] {
+    const seats: Seat[] = [];
+
+    for (const connection of this.getConnections<Seat | null>()) {
+      if (connection !== except && connection.state) {
+        seats.push(connection.state);
+      }
+    }
+
+    return seats;
+  }
+
+  /** The fish on the reef. */
+  #fish(): VisitorFish[] {
+    return this.#seats().flatMap((seat) =>
+      seat.fish === null ? [] : [seat.fish]
+    );
+  }
+
+  /** The fish, as every viewer is sent them, but one that has gone. */
+  #fishMessage(gone: string | null = null): string {
+    const message: FishMessage = {
+      fish: this.#fish().filter((fish) => fish.id !== gone),
+      type: FISH_MESSAGE,
+    };
+
+    return JSON.stringify(message);
+  }
+
+  /**
+   * The fish about Kotako, for a turn: how many are close by, and what they
+   * did by Kotako since the last turn, which is then told.
+   */
+  #fishFor(world: World, at: number): Observation["fish"] {
+    const kotako = poseAt(world.creature, at);
+
+    const near = this.#fish().filter((fish) =>
+      isNearKotako(fish, at, kotako)
+    ).length;
+
+    const untold = untoldDoings(
+      this.#sql,
+      ["bubbles", "loop", "nudge"],
+      Date.now() - FISH_NEWS_MS
+    );
+
+    markDoingsTold(
+      this.#sql,
+      untold.map(({ id }) => id)
+    );
+
+    return { did: describeDoings(untold), near };
+  }
+
+  /**
+   * Tells Kotako of the sea glass the fish have left, as news, and writes it
+   * in the diary.
+   */
+  tellFish(at: number, real: number): boolean {
+    const loop = loadLoop(this.#sql);
+
+    const glass =
+      this.#beating === null
+        ? untoldDoings(this.#sql, ["glass"], real - REAL_DAY_MS)
+        : [];
+
+    if (loop === null || glass.length === 0) {
+      return false;
+    }
+
+    const news = glass.map(({ hue }) => newsOfGlass(hue, at));
+    this.ctx.storage.transactionSync(() => {
+      appendEvents(this.#sql, news);
+      saveLoop(this.#sql, { ...loop, inbox: [...loop.inbox, ...news] });
+      markDoingsTold(
+        this.#sql,
+        glass.map(({ id }) => id)
+      );
+    });
+    this.#publish();
+
+    return true;
   }
 
   /** Starts whatever is due. Called by the recurring schedule. */
@@ -791,18 +1120,21 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     this.tellMakes(at);
     this.tellPosts(at);
     this.tellMentions(at, real);
+    this.tellFish(at, real);
     this.startRead();
     this.startJudging(at);
     this.tendMake();
     this.startPost();
     this.checkMentions(real);
+    this.checkCoin(real);
+    this.checkShells(real);
     this.startWeighing(real);
     this.startSleep(at);
     this.startBeat(at);
   }
 
   /**
-   * Starts looking up the next thing Pikku asked the old computer for, if
+   * Starts looking up the next thing Kotako asked the panel for, if
    * anything is waiting, and returns without waiting for it.
    */
   startRead(): boolean {
@@ -813,7 +1145,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       return false;
     }
 
-    const reader = this.#readerFor(world.seed);
+    const reader = this.#readerFor();
 
     // It costs money, so nothing is looked up once the day's is spent.
     if (reader === null || this.#restUntil(Date.now()) !== null) {
@@ -849,7 +1181,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     await this.#reading;
   }
 
-  /** Looks one thing up, checks what was found, and keeps it for Pikku. */
+  /** Looks one thing up, checks what was found, and keeps it for Kotako. */
   async #look(
     reader: Reader,
     moderate: Moderate,
@@ -888,7 +1220,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Tells Pikku, and viewers, how any look that is over went. It is told as
+   * Tells Kotako, and viewers, how any look that is over went. It is told as
    * news, so the mind hears of it at its next turn. Nothing is told while a
    * heartbeat is running, which keeps its own copy of the news.
    */
@@ -911,7 +1243,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         markTold(this.#sql, looked.id, at);
       }
 
-      // What Pikku reads about is what Pikku is taken to be curious about.
+      // What Kotako reads about is what Kotako is taken to be curious about.
       saveInterests(
         this.#sql,
         feed(loadInterests(this.#sql), subjects, dayNumber(world.creature, at))
@@ -923,8 +1255,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * The app at X that Pikku posts through, and the one name Pikku may have
-   * there, if the settings for them are all given. Null means Pikku has no
+   * The app at X that Kotako posts through, and the one name Kotako may have
+   * there, if the settings for them are all given. Null means Kotako has no
    * name on X, and nothing here ever asks X for anything.
    */
   #x(): (XApp & XSettings) | null {
@@ -939,16 +1271,289 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     return settings === null ? null : { ...settings, ask: this.#xAsk };
   }
 
+  /** Swaps how Solana is reached. Only tests do this. */
+  useSolana(send: Send): void {
+    this.#solana = send;
+  }
+
+  /**
+   * Starts reading Kotako's coin, if the reef has one and it is time to, and
+   * returns without waiting for the answer. It reads what anyone may read,
+   * sends nothing and costs nothing, so it goes on while Kotako is paused or
+   * asleep. What it finds is for the picture, and none of it is told to
+   * Kotako.
+   *
+   * It goes by real time, which is given so that the tests can choose it.
+   */
+  checkCoin(real: number = Date.now()): boolean {
+    const settings = this.#coinSettings();
+    const kept = loadCoin(this.#sql);
+
+    if (
+      settings === null ||
+      this.#counting !== null ||
+      real - kept.askedAt < COIN_EVERY_MS
+    ) {
+      return false;
+    }
+
+    // It has been asked now, whatever comes of the asking.
+    saveCoin(this.#sql, { ...kept, askedAt: real });
+
+    const count = async (): Promise<void> => {
+      const rpc = createRpc(settings.rpcUrl, this.#solana ?? fetch);
+      const at = readClock(this.#clock(real), real);
+      const purse = await this.#purseFor(settings);
+      const shells = this.#shellSettings();
+
+      const { coin, problems } = await lookAtCoin(
+        settings,
+        rpc,
+        kept.seen,
+        at,
+        purse === null || shells === null
+          ? null
+          : { from: purse.wallet.address, sol: shells.sol }
+      );
+
+      for (const problem of problems) {
+        console.warn(`Kotako's coin could not be read: ${problem}`);
+      }
+
+      saveCoin(this.#sql, { askedAt: real, seen: coin });
+      this.#publish();
+    };
+
+    this.#counting = settle(count(), "Reading Kotako's coin failed.", () => {
+      this.#counting = null;
+    });
+
+    return true;
+  }
+
+  /** Swaps the wallet shells are sent from, by its secret. Only tests do this. */
+  useShellWallet(secret: string): void {
+    this.#shellSecret = secret;
+  }
+
+  /** The reef's coin, if it has one. */
+  #coinSettings(): CoinSettings | null {
+    return readCoinSettings(
+      this.env.COIN_MINT,
+      this.env.COIN_TREASURY,
+      this.env.SOLANA_RPC_URL
+    );
+  }
+
+  /** What is sent back for a kept gift, on a reef with a coin that sends any. */
+  #shellSettings(): ShellSettings | null {
+    return this.#coinSettings() === null
+      ? null
+      : readShellSettings(
+          this.env.SHELL_SOL,
+          this.env.SHELLS_A_DAY,
+          this.#shellSecret ?? this.env.SHELL_WALLET_SECRET_KEY
+        );
+  }
+
+  /**
+   * What shells are sent with, or null on a reef that sends none. The
+   * wallet is made from its secret once and kept, as making it takes a
+   * moment. A secret that is not one sends nothing.
+   */
+  async #purseFor(coin: CoinSettings): Promise<Purse | null> {
+    const settings = this.#shellSettings();
+
+    if (settings === null) {
+      return null;
+    }
+
+    if (this.#purse?.secret !== settings.secret) {
+      const rpc = createRpc(coin.rpcUrl, this.#solana ?? fetch);
+      this.#purse = {
+        purse: await purseFor(settings, rpc),
+        secret: settings.secret,
+      };
+    }
+
+    return this.#purse.purse;
+  }
+
+  /**
+   * The address a visitor gave for a shell, as it is kept with a gift: null
+   * if they gave none or the reef sends none, and `false` if what they gave
+   * is not a wallet's address.
+   */
+  #walletGiven(written: string): string | false | null {
+    const address = written.trim();
+
+    if (address === "" || this.#shellSettings() === null) {
+      return null;
+    }
+
+    return isWalletAddress(address) && address;
+  }
+
+  /**
+   * Settles what was given with a gift for a shell, once the gift has been
+   * looked at. If Kotako kept it and an address came with it, a shell is
+   * owed, while the day has one left and the address has had none today.
+   * Either way the address is then forgotten from the gift.
+   */
+  #settleWallet(gift: string, kept: boolean, real: number): void {
+    const wallet = walletOfGift(this.#sql, gift);
+    const settings = this.#shellSettings();
+
+    if (kept && wallet !== null && settings !== null) {
+      oweShell(this.#sql, {
+        aDay: settings.aDay,
+        dayStart: spendingDayStart(real),
+        gift,
+        lamports: lamportsOf(settings.sol),
+        realAt: real,
+        wallet,
+      });
+    }
+
+    forgetWallet(this.#sql, gift);
+  }
+
+  /**
+   * Starts seeing to the next shell, if the reef sends any and it is time
+   * to, and returns without waiting. One shell is seen to at a time: one
+   * that was sent is asked after until Solana says what became of it, and
+   * only then is the next one sent.
+   *
+   * It goes by real time, which is given so that the tests can choose it.
+   */
+  checkShells(real: number = Date.now()): boolean {
+    const coin = this.#coinSettings();
+
+    if (
+      coin === null ||
+      this.#shellSettings() === null ||
+      this.#paying !== null ||
+      real - this.#paidAt < SHELLS_EVERY_MS
+    ) {
+      return false;
+    }
+
+    this.#paidAt = real;
+    lapseShells(this.#sql, real - SHELL_KEPT_MS);
+    const shell = nextShell(this.#sql);
+
+    if (shell === null) {
+      return false;
+    }
+
+    this.#paying = settle(
+      this.#seeTo(coin, shell),
+      "Seeing to a shell failed.",
+      () => {
+        this.#paying = null;
+      }
+    );
+
+    return true;
+  }
+
+  /** Sends a shell that is owed, or asks after one that was sent. */
+  async #seeTo(coin: CoinSettings, shell: ShellRow): Promise<void> {
+    const purse = await this.#purseFor(coin);
+
+    if (purse === null) {
+      return;
+    }
+
+    if (shell.signature !== null && shell.last_valid !== null) {
+      const fate = await fateOfShell(
+        purse.rpc,
+        shell.signature,
+        shell.last_valid
+      );
+
+      if (fate === "landed" || fate === "failed") {
+        endShell(this.#sql, shell.gift, fate);
+      }
+
+      if (fate === "expired") {
+        takeBackShell(this.#sql, shell.gift, SHELL_TRIES);
+      }
+
+      return;
+    }
+
+    const ready = await prepareShell(purse, shell.wallet, shell.lamports);
+
+    if (!ready.ok) {
+      noteShellTrouble(this.#sql, shell.gift, ready.why);
+
+      return;
+    }
+
+    // What it will go by is written down before it is sent, so that a
+    // sending the reef never hears back from can still be asked after, and
+    // is never sent a second time while the first might land.
+    markShellSent(this.#sql, shell.gift, {
+      lastValid: ready.lastValid,
+      signature: ready.signed.signature,
+    });
+
+    try {
+      await sendShell(purse.rpc, ready.signed.wire);
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      noteShellTrouble(this.#sql, shell.gift, why);
+      console.warn(`A shell could not be sent: ${why}`);
+    }
+  }
+
+  /**
+   * The shells the reef has sent, newest first, and what they come to. It
+   * is what anyone could work out from Solana, set down in one place.
+   */
+  readShells(): ShellsPage {
+    return ledgerOf(
+      landedShells(this.#sql, SHELLS_SHOWN),
+      landedTotals(this.#sql)
+    );
+  }
+
+  /** Waits for the shell that is being seen to, if one is. */
+  async whenPaid(): Promise<void> {
+    await this.#paying;
+  }
+
+  /** Waits for Kotako's coin to be read, if it is being. */
+  async whenCounted(): Promise<void> {
+    await this.#counting;
+  }
+
   /** Swaps how X is asked for things. Only tests do this. */
   useX(ask: Ask): void {
     this.#xAsk = ask;
   }
 
-  /** Who Pikku is signed in to X as, if X is set up and Pikku is signed in. */
+  /** Who Kotako is signed in to X as, if X is set up and Kotako is signed in. */
   #signedIn(): (XAccount & { since: number }) | null {
     const { account, tokens } = loadX(this.#sql);
 
     return this.#x() === null || tokens === null ? null : account;
+  }
+
+  /**
+   * Whether a post of Kotako's may carry a drawing: Kotako is signed in to
+   * X, the sign-in lets pictures be put up, and there is something to draw
+   * them with.
+   */
+  #drawsForPosts(seed: number): boolean {
+    const { tokens } = loadX(this.#sql);
+
+    return (
+      this.#signedIn() !== null &&
+      tokens?.media === true &&
+      this.#makerFor(seed) !== null
+    );
   }
 
   /** Notes what went wrong when X was asked for something, and when. */
@@ -960,8 +1565,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Begins signing Pikku in to X, on an admin's word. It answers with the
-   * address to go to, in a browser that is signed in to X as Pikku, to say
+   * Begins signing Kotako in to X, on an admin's word. It answers with the
+   * address to go to, in a browser that is signed in to X as Kotako, to say
    * there that the app may post. X sends the browser back with a ticket
    * that only this could have made, which is good once and for a few
    * minutes.
@@ -994,7 +1599,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    * coming back from X cannot show the admin secret, so the ticket stands in
    * for it: nothing is done for one that an admin's request did not just
    * make. The code is exchanged for tokens, X is asked whose they are, and
-   * they are kept only if they are the one account Pikku is to have. An
+   * they are kept only if they are the one account Kotako is to have. An
    * empty code means the person said no.
    */
   async finishX(state: string, code: string): Promise<XOutcome> {
@@ -1033,7 +1638,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
       saveX(this.#sql, {
         ...loadX(this.#sql),
-        // Only what is written to Pikku from now on is read, unless an
+        // Only what is written to Kotako from now on is read, unless an
         // admin asks for a look back.
         account: { ...account, since: Date.now() },
         backTo: null,
@@ -1051,7 +1656,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Signs Pikku out of X on an admin's word, and tells X that the tokens
+   * Signs Kotako out of X on an admin's word, and tells X that the tokens
    * are done with. Whatever X says to that, they are gone from here.
    */
   async disconnectX(): Promise<AdminPage | null> {
@@ -1071,7 +1676,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       try {
         await revokeToken(app, kept.tokens.refresh ?? kept.tokens.access);
       } catch (error) {
-        warn(`X was not told that Pikku has signed out: ${whyOf(error)}`);
+        warn(`X was not told that Kotako has signed out: ${whyOf(error)}`);
       }
     }
 
@@ -1080,16 +1685,24 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   /**
    * Renews the sign-in to X. If X will not renew it, the sign-in is over,
-   * and Pikku stays signed out until an admin signs in again. If X could
+   * and Kotako stays signed out until an admin signs in again. If X could
    * not be reached, it is tried again the next time a token is wanted.
    */
-  async #renew(app: XApp, refresh: string | null): Promise<string | null> {
+  async #renew(app: XApp, before: Tokens): Promise<string | null> {
     try {
+      const { refresh } = before;
+
       if (refresh === null) {
         throw new XError("X gave no way to renew the sign-in.", 401);
       }
 
-      const tokens = await refreshTokens(app, refresh, Date.now());
+      const tokens = await refreshTokens(
+        app,
+        refresh,
+        Date.now(),
+        before.media === true
+      );
+
       saveX(this.#sql, { ...loadX(this.#sql), tokens, trouble: null });
 
       return tokens.access;
@@ -1116,7 +1729,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   /**
    * A token to show X, renewed first if it is about to run out. Null if
-   * Pikku is not signed in or the sign-in could not be renewed. Two things
+   * Kotako is not signed in or the sign-in could not be renewed. Two things
    * that want one at the same moment share a renewal: X may take the old
    * token back as it hands over the new, and a second renewal with the old
    * one would then be turned away, and the sign-in lost.
@@ -1133,7 +1746,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       return tokens.access;
     }
 
-    this.#renewing ??= this.#renew(app, tokens.refresh);
+    this.#renewing ??= this.#renew(app, tokens);
 
     try {
       return await this.#renewing;
@@ -1143,7 +1756,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Starts sending the next thing Pikku wrote for X, if anything is
+   * Starts sending the next thing Kotako wrote for X, if anything is
    * waiting, and returns without waiting for it. A post is marked as being
    * sent before X is asked, so that one cut short by a restart is never
    * sent a second time.
@@ -1169,20 +1782,23 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   /**
    * Sends one post and notes what X calls it, or why it did not go. Nothing
-   * goes out while Pikku is paused or the day's money is spent.
+   * goes out while Kotako is paused or the day's money is spent.
    */
   async #send(next: Queued): Promise<void> {
     let post: string | null = null;
     let error: string | null = null;
+    let media: string | null = null;
 
     try {
       const access =
         this.#restUntil(Date.now()) === null ? await this.#xAccess() : null;
 
       if (access === null) {
-        error = "Pikku is not signed in to X, or is being kept in bed.";
+        error = "Kotako is not signed in to X, or is being kept in bed.";
       } else {
+        media = await this.#putUp(access, next);
         post = await sendPost(this.#xAsk, access, {
+          media,
           replyTo: next.mention,
           text: next.text,
         });
@@ -1193,7 +1809,52 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       warn(`A post could not be sent to X: ${error}`);
     }
 
-    endPost(this.#sql, next.id, { error, post });
+    endPost(this.#sql, next.id, { error, pictured: media !== null, post });
+  }
+
+  /**
+   * Puts the drawing that goes with a post up on X, with what it shows for
+   * anyone who cannot see it, and answers with what X calls it. If it cannot
+   * be put up, the post goes without it: the words are still Kotako's.
+   */
+  async #putUp(access: string, next: Queued): Promise<string | null> {
+    if (next.picture === null) {
+      return null;
+    }
+
+    let media: string | null = null;
+
+    try {
+      const kept = await this.env.PICTURES.get(next.picture);
+
+      if (kept === null) {
+        throw new Error("The drawing is not where it was kept.");
+      }
+
+      media = await uploadPicture(
+        this.#xAsk,
+        access,
+        new Uint8Array(await kept.arrayBuffer())
+      );
+    } catch (error) {
+      const why = whyOf(error);
+      this.#noteX(why);
+      warn(`A drawing could not be put up on X: ${why}`);
+
+      return null;
+    }
+
+    try {
+      await describePicture(this.#xAsk, access, {
+        media,
+        shows: next.shows ?? "",
+      });
+    } catch (error) {
+      // The drawing goes all the same, only without its words.
+      warn(`What a drawing shows could not be told to X: ${whyOf(error)}`);
+    }
+
+    return media;
   }
 
   /** Waits for whatever is being asked of X, or looked at from it, if anything is. */
@@ -1202,8 +1863,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Tells Pikku, and viewers, what became of anything Pikku wrote for X. It
-   * is told as news, as what Pikku reads is, and never while a heartbeat is
+   * Tells Kotako, and viewers, what became of anything Kotako wrote for X. It
+   * is told as news, as what Kotako reads is, and never while a heartbeat is
    * running.
    */
   tellPosts(at: number): boolean {
@@ -1229,7 +1890,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Has Pikku read what was written to it on X in the hours before it was
+   * Has Kotako read what was written to it on X in the hours before it was
    * signed in, on an admin's word. Nothing written before a sign-in is read
    * otherwise. It is asked for the next time X is asked anything, without
    * the quarter of an hour's wait, and is taken in as anything else is:
@@ -1254,11 +1915,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Starts asking X what has been written to Pikku, if it is time to, and
+   * Starts asking X what has been written to Kotako, if it is time to, and
    * returns without waiting for the answer. X charges for every post it
    * hands over, so it is asked only so often, for only so many at a time,
    * and not at all once a day's share has been read. Nothing is asked for
-   * that there is nothing to look at it with, or while Pikku is paused or
+   * that there is nothing to look at it with, or while Kotako is paused or
    * the day's money is spent.
    *
    * It goes by real time, which is given so that the tests can choose it.
@@ -1273,7 +1934,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       me === null ||
       this.#asking !== null ||
       real - kept.askedAt < MENTIONS_EVERY_MS ||
-      this.#judgeFor(world.seed) === null ||
+      this.#judgeFor() === null ||
       this.#restUntil(real) !== null ||
       mentionsReadSince(this.#sql, spendingDayStart(real)) >=
         MENTIONS_READ_PER_DAY
@@ -1286,7 +1947,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     saveX(this.#sql, { ...kept, askedAt: real, backTo: null });
     this.#asking = settle(
       this.runFiber("mentions", () => this.#ask(me, real, kept.backTo)),
-      "Reading what was written to Pikku on X failed.",
+      "Reading what was written to Kotako on X failed.",
       () => {
         this.#asking = null;
       }
@@ -1296,7 +1957,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Asks X what has been written to Pikku since the last look, and takes it
+   * Asks X what has been written to Kotako since the last look, and takes it
    * in. Given a time to read back to, it asks instead for what was written
    * between then and the sign-in: the same number of posts, taken in the
    * same way, with where the usual reading has got to left as it was.
@@ -1341,13 +2002,13 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     } catch (error) {
       const why = whyOf(error);
       this.#noteX(why);
-      warn(`What was written to Pikku on X could not be read: ${why}`);
+      warn(`What was written to Kotako on X could not be read: ${why}`);
     }
   }
 
   /**
-   * Writes down one post that names Pikku: to be looked at, or let go at
-   * the door. Someone who asks Pikku to stop is never written to again, and
+   * Writes down one post that names Kotako: to be looked at, or let go at
+   * the door. Someone who asks Kotako to stop is never written to again, and
    * nobody has more than a few things taken in a day, however much they
    * write. What is let go is kept without its words.
    */
@@ -1381,14 +2042,14 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Starts looking at the next thing written to Pikku on X, if there is one
+   * Starts looking at the next thing written to Kotako on X, if there is one
    * and something to look at it with, and returns without waiting.
    *
    * It goes by real time, which is given so that the tests can choose it.
    */
   startWeighing(real: number = Date.now()): boolean {
     const world = loadWorld(this.#sql);
-    const judge = world === null ? null : this.#judgeFor(world.seed);
+    const judge = world === null ? null : this.#judgeFor();
 
     if (
       world === null ||
@@ -1410,7 +2071,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     const { moderate } = this.#mind;
     this.#weighing = settle(
       this.runFiber("mention", () => this.#weigh(judge, moderate, next)),
-      "Looking at what was written to Pikku on X failed.",
+      "Looking at what was written to Kotako on X failed.",
       () => {
         this.#weighing = null;
       }
@@ -1420,11 +2081,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Looks at one thing written to Pikku, as a note in the letterbox is
+   * Looks at one thing written to Kotako, as a note on the doorstep is
    * looked at. The words and the name they came under are checked first,
-   * with the check that Pikku's own words get, which costs nothing. What
+   * with the check that Kotako's own words get, which costs nothing. What
    * passes goes to the judge that looks at gifts, as a note from a visitor,
-   * and only what the judge would have Pikku keep is ever told to Pikku.
+   * and only what the judge would have Kotako keep is ever told to Kotako.
    */
   async #weigh(
     judge: Judge,
@@ -1454,7 +2115,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     } catch (error) {
       failed = true;
       spend = error instanceof TurnError ? error.spend : spend;
-      warn(`Looking at what was written to Pikku on X failed: ${whyOf(error)}`);
+      warn(
+        `Looking at what was written to Kotako on X failed: ${whyOf(error)}`
+      );
     }
 
     endWeighing(this.#sql, mention.id, {
@@ -1467,11 +2130,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Tells Pikku, and viewers, of anything written to Pikku on X that has
+   * Tells Kotako, and viewers, of anything written to Kotako on X that has
    * been looked at and is fit to hear, and lets go of what has waited a day
    * for an answer. It is told as news, and never while a heartbeat is
    * running. Unlike a gift, it does not bring the mind's next turn forward:
-   * what is written from far away can wait until Pikku next looks up.
+   * what is written from far away can wait until Kotako next looks up.
    *
    * What has waited too long is judged by real time, which is given so that
    * the tests can choose it.
@@ -1501,7 +2164,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * What there is to do on X, for a Pikku that is signed in: how much of
+   * What there is to do on X, for a Kotako that is signed in: how much of
    * the day's writing is left, and who is waiting for an answer.
    */
   #xFor(observation: Observation): Observation["x"] {
@@ -1515,6 +2178,13 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       (written.postedAt ?? Number.NEGATIVE_INFINITY) + POST_REST_MS;
 
     return {
+      lastPostSeconds:
+        written.postedAt === null
+          ? null
+          : Math.max(
+              0,
+              Math.floor((observation.at - written.postedAt) / SECOND)
+            ),
       postReadyInSeconds: Math.max(
         0,
         Math.ceil((readyAt - observation.at) / SECOND)
@@ -1528,7 +2198,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     };
   }
 
-  /** Why an answer cannot be given, as Pikku is told it, or null if it can. */
+  /** Why an answer cannot be given, as Kotako is told it, or null if it can. */
   #unanswerable(to: string, replies: number): string | null {
     if (replies >= REPLIES_PER_DAY) {
       return "You have given all your answers for today.";
@@ -1542,13 +2212,17 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Why Pikku cannot write for X just now, as Pikku is told it, or null if
-   * Pikku can, or if the action is nothing to do with X. The world has
+   * Why Kotako cannot write for X just now, as Kotako is told it, or null if
+   * Kotako can, or if the action is nothing to do with X. The world has
    * already said the words could go out. This says whether there is
-   * anywhere for them to go: Pikku is signed in, the day's share is not
+   * anywhere for them to go: Kotako is signed in, the day's share is not
    * used up, and an answer has something to answer.
    */
   #barred(action: Action, at: number, day: number): string | null {
+    if (action.type === "play_with_fish") {
+      return this.#noFish(at);
+    }
+
     if (action.type !== "post" && action.type !== "reply") {
       return null;
     }
@@ -1575,7 +2249,19 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       : null;
   }
 
-  /** Pikku's name on X, for the admin page. */
+  /** Why Kotako cannot play with the fish, or null if there are some about. */
+  #noFish(at: number): string | null {
+    const world = loadWorld(this.#sql);
+    const kotako = world === null ? null : poseAt(world.creature, at);
+
+    const near =
+      kotako !== null &&
+      this.#fish().some((fish) => isNearKotako(fish, at, kotako));
+
+    return near ? null : "There are no fish about you to play with just now.";
+  }
+
+  /** Kotako's name on X, for the admin page. */
   #xSeen(real: number, day: number): XSeen {
     const { account, trouble } = loadX(this.#sql);
     const written = writtenOn(this.#sql, day);
@@ -1595,7 +2281,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Starts on the thing Pikku has set out to make, or looks in on the one
+   * Starts on the thing Kotako has set out to make, or looks in on the one
    * that is being made, and returns without waiting for either. Making takes
    * a minute or so, and the session doing it is written down, so a thing is
    * still collected if the server stops and starts in the middle of it.
@@ -1661,7 +2347,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   async #startOn(maker: Maker, next: Making, now: number): Promise<void> {
     try {
       const session = await maker.begin(
-        next.what,
+        { forPost: next.for_post === 1, what: next.what },
         AbortSignal.timeout(MAKE_BEGIN_LIMIT_MS)
       );
 
@@ -1735,7 +2421,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   /**
    * Checks what a session made and keeps its picture. The words are checked
-   * as Pikku's own are, and the picture is read through, stripped to the
+   * as Kotako's own are, and the picture is read through, stripped to the
    * picture alone and checked as a visitor's is, before it is kept.
    */
   async #keepMade(
@@ -1779,8 +2465,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Tells Pikku, and viewers, how anything Pikku set out to make came out.
-   * Like what Pikku reads, it is told as news, and never while a heartbeat
+   * Tells Kotako, and viewers, how anything Kotako set out to make came out.
+   * Like what Kotako reads, it is told as news, and never while a heartbeat
    * is running.
    */
   tellMakes(at: number): boolean {
@@ -1792,7 +2478,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       return false;
     }
 
-    // The picture is drawn in a minute, but a thing takes Pikku half an hour
+    // The picture is drawn in a minute, but a thing takes Kotako half an hour
     // to make, so nothing is said of it until the tools are down.
     const { activity } = world.creature;
 
@@ -1891,8 +2577,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Takes something a visitor wants to leave for Pikku, if it passes every
-   * check, and puts it in the letterbox. The answer comes with a cookie for
+   * Takes something a visitor wants to leave for Kotako, if it passes every
+   * check, and puts it on the doorstep. The answer comes with a cookie for
    * a visitor who had none.
    */
   async leaveGift(offer: Offer): Promise<{ answer: GiftAnswer } & Sealed> {
@@ -1908,11 +2594,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     const world = loadWorld(this.#sql);
     const checks = this.#giftChecks();
 
-    if (
-      world === null ||
-      checks === null ||
-      this.#judgeFor(world.seed) === null
-    ) {
+    if (world === null || checks === null || this.#judgeFor() === null) {
       return refuse("closed");
     }
 
@@ -1923,6 +2605,12 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
     if (isRefusal(tidy)) {
       return refuse(tidy);
+    }
+
+    const wallet = this.#walletGiven(offer.wallet ?? "");
+
+    if (wallet === false) {
+      return refuse("wallet");
     }
 
     const [words, picture] = await Promise.all([
@@ -1958,13 +2646,14 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     // The gift is written down before its picture is put away, so that the
     // bucket never holds a picture that nothing here knows of.
     const key = tidy.bytes === null ? null : pictureKey(id);
-    const place = LETTERBOX_PLACE;
+    const place = DOORSTEP_PLACE;
     addGift(this.#sql, {
       ...stamp,
       name: tidy.name,
       note: tidy.note,
       picture: key,
       place,
+      wallet,
     });
 
     if (tidy.bytes !== null && key !== null) {
@@ -1995,7 +2684,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Whether there is a gift Pikku has looked at that the mind has yet to
+   * Whether there is a gift Kotako has looked at that the mind has yet to
    * hear of. The next one is not looked at until it has, so that each is
    * heard of on a turn of its own.
    */
@@ -2009,16 +2698,16 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Has Pikku take whatever is in the letterbox out of it, if Pikku is
-   * beside it and awake, and starts looking at the next thing Pikku has in
-   * hand, if Pikku is awake and has heard of the last. It returns without
+   * Has Kotako take whatever is on the doorstep out of it, if Kotako is
+   * beside it and awake, and starts looking at the next thing Kotako has in
+   * hand, if Kotako is awake and has heard of the last. It returns without
    * waiting for the look, and says whether one was begun.
    */
   startJudging(at: number): boolean {
     const world = loadWorld(this.#sql);
-    const judge = world === null ? null : this.#judgeFor(world.seed);
+    const judge = world === null ? null : this.#judgeFor();
 
-    // Looking costs money, so the letterbox is left as it is once the day's
+    // Looking costs money, so the doorstep is left as it is once the day's
     // is spent, and when there is nobody to do the looking.
     if (
       world === null ||
@@ -2029,21 +2718,21 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     }
 
     // A gift is written down before its picture is put away, so for a moment
-    // there is one in the letterbox whose picture is not in the bucket yet.
+    // there is one on the doorstep whose picture is not in the bucket yet.
     // Taken out and looked at then, it would be found with no picture, and
     // lose one of its tries. So nothing is taken out until it is put away.
     if (this.#storing > 0) {
       return false;
     }
 
-    // Where Pikku has got to by now. The world is stored as the last
-    // heartbeat left it, and Pikku may have woken or walked home since, with
+    // Where Kotako has got to by now. The world is stored as the last
+    // heartbeat left it, and Kotako may have woken or walked home since, with
     // the heartbeat that would say so held up by this very look. At bedtime
-    // Pikku is on the way to bed, and the post waits until Pikku is up.
+    // Kotako is on the way to bed, and the post waits until Kotako is up.
     const { activity } = advanceWorld(world, at).world.creature;
     const up = isAwake(activity) && !isSleepTime(at);
 
-    if (up && atLetterbox(activity) && emptyLetterbox(this.#sql, at) > 0) {
+    if (up && atDoorstep(activity) && emptyDoorstep(this.#sql, at) > 0) {
       this.#publish();
     }
 
@@ -2092,7 +2781,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   /**
    * Looks at one gift and notes what becomes of it. A picture is only kept
-   * for as long as its gift might be: once Pikku lets one go, it is deleted.
+   * for as long as its gift might be: once Kotako lets one go, it is deleted.
    */
   async #open(judge: Judge, moderate: Moderate, found: Found): Promise<void> {
     const startedAt = Date.now();
@@ -2128,14 +2817,15 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       realAt: Date.now(),
       spend,
     });
+    this.#settleWallet(found.id, judged?.outcome === "kept", Date.now());
 
     await this.#clearPictures();
   }
 
   /**
-   * Deletes the picture of every gift that will never be shown: one Pikku
+   * Deletes the picture of every gift that will never be shown: one Kotako
    * let go of or lost, one that was turned away, one an admin took off the
-   * island. A gift goes on knowing where its picture is until the picture
+   * reef. A gift goes on knowing where its picture is until the picture
    * has gone, so one that could not be deleted is found here the next time
    * and tried again: whenever a gift has been looked at, and whenever the
    * world wakes.
@@ -2155,8 +2845,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Tells Pikku, and viewers, what became of any gift that has been looked
-   * at. Like what Pikku reads, it is told as news, and never while a
+   * Tells Kotako, and viewers, what became of any gift that has been looked
+   * at. Like what Kotako reads, it is told as news, and never while a
    * heartbeat is running.
    */
   tellGifts(at: number): boolean {
@@ -2174,7 +2864,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         ...loop,
         inbox: [...loop.inbox, ...told.map(({ news }) => news)],
         // The mind is due a turn at once, to hear of it. Whether it gets one
-        // is the heartbeat's to say: a Pikku in the middle of something is
+        // is the heartbeat's to say: a Kotako in the middle of something is
         // left to finish it. A mind that is failing keeps to its own pace.
         nextBeatAt:
           loop.failures === 0 ? Math.min(loop.nextBeatAt, at) : loop.nextBeatAt,
@@ -2189,7 +2879,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     return true;
   }
 
-  /** The latest things left for Pikku, whatever became of them, for an admin. */
+  /** The latest things left for Kotako, whatever became of them, for an admin. */
   listGifts(limit: number): AdminGifts {
     return {
       gifts: latestGifts(this.#sql, limit).map((row) => adminView(row)),
@@ -2198,10 +2888,10 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Takes a gift off the island for good, on an admin's word. It goes from
-   * the map and from what Pikku has kept, the line that told of it goes from
-   * the diary, and its picture is deleted. If Pikku has not been told of it
-   * yet, Pikku never is. What Pikku has already been told stays told.
+   * Takes a gift off the reef for good, on an admin's word. It goes from
+   * the map and from what Kotako has kept, the line that told of it goes from
+   * the diary, and its picture is deleted. If Kotako has not been told of it
+   * yet, Kotako never is. What Kotako has already been told stays told.
    */
   async removeGift(id: string): Promise<GiftRemoval> {
     // Nothing may be looking at the gift, or telling of it, as it goes. What
@@ -2217,7 +2907,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       return { ok: false, why: "unknown" };
     }
 
-    // A try that was turned away at the door left nothing on the island.
+    // A try that was turned away at the door left nothing on the reef.
     // Marked as removed, it would be taken for a gift that was left, and
     // count against what its visitor and their address may leave.
     if (wasTurnedAway(row)) {
@@ -2261,11 +2951,11 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /** The checks on what visitors leave, or null if there is no key for them. */
   #giftChecks(): GiftChecks | null {
     if (this.#checks === undefined) {
-      const client = this.#openai();
+      const client = this.#claude();
       this.#checks = client
         ? {
-            picture: createPictureModerator(client),
-            words: createModerator(client),
+            picture: createPictureModerator(this.#checking(client)),
+            words: createModerator(this.#checking(client)),
           }
         : null;
     }
@@ -2278,9 +2968,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    * there is a known one for this too. Otherwise nothing does, and nothing
    * can be left.
    */
-  #judgeFor(seed: number): Judge | null {
+  #judgeFor(): Judge | null {
     if (this.#judge === undefined) {
-      const client = this.#openai();
+      const client = this.#claude();
       const model: string = this.env.JUDGE_MODEL;
       const price = PRICES.get(model);
       const awake = PRICES.has(this.env.MIND_MODEL);
@@ -2289,10 +2979,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           ? createJudge({
               client,
               effort: JUDGE_EFFORT,
-              log: warn,
               model,
               price,
-              world: String(seed),
             })
           : null;
     }
@@ -2310,7 +2998,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     this.#checks = checks;
   }
 
-  /** What Pikku has kept, and whether anything can be left at the moment. */
+  /** What Kotako has kept, and whether anything can be left at the moment. */
   readGifts(): Omit<GiftsPage, "siteKey"> | null {
     const world = loadWorld(this.#sql);
 
@@ -2322,8 +3010,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       kept: keptGifts(this.#sql, KEPT_SHOWN).map((row) =>
         keptView(row, world.creature)
       ),
-      open: this.#giftChecks() !== null && this.#judgeFor(world.seed) !== null,
-      waiting: inLetterbox(this.#sql),
+      open: this.#giftChecks() !== null && this.#judgeFor() !== null,
+      shell: this.#shellSettings()?.sol ?? null,
+      waiting: inDoorstep(this.#sql),
     };
   }
 
@@ -2346,7 +3035,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Where a picture is, by its key in the bucket, if it is one Pikku kept.
+   * Where a picture is, by its key in the bucket, if it is one Kotako kept.
    * Null for anything else, so nothing is seen before it has been looked at.
    */
   giftPicture(id: string): string | null {
@@ -2393,13 +3082,13 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   /**
    * The day there is to go over at a moment, or null if there is none.
    *
-   * In the last sleep of a day it is that day, once Pikku is asleep. A
-   * Pikku that is still not in bed as that sleep ends has its day gone over
+   * In the last sleep of a day it is that day, once Kotako is asleep. A
+   * Kotako that is still not in bed as that sleep ends has its day gone over
    * all the same. No turn is asked for in sleep time, so with no heartbeat
    * running the day's thoughts are all in.
    *
    * At any other time it is a day that was missed: one whose last sleep
-   * went by while Pikku was paused or out of money, or with nothing running
+   * went by while Kotako was paused or out of money, or with nothing running
    * at all.
    */
   #dayDue(world: World, at: number): Due | null {
@@ -2433,7 +3122,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    * Starts going over a day, if one is due and has not been gone over, and
    * returns without waiting. It is the day that is ending, in the last of
    * its sleeps: the day's three other sleeps are only sleeps. Or it is a
-   * day that was missed, once Pikku is up again.
+   * day that was missed, once Kotako is up again.
    */
   startSleep(at: number): boolean {
     const world = this.#sleeping === null ? loadWorld(this.#sql) : null;
@@ -2443,9 +3132,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       return false;
     }
 
-    const sleeper = this.#sleeperFor(world.seed);
+    const sleeper = this.#sleeperFor();
 
-    // It costs money, so it waits while Pikku is paused, and once the day's
+    // It costs money, so it waits while Kotako is paused, and once the day's
     // money is spent. A day that is missed so is gone over later.
     if (sleeper === null || this.#restUntil(Date.now()) !== null) {
       return false;
@@ -2525,7 +3214,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         const { report, state } = consolidate(memory, fit.proposal, day);
         saveMemory(this.#sql, state);
 
-        // What Pikku wondered about is judged against Pikku's own thoughts.
+        // What Kotako wondered about is judged against Kotako's own thoughts.
         const wondered = reflect(
           loadQuestions(this.#sql),
           fit.proposal.musing ?? NO_MUSING,
@@ -2535,7 +3224,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
         saveQuestions(this.#sql, wondered.state);
 
-        // What the day was about adds to what Pikku is curious about, if the
+        // What the day was about adds to what Kotako is curious about, if the
         // day's own diary has the words for it.
         const subjects = takenFrom(fit.proposal.subjects ?? [], diary);
         saveInterests(this.#sql, feed(loadInterests(this.#sql), subjects, day));
@@ -2566,31 +3255,70 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     }
   }
 
-  /** A client for OpenAI's API, or null if there is no key to use one with. */
-  #openai(): OpenAI | null {
+  /** A client for Claude's API, or null if there is no key to use one with. */
+  #claude(): Anthropic | null {
     if (this.#client === undefined) {
       // Declared as always there, but in development it may not have been set.
-      const key: string | undefined = this.env.OPENAI_API_KEY;
+      const key: string | undefined = this.env.ANTHROPIC_API_KEY;
       this.#client = key
-        ? new OpenAI({ apiKey: key, maxRetries: 0, timeout: REQUEST_LIMIT_MS })
+        ? new Anthropic({
+            apiKey: key,
+            maxRetries: 0,
+            timeout: REQUEST_LIMIT_MS,
+          })
         : null;
     }
 
     return this.#client;
   }
 
-  /** Swaps the client for OpenAI's API for another. Only tests do this. */
-  useClient(client: OpenAI): void {
+  /** Swaps the client for Claude's API for another. Only tests do this. */
+  useClient(client: Anthropic): void {
     this.#client = client;
+    this.#fixed = undefined;
+  }
+
+  /**
+   * The agent and the environment this world's sessions are opened with.
+   * They are made the first time a session is wanted, and their names are
+   * kept from then on.
+   */
+  #fixedFor(client: Anthropic, seed: number): Fixed {
+    this.#fixed ??= createFixtures({
+      client,
+      memory: {
+        load: () => loadFixtures(this.#sql),
+        save: (fixtures) => {
+          saveFixtures(this.#sql, fixtures);
+        },
+      },
+      model: this.env.MIND_MODEL,
+      world: String(seed),
+    });
+
+    return this.#fixed;
+  }
+
+  /**
+   * What a check of whether something is fit to show is made with. Each one
+   * is a question to a model, so what it costs is counted with the rest.
+   */
+  #checking(client: Anthropic): CheckOptions {
+    return {
+      client,
+      onSpend: (dollars, usage) => {
+        countCheck(this.#sql, Date.now(), dollars, usage);
+      },
+    };
   }
 
   /**
    * What goes over each day: a model, if the mind is on one and there is a
    * known model for this too. Otherwise nothing does, and nothing is kept.
    */
-  #sleeperFor(seed: number): Sleeper | null {
+  #sleeperFor(): Sleeper | null {
     if (this.#sleeper === undefined) {
-      const client = this.#openai();
+      const client = this.#claude();
       const model: string = this.env.SLEEP_MODEL;
       const price = PRICES.get(model);
       const awake = PRICES.has(this.env.MIND_MODEL);
@@ -2599,10 +3327,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           ? createSleeper({
               client,
               effort: SLEEP_EFFORT,
-              log: warn,
               model,
               price,
-              world: String(seed),
             })
           : null;
     }
@@ -2614,9 +3340,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    * What looks things up: a model that can search the web, if the mind is on
    * a model and there is a known one for this too. Otherwise nothing does.
    */
-  #readerFor(seed: number): Reader | null {
+  #readerFor(): Reader | null {
     if (this.#reader === undefined) {
-      const client = this.#openai();
+      const client = this.#claude();
       const model: string = this.env.READER_MODEL;
       const price = PRICES.get(model);
       const awake = PRICES.has(this.env.MIND_MODEL);
@@ -2625,10 +3351,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           ? createReader({
               client,
               effort: READER_EFFORT,
-              log: warn,
               model,
               price,
-              world: String(seed),
             })
           : null;
     }
@@ -2648,7 +3372,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
    */
   #makerFor(seed: number): Maker | null {
     if (this.#maker === undefined) {
-      const client = this.#openai();
+      const client = this.#claude();
       const model: string = this.env.MAKER_MODEL;
       const price = PRICES.get(model);
       const awake = PRICES.has(this.env.MIND_MODEL);
@@ -2657,6 +3381,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           ? createMaker({
               client,
               effort: MAKER_EFFORT,
+              fixed: this.#fixedFor(client, seed),
               log: warn,
               model,
               price,
@@ -2673,7 +3398,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     this.#maker = maker;
   }
 
-  /** The latest things Pikku has made, newest first, and how many in all. */
+  /** The latest things Kotako has made, newest first, and how many in all. */
   readGallery(): GalleryPage | null {
     const world = loadWorld(this.#sql);
 
@@ -2710,20 +3435,20 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * The mind Pikku runs on: a session on a model if there is a key and a
+   * The mind Kotako runs on: a session on a model if there is a key and a
    * known model to use it with, and the scripted stand-in if not.
    */
   #createMind(seed: number): Mind {
-    const client = this.#openai();
+    const client = this.#claude();
     const model: string = this.env.MIND_MODEL;
     const price = PRICES.get(model);
 
     if (!client || !price) {
       const why = client
         ? `no price is known for the model "${model}"`
-        : "no OPENAI_API_KEY is set";
+        : "no ANTHROPIC_API_KEY is set";
 
-      console.warn(`Pikku is running on the stand-in mind: ${why}.`);
+      console.warn(`Kotako is running on the stand-in mind: ${why}.`);
 
       return createWanderer(seed);
     }
@@ -2731,7 +3456,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     return createSessionMind({
       client,
       effort: MIND_EFFORT,
-      // What Pikku has become and worked out goes into the instructions.
+      fixed: this.#fixedFor(client, seed),
+      // What Kotako has become and worked out goes into the instructions.
       growth: () => {
         const { skills, traits } = loadMemory(this.#sql);
 
@@ -2744,9 +3470,12 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           ),
         };
       },
-      // A Pikku signed in to X is offered what is done there, under the name
-      // it is signed in as.
-      abilities: () => ({ x: this.#signedIn()?.handle ?? null }),
+      // A Kotako signed in to X is offered what is done there, under the name
+      // it is signed in as, and a drawing with a post where one can be had.
+      abilities: () => ({
+        pictures: this.#drawsForPosts(seed),
+        x: this.#signedIn()?.handle ?? null,
+      }),
       memory: {
         load: () => loadMind(this.#sql),
         save: (state) => {
@@ -2754,7 +3483,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         },
       },
       model,
-      moderate: createModerator(client),
+      moderate: createModerator(this.#checking(client)),
       price,
       // Tells this world's sessions from any other world's on the same key.
       world: String(seed),
@@ -2837,7 +3566,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           saveMemory(this.#sql, found.state);
         }
 
-        // A question of Pikku's own may come back to mind as well.
+        // A question of Kotako's own may come back to mind as well.
         const questions = loadQuestions(this.#sql);
         const wondering = wonder(questions, observation);
 
@@ -2854,6 +3583,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
           lasting: lastingOf(interests, observation.day, LASTING_SHOWN),
           made: madeTitles(this.#sql, MADE_RECALLED),
           madeToday: thingMadeOn(this.#sql, observation.day),
+          fish: this.#fishFor(world, observation.at),
           x: this.#xFor(observation),
         };
       },
@@ -2862,7 +3592,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     });
   }
 
-  /** Puts what Pikku sat down to look up in the queue for the reader. */
+  /** Puts what Kotako sat down to look up in the queue for the reader. */
   #queueLook(step: Step): void {
     const { done } = step;
 
@@ -2879,7 +3609,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     });
   }
 
-  /** Puts what Pikku stood at the workbench to make in the queue for the maker. */
+  /** Puts what Kotako settled at the workbench to make in the queue for the maker. */
   #queueMake(step: Step): void {
     const { done } = step;
 
@@ -2897,9 +3627,9 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Puts what Pikku sat down to write for X in the queue to be sent, as the
+   * Puts what Kotako sat down to write for X in the queue to be sent, as the
    * words would go out. An answer is queued with what it answers, which is
-   * then answered: each thing written to Pikku gets one answer at most,
+   * then answered: each thing written to Kotako gets one answer at most,
    * whether or not it goes out.
    */
   #queuePost(step: Step): void {
@@ -2920,15 +3650,41 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
         ? mentionFrom(this.#sql, tidyHandle(done.action.to) ?? "")
         : null;
 
+    // A drawing is only had where one can be. Asked for anywhere else, the
+    // words go alone, and Kotako is told so when they have gone.
+    const picture =
+      done.action.type === "post" &&
+      done.action.picture !== undefined &&
+      this.#drawsForPosts(step.world.seed)
+        ? done.action.picture
+        : null;
+
+    const day = dayNumber(step.world.creature, done.at);
+    const realAt = Date.now();
+
     // An answer with nothing to answer is never sent as a post of its own.
     if (done.action.type === "post" || answers !== null) {
       queuePost(this.#sql, {
         answers,
         at: done.at,
         callId: done.callId,
-        day: dayNumber(step.world.creature, done.at),
-        realAt: Date.now(),
+        day,
+        picture,
+        realAt,
         text: written.ok ? written.text : done.action.text.trim(),
+      });
+    }
+
+    // The drawing is made as a thing at the workbench is, and handed to the
+    // post when it is done.
+    if (picture !== null) {
+      queueMake(this.#sql, {
+        at: done.at,
+        callId: done.callId,
+        day,
+        forPost: true,
+        realAt,
+        what: picture,
       });
     }
   }
@@ -2988,7 +3744,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     };
   }
 
-  /** Who Pikku is: the persona, and what Pikku has added to it. */
+  /** Who Kotako is: the persona, and what Kotako has added to it. */
   readBrain(): BrainPage {
     const { skills, traits } = loadMemory(this.#sql);
     const questions = loadQuestions(this.#sql);
@@ -3030,7 +3786,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     };
   }
 
-  /** What Pikku remembers, with how firmly each memory is held today. */
+  /** What Kotako remembers, with how firmly each memory is held today. */
   readMemories(): MemoriesPage | null {
     const world = loadWorld(this.#sql);
 
@@ -3073,15 +3829,17 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
     this.#prunedOn = today;
     forgetSources(this.#sql, today);
-    // What strangers wrote to Pikku on X is not kept for ever either.
+    // What strangers wrote to Kotako on X is not kept for ever either.
     forgetMentions(this.#sql, today - MENTIONS_KEPT_DAYS * REAL_DAY_MS);
+    // Nor what the fish did, once it no longer counts against anyone.
+    pruneDoings(this.#sql, today - REAL_DAY_MS);
 
     return pruneTurns(this.#sql, today - TURN_LOG_DAYS * REAL_DAY_MS);
   }
 
   /**
-   * Pauses Pikku: nothing that costs money is started, and Pikku finishes
-   * what Pikku is doing, goes home and sleeps until resumed.
+   * Pauses Kotako: nothing that costs money is started, and Kotako finishes
+   * what Kotako is doing, goes home and sleeps until resumed.
    */
   pause(): AdminPage | null {
     setPaused(this.#sql, Date.now());
@@ -3090,8 +3848,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Resumes Pikku, and wakes a Pikku who was sent to bed: at once, unless
-   * it is one of the day's times for sleep, when Pikku wakes at the end of
+   * Resumes Kotako, and wakes a Kotako who was sent to bed: at once, unless
+   * it is one of the day's times for sleep, when Kotako wakes at the end of
    * it. One whose money is spent stays in bed until the first waking after
    * the spending day ends, as it would have had it never been paused.
    *
@@ -3131,8 +3889,8 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Makes something happen on the island, in an admin's words. It is told
-   * to Pikku as news and shown to viewers, so it is checked as anything
+   * Makes something happen on the reef, in an admin's words. It is told
+   * to Kotako as news and shown to viewers, so it is checked as anything
    * else that is shown is, wherever there is something to check it with.
    */
   async placeEvent(text: string): Promise<HappeningAnswer> {
@@ -3167,7 +3925,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * What sends word to whoever looks after Pikku, or null if there is
+   * What sends word to whoever looks after Kotako, or null if there is
    * nowhere set to send it.
    */
   #tellerNow(): Teller | null {
@@ -3181,7 +3939,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
 
   /**
    * How the world is, for the watch. Null until there is a world, and while
-   * Pikku is paused: a paused Pikku is as its keeper left it, and is not
+   * Kotako is paused: a paused Kotako is as its keeper left it, and is not
    * watched until it is let up.
    */
   #vitals(real: number): Vitals | null {
@@ -3198,7 +3956,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       budget: readBudget(this.env.DAILY_BUDGET_DOLLARS),
       error: failed?.error ?? null,
       failures: loop.failures,
-      // The loop keeps the island's time, and the watch keeps real time.
+      // The loop keeps the reef's time, and the watch keeps real time.
       overdueMs: Math.max(0, at - loop.nextBeatAt) / this.#clockScale,
       spent: this.#spentUntil(real) !== null,
     };
@@ -3230,7 +3988,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
   }
 
   /**
-   * Looks the world over, and sends word to whoever looks after Pikku if
+   * Looks the world over, and sends word to whoever looks after Kotako if
    * something has gone wrong since the last look, or has come right. The
    * Worker's cron asks for this every few minutes. It is not part of the
    * loop, so that a loop that has stopped is still looked at.
@@ -3317,7 +4075,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
               attempts: loop.pending.attempts,
               heartbeat: loop.pending.heartbeat,
             },
-      standIn: this.#openai() === null || !PRICES.has(this.env.MIND_MODEL),
+      standIn: this.#claude() === null || !PRICES.has(this.env.MIND_MODEL),
       tickedAt: this.#tickedAt,
       turns: loop.turns,
     };
@@ -3354,7 +4112,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
     const making = nextMake(this.#sql);
 
     return {
-      island: {
+      reef: {
         at,
         clockScale: this.#clockScale,
         day: dayNumber(world.creature, at),
@@ -3399,6 +4157,7 @@ export class CreatureAgent extends Agent<Env, ViewerState | null> {
       clockScale: this.#clockScale,
       creature: world.creature,
       events: recentEvents(this.#sql, VIEWER_EVENTS),
+      coin: loadCoin(this.#sql).seen ?? undefined,
       gifts: giftsOnMap(this.#sql, GIFTS_SHOWN),
       said: world.said,
       seed: world.seed,

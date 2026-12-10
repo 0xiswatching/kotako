@@ -7,7 +7,7 @@ import { found, wordsOf } from "./on-the-page.ts";
 
 withPage();
 
-/** A thought of a test's own, and something a test had Pikku say. */
+/** A thought of a test's own, and something a test had Kotako say. */
 const THOUGHT: Shown = {
   id: "10:thought",
   open: true,
@@ -16,32 +16,36 @@ const THOUGHT: Shown = {
 
 const SAID: Shown = { id: "10:said", open: true, text: "A test saying." };
 
-/** A thought too long for an ordinary bubble: one Pikku sat down to think. */
+/** A thought too long for an ordinary puff: one Kotako sat down to think. */
 const LONG: Shown = { ...THOUGHT, text: "A long test thought. ".repeat(9) };
 
-/** The bubbles on the page, from the top one down to the one by Pikku. */
-const bubbles = (within: ParentNode): HTMLElement[] => [
+/** The puffs of ink on the page, from the top one down to the one by Kotako. */
+const puffs = (within: ParentNode): HTMLElement[] => [
   ...within.querySelectorAll("blockquote"),
 ];
 
-/** Whether a bubble's tail is moved along to go on pointing at Pikku. */
-const pointsAtPikku = (bubble: Element | undefined): boolean =>
-  found(bubble?.querySelector("[aria-hidden]")).className.includes("--tail");
+/** Whether a puff's drops are moved along to go on leading to Kotako. */
+const leadsToKotako = (puff: Element | undefined): boolean =>
+  found(puff?.querySelector("[aria-hidden]")).className.includes("--tail");
 
-describe("what hangs over Pikku's head", () => {
-  it("is nothing while Pikku has nothing in mind and says nothing", async () => {
+/** Whether a puff is in a hand, as something Kotako wrote out is. */
+const inAHand = (puff: Element | undefined): boolean =>
+  found(puff).className.includes("font-ink");
+
+describe("what hangs over Kotako's head", () => {
+  it("is nothing while Kotako has nothing in mind and says nothing", async () => {
     const within = await draw(<Overhead said={null} thought={null} />);
 
-    expect(bubbles(within)).toStrictEqual([]);
+    expect(puffs(within)).toStrictEqual([]);
   });
 
-  it("is a thought in Pikku's own words, with no quotation marks", async () => {
+  it("is a thought in Kotako's own words, with no quotation marks", async () => {
     const within = await draw(<Overhead said={null} thought={THOUGHT} />);
 
     expect(wordsOf(within, "blockquote")).toStrictEqual(["A test thought."]);
   });
 
-  it("has what Pikku says out loud under the thought, in quotation marks", async () => {
+  it("has what Kotako writes under the thought, in quotation marks", async () => {
     const within = await draw(<Overhead said={SAID} thought={THOUGHT} />);
 
     expect(wordsOf(within, "blockquote")).toStrictEqual([
@@ -50,51 +54,59 @@ describe("what hangs over Pikku's head", () => {
     ]);
   });
 
-  it("has what Pikku says alone when there is no thought with it", async () => {
+  it("has what Kotako says alone when there is no thought with it", async () => {
     const within = await draw(<Overhead said={SAID} thought={null} />);
 
     expect(wordsOf(within, "blockquote")).toStrictEqual(["“A test saying.”"]);
   });
 
-  it("points the tail of the bubble nearest Pikku at Pikku, and of no other", async () => {
+  it("leads the drops of the puff nearest Kotako to Kotako, and of no other", async () => {
     const alone = await draw(<Overhead said={null} thought={THOUGHT} />);
     const both = await draw(<Overhead said={SAID} thought={THOUGHT} />);
-    const [thought, said] = bubbles(both);
+    const [thought, said] = puffs(both);
 
-    expect(pointsAtPikku(bubbles(alone)[0])).toBeTruthy();
-    expect(pointsAtPikku(thought)).toBeFalsy();
-    expect(pointsAtPikku(said)).toBeTruthy();
+    expect(leadsToKotako(puffs(alone)[0])).toBeTruthy();
+    expect(leadsToKotako(thought)).toBeFalsy();
+    expect(leadsToKotako(said)).toBeTruthy();
   });
 
-  it("leaves a bubble that is no longer up where it is, to fade", async () => {
+  it("has what Kotako wrote in a hand, and what it only thought in print", async () => {
+    const within = await draw(<Overhead said={SAID} thought={THOUGHT} />);
+    const [thought, said] = puffs(within);
+
+    expect(inAHand(thought)).toBeFalsy();
+    expect(inAHand(said)).toBeTruthy();
+  });
+
+  it("leaves a puff that is no longer up where it is, to fade", async () => {
     const within = await draw(
       <Overhead said={SAID} thought={{ ...THOUGHT, open: false }} />
     );
 
-    const [thought, said] = bubbles(within);
+    const [thought, said] = puffs(within);
 
     expect(thought?.dataset.closed).toBe("");
     expect(said?.dataset.closed).toBeUndefined();
   });
 
-  it("gives a long thought a wider bubble than a short one", async () => {
+  it("gives a long thought a wider puff than a short one", async () => {
     const short = await draw(<Overhead said={null} thought={THOUGHT} />);
     const long = await draw(<Overhead said={null} thought={LONG} />);
 
-    expect(bubbles(short)[0]?.className).toContain("18rem");
-    expect(bubbles(long)[0]?.className).toContain("26rem");
+    expect(puffs(short)[0]?.className).toContain("18rem");
+    expect(puffs(long)[0]?.className).toContain("26rem");
   });
 
-  it("puts up a new bubble for a new thought, even one in the same words", async () => {
+  it("puts up a new puff for a new thought, even one in the same words", async () => {
     const within = await draw(<Overhead said={null} thought={THOUGHT} />);
-    const [first] = bubbles(within);
+    const [first] = puffs(within);
     await draw(<Overhead said={null} thought={{ ...THOUGHT }} />, within);
-    const [same] = bubbles(within);
+    const [same] = puffs(within);
     await draw(
       <Overhead said={null} thought={{ ...THOUGHT, id: "20:thought" }} />,
       within
     );
-    const [next] = bubbles(within);
+    const [next] = puffs(within);
 
     expect(same).toBe(first);
     expect(next).not.toBe(first);

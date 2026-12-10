@@ -12,7 +12,7 @@ const A_WHILE = 70;
 /** A pace so slow that no test waits for it. */
 const SELDOM = 60_000;
 
-/** The time on the island, which a test moves on by hand. */
+/** The time on the reef, which a test moves on by hand. */
 let time = 1000;
 
 /** How many times the page has read it. */
@@ -41,7 +41,7 @@ describe("the time on a page", () => {
     reads = 0;
   });
 
-  it("is the island's time when the page is first drawn", async () => {
+  it("is the reef's time when the page is first drawn", async () => {
     const within = await draw(<Clock everyMs={SELDOM} />);
 
     expect(within.textContent).toBe("1000");

@@ -1,0 +1,13 @@
+# /etc/systemd/system/kotako-watch.timer
+# Every five minutes, as the cron in wrangler.jsonc says.
+
+[Unit]
+Description=Kotako: look the world over every five minutes
+
+[Timer]
+OnCalendar=*:0/5
+AccuracySec=10s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

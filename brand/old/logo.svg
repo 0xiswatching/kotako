@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Kotako</title>
+  <g fill="none" stroke="#A8431F" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 41C16 44 10 43 7.5 47.5"/>
+    <path d="M42 41c6 3 12 2 14.5 6.5"/>
+    <path d="M25 44c-3 5-8.5 6-9 11.5"/>
+    <path d="M39 44c3 5 8.5 6 9 11.5"/>
+  </g>
+  <g fill="none" stroke="#CC5E30" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M28.5 45.500c-1 5-3.5 8-2.5 12.5"/>
+    <path d="M35.5 45.500c1 5 3.5 8 2.5 12.5"/>
+  </g>
+  <path d="M32 5c11.5 0 18.5 8.5 18.5 20 0 12-7 22-18.5 22S13.5 37 13.5 25C13.5 13.5 20.5 5 32 5Z" fill="#CC5E30"/>
+  <path d="M32 5c11.5 0 18.5 8.5 18.5 20 0 3-.4 5.8-1.3 8.400C47 21 41 11.5 27 6c1.6-.6 3.2-1 5-1Z" fill="#D96B3A" opacity=".55"/>
+  <ellipse cx="19.8" cy="37.2" rx="3.3" ry="2.1" fill="#FF8C9C"/>
+  <ellipse cx="44.2" cy="37.2" rx="3.3" ry="2.1" fill="#FF8C9C"/>
+  <circle cx="24" cy="31" r="6.2" fill="#BFE9E0"/>
+  <circle cx="40" cy="31" r="6.2" fill="#BFE9E0"/>
+  <circle cx="24" cy="31" r="5.3" fill="#0B0B12"/>
+  <circle cx="40" cy="31" r="5.3" fill="#0B0B12"/>
+  <circle cx="22.2" cy="29" r="1.9" fill="#F6EBD2"/>
+  <circle cx="38.2" cy="29" r="1.9" fill="#F6EBD2"/>
+  <circle cx="26" cy="33.4" r=".9" fill="#F6EBD2"/>
+  <circle cx="42" cy="33.4" r=".9" fill="#F6EBD2"/>
+  <path d="M29.2 37.600c.8 2.1 4.8 2.1 5.6 0" fill="#5E1E1A" stroke="#5E1E1A" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

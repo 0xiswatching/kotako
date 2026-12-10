@@ -1,13 +1,13 @@
 import {
+  Compass,
+  Fish,
   Frown,
   Laugh,
-  Leaf,
-  Lightbulb,
   Meh,
-  MessageCircle,
   Moon,
+  Shell,
+  Shrimp,
   Smile,
-  Waves,
   Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -16,14 +16,18 @@ import { describeEnergy, describeMood } from "../../world/describe.ts";
 import type { NeedId, Needs } from "../../world/needs.ts";
 import { NEED_IDS, NEED_LABELS } from "../../world/needs.ts";
 import { levelOf, percentOf, toneOf } from "./levels.ts";
-import { ICON, PAPER } from "./surface.ts";
+import { ICON } from "./surface.ts";
 import { Tip } from "./tip.tsx";
 
+/**
+ * A picture for each need, from what answers it on the reef: something to
+ * eat, the night, a neighbour, somewhere not yet been, and a shell to be in.
+ */
 const NEED_ICONS: Readonly<Record<NeedId, LucideIcon>> = {
-  belly: Leaf,
-  comfort: Waves,
-  social: MessageCircle,
-  curiosity: Lightbulb,
+  belly: Shrimp,
+  comfort: Shell,
+  company: Fish,
+  curiosity: Compass,
   rest: Moon,
 };
 
@@ -40,71 +44,64 @@ const faceFor = (mood: number): LucideIcon => {
   return mood >= -0.15 ? Meh : Frown;
 };
 
+const PERCENT = 100;
+
 interface GaugeProps {
   label: string;
-  /** How full the ring is, from 0 to 1. */
+  /** How well it is, from 0 to 1. */
   level: number;
   /** The same in words, such as "72%" or "Cheerful". */
   value: string;
   icon: LucideIcon;
-  /** The end of the ring its name lines up with where there is little room. */
-  edge?: "start" | "end";
-  /** How far its paper is turned, so that no two are cut alike. */
-  turn: number;
 }
 
-/** One thing about Pikku as an icon in a ring, fuller the better it is. */
-const Gauge = ({ label, level, value, icon: Icon, edge, turn }: GaugeProps) => {
-  const tone = toneOf(level);
-  const percent = percentOf(level);
-
-  return (
-    <li className="group relative">
-      <meter
-        aria-label={label}
-        aria-valuetext={value}
-        className="sr-only"
-        max={100}
-        min={0}
-        value={percent}
+/**
+ * One thing about Kotako, in full: its picture, its name, a fine line
+ * drawn in as far along as the thing is well, and the figure for it. The
+ * line is the cream of the paper while all is well, has a little terracotta
+ * in it once the thing starts to weigh on Kotako, and is terracotta when it
+ * is pressing, and then its picture beats, slowly. A phone has no room for
+ * names and figures: there the line is short and under its picture, so
+ * that the seven of them go in one row, and pointing at one gives the rest.
+ */
+const Gauge = ({ label, level, value, icon: Icon }: GaugeProps) => (
+  <li className="group relative max-sm:min-w-0 max-sm:flex-1">
+    <meter
+      aria-label={label}
+      aria-valuetext={value}
+      className="sr-only"
+      max={100}
+      min={0}
+      value={percentOf(level)}
+    />
+    <div
+      aria-hidden="true"
+      className="group/row flex h-5.5 items-center gap-2 max-sm:h-auto max-sm:flex-col max-sm:gap-1"
+      data-tone={toneOf(level)}
+    >
+      <Icon
+        className={`size-4 group-data-[tone=low]/row:animate-pulse motion-reduce:animate-none ${ICON}`}
       />
-      <div
-        aria-hidden="true"
-        className={`paper-disc grid size-(--ring) place-items-center sm:size-13 ${PAPER}`}
-        style={{ "--paper-turn": `${turn}deg` }}
+      <span className="w-17 shrink-0 text-[0.8125rem]/4 font-bold max-sm:hidden">
+        {label}
+      </span>
+      <span
+        className="tube h-1 flex-1 group-data-[tone=low]/row:[--tube-colour:var(--color-low)] group-data-[tone=middling]/row:[--tube-colour:var(--color-waning)] max-sm:w-full max-sm:flex-none"
+        style={{ "--fill": percentOf(level) / PERCENT }}
       >
-        <svg
-          className="absolute inset-0 size-full -rotate-90"
-          viewBox="0 0 48 48"
-        >
-          <circle
-            className="stroke-ink/12 fill-none"
-            cx="24"
-            cy="24"
-            r="20.4"
-            strokeWidth="4"
-          />
-          <circle
-            className="stroke-jade data-low:stroke-brick data-middling:stroke-marigold fill-none"
-            cx="24"
-            cy="24"
-            data-low={tone === "low" ? "" : undefined}
-            data-middling={tone === "middling" ? "" : undefined}
-            pathLength={100}
-            r="20.4"
-            strokeDasharray={`${percent} 100`}
-            strokeLinecap="round"
-            strokeWidth="4"
-          />
-        </svg>
-        <Icon className={`size-5 sm:size-6.5 ${ICON}`} />
-      </div>
-      <Tip edge={edge} side="above">
-        {label} &middot; {value}
+        <span />
+      </span>
+      <span className="w-21 shrink-0 text-right text-[0.8125rem]/4 whitespace-nowrap tabular-nums opacity-85 max-sm:hidden">
+        {value}
+      </span>
+    </div>
+    <div className="sm:hidden">
+      <Tip side="after">
+        {label}: {value}
       </Tip>
-    </li>
-  );
-};
+    </div>
+  </li>
+);
 
 interface GaugesProps {
   needs: Needs;
@@ -113,54 +110,42 @@ interface GaugesProps {
   energy: number;
 }
 
-/** How far each ring's paper is turned, in degrees, along the row. */
-const TURNS = [-14, 22, 6, -31, 13, -8, 27];
-
 /**
- * How big a ring is on a narrow screen, where the seven share the foot of
- * the page with the switch in its corner. They are as big as will fit beside
- * it, and no bigger than a finger needs: the screen less the switch, the
- * gaps and the edges, which come to six and a half rem, between the seven.
- */
-const RING = "[--ring:min(2.5rem,calc((100vw-6.5rem)/7))]";
-
-/**
- * Pikku's needs and feelings, each as a ring, along the bottom. On a narrow
- * screen they keep to the right of the switch in the corner, and are as
- * tall as it is so that they line up with it.
+ * Kotako's needs and feelings, as the card in the corner of the screen
+ * shows them: the five needs, then a fine line, then the two feelings. They
+ * are one under another, each with its name and its figure, and on a phone
+ * side by side in a single strip, which leaves the reef most of the screen.
  */
 export const Gauges = ({ needs, mood, energy }: GaugesProps) => (
-  <div
-    className={`flex items-center gap-3 max-sm:ml-12 max-sm:min-h-10 sm:gap-7 ${RING}`}
-  >
-    <ul aria-label="Needs" className="flex gap-1 sm:gap-3">
-      {NEED_IDS.map((id, index) => (
+  <div className="flex flex-col gap-2 max-sm:flex-row max-sm:gap-2">
+    <ul
+      aria-label="Needs"
+      className="flex flex-col max-sm:flex-5 max-sm:flex-row max-sm:gap-1.5"
+    >
+      {NEED_IDS.map((id) => (
         <Gauge
-          edge={index < 2 ? "start" : undefined}
           icon={NEED_ICONS[id]}
           key={id}
           label={NEED_LABELS[id]}
           level={needs[id]}
-          turn={TURNS[index] ?? 0}
           value={`${percentOf(needs[id])}%`}
         />
       ))}
     </ul>
-    <ul aria-label="Feelings" className="flex gap-1 sm:gap-3">
+    <ul
+      aria-label="Feelings"
+      className="border-foam/20 flex flex-col border-t pt-1.5 max-sm:flex-2 max-sm:flex-row max-sm:gap-1.5 max-sm:border-t-0 max-sm:border-l max-sm:pt-0 max-sm:pl-2"
+    >
       <Gauge
-        edge="end"
         icon={faceFor(mood)}
         label="Mood"
         level={levelOf(mood)}
-        turn={TURNS[5] ?? 0}
         value={describeMood(mood)}
       />
       <Gauge
-        edge="end"
         icon={Zap}
         label="Energy"
         level={levelOf(energy)}
-        turn={TURNS[6] ?? 0}
         value={describeEnergy(energy)}
       />
     </ul>

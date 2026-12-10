@@ -1,91 +1,83 @@
-import type OpenAI from "openai";
+import type Anthropic from "@anthropic-ai/sdk";
 
 import type { Mind } from "../../../src/server/mind/mind.ts";
-import type { ModerationClient } from "../../../src/server/mind/moderation.ts";
-import { trustWords } from "../../../src/server/mind/moderation.ts";
+import {
+  CHECK_INSTRUCTIONS,
+  trustWords,
+} from "../../../src/server/mind/moderation.ts";
 import type { Observation } from "../../../src/server/mind/observation.ts";
 import type { Action } from "../../../src/world/actions.ts";
-import type { Answer, Asked, FakeApi } from "../../fake-agents-api.ts";
-import { clientWith, createFakeApi } from "../../fake-agents-api.ts";
+import type { Answer, Asked, FakeApi } from "../../fake-claude-api.ts";
+import { createFakeApi } from "../../fake-claude-api.ts";
 
 /**
  * What the tests of a world with a key give it to talk to in place of
- * OpenAI: the pretend Agents API, and a pretend check on what is shown. A
- * world that is given neither is refused the network, as `vitest.config.ts`
- * has it, so nothing here or anywhere else in these tests can spend money.
+ * Claude: the pretend API, which also answers the checks on what is shown. A
+ * world that is given none is refused the network, as `vitest.config.ts` has
+ * it, so nothing here or anywhere else in these tests can spend money.
  */
 
-/** A pretend check on words and pictures, and what it was shown. */
+/** What the checks on words and pictures were shown. */
 export interface Checks {
-  moderations: ModerationClient["moderations"];
   /** Each picture that was checked, as the data URL it was given as. */
   pictures: string[];
   /** Each line of words that was checked. */
   words: string[];
 }
 
-/** What the check is given to look at: a line of words, or pictures. */
-type Shown = Parameters<ModerationClient["moderations"]["create"]>[0]["input"];
-
-const isWords = (input: Shown): input is string => typeof input === "string";
-
-/** A check that passes everything but words with "foul" in them. */
-export const pretendChecks = (): Checks => {
-  const pictures: string[] = [];
-  const words: string[] = [];
-
-  return {
-    moderations: {
-      create: ({ input }) => {
-        if (isWords(input)) {
-          words.push(input);
-        } else {
-          pictures.push(...input.map((part) => part.image_url.url));
-        }
-
-        const flagged = isWords(input) && input.includes("foul");
-
-        return Promise.resolve({ results: [{ flagged }] });
-      },
-    },
-    pictures,
-    words,
-  };
-};
-
-/** A pretend OpenAI, with what it was asked kept where a test can see it. */
+/** A pretend Claude, with what it was asked kept where a test can see it. */
 export interface Pretend {
   api: FakeApi;
-  /** Each question the pretend model was asked, in order. */
+  /** Each question the pretend model was asked, in order, but for the checks. */
   asked: Asked[];
   checks: Checks;
-  client: OpenAI;
+  client: Anthropic;
 }
 
+/** The pictures in a question, each as the data URL it was given as. */
+const picturesIn = (
+  question: Anthropic.MessageCreateParamsNonStreaming | undefined
+): string[] =>
+  (question?.messages ?? []).flatMap(({ content }) =>
+    Array.isArray(content)
+      ? content.flatMap((block) =>
+          block.type === "image" && block.source.type === "base64"
+            ? [`data:${block.source.media_type};base64,${block.source.data}`]
+            : []
+        )
+      : []
+  );
+
 /**
- * A pretend OpenAI whose model answers as it is told to. What a turn cost is
- * there the first time it is read back, so nothing waits for it.
+ * A pretend Claude whose model answers as it is told to. A check on what is
+ * shown is answered here and not by the test: it passes everything but
+ * words with "foul" in them.
  */
-export const pretendOpenAi = (respond: (asked: Asked) => Answer): Pretend => {
+export const pretendClaude = (respond: (asked: Asked) => Answer): Pretend => {
   const asked: Asked[] = [];
+  const checks: Checks = { pictures: [], words: [] };
 
-  const api = createFakeApi({
+  const api: FakeApi = createFakeApi({
     respond: (question) => {
-      asked.push(question);
+      if (question.system !== CHECK_INSTRUCTIONS) {
+        asked.push(question);
 
-      return respond(question);
+        return respond(question);
+      }
+
+      if (question.hasImage) {
+        checks.pictures.push(...picturesIn(api.questions.at(-1)));
+      } else {
+        checks.words.push(question.text);
+      }
+
+      return {
+        text: JSON.stringify({ fit: !question.text.includes("foul") }),
+      };
     },
-    usageAfterReads: 1,
   });
 
-  const checks = pretendChecks();
-
-  return {
-    api,
-    asked,
-    checks,
-    client: clientWith(api.client.beta.agents.sessions, checks.moderations),
-  };
+  return { api, asked, checks, client: api.client };
 };
 
 /**

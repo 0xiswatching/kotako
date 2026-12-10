@@ -10,7 +10,7 @@ import {
   dayStartAt,
 } from "../../world/clock.ts";
 import { placeOf } from "../../world/describe.ts";
-import { LETTERBOX_PLACE } from "../../world/gifts.ts";
+import { DOORSTEP_PLACE } from "../../world/gifts.ts";
 import type { LandmarkId } from "../../world/landmarks.ts";
 import {
   LANDMARKS,
@@ -24,17 +24,20 @@ import type { ViewerState } from "../../world/viewer.ts";
 import type { Weather } from "../../world/weather.ts";
 import { weatherAt } from "../../world/weather.ts";
 import { MONTHS } from "../../world/year.ts";
+import { InkFilters } from "../hud/ink.tsx";
 import { SoundSwitch } from "../hud/sound-switch.tsx";
 import { Overhead } from "../hud/thought.tsx";
 import type { Shown } from "../hud/thought.tsx";
+import { FACE_NAMES } from "../scene/face.ts";
+import type { FaceName } from "../scene/face.ts";
 import { IslandScene } from "../scene/island-scene.tsx";
 import type { SeaSky } from "../scene/island-scene.tsx";
 import type { Tier } from "../scene/quality.ts";
 import { PageHeading } from "../shell.tsx";
 
 /**
- * A page for looking at the island while building it. It is only there in
- * development. It shows the scene with Pikku doing any one thing, at any
+ * A page for looking at the reef while building it. It is only there in
+ * development. It shows the scene with Kotako doing any one thing, at any
  * hour and in any weather, with no world behind it.
  */
 
@@ -50,21 +53,22 @@ const KINDS: readonly ActivityKind[] = [
   "watching",
   "browsing",
   "posting",
+  "with_fish",
   "making",
   "sleeping",
   "nap",
   "eat",
-  "drink",
+  "soak",
   "tinker",
   "listen",
   "gaze",
   "greet",
-  "paddle",
+  "play",
 ];
 
-const WEATHERS: readonly Weather[] = ["clear", "breezy", "rain", "hot"];
+const WEATHERS: readonly Weather[] = ["calm", "murky", "surge", "warm"];
 
-/** Some day long after the island's clock began, so no time is negative. */
+/** Some day long after the reef's clock began, so no time is negative. */
 const SOME_DAY = dayStartAt(DAY_MS * 20_000);
 const HOURS_PER_DAY = 24;
 const SEEDS_TRIED = 2000;
@@ -85,7 +89,7 @@ const numberOr = (value: string | null, otherwise: number): number => {
   return Number.isFinite(parsed) ? parsed : otherwise;
 };
 
-/** The moment on the island's clock when it is a given hour. */
+/** The moment on the reef's clock when it is a given hour. */
 const momentAt = (hour: number): number => {
   const sinceWaking = (hour - WAKE_HOUR + HOURS_PER_DAY) % HOURS_PER_DAY;
 
@@ -164,11 +168,16 @@ interface Setting {
   doing: ActivityKind;
   place: PlaceId;
   to: PlaceId;
-  /** The landmark Pikku is out at, or is walking out to, if any. */
+  /** The landmark Kotako is out at, or is walking out to, if any. */
   landmark: LandmarkId | null;
-  /** Something for Pikku to be thinking, to see the bubble with. */
+  /** A face for Kotako to wear whatever it is doing, or its own. */
+  face: FaceName | null;
+  /** How full each of Kotako's needs is, and how its mood has been moved. */
+  needs: number;
+  mood: number;
+  /** Something for Kotako to be thinking, to see the bubble with. */
   thought: string | null;
-  /** Something for Pikku to have said out loud, to see that bubble with. */
+  /** Something for Kotako to have said out loud, to see that bubble with. */
   said: string | null;
   hour: number;
   weather: Weather;
@@ -177,7 +186,7 @@ interface Setting {
   moon: (typeof MOON_NAMES)[number];
   /** The month to hold the year at, from 0 for January, or the world's own. */
   month: number | null;
-  /** How far into what Pikku is doing to begin, in seconds. */
+  /** How far into what Kotako is doing to begin, in seconds. */
   since: number;
   /** How many times faster than life time passes. */
   speed: number;
@@ -190,7 +199,7 @@ interface Setting {
   tier: Tier;
 }
 
-/** A bubble to hold up over Pikku, with words asked for in the address. */
+/** A bubble to hold up over Kotako, with words asked for in the address. */
 const bubbleOf = (text: string | null): Shown | null =>
   text === null ? null : { id: text, open: true, text };
 
@@ -199,6 +208,9 @@ const readSetting = (search: string): Setting => {
 
   return {
     doing: oneOf(KINDS, asked.get("doing"), "idle"),
+    face: FACE_NAMES.find((name) => name === asked.get("face")) ?? null,
+    mood: numberOr(asked.get("mood"), 0),
+    needs: numberOr(asked.get("needs"), 0.8),
     hour: numberOr(asked.get("hour"), 10),
     gifts: asked.get("gifts") === "on",
     landmark: LANDMARK_IDS.find((id) => id === asked.get("landmark")) ?? null,
@@ -206,15 +218,15 @@ const readSetting = (search: string): Setting => {
     moon: oneOf(MOON_NAMES, asked.get("moon"), OWN),
     tide: oneOf(TIDE_NAMES, asked.get("tide"), OWN),
     tier: oneOf(TIERS, asked.get("tier"), "full"),
-    place: oneOf(PLACE_IDS, asked.get("place"), "jetty"),
+    place: oneOf(PLACE_IDS, asked.get("place"), "pass"),
     since: numberOr(asked.get("since"), 60),
     said: asked.get("said"),
     thought: asked.get("thought"),
     speed: numberOr(asked.get("speed"), 1),
     swing: numberOr(asked.get("swing"), 0),
     tip: numberOr(asked.get("tip"), 0),
-    to: oneOf(PLACE_IDS, asked.get("to"), "cafe"),
-    weather: oneOf(WEATHERS, asked.get("weather"), "clear"),
+    to: oneOf(PLACE_IDS, asked.get("to"), "mooring"),
+    weather: oneOf(WEATHERS, asked.get("weather"), "calm"),
     zoom: numberOr(asked.get("zoom"), 1),
   };
 };
@@ -313,23 +325,23 @@ export const Studio = () => {
         activity: activityFor(setting, start),
         at: start,
         bornAt: start - DAY_MS,
-        moodBump: 0,
+        moodBump: setting.mood,
         needs: {
-          belly: 0.8,
-          comfort: 0.8,
-          social: 0.8,
-          curiosity: 0.8,
-          rest: 0.8,
+          belly: setting.needs,
+          comfort: setting.needs,
+          company: setting.needs,
+          curiosity: setting.needs,
+          rest: setting.needs,
         },
       },
       events: [],
       gifts: setting.gifts
         ? [
-            { id: "a", kind: "note", place: LETTERBOX_PLACE, state: "waiting" },
+            { id: "a", kind: "note", place: DOORSTEP_PLACE, state: "waiting" },
             {
               id: "b",
               kind: "picture",
-              place: LETTERBOX_PLACE,
+              place: DOORSTEP_PLACE,
               state: "waiting",
             },
             { id: "c", kind: "note", place: setting.place, state: "kept" },
@@ -357,9 +369,11 @@ export const Studio = () => {
 
   return (
     <>
+      <InkFilters />
       <div className="aspect-4/3 overflow-hidden rounded-[min(2vw,16px)] outline -outline-offset-1 outline-stone-950/10 sm:aspect-video lg:aspect-21/9">
         <IslandScene
           activePlace={placeOf(state.creature.activity).id}
+          face={setting.face ?? undefined}
           getNow={getNow}
           held={held}
           month={setting.month ?? undefined}
@@ -377,7 +391,7 @@ export const Studio = () => {
         />
       </div>
       <PageHeading title="Studio">
-        The island with Pikku doing one thing, for looking at while building it.
+        The reef with Kotako doing one thing, for looking at while building it.
         This page is not part of the site.
       </PageHeading>
       <form className="flex flex-wrap items-end gap-4" method="get">
@@ -387,6 +401,14 @@ export const Studio = () => {
           options={KINDS}
           value={setting.doing}
         />
+        <Choice
+          label="Face"
+          name="face"
+          options={[OWN, ...FACE_NAMES]}
+          value={setting.face ?? OWN}
+        />
+        <Amount label="Needs" name="needs" value={setting.needs} />
+        <Amount label="Mood moved" name="mood" value={setting.mood} />
         <Choice
           label="At"
           name="place"
@@ -446,7 +468,10 @@ export const Studio = () => {
         >
           Show
         </button>
-        <SoundSwitch />
+        {/* The switch is drawn in foam, for the indigo it sits on over the reef. */}
+        <div className="bg-ink rounded-xl">
+          <SoundSwitch />
+        </div>
       </form>
     </>
   );

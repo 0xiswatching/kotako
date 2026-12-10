@@ -1,9 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
 import {
-  CODE,
+  ACCOUNT,
   DOCS,
-  SUPPORT,
   PAGES,
   PANELS,
   hrefFor,
@@ -12,8 +11,8 @@ import {
 } from "../../src/client/routes.ts";
 
 describe("which page an address is for", () => {
-  it("is the island for the bare address", () => {
-    expect(pageFor("/")).toBe("island");
+  it("is the reef for the bare address", () => {
+    expect(pageFor("/")).toBe("reef");
   });
 
   it("is each page for its own address, with or without a closing slash", () => {
@@ -29,7 +28,7 @@ describe("which page an address is for", () => {
     expect(PAGES.map((page) => page.href)).not.toContain("/admin");
   });
 
-  it("has the studio only while the island is being built", () => {
+  it("has the studio only while the reef is being built", () => {
     expect(pageFor("/studio")).toBeNull();
     expect(pageFor("/studio/")).toBeNull();
     expect(pageFor("/studio", true)).toBe("studio");
@@ -52,10 +51,10 @@ describe("which page an address is for", () => {
   });
 });
 
-describe("which panel an address opens over the island", () => {
-  it("opens none for the island itself", () => {
+describe("which panel an address opens over the reef", () => {
+  it("opens none for the reef itself", () => {
     expect(panelFor("/")).toBeNull();
-    expect(PANELS.map((panel) => panel.id)).not.toContain("island");
+    expect(PANELS.map((panel) => panel.id)).not.toContain("reef");
   });
 
   it("opens each panel from its own address", () => {
@@ -66,12 +65,12 @@ describe("which panel an address opens over the island", () => {
     );
   });
 
-  it("opens none for a page that is apart from the island, or for no page", () => {
+  it("opens none for a page that is apart from the reef, or for no page", () => {
     expect(panelFor("/admin")).toBeNull();
     expect(panelFor("/nowhere")).toBeNull();
   });
 
-  it("gives each panel its address, and the island the bare one", () => {
+  it("gives each panel its address, and the reef the bare one", () => {
     expect(hrefFor(null)).toBe("/");
     expect(hrefFor("memories")).toBe("/memories");
     expect(PANELS.map((panel) => hrefFor(panel.id))).toStrictEqual(
@@ -88,18 +87,10 @@ describe("the docs", () => {
   });
 });
 
-describe("the way to support Pikku", () => {
+describe("the way to Kotako's account on X", () => {
   it("is somewhere else, and no page or panel of the viewer", () => {
-    expect(SUPPORT.href).toBe("https://github.com/sponsors/haydenbleasel");
-    expect(SUPPORT.label).toBe("Support Pikku");
-    expect(pageFor(new URL(SUPPORT.href).pathname)).toBeNull();
-  });
-});
-
-describe("the way to Pikku's code", () => {
-  it("is somewhere else, and no page or panel of the viewer", () => {
-    expect(CODE.href).toBe("https://github.com/haydenbleasel/pikku");
-    expect(CODE.label).toBe("Pikku on GitHub");
-    expect(pageFor(new URL(CODE.href).pathname)).toBeNull();
+    expect(ACCOUNT.href).toBe("https://x.com/kotakoworld");
+    expect(ACCOUNT.label).toBe("Kotako on X");
+    expect(pageFor(new URL(ACCOUNT.href).pathname)).toBeNull();
   });
 });

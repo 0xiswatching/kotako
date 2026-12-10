@@ -5,7 +5,7 @@ import {
   heightAt,
   inlandOf,
 } from "../../../src/client/scene/ground.ts";
-import { isOnJetty } from "../../../src/client/scene/island.ts";
+import { isOnSpur } from "../../../src/client/scene/island.ts";
 import {
   HAUNTS,
   LANDMARK_STANDS,
@@ -40,13 +40,13 @@ const creatureDoing = (activity: Activity): Creature => ({
   at: activity.startedAt,
   bornAt: 0,
   moodBump: 0,
-  needs: { belly: 1, comfort: 1, social: 1, curiosity: 1, rest: 1 },
+  needs: { belly: 1, comfort: 1, company: 1, curiosity: 1, rest: 1 },
 });
 
 const drinking = creatureDoing({
   endsAt: 3 * MINUTES,
-  kind: "drink",
-  placeId: "soak",
+  kind: "soak",
+  placeId: "seep",
   startedAt: 0,
 });
 
@@ -67,21 +67,21 @@ const isIn = (building: Building, point: Point): boolean => {
   );
 };
 
-describe("staging Pikku in the scene", () => {
+describe("staging Kotako in the scene", () => {
   it("walks along the track, facing the way it goes", () => {
     const walking = creatureDoing({
       endsAt: 60_000,
       kind: "walking",
-      placeId: "soak",
-      route: ["soak", "cafe"],
+      placeId: "seep",
+      route: ["seep", "mooring"],
       startedAt: 0,
     });
 
     const staged = stage(walking, 30_000);
 
     expect(staged.stance).toBe("walking");
-    expect(staged.at.x).toBeGreaterThan(PLACES.soak.x);
-    expect(staged.at.x).toBeLessThan(PLACES.cafe.x);
+    expect(staged.at.x).toBeGreaterThan(PLACES.seep.x);
+    expect(staged.at.x).toBeLessThan(PLACES.mooring.x);
     expect(Math.cos(staged.heading)).toBeGreaterThan(0.8);
   });
 
@@ -89,35 +89,35 @@ describe("staging Pikku in the scene", () => {
     const idling = creatureDoing({
       endsAt: null,
       kind: "idle",
-      placeId: "soak",
+      placeId: "seep",
       startedAt: 0,
     });
 
     const staged = stage(idling, 5000);
 
-    expect(staged.at).toStrictEqual(PLACES.soak);
+    expect(staged.at).toStrictEqual(PLACES.seep);
     expect(staged.stance).toBe("standing");
     expect(Math.sin(staged.heading)).toBeGreaterThan(0.9);
-    expect(OUTLOOK.soak.y).toBeGreaterThan(PLACES.soak.y);
+    expect(OUTLOOK.seep.y).toBeGreaterThan(PLACES.seep.y);
   });
 
   it("walks over to the water at a walking pace, then drinks facing it", () => {
-    const spot = SPOTS.drink?.at ?? PLACES.soak;
-    const travel = walkOver(PLACES.soak, spot);
+    const spot = SPOTS.soak?.at ?? PLACES.seep;
+    const travel = walkOver(PLACES.seep, spot);
 
     const setting = stage(drinking, travel / 2);
     const settled = stage(drinking, travel + 1);
 
     expect(setting.stance).toBe("walking");
-    expect(setting.at.y).toBeGreaterThan(PLACES.soak.y);
+    expect(setting.at.y).toBeGreaterThan(PLACES.seep.y);
     expect(setting.at.y).toBeLessThan(spot.y);
     expect(settled).toMatchObject({ at: spot, stance: "standing" });
     expect(Math.sin(settled.heading)).toBeGreaterThan(0.8);
   });
 
   it("walks back to the place before the drink is over", () => {
-    const spot = SPOTS.drink?.at ?? PLACES.soak;
-    const travel = walkOver(PLACES.soak, spot);
+    const spot = SPOTS.soak?.at ?? PLACES.seep;
+    const travel = walkOver(PLACES.seep, spot);
 
     const leaving = stage(drinking, 3 * MINUTES - travel / 2);
 
@@ -130,11 +130,11 @@ describe("staging Pikku in the scene", () => {
     const watching = creatureDoing({
       endsAt: 5 * MINUTES,
       kind: "watching",
-      placeId: "soak",
+      placeId: "seep",
       startedAt: 0,
     });
 
-    const haunt = HAUNTS.soak ?? { at: PLACES.soak, from: PLACES.soak };
+    const haunt = HAUNTS.seep ?? { at: PLACES.seep, from: PLACES.seep };
     const sat = stage(watching, 2 * MINUTES);
 
     const towards = Math.atan2(
@@ -152,22 +152,22 @@ describe("staging Pikku in the scene", () => {
     const watching = creatureDoing({
       endsAt: 5 * MINUTES,
       kind: "watching",
-      placeId: "jetty",
+      placeId: "pass",
       startedAt: 0,
     });
 
-    expect(stage(watching, 2 * MINUTES).at).toStrictEqual(PLACES.jetty);
+    expect(stage(watching, 2 * MINUTES).at).toStrictEqual(PLACES.pass);
   });
 
-  it("goes over to the Cafe's table to wait, and sits facing it", () => {
+  it("goes over to the Mooring's table to wait, and sits facing it", () => {
     const waiting = creatureDoing({
       endsAt: 5 * MINUTES,
       kind: "waiting",
-      placeId: "cafe",
+      placeId: "mooring",
       startedAt: 0,
     });
 
-    const seat = SEATS.cafe;
+    const seat = SEATS.mooring;
     const sat = stage(waiting, 2 * MINUTES);
 
     const towards = Math.atan2(
@@ -185,21 +185,21 @@ describe("staging Pikku in the scene", () => {
     const thinking = creatureDoing({
       endsAt: 10 * MINUTES,
       kind: "thinking",
-      placeId: "cafe",
+      placeId: "mooring",
       startedAt: 0,
     });
 
     const away = creatureDoing({
       endsAt: 10 * MINUTES,
       kind: "thinking",
-      landmark: "bench",
-      placeId: "jetty",
+      landmark: "arch",
+      placeId: "pass",
       startedAt: 0,
     });
 
-    expect(stage(thinking, 5 * MINUTES).at).toStrictEqual(SEATS.cafe.at);
+    expect(stage(thinking, 5 * MINUTES).at).toStrictEqual(SEATS.mooring.at);
     expect(stage(away, 5 * MINUTES)).toMatchObject({
-      at: LANDMARK_STANDS.bench.at,
+      at: LANDMARK_STANDS.arch.at,
       stance: "sat",
     });
   });
@@ -223,16 +223,16 @@ describe("staging Pikku in the scene", () => {
     const idle = creatureDoing({
       endsAt: null,
       kind: "idle",
-      placeId: "lookout",
+      placeId: "dropoff",
       startedAt: 0,
     });
 
     const dry = stage(idle, 5 * MINUTES);
     const wet = stage(idle, 5 * MINUTES, true);
 
-    expect(dry).toMatchObject({ at: PLACES.lookout, stance: "standing" });
+    expect(dry).toMatchObject({ at: PLACES.dropoff, stance: "standing" });
     expect(stage(idle, 1000, true).stance).toBe("walking");
-    expect(wet).toMatchObject({ at: SEATS.lookout.at, stance: "sat" });
+    expect(wet).toMatchObject({ at: SEATS.dropoff.at, stance: "sat" });
   });
 
   it("sits under every cover there is, and stays out where there is none", () => {
@@ -268,14 +268,14 @@ describe("staging Pikku in the scene", () => {
     const gazing = creatureDoing({
       endsAt: 10 * MINUTES,
       kind: "gaze",
-      placeId: "lookout",
+      placeId: "dropoff",
       startedAt: 0,
     });
 
     const listening = creatureDoing({
       endsAt: 10 * MINUTES,
       kind: "listen",
-      placeId: "cafe",
+      placeId: "mooring",
       startedAt: 0,
     });
 
@@ -283,28 +283,28 @@ describe("staging Pikku in the scene", () => {
       SPOTS.gaze?.at
     );
     expect(stage(gazing, 5 * MINUTES, true)).toMatchObject({
-      at: SEATS.lookout.at,
+      at: SEATS.dropoff.at,
       stance: "sat",
     });
     expect(stage(gazing, 10 * MINUTES - 1000, true).stance).toBe("walking");
     expect(stage(listening, 5 * MINUTES, true)).toMatchObject({
-      at: SEATS.cafe.at,
+      at: SEATS.mooring.at,
       stance: "sat",
     });
   });
 
-  it("leaves the rest of what Pikku does where it is done, rain or no rain", () => {
+  it("leaves the rest of what Kotako does where it is done, rain or no rain", () => {
     const moved = (
       [
-        ["drink", "soak"],
-        ["eat", "patch"],
-        ["paddle", "cove"],
-        ["greet", "jetty"],
-        ["tinker", "shed"],
-        ["inspecting", "lookout"],
-        ["watching", "soak"],
-        ["waiting", "cafe"],
-        ["sleeping", "hollow"],
+        ["soak", "seep"],
+        ["eat", "clams"],
+        ["play", "shallows"],
+        ["greet", "pass"],
+        ["tinker", "wreck"],
+        ["inspecting", "dropoff"],
+        ["watching", "seep"],
+        ["waiting", "mooring"],
+        ["sleeping", "den"],
       ] as const
     ).filter(([kind, placeId]) => {
       const doing = creatureDoing({
@@ -327,7 +327,7 @@ describe("staging Pikku in the scene", () => {
     const sleeping = creatureDoing({
       endsAt: 8 * 60 * MINUTES,
       kind: "sleeping",
-      placeId: "hollow",
+      placeId: "den",
       startedAt: 0,
     });
 
@@ -340,62 +340,62 @@ describe("staging Pikku in the scene", () => {
   it("never spends more than a third of a short task getting there", () => {
     const brief = creatureDoing({
       endsAt: 9000,
-      kind: "paddle",
-      placeId: "cove",
+      kind: "play",
+      placeId: "shallows",
       startedAt: 0,
     });
 
     expect(stage(brief, 3001).at).toStrictEqual<Point | undefined>(
-      SPOTS.paddle?.at
+      SPOTS.play?.at
     );
     expect(stage(brief, 5999).stance).toBe("standing");
   });
 });
 
-describe("staging Pikku off the track", () => {
+describe("staging Kotako off the track", () => {
   it("walks out to a landmark over open ground, and ends up at it", () => {
-    const endsAt = walkDuration({ landmark: "orchard", route: ["patch"] });
+    const endsAt = walkDuration({ landmark: "anemones", route: ["clams"] });
 
     const out = creatureDoing({
       endsAt,
       kind: "walking",
-      landmark: "orchard",
-      placeId: "patch",
-      route: ["patch"],
+      landmark: "anemones",
+      placeId: "clams",
+      route: ["clams"],
       startedAt: 0,
     });
 
     const halfway = stage(out, endsAt / 2);
 
-    expect(stage(out, 0).at).toStrictEqual(PLACES.patch);
-    expect(stage(out, endsAt).at).toStrictEqual(LANDMARKS.orchard);
+    expect(stage(out, 0).at).toStrictEqual(PLACES.clams);
+    expect(stage(out, endsAt).at).toStrictEqual(LANDMARKS.anemones);
     expect(halfway.stance).toBe("walking");
-    expect(halfway.at.y).toBeGreaterThan(PLACES.patch.y);
-    expect(halfway.at.y).toBeLessThan(LANDMARKS.orchard.y);
+    expect(halfway.at.y).toBeGreaterThan(PLACES.clams.y);
+    expect(halfway.at.y).toBeLessThan(LANDMARKS.anemones.y);
   });
 
   it("walks back from a landmark the way it came, then along the track", () => {
     const endsAt = walkDuration({
-      leaving: "orchard",
-      route: ["patch", "hollow"],
+      leaving: "anemones",
+      route: ["clams", "den"],
     });
 
     const back = creatureDoing({
       endsAt,
       kind: "walking",
-      leaving: "orchard",
-      placeId: "patch",
-      route: ["patch", "hollow"],
+      leaving: "anemones",
+      placeId: "clams",
+      route: ["clams", "den"],
       startedAt: 0,
     });
 
-    const spur = walkDuration({ landmark: "orchard", route: ["patch"] });
+    const spur = walkDuration({ landmark: "anemones", route: ["clams"] });
     const atThePlace = stage(back, spur).at;
 
-    expect(stage(back, 0).at).toStrictEqual(LANDMARKS.orchard);
-    expect(atThePlace.x).toBeCloseTo(PLACES.patch.x, 0);
-    expect(atThePlace.y).toBeCloseTo(PLACES.patch.y, 0);
-    expect(stage(back, endsAt).at).toStrictEqual(PLACES.hollow);
+    expect(stage(back, 0).at).toStrictEqual(LANDMARKS.anemones);
+    expect(atThePlace.x).toBeCloseTo(PLACES.clams.x, 0);
+    expect(atThePlace.y).toBeCloseTo(PLACES.clams.y, 0);
+    expect(stage(back, endsAt).at).toStrictEqual(PLACES.den);
   });
 
   it("stands at a landmark looking at it, and sits there to wait", () => {
@@ -404,35 +404,35 @@ describe("staging Pikku off the track", () => {
         creatureDoing({
           endsAt: null,
           kind,
-          landmark: "cairn",
-          placeId: "lookout",
+          landmark: "fan",
+          placeId: "dropoff",
           startedAt: 0,
         }),
         MINUTES
       );
 
-    const stand = LANDMARK_STANDS.cairn;
+    const stand = LANDMARK_STANDS.fan;
 
-    expect(at("idle").at).toStrictEqual(LANDMARKS.cairn);
+    expect(at("idle").at).toStrictEqual(LANDMARKS.fan);
     expect(at("idle").stance).toBe("standing");
     expect(at("idle").heading).toBeCloseTo(
       Math.atan2(stand.facing.y - stand.at.y, stand.facing.x - stand.at.x)
     );
     expect(at("waiting").stance).toBe("sat");
-    // The Lookout has a shelter, but it is not out at the cairn.
+    // The Drop-off has a shelter, but it is not out at the great sea fan.
     expect(
       stage(
         creatureDoing({
           endsAt: null,
           kind: "waiting",
-          landmark: "cairn",
-          placeId: "lookout",
+          landmark: "fan",
+          placeId: "dropoff",
           startedAt: 0,
         }),
         MINUTES,
         true
       ).at
-    ).toStrictEqual(LANDMARKS.cairn);
+    ).toStrictEqual(LANDMARKS.fan);
   });
 
   it("stands a step or two back from each landmark, on dry ground", () => {
@@ -445,7 +445,7 @@ describe("staging Pikku off the track", () => {
     }
   });
 
-  it("stands at the rock pools on sand the sea has left, whenever Pikku can be there", () => {
+  it("stands at the tide pools on sand the sea has left, whenever Kotako can be there", () => {
     const { at, facing } = LANDMARK_STANDS.pools;
     const sea = (LANDMARKS.pools.uncoveredBelow ?? 0) * TIDE_REACH;
 
@@ -460,15 +460,15 @@ describe("staging Pikku off the track", () => {
     const wandering = creatureDoing({
       endsAt: 5 * MINUTES,
       kind: "wandering",
-      placeId: "shed",
+      placeId: "wreck",
       startedAt: 0,
     });
 
-    const { x, y } = PLACES.shed;
+    const { x, y } = PLACES.wreck;
 
     expect(stage(wandering, 0).at).toStrictEqual({ x, y });
     expect(stage(wandering, 0).stance).toBe("walking");
-    expect(stage(wandering, 2.5 * MINUTES).at).toStrictEqual(WANDERS.shed.at);
+    expect(stage(wandering, 2.5 * MINUTES).at).toStrictEqual(WANDERS.wreck.at);
     expect(stage(wandering, 5 * MINUTES).at).toStrictEqual({ x, y });
   });
 
@@ -486,18 +486,18 @@ describe("staging Pikku off the track", () => {
 /** The tide from its lowest to its highest. */
 const TIDES = [-1, -0.5, 0, 0.5, 1];
 
-const doingAtCove = (kind: "paddle" | "watching"): Creature =>
+const doingAtCove = (kind: "play" | "watching"): Creature =>
   creatureDoing({
     endsAt: 30 * MINUTES,
     kind,
-    placeId: "cove",
+    placeId: "shallows",
     startedAt: 0,
   });
 
-describe("staging Pikku at the water's edge", () => {
+describe("staging Kotako at the water's edge", () => {
   it("paddles as deep in the water wherever the tide has it", () => {
     const depths = TIDES.map((tide) => {
-      const { at } = stage(doingAtCove("paddle"), 15 * MINUTES, false, tide);
+      const { at } = stage(doingAtCove("play"), 15 * MINUTES, false, tide);
 
       return tide * TIDE_REACH - heightAt(at);
     });
@@ -520,8 +520,8 @@ describe("staging Pikku at the water's edge", () => {
   });
 
   it("is further up the sand the higher the tide", () => {
-    const low = stage(doingAtCove("paddle"), 15 * MINUTES, false, -1).at;
-    const high = stage(doingAtCove("paddle"), 15 * MINUTES, false, 1).at;
+    const low = stage(doingAtCove("play"), 15 * MINUTES, false, -1).at;
+    const high = stage(doingAtCove("play"), 15 * MINUTES, false, 1).at;
 
     expect(high.y).toBeCloseTo(low.y - TIDE_RUN * 2);
     expect(high.x).toBeCloseTo(low.x);
@@ -534,36 +534,36 @@ describe("staging Pikku at the water's edge", () => {
     expect(drinkingHigh.at).toStrictEqual(drinkingLow.at);
   });
 
-  it("knows the Cove's haunt by where the tide has it", () => {
-    const high = hauntAt("cove", 1);
-    const from = high?.from ?? PLACES.cove;
+  it("knows the Shallows's haunt by where the tide has it", () => {
+    const high = hauntAt("shallows", 1);
+    const from = high?.from ?? PLACES.shallows;
 
-    expect(hauntWatchedFrom(from, 1)?.place).toBe("cove");
+    expect(hauntWatchedFrom(from, 1)?.place).toBe("shallows");
     expect(hauntWatchedFrom(from, -1)).toBeNull();
-    expect(hauntAt("soak", 1)).toBe(HAUNTS.soak);
-    expect(hauntAt("cove", 0)).toBe(HAUNTS.cove);
+    expect(hauntAt("seep", 1)).toBe(HAUNTS.seep);
+    expect(hauntAt("shallows", 0)).toBe(HAUNTS.shallows);
   });
 });
 
-describe("the spots Pikku steps over to", () => {
+describe("the spots Kotako steps over to", () => {
   it("are on dry ground, except the two that are out over the water", () => {
     const wet = Object.entries(SPOTS)
       .filter(([, spot]) => heightAt(spot.at) < 0.3)
       .map(([kind]) => kind);
 
-    expect(wet).toStrictEqual(["greet", "paddle"]);
+    expect(wet).toStrictEqual(["greet", "play"]);
   });
 
-  it("put Pikku on the jetty to meet the ferry, and in the shallows to paddle", () => {
-    const greet = SPOTS.greet?.at ?? PLACES.jetty;
-    const paddle = SPOTS.paddle?.at ?? PLACES.cove;
+  it("put Kotako on the spur to meet the ferry, and in the shallows to paddle", () => {
+    const greet = SPOTS.greet?.at ?? PLACES.pass;
+    const paddle = SPOTS.play?.at ?? PLACES.shallows;
 
-    expect(isOnJetty(greet)).toBeTruthy();
+    expect(isOnSpur(greet)).toBeTruthy();
     expect(inlandOf(paddle)).toBeLessThan(0);
     expect(heightAt(paddle)).toBeGreaterThan(-0.7);
   });
 
-  it("are all outside the walls of the Cafe", () => {
+  it("are all outside the walls of the Mooring", () => {
     const inside = Object.entries(SPOTS)
       .filter(([, spot]) => isIn(CAFE, spot.at))
       .map(([kind]) => kind);
@@ -571,10 +571,10 @@ describe("the spots Pikku steps over to", () => {
     expect(inside).toStrictEqual([]);
   });
 
-  it("put Pikku just inside the open front of the Shed to make things", () => {
-    const making = SPOTS.making?.at ?? PLACES.shed;
+  it("put Kotako just inside the open front of the Wreck to make things", () => {
+    const making = SPOTS.making?.at ?? PLACES.wreck;
 
     expect(isIn(SHED, making)).toBeTruthy();
-    expect(isIn(SHED, PLACES.shed)).toBeFalsy();
+    expect(isIn(SHED, PLACES.wreck)).toBeFalsy();
   });
 });

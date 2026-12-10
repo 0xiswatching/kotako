@@ -6,11 +6,10 @@ import {
   inlandOf,
   nearestOnTracks,
 } from "./ground.ts";
-import { HILL, BED, ORCHARD, PATCH, POOL, reachIn } from "./island.ts";
+import { HILL, BED, ANEMONE_FIELD, PATCH, POOL, reachIn } from "./island.ts";
 import type { Oval } from "./island.ts";
 import {
   COVERS,
-  HEARTH_AT,
   SHED,
   CAFE,
   STANDS,
@@ -23,7 +22,7 @@ import { patchy } from "./noise.ts";
 /**
  * Where things grow. The island is limestone with a thin skin of soil: grass
  * takes hold in patches, thickest where there is water, and leaves the
- * tracks, the sand, the shore and the places Pikku stands bare. Everything
+ * tracks, the sand, the shore and the places Kotako stands bare. Everything
  * that is planted or coloured by how green the ground is asks here.
  */
 
@@ -49,13 +48,13 @@ export const wetAt = (point: Point): number => {
   return wet;
 };
 
-/** How much more grows in the orchard, and how far out it tails off. */
+/** How much more grows at the anemone field, and how far out it tails off. */
 const TENDED = 0.62;
 const TENDED_REACH = 24;
 
-/** How much of the orchard's keeping a point has, from 0 to 1. */
+/** How much of the anemone field's keeping a point has, from 0 to 1. */
 const tendedAt = (point: Point): number =>
-  1 - smoothstep(outsideOf(ORCHARD, point) / TENDED_REACH);
+  1 - smoothstep(outsideOf(ANEMONE_FIELD, point) / TENDED_REACH);
 
 /** How far a point is outside the nearest cover, or 0 under one. */
 export const clearOfCovers = (point: Point): number => {
@@ -78,10 +77,6 @@ const PLACE_EASE = 12;
 const SPOT_BARE = 4;
 const SPOT_EASE = 8;
 
-/** How far from the fire at the Leafy Patch nothing grows. */
-const HEARTH_BARE = 4;
-const HEARTH_EASE = 5;
-
 /** How much of the grass is left where animals live, and how it eases in. */
 const GRAZED = 0.3;
 const GRAZED_EASE = 9;
@@ -90,7 +85,7 @@ const GRAZED_EASE = 9;
 const grazed = (point: Point): number =>
   mix(GRAZED, 1, smoothstep(outsideHaunts(point) / GRAZED_EASE));
 
-/** How bare the ground is kept for Pikku to stand on: 0 is bare. */
+/** How bare the ground is kept for Kotako to stand on: 0 is bare. */
 const trodden = (point: Point): number => {
   let share = 1;
 
@@ -105,9 +100,7 @@ const trodden = (point: Point): number => {
     share = Math.min(share, smoothstep((distance - SPOT_BARE) / SPOT_EASE));
   }
 
-  const hearth = Math.hypot(point.x - HEARTH_AT.x, point.y - HEARTH_AT.y);
-
-  return Math.min(share, smoothstep((hearth - HEARTH_BARE) / HEARTH_EASE));
+  return share;
 };
 
 /** How big the patches of grass and of bare stone are, in map units. */
@@ -156,6 +149,8 @@ const grownAt = (point: Point): number => {
     smoothstep((built - 3) / 8) *
     smoothstep((clearOfCovers(point) - COVER_BARE) / COVER_EASE) *
     smoothstep((reachIn(POOL, point) - 1.22) / 0.3) *
+    // The Clam Garden is bare sand, for the clams that are dug into it.
+    smoothstep((reachIn(PATCH, point) - 0.96) / 0.3) *
     smoothstep((reachIn(BED, point) - 1.3) / 0.6) *
     trodden(point) *
     grazed(point)

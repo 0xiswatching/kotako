@@ -18,7 +18,7 @@ import type { Json } from "./json.ts";
  * is there at all until a secret is set.
  */
 
-/** The part of Pikku's world these requests use. */
+/** The part of Kotako's world these requests use. */
 export interface AdminWorld {
   readAdmin: () => Promise<AdminPage | null>;
   pause: () => Promise<AdminPage | null>;
@@ -94,8 +94,8 @@ const REMOVAL_STATUS = { refused: 409, removed: 409, unknown: 404 } as const;
 const UNTOLD_STATUS = { off: 409, unsent: 502 } as const;
 
 /**
- * Why Pikku will not read back over what was written before a sign-in, as
- * a status: the hours asked for are no good, or Pikku is not signed in.
+ * Why Kotako will not read back over what was written before a sign-in, as
+ * a status: the hours asked for are no good, or Kotako is not signed in.
  */
 const NO_LOOK_BACK_STATUS = { hours: 422, off: 409 } as const;
 

@@ -136,7 +136,7 @@ describe("something set down on the island", () => {
 
   it("rests on the ground where there is no stone", () => {
     // Nothing is laid about the cove, which is sand.
-    const { x, z } = toGround(GIFTS_AT.cove);
+    const { x, z } = toGround(GIFTS_AT.shallows);
     const outline = tileAt(x, z);
     const rest = restingOn(ground, outline);
 

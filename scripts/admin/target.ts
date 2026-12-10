@@ -1,25 +1,25 @@
 /**
- * Which Pikku the admin commands ask, and with what secret. The secret never
+ * Which Kotako the admin commands ask, and with what secret. The secret never
  * goes over a connection that anyone between here and there could read, and
- * the secret of the Pikku on this machine never leaves this machine: an
+ * the secret of the Kotako on this machine never leaves this machine: an
  * address anywhere else is only asked with `--live`, which reads the
- * deployed Pikku's own file.
+ * deployed Kotako's own file.
  */
 
 /** The settings the commands read, from the environment or from a file. */
 export interface Settings {
-  /** The admin secret of the Pikku being asked. */
+  /** The admin secret of the Kotako being asked. */
   ADMIN_SECRET?: string;
-  /** Where that Pikku is. */
-  PIKKU_URL?: string;
+  /** Where that Kotako is. */
+  KOTAKO_URL?: string;
   /** The port the world is on, on this machine. */
   WORLD_PORT?: string;
 }
 
-/** The file of settings for the Pikku on this machine. */
+/** The file of settings for the Kotako on this machine. */
 export const LOCAL_FILE = ".dev.vars";
 
-/** The file of settings for a deployed Pikku. Git ignores it. */
+/** The file of settings for a deployed Kotako. Git ignores it. */
 export const LIVE_FILE = ".env.live";
 
 /** The port the world is on unless it has been moved. */
@@ -29,7 +29,7 @@ const WORLD_PORT = "8787";
 export interface Asked {
   /** The address given with `--to`, if one was. */
   to: string | undefined;
-  /** Whether the deployed Pikku was asked for, with `--live`. */
+  /** Whether the deployed Kotako was asked for, with `--live`. */
   live: boolean;
   /** Settings from the environment. They come before the file's. */
   env: Settings;
@@ -37,7 +37,7 @@ export interface Asked {
   vars: Settings;
 }
 
-/** A Pikku to ask, and the secret to ask it with. */
+/** A Kotako to ask, and the secret to ask it with. */
 export interface Target {
   /** Its address, with no path. */
   origin: string;
@@ -80,7 +80,7 @@ export const fileFor = (live: boolean): string =>
 /** Where to ask, before it has been checked. */
 const addressOf = (asked: Asked): string | undefined => {
   const given =
-    set(asked.to) ?? set(asked.env.PIKKU_URL) ?? set(asked.vars.PIKKU_URL);
+    set(asked.to) ?? set(asked.env.KOTAKO_URL) ?? set(asked.vars.KOTAKO_URL);
 
   if (given !== undefined || asked.live) {
     return given;
@@ -93,7 +93,7 @@ const addressOf = (asked: Asked): string | undefined => {
 };
 
 /**
- * Works out which Pikku to ask. With nothing said it is the one on this
+ * Works out which Kotako to ask. With nothing said it is the one on this
  * machine. A deployed one has to be asked for with `--live`, and named, in
  * its file or with `--to`.
  */
@@ -104,7 +104,7 @@ export const findTarget = (asked: Asked): Found => {
   if (address === undefined) {
     return {
       ok: false,
-      why: `Say where the deployed Pikku is: set PIKKU_URL in ${file}, or pass --to.`,
+      why: `Say where the deployed Kotako is: set KOTAKO_URL in ${file}, or pass --to.`,
     };
   }
 
@@ -113,7 +113,7 @@ export const findTarget = (asked: Asked): Found => {
   if (!(WHOLE.test(address) && URL.canParse(address))) {
     return {
       ok: false,
-      why: `${address} is not an address. Give it whole, as in https://your-pikku.example.`,
+      why: `${address} is not an address. Give it whole, as in https://your-kotako.example.`,
     };
   }
 

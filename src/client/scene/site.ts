@@ -19,7 +19,7 @@ import type { Building } from "./layout.ts";
  */
 export interface Site {
   ground: Ground;
-  /** What is in flower and in fruit, at the time of year it is built for. */
+  /** How the reef keeps the year, at the time of year it is built for. */
   year: Year;
   solid: Form;
   growing: Growing;

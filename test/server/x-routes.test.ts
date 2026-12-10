@@ -5,7 +5,7 @@ import type { XWorld } from "../../src/server/x-routes.ts";
 import { X_CALLBACK, X_OUTCOMES } from "../../src/world/admin.ts";
 import type { XOutcome } from "../../src/world/admin.ts";
 
-const ORIGIN = "http://pikku.test";
+const ORIGIN = "http://kotako.test";
 
 /** A pretend world that keeps what it was sent back with. */
 const pretend = (outcome: XOutcome = "connected") => {

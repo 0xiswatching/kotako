@@ -1,0 +1,158 @@
+---
+title: A coin on Solana
+description: Naming a coin for the reef to read from Solana, what it reads and how often, and the one thing a reef can send, which is a shell back for a kept gift.
+sidebar:
+  icon: fish
+---
+
+A reef can be given a coin on Solana to watch. It reads two things about it, both of them public: who holds the most of it, and what is in one wallet named as the treasury. It is off until a mint is named.
+
+It can also send [a shell back for a kept gift](#a-shell-back-for-a-kept-gift): a little SOL, from a small wallet of its own. That is off until the wallet is made.
+
+:::note
+
+Kotako knows nothing of the coin. Nothing read here is told to the mind, so Kotako never says what the coin is worth, never asks anyone to buy it and holds no wallet. Reading needs no key and sends nothing. What is sent is sent by a fixed rule that the mind has no part in.
+
+:::
+
+## Naming the coin
+
+Three settings in `wrangler.jsonc` turn it on:
+
+```jsonc title="wrangler.jsonc"
+"COIN_MINT": "82sxdXNCc8dN7xeUNLxbbeNMnAg2NRi57oVxPEjspump",
+"COIN_TREASURY": "C3b93fQLAaAiZF6s51jg2GS7CRp5zCfmk86N2Bzocto",
+"SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com",
+```
+
+- **`COIN_MINT`** is the coin's address. The one in the repo is the coin of `kotako.world`. Replace it with your own, or leave it empty for a reef with no coin.
+- **`COIN_TREASURY`** is the address of the wallet whose holdings are shown as the treasury. Leave it empty and no treasury is read.
+- **`SOLANA_RPC_URL`** is where Solana is asked.
+
+All three are public addresses. The treasury's private key belongs nowhere on the server: the reef only reads what the treasury holds.
+
+### A server that will say who holds it
+
+The public server, `api.mainnet-beta.solana.com`, answers for the treasury. It usually refuses to say who a coin's largest holders are, as that question is a heavy one. A reef that wants its holders needs a server of its own from one of the companies that run them, most of which have a free plan that is plenty for one question every five minutes.
+
+Such an address has a key in it, so keep it out of the repo. Locally, and on [a server of your own](/docs/running/own-server), put it in `.dev.vars`:
+
+```sh title=".dev.vars"
+SOLANA_RPC_URL=https://...
+```
+
+For a Kotako on Cloudflare, take the line out of `wrangler.jsonc` and set it as a secret with `wrangler secret put SOLANA_RPC_URL`.
+
+## What is read
+
+Every five minutes of real time the reef asks Solana about the coin, and keeps the answers:
+
+- **The holders.** The twenty largest accounts of the coin, which is all Solana will give, and how much of the coin there is in all. Each account's wallet is looked up, and a wallet that a program owns is left out: the pool a coin is traded in is always among the largest, and it is nobody. A wallet with two accounts is counted once. What is kept of each holder is the first eight characters of its address and its share of all the coin.
+- **A whale's buying.** If a holder has half of one percent more of all the coin than it had five minutes before, the time is noted. Someone new to a full list of twenty is taken to have held as much as the smallest of them did.
+- **The treasury.** How much SOL the wallet has, and how much of the coin. Before the coin is launched there is no coin to ask after, and the SOL is read all the same.
+
+Reading goes on while Kotako is asleep or [paused](/docs/running/admin), as it costs nothing. If one half cannot be read, the other still is, and the half that failed is kept as it last was. The Worker logs why. A coin that has not been launched has no holders to give, so until it is there are none.
+
+## What viewers are sent
+
+What was read is sent to every viewer as `coin`, in [the live state](/docs/viewer/live):
+
+| Field | What it is |
+| --- | --- |
+| `mint` | The coin's address |
+| `treasuryAddress` | The treasury's address, or `null` if none is named |
+| `holders` | The largest holders that are people's wallets, biggest first, each with an `id` and a `share` from 0 to 1 |
+| `whaleAt` | When a holder last took a good deal more, in the reef's time, or `null` |
+| `treasury` | The treasury's `sol` and `coins`, or `null` until it has been read. `coins` is `null` while the coin cannot be read |
+| `shell` | On a reef that sends shells, how much `sol` one is and the address they are sent `from`. Otherwise `null` |
+
+A reef with no coin sends no `coin` at all.
+
+## A shell back for a kept gift
+
+A visitor who [leaves a gift](/docs/mind/gifts) can give an address on Solana with it. If Kotako keeps the gift, the reef sends that address a shell: a small, fixed amount of SOL. It is SOL that is sent, and never the coin.
+
+### The wallet shells are sent from
+
+Shells come from a wallet of their own, which should hold only what may be given away. It is not the treasury, and the treasury's key is never needed.
+
+```sh
+bun run shell-wallet
+```
+
+This makes a new wallet, keeps its secret in `.dev.vars` as `SHELL_WALLET_SECRET_KEY`, and prints the wallet's address. The secret is never printed. Run again, it makes nothing new and prints the address again.
+
+Send the address a little SOL. Each shell takes what it is worth and a very small fee, about 0.000005 SOL. Nothing is sent unless the wallet would have 0.001 SOL left over afterwards: Solana asks every wallet to keep a small deposit, and refuses a sending that would leave less.
+
+For a Kotako on Cloudflare, set the same secret with `wrangler secret put SHELL_WALLET_SECRET_KEY`. On [a server of your own](/docs/running/own-server), run `bun run build` and then restart the service: the build is what has the Worker handed the secret.
+
+Shells are sent by a deployed Kotako or one run from a build. Under `bun run dev` Wrangler does not hand the Worker this secret, so none are offered there.
+
+:::warning
+
+`.dev.vars` then holds the only copy of the secret. If the file is lost, what is in the wallet is lost with it, which is the other reason to keep little there. The secret is 64 bytes in base 58, as wallet apps take one, so the wallet can be opened in one to take back what is left.
+
+:::
+
+### How much, and how often
+
+Two settings in `wrangler.jsonc`:
+
+```jsonc title="wrangler.jsonc"
+"SHELL_SOL": "0.02",
+"SHELLS_A_DAY": "20",
+```
+
+- **`SHELL_SOL`** is how much SOL one shell is. Leave it empty to send none. It cannot be less than 0.001: a wallet nothing has been sent to before is not there until something is, and Solana will not make one that holds less than its deposit.
+- **`SHELLS_A_DAY`** is how many shells may be owed in a day, from midnight to midnight UTC. A gift kept after the day's last shell is owed gets none.
+
+With those two, the most that can leave the wallet in a day is 0.4 SOL and its fees, whatever anyone writes.
+
+One address is owed one shell a day at the most. A visitor may already leave only [one thing a day](/docs/mind/gifts#there-are-no-accounts), and three may be left from one network.
+
+A shell is owed what `SHELL_SOL` was when the gift was kept. Changing the setting changes the shells owed after that, and none owed before.
+
+### What decides it
+
+- **Whether a shell is owed** is decided by the judge keeping the gift, as it would have with no address given. The judge is never shown the address, and nor is Kotako.
+- **How much** is `SHELL_SOL`, for every shell.
+- **Where it goes** is the address given with the gift, which has to be a wallet's: 32 bytes that are a point on the curve Solana's keys are on. Anything else is turned away at the door, with the gift.
+
+Nothing a visitor writes in a note can change any of the three.
+
+### How it is sent
+
+Every twenty seconds the reef sees to one shell.
+
+<Steps>
+  <Step title="It is made ready">
+    The reef checks that the wallet has enough to send it, asks Solana for a
+    recent block, and signs a transaction that moves the SOL to the address.
+  </Step>
+  <Step title="It is written down, then sent">
+    The name the transaction goes by is kept before anything is sent, so a
+    sending the reef never hears back from can still be asked after.
+  </Step>
+  <Step title="It is asked after">
+    Until Solana says the shell has landed or failed, no other shell is sent. A
+    transaction is good for about a minute. Once another minute has gone by
+    after that, and Solana knows nothing of it when asked twice over, it never
+    happened, and only then is the shell sent again.
+  </Step>
+</Steps>
+
+So a shell is never sent twice. It is tried three times, and after that it has failed. While the wallet has too little in it, a shell waits and no try is spent. One that could not be sent within a day lapses.
+
+### The ledger
+
+Every shell that has landed is listed on [the treasure page](/treasure), newest first, under **Shells sent**: the day its gift was kept, the start of the name the sending goes by on Solana, which links to it on Solscan, and how much it was. Over the list is how many have been sent and what they come to in all. The page lists the latest 50 and asks for them again every minute.
+
+It is the reef's own record, and anyone can hold it against Solana: each line is a sending from [the wallet shells are sent from](#the-wallet-shells-are-sent-from), which is on the same page. A shell is in it only once Solana has it in a block. One that is owed, on its way, failed or lapsed is not.
+
+The ledger names no gift and no visitor, and gives the day and not the hour, so the record itself does not set a shell beside the gift it was for. The same list is at [`/api/shells`](/api/reading/read-shells).
+
+### What is kept of an address
+
+The address is kept with the gift until the gift has been looked at for the last time, and then removed from it. If a shell is owed, the address is kept with the shell. A shell that has landed is on Solana for anyone to read, as everything there is.
+
+Whoever left the gift sees what became of its shell among [their own gifts](/gifts), with the way to look it up. [The ledger](#the-ledger) lists it by its name on Solana, without the address.

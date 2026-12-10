@@ -12,10 +12,10 @@ import { approach, cardTime } from "./maths.ts";
 
 /** How hard it blows in each weather, where 1 is a full breeze. */
 export const STRENGTH: Readonly<Record<Weather, number>> = {
-  breezy: 1,
-  clear: 0.45,
-  hot: 0.22,
-  rain: 0.8,
+  murky: 1,
+  calm: 0.45,
+  warm: 0.22,
+  surge: 0.8,
 };
 
 /** The way the wind blows, as an angle on the map: out of the west. */

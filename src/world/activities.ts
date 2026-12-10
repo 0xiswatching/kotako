@@ -6,20 +6,20 @@ import { BASE_DRAIN, NEED_IDS } from "./needs.ts";
 import type { Weather } from "./weather.ts";
 
 /**
- * What Pikku can be doing at any moment, and what each activity does to
- * Pikku's needs while it lasts.
+ * What Kotako can be doing at any moment, and what each activity does to
+ * Kotako's needs while it lasts.
  */
 
 /** The one thing each place is for. */
 export const USE_KINDS = [
   "nap",
   "eat",
-  "drink",
+  "soak",
   "tinker",
   "listen",
   "gaze",
   "greet",
-  "paddle",
+  "play",
 ] as const;
 
 export type UseKind = (typeof USE_KINDS)[number];
@@ -34,6 +34,7 @@ export type ActivityKind =
   | "watching"
   | "browsing"
   | "posting"
+  | "with_fish"
   | "making"
   | "sleeping"
   | UseKind;
@@ -48,21 +49,21 @@ export interface Activity {
   /** For walking: every place passed through, first to last. */
   route?: PlaceId[];
   /**
-   * The landmark Pikku is out at, off the track from the place. For
+   * The landmark Kotako is out at, off the track from the place. For
    * walking, the landmark the walk ends at.
    */
   landmark?: LandmarkId;
   /** For walking: the landmark the walk sets out from. */
   leaving?: LandmarkId;
-  /** For a walk out to a landmark: whether Pikku has not been there before. */
+  /** For a walk out to a landmark: whether Kotako has not been there before. */
   finding?: boolean;
-  /** Whether finishing it will lift Pikku's mood. */
+  /** Whether finishing it will lift Kotako's mood. */
   rewarding?: boolean;
 }
 
 /**
  * An activity as it is when done out at a landmark, or as it was given when
- * Pikku is at none.
+ * Kotako is at none.
  */
 export const outAt = (
   activity: Activity,
@@ -83,95 +84,103 @@ interface Use {
   serves: NeedId;
   /** How much each need gains over the whole activity. */
   gains: Partial<Needs>;
-  /** How long before Pikku can do it again. */
+  /** How long before Kotako can do it again. */
   cooldownSeconds: number;
 }
 
 export const USES: Readonly<Record<UseKind, Use>> = {
-  drink: {
+  soak: {
     cooldownSeconds: 20 * MINUTES,
     gains: { belly: 0.08, comfort: 0.45 },
-    place: "soak",
+    place: "seep",
     seconds: 3 * MINUTES,
     serves: "comfort",
   },
   eat: {
     cooldownSeconds: 45 * MINUTES,
     gains: { belly: 0.6 },
-    place: "patch",
+    place: "clams",
     seconds: 10 * MINUTES,
     serves: "belly",
   },
   gaze: {
     cooldownSeconds: 60 * MINUTES,
     gains: { curiosity: 0.5 },
-    place: "lookout",
+    place: "dropoff",
     seconds: 8 * MINUTES,
     serves: "curiosity",
   },
   greet: {
     cooldownSeconds: 60 * MINUTES,
-    gains: { social: 0.55 },
-    place: "jetty",
+    gains: { company: 0.55 },
+    place: "pass",
     seconds: 10 * MINUTES,
-    serves: "social",
+    serves: "company",
   },
   listen: {
     cooldownSeconds: 45 * MINUTES,
-    gains: { social: 0.3, curiosity: 0.15 },
-    place: "cafe",
+    gains: { company: 0.3, curiosity: 0.15 },
+    place: "mooring",
     seconds: 10 * MINUTES,
-    serves: "social",
+    serves: "company",
   },
   nap: {
     cooldownSeconds: 2 * HOURS,
     gains: { comfort: 0.15, rest: 0.3 },
-    place: "hollow",
+    place: "den",
     seconds: 30 * MINUTES,
     serves: "rest",
   },
-  paddle: {
+  play: {
     cooldownSeconds: 45 * MINUTES,
     gains: { comfort: 0.4, curiosity: 0.1 },
-    place: "cove",
+    place: "shallows",
     seconds: 10 * MINUTES,
     serves: "comfort",
   },
   tinker: {
     cooldownSeconds: 60 * MINUTES,
     gains: { curiosity: 0.45 },
-    place: "shed",
+    place: "wreck",
     seconds: 15 * MINUTES,
     serves: "curiosity",
   },
 };
 
 /**
- * The Cafe has a second thing to do, beside the one it is for: looking
- * something up on the old computer round the side.
+ * The Mooring has a second thing to do, beside the one it is for: looking
+ * something up on the instrument panel on the side of the block.
  */
-export const BROWSE_PLACE: PlaceId = "cafe";
+export const BROWSE_PLACE: PlaceId = "mooring";
 export const BROWSE_SECONDS = 5 * MINUTES;
 
-/** The old computer needs a long rest between goes. */
+/** The panel needs a long rest between goes. */
 export const BROWSE_COOLDOWN_SECONDS = 60 * MINUTES;
 const BROWSE_GAIN = 0.4;
 
 /**
- * Where Pikku has a name on X, Pikku carries a phone that does one thing:
- * a post there, or an answer to someone who wrote to Pikku. It can be got
- * out anywhere. Writing on it is short, and Pikku stops to do it, and
+ * Where Kotako has a name on X, Kotako keeps a phone that does one thing:
+ * a post there, or an answer to someone who wrote to Kotako. It can be got
+ * out anywhere. Writing on it is short, and Kotako stops to do it, and
  * writing to people is a little company.
  */
 export const POST_SECONDS = 2 * MINUTES;
 const POST_GAIN = 0.15;
 
 /**
- * The Shed has a second thing to do as well: making one thing, start to
- * finish, at the workbench. It takes a good while, and Pikku makes one thing
+ * Playing with the fish visitors swim as, where there are some about
+ * Kotako: swimming round with them for a few minutes, wherever Kotako is.
+ * It is good company.
+ */
+export const FISH_PLAY_SECONDS = 4 * MINUTES;
+const FISH_PLAY_GAIN = 0.25;
+
+/**
+ * The Wreck has a second thing to do as well: making one thing, start to
+ * finish, at the workbench. It takes a good while, and Kotako makes one thing
  * a day at most: the bench is put away until the next morning.
  */
-export const MAKE_PLACE: PlaceId = "shed";
+export const MAKE_PLACE: PlaceId = "wreck";
 export const MAKE_SECONDS = 30 * MINUTES;
 const MAKE_GAIN = 0.5;
 
@@ -201,7 +210,7 @@ const FIND_GAIN = 0.3;
 
 /**
  * Sitting with the animals that live beside a place. It is short, fills the
- * social need a little, and they go shy for a while afterwards.
+ * company need a little, and they go shy for a while afterwards.
  */
 export const WATCH_SECONDS = 5 * MINUTES;
 export const WATCH_COOLDOWN_SECONDS = 40 * MINUTES;
@@ -224,15 +233,15 @@ export const isUse = (kind: ActivityKind): kind is UseKind =>
   USE_NAMES.has(kind);
 
 /**
- * Whether there is something over Pikku to keep the weather off. There is
- * none on a walk, and none out at a landmark.
+ * Whether there is something over Kotako to keep the sea off. There is
+ * none between places, and none out at a landmark.
  */
 export const isUnderCover = (activity: Activity): boolean =>
   activity.kind !== "walking" &&
   activity.landmark === undefined &&
   PLACES[activity.placeId].sheltered;
 
-/** Walking is tiring. */
+/** Crawling from place to place is tiring. */
 const WALKING_REST_FACTOR = 2;
 
 const MS_PER_SECOND = 1000;
@@ -242,25 +251,25 @@ const MS_PER_SECOND = 1000;
  * is half an hour, four times a day, so it has to do a lot in a little: one
  * brings back half of all the rest there is, which is nearly twice what the
  * five and a half hours before it took, and a quarter of all the comfort.
- * A Pikku that gets to bed ten minutes late still wakes rested.
+ * A Kotako that gets to bed ten minutes late still wakes rested.
  */
 const SLEEPING_RATES: Readonly<Needs> = {
   belly: -BASE_DRAIN.belly * 0.2,
   comfort: 1 / (2 * HOURS),
-  social: 0,
+  company: 0,
   curiosity: 0,
   rest: 1 / HOURS,
 };
 
-/** How much faster comfort runs down in each kind of weather. */
+/** How much faster comfort runs down in each state of the sea. */
 const WEATHER_DISCOMFORT: Readonly<Record<Weather, number>> = {
-  breezy: 1.4,
-  clear: 1,
-  hot: 3,
-  rain: 2.5,
+  murky: 1.4,
+  calm: 1,
+  warm: 3,
+  surge: 2.5,
 };
 
-/** Under cover, the weather barely matters. */
+/** Under cover, the sea barely matters. */
 const SHELTER_DISCOMFORT = 0.3;
 
 const baseRates = (): Needs => {
@@ -303,7 +312,7 @@ const activityRates = (activity: Activity): Needs => {
   }
 
   if (activity.kind === "watching") {
-    rates.social = WATCH_GAIN / WATCH_SECONDS;
+    rates.company = WATCH_GAIN / WATCH_SECONDS;
   }
 
   if (activity.kind === "browsing") {
@@ -311,7 +320,11 @@ const activityRates = (activity: Activity): Needs => {
   }
 
   if (activity.kind === "posting") {
-    rates.social = POST_GAIN / POST_SECONDS;
+    rates.company = POST_GAIN / POST_SECONDS;
+  }
+
+  if (activity.kind === "with_fish") {
+    rates.company = FISH_PLAY_GAIN / FISH_PLAY_SECONDS;
   }
 
   if (activity.kind === "making") {
@@ -334,7 +347,7 @@ const activityRates = (activity: Activity): Needs => {
 };
 
 /**
- * How fast each need is changing, per second, given what Pikku is doing and
+ * How fast each need is changing, per second, given what Kotako is doing and
  * the weather. Positive numbers are a need being met.
  */
 export const needRates = (activity: Activity, weather: Weather): Needs => {

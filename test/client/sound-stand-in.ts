@@ -8,10 +8,11 @@ import type { Mix } from "../../src/client/sound/mix.ts";
 import type * as sound from "../../src/client/sound/sound.ts";
 
 /**
- * The island's sound needs a browser's audio and a worker, which the tests
- * have not got. A test that turns sound on runs with this in the engine's
- * place, and with a way out to the speakers that leads nowhere: no noise is
- * made, and what was asked for is kept.
+ * The reef's sound needs a browser's audio, and recordings to be fetched
+ * and read with it, none of which the tests have got. A test that turns
+ * sound on runs with this in the engine's place, and with a way out to the
+ * speakers that leads nowhere: no noise is made, nothing is fetched, and
+ * what was asked for is kept.
  *
  * Importing this file is what puts the engine's stand-in there, for every
  * test that runs after. `withSound` does the rest for one file of tests.
@@ -130,7 +131,7 @@ const startEngine = (_context: AudioContext, onFailed: () => void): Engine => {
 
 mock.module("../../src/client/sound/engine.ts", () => ({ startEngine }));
 
-/** The module that says whether the island can be heard. */
+/** The module that says whether the reef can be heard. */
 export type Sound = typeof sound;
 
 /** Each time the sound was loaded afresh, to be turned off after the test. */
@@ -140,7 +141,7 @@ const opened: Sound[] = [];
 let openings = 0;
 
 /**
- * Loads the island's sound afresh, as a page does when it is opened. What
+ * Loads the reef's sound afresh, as a page does when it is opened. What
  * the module does when it is first loaded, it does again: it reads what the
  * browser kept, and listens to the window for a click, a tap or a key. It
  * goes on listening until the window is closed.

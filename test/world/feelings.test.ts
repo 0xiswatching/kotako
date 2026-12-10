@@ -6,13 +6,13 @@ import { REFUSAL_HIT, SUCCESS_LIFT } from "../../src/world/creature.ts";
 import { RESTING_MOOD, energyOf, moodOf } from "../../src/world/feelings.ts";
 import type { Needs } from "../../src/world/needs.ts";
 
-/** A morning, as Pikku wakes. */
+/** A morning, as Kotako wakes. */
 const START = dayStartAt(100 * DAY_MS);
 
 const content: Needs = {
   belly: 1,
   comfort: 1,
-  social: 1,
+  company: 1,
   curiosity: 1,
   rest: 1,
 };
@@ -22,7 +22,7 @@ const creatureWith = (
   moodBump = 0,
   at = START
 ): Creature => ({
-  activity: { endsAt: null, kind: "idle", placeId: "hollow", startedAt: at },
+  activity: { endsAt: null, kind: "idle", placeId: "den", startedAt: at },
   at,
   bornAt: START,
   moodBump,
@@ -41,7 +41,7 @@ describe("feelings", () => {
 
   it("sinks as needs go unmet", () => {
     const hungry = moodOf(creatureWith({ belly: 0 }));
-    const hungryAndLonely = moodOf(creatureWith({ belly: 0, social: 0 }));
+    const hungryAndLonely = moodOf(creatureWith({ belly: 0, company: 0 }));
     expect(hungry).toBeLessThan(RESTING_MOOD);
     expect(hungryAndLonely).toBeLessThan(hungry);
     expect(
@@ -49,7 +49,7 @@ describe("feelings", () => {
         creatureWith({
           belly: 0,
           comfort: 0,
-          social: 0,
+          company: 0,
           curiosity: 0,
           rest: 0,
         })

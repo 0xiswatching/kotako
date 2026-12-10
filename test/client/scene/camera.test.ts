@@ -3,12 +3,14 @@ import { describe, expect, it } from "bun:test";
 import {
   FURTHEST,
   NEAREST,
+  RIDING,
   USUAL,
   createRig,
   fieldFor,
   sideAt,
+  sideBehind,
 } from "../../../src/client/scene/camera.ts";
-import type { Rig } from "../../../src/client/scene/camera.ts";
+import type { Rig, Subject } from "../../../src/client/scene/camera.ts";
 import { turnBetween } from "../../../src/client/scene/maths.ts";
 import { PLACES } from "../../../src/world/map.ts";
 
@@ -32,11 +34,11 @@ const distanceBetween = (
 ): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 describe("which side the camera stands on", () => {
-  it("stands side-on and a little behind Pikku", () => {
+  it("stands side-on and a little behind Kotako", () => {
     const heading = 40 * DEGREES;
 
-    const standing = sideAt(PLACES.jetty, heading, false);
-    const walking = sideAt(PLACES.soak, -100 * DEGREES, true);
+    const standing = sideAt(PLACES.pass, heading, false);
+    const walking = sideAt(PLACES.seep, -100 * DEGREES, true);
 
     expect(Math.abs(turnBetween(heading, standing)) / DEGREES).toBeCloseTo(106);
     expect(
@@ -44,24 +46,24 @@ describe("which side the camera stands on", () => {
     ).toBeCloseTo(100);
   });
 
-  it("takes the side of Pikku that the place likes", () => {
+  it("takes the side of Kotako that the place likes", () => {
     const facingSouth = 90 * DEGREES;
 
-    // At the Cove the camera likes the east, looking along the sand.
-    const side = sideAt(PLACES.cove, facingSouth, false);
+    // At the Shallows the camera likes the east, looking along the sand.
+    const side = sideAt(PLACES.shallows, facingSouth, false);
 
     expect(Math.cos(side)).toBeGreaterThan(0);
   });
 });
 
-describe("which side the camera stands on as Pikku turns", () => {
-  it("goes round to Pikku's other side when Pikku turns about, to keep the side the place likes", () => {
+describe("which side the camera stands on as Kotako turns", () => {
+  it("goes round to Kotako's other side when Kotako turns about, to keep the side the place likes", () => {
     const facingSouth = 90 * DEGREES;
     const facingNorth = -90 * DEGREES;
-    const fromSouth = sideAt(PLACES.cove, facingSouth, false);
-    const fromNorth = sideAt(PLACES.cove, facingNorth, false);
+    const fromSouth = sideAt(PLACES.shallows, facingSouth, false);
+    const fromNorth = sideAt(PLACES.shallows, facingNorth, false);
 
-    // East of Pikku both times, along the sand, which is one side of Pikku
+    // East of Kotako both times, along the sand, which is one side of Kotako
     // facing south and the other facing north.
     expect(Math.cos(fromSouth)).toBeGreaterThan(0);
     expect(Math.cos(fromNorth)).toBeGreaterThan(0);
@@ -72,7 +74,7 @@ describe("which side the camera stands on as Pikku turns", () => {
 });
 
 describe("the camera", () => {
-  it("looks at Pikku from close by, about level with Pikku's eye", () => {
+  it("looks at Kotako from close by, about level with Kotako's eye", () => {
     const framing = createRig().frame(SUBJECT, 0, FLAT);
 
     expect(framing.target[0]).toBeCloseTo(SUBJECT.x);
@@ -82,7 +84,7 @@ describe("the camera", () => {
     expect(framing.position[1] - SUBJECT.y).toBeLessThan(1.8);
   });
 
-  it("leaves Pikku room in the picture to look into", () => {
+  it("leaves Kotako room in the picture to look into", () => {
     const facingEast = createRig().frame({ ...SUBJECT, heading: 0 }, 0, FLAT);
 
     const facingSouth = createRig().frame(
@@ -96,7 +98,7 @@ describe("the camera", () => {
     expect(facingSouth.target[2] - SUBJECT.z).toBeCloseTo(1.3);
   });
 
-  it("looks further ahead to take in something near that Pikku is watching", () => {
+  it("looks further ahead to take in something near that Kotako is watching", () => {
     const watching = createRig().frame(
       { ...SUBJECT, ahead: 4, heading: 0 },
       0,
@@ -169,8 +171,8 @@ describe("the camera", () => {
     expect(framing.position[1]).toBeGreaterThan(60);
   });
 
-  it("never jumps across the island as Pikku turns, however far back it is", () => {
-    // Pikku's turn takes the camera's side past due north, where the short
+  it("never jumps across the island as Kotako turns, however far back it is", () => {
+    // Kotako's turn takes the camera's side past due north, where the short
     // way round to the south changes from one side to the other.
     const northward = -90 * DEGREES;
     const frame = 1 / 60;
@@ -373,5 +375,42 @@ describe("how wide the camera sees", () => {
     expect(fieldFor(9 / 19.5)).toBe(62);
     expect(fieldFor(0.2)).toBe(62);
     expect(across(9 / 19.5)).toBeGreaterThan(28);
+  });
+});
+
+/** A fish facing so, for the camera to ride behind. */
+const fishFacing = (heading: number): Subject => ({
+  ...SUBJECT,
+  heading,
+  riding: true,
+  side: sideBehind(heading),
+});
+
+describe("riding behind a visitor's fish", () => {
+  it("comes in close behind the fish, whatever it was pulled back to", () => {
+    const rig = createRig();
+    rig.zoom(10);
+    let framing = rig.frame(fishFacing(0), 0, FLAT);
+
+    for (let step = 0; step < 60; step += 1) {
+      framing = rig.frame(fishFacing(0), 0.1, FLAT);
+    }
+
+    expect(framing.distance).toBeCloseTo(RIDING, 1);
+    // Facing east, the fish has the camera to the west of it.
+    expect(framing.position[0]).toBeLessThan(framing.target[0]);
+  });
+
+  it("comes round behind the fish quickly as it turns", () => {
+    const rig = createRig();
+    rig.frame(fishFacing(0), 0, FLAT);
+    let framing = rig.frame(fishFacing(0), 0.1, FLAT);
+
+    for (let step = 0; step < 15; step += 1) {
+      framing = rig.frame(fishFacing(90 * DEGREES), 0.1, FLAT);
+    }
+
+    // Turned to face south, the fish has the camera to the north of it.
+    expect(framing.position[2]).toBeLessThan(framing.target[2] - 2);
   });
 });

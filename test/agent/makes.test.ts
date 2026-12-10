@@ -17,12 +17,12 @@ import { CREATURE_NAME } from "../../src/world/viewer.ts";
 import { tinyJpeg } from "../server/fixtures/tiny-jpeg.ts";
 import { tinyPng } from "../server/fixtures/tiny-png.ts";
 
-const ORIGIN = "http://pikku.test";
+const ORIGIN = "http://kotako.test";
 
-/** Longer than the walk from the Hollow to the Shed. */
+/** Longer than the walk from the Den to the Wreck. */
 const WALK_MS = 5 * MINUTE;
 
-/** Longer than a thing takes to make, in Pikku's time. */
+/** Longer than a thing takes to make, in Kotako's time. */
 const MAKING_MS = 31 * MINUTE;
 
 /** A real moment, and how long after one look the next may be. */
@@ -57,7 +57,7 @@ interface Asked {
 
 /** A maker that says what it is told to, one look at a time. */
 const pretendMaker = (checks: Checked[], asked: Asked): Maker => ({
-  begin: (what) => {
+  begin: ({ what }) => {
     asked.begun.push(what);
 
     return Promise.resolve(`sess_${asked.begun.length}`);
@@ -76,8 +76,8 @@ const pretendMaker = (checks: Checked[], asked: Asked): Maker => ({
 
 /** What a mind that wants to make a kite does next. */
 const towardsKite = (observation: Observation): Action => {
-  if (observation.place !== "shed") {
-    return { place: "shed", type: "go_to" };
+  if (observation.place !== "wreck") {
+    return { place: "wreck", type: "go_to" };
   }
 
   return observation.workbench?.readyInSeconds === 0
@@ -85,7 +85,7 @@ const towardsKite = (observation: Observation): Action => {
     : { minutes: 1, type: "wait" };
 };
 
-/** A mind that goes to the Shed and makes a kite as soon as it may. */
+/** A mind that goes to the Wreck and makes a kite as soon as it may. */
 const kiteMaker = (seen: Observation[]): Mind => ({
   moderate: trustWords,
   takeTurn: async (observation, act) => {
@@ -100,7 +100,7 @@ const kiteMaker = (seen: Observation[]): Mind => ({
 });
 
 /**
- * Starts a world, walks Pikku to the Shed the next morning and sets Pikku to
+ * Starts a world, walks Kotako to the Wreck the next morning and sets Kotako to
  * work. It answers with the world time at which the making began.
  */
 const setToWork = async (
@@ -168,9 +168,9 @@ const flaky = (asked: Asked): Maker => {
 };
 
 const NOT_MADE =
-  "Pikku tried to make a kite out of leaves at the workbench in the Shed, but it would not come together.";
+  "Kotako tried to make a kite out of leaves at the workbench in the Wreck, but it would not come together.";
 
-describe("something Pikku makes", () => {
+describe("something Kotako makes", () => {
   it("is started, looked in on until it is over, and told as news", async () => {
     const seen: Observation[] = [];
     const asked = newAsked();
@@ -193,7 +193,7 @@ describe("something Pikku makes", () => {
         ];
 
         const hidden = agent.madePicture(1);
-        // Pikku is still at the workbench, so nothing is said of it yet.
+        // Kotako is still at the workbench, so nothing is said of it yet.
         const early = agent.tellMakes(at + 10 * MINUTE);
         const stored = await env.PICTURES.head("made/1.png");
         const told = agent.tellMakes(at + MAKING_MS);
@@ -245,11 +245,11 @@ describe("something Pikku makes", () => {
       },
     ]);
     expect(result.news).toContain(
-      "Pikku made “Leaf Kite” at the workbench in the Shed. A kite of green leaves on a string."
+      "Kotako made “Leaf Kite” at the workbench in the Wreck. A kite of green leaves on a string."
     );
   });
 
-  it("is in the gallery, with its picture, and Pikku is reminded of it", async () => {
+  it("is in the gallery, with its picture, and Kotako is reminded of it", async () => {
     const seen: Observation[] = [];
 
     const result = await runInDurableObject(
@@ -324,7 +324,7 @@ describe("something Pikku makes", () => {
 });
 
 describe("something that does not come together", () => {
-  it("is told to Pikku as that, and still counted in what was spent", async () => {
+  it("is told to Kotako as that, and still counted in what was spent", async () => {
     const seen: Observation[] = [];
     const asked = newAsked();
 
@@ -374,7 +374,7 @@ describe("something that does not come together", () => {
     expect(result.stored).toBeNull();
   });
 
-  it("is told to Pikku as that when it could not even be started", async () => {
+  it("is told to Kotako as that when it could not even be started", async () => {
     const seen: Observation[] = [];
     const asked = newAsked();
 

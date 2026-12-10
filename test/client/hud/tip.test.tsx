@@ -28,10 +28,18 @@ describe("the name that shows by an icon", () => {
     expect(tip.dataset.edge).toBeUndefined();
   });
 
+  it("shows beside the thing it names when asked to, before it or after it", async () => {
+    const before = await draw(<Tip side="before">Diary</Tip>);
+    const after = await draw(<Tip side="after">Belly: 72%</Tip>);
+
+    expect(found(before.querySelector("p")).dataset.side).toBe("before");
+    expect(found(after.querySelector("p")).dataset.side).toBe("after");
+  });
+
   it("lines up with the end of the thing it names when told which", async () => {
     const within = await draw(
       <Tip edge="page-end" side="below">
-        Support Pikku
+        Support Kotako
       </Tip>
     );
 

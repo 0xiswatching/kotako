@@ -5,6 +5,7 @@ import type {
   KeptGift,
   OwnGift,
   OwnGiftsPage,
+  OwnShell,
 } from "../../world/pages.ts";
 import { LeaveForm } from "../gifts/leave-form.tsx";
 import {
@@ -13,6 +14,8 @@ import {
   describeArrival,
   describeKept,
   describeOwn,
+  describeShell,
+  shellAddress,
   describeLeft,
   describeWaiting,
   nameOfKind,
@@ -58,6 +61,35 @@ interface OwnProps {
   open: boolean;
 }
 
+interface ShellProps {
+  shell: OwnShell;
+}
+
+/**
+ * What has become of the shell sent back for a kept gift, with the way to
+ * look it up on Solana once it has been sent.
+ */
+const Shell = ({ shell }: ShellProps) => (
+  <>
+    {" "}
+    {describeShell(shell)}
+    {shell.signature === null || shell.state === "failed" ? null : (
+      <>
+        {" "}
+        <a
+          aria-label="The shell on Solscan, in a new tab"
+          className="text-coral font-bold underline decoration-2 underline-offset-2"
+          href={shellAddress(shell.signature)}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          See it on Solscan
+        </a>
+      </>
+    )}
+  </>
+);
+
 /**
  * The visitor's own gifts, which nobody else is shown. How many more may be
  * left today is said only while anything can be left at all.
@@ -83,6 +115,7 @@ const Own = ({ mine, open }: OwnProps) => {
                 {nameOfKind(gift.kind)}.
               </span>{" "}
               {describeOwn(gift)}
+              {gift.shell === undefined ? null : <Shell shell={gift.shell} />}
             </li>
           ))}
         </ul>
@@ -95,15 +128,15 @@ interface ShelfProps {
   page: GiftsPage;
 }
 
-/** What Pikku has kept, for anyone to see. */
+/** What Kotako has kept, for anyone to see. */
 const Shelf = ({ page }: ShelfProps) => (
   <section aria-labelledby="kept" className="flex flex-col gap-3">
     <div className="flex flex-col gap-1.5">
-      <Heading id="kept">What Pikku has kept</Heading>
+      <Heading id="kept">What Kotako has kept</Heading>
       <p className={`${LINE} text-ink/85`}>{describeWaiting(page.waiting)}</p>
     </div>
     {page.kept.length === 0 ? (
-      <p className={`${LINE} text-ink/85`}>Pikku has not kept anything yet.</p>
+      <p className={`${LINE} text-ink/85`}>Kotako has not kept anything yet.</p>
     ) : (
       <ul className="grid gap-y-8 pt-2">
         {page.kept.map((gift) => (
@@ -155,7 +188,11 @@ const Leaving = ({ page, mine, last, onLeft }: LeavingProps) => {
 
   return (
     <div className="pt-2">
-      <LeaveForm onLeft={onLeft} siteKey={page.siteKey} />
+      <LeaveForm
+        onLeft={onLeft}
+        shell={page.shell ?? null}
+        siteKey={page.siteKey}
+      />
     </div>
   );
 };
@@ -178,10 +215,10 @@ const Door = ({ page, left, onLeft }: DoorProps) => {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* A notice pinned to the page, with a coral edge. */}
+      {/* A notice pinned to the page, with an edge of terracotta. */}
       <section
         aria-labelledby="leave"
-        className="border-coral flex flex-col gap-2 rounded-r-lg border-l-[3px] bg-[#f9e6c5] px-4 py-3.5"
+        className="border-terracotta bg-paper-bright flex flex-col gap-2 rounded-[0_1rem_0.8rem_0] border-l-4 px-4 py-3.5"
       >
         <Heading id="leave">Leave something</Heading>
         <Leaving
@@ -198,7 +235,7 @@ const Door = ({ page, left, onLeft }: DoorProps) => {
   );
 };
 
-/** Where a visitor leaves something for Pikku, and sees what Pikku kept. */
+/** Where a visitor leaves something for Kotako, and sees what Kotako kept. */
 export const Gifts = () => {
   const [left, setLeft] = useState<readonly OwnGift[]>([]);
 
@@ -215,14 +252,14 @@ export const Gifts = () => {
   return (
     <>
       <Intro stamp={envelope}>
-        Leave Pikku a short note or a picture, one thing a day. It goes into the
-        letterbox at the Hollow and waits there until Pikku is next home and
-        awake. Pikku keeps what Pikku likes and lets the rest go. Notes and
+        Send Kotako down a short note or a picture, one thing a day. It sinks to
+        the doorstep of the Den and waits there until Kotako is next home and
+        awake. Kotako keeps what Kotako likes and lets the rest go. Notes and
         pictures only, never food.
       </Intro>
       {loaded.status === "loading" ? <Note>Looking&hellip;</Note> : null}
       {loaded.status === "failed" || loaded.status === "missing" ? (
-        <Note>The island could not be reached. Try again in a moment.</Note>
+        <Note>The reef could not be reached. Try again in a moment.</Note>
       ) : null}
       {loaded.status === "ready" ? (
         <Door left={left} onLeft={onLeft} page={loaded.data} />

@@ -1,0 +1,38 @@
+# /etc/systemd/system/kotako.service
+# Kotako's world and its site, on this server: the built Worker, run by
+# workerd under Wrangler, on a port of its own that only nginx reaches
+# (deploy/nginx-kotako.conf). The world's state is kept on disk in
+# .wrangler/live, apart from the one `bun run dev` keeps.
+#
+#   bun run build
+#   sudo cp deploy/kotako.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now kotako
+#
+# To put a change live: bun run build, then sudo systemctl restart kotako.
+# --upstream-protocol https has the Worker told it is at https://kotako.world
+# (the first route in wrangler.jsonc), which is where visitors are: the gift
+# form's same-origin check and X's sign-in address are both made from it.
+# Secrets are read from .dev.vars at build (scripts/finish-build.ts).
+
+[Unit]
+Description=Kotako: the world and its site
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/var/www/kotako
+Environment=PATH=/home/ubuntu/.local/opt/node-v24.23.0-linux-x64/bin:/home/ubuntu/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false
+Environment=WRANGLER_SEND_METRICS=false
+Environment=CI=true
+ExecStart=/var/www/kotako/node_modules/.bin/wrangler dev --ip 127.0.0.1 --port 8798 --upstream-protocol https --persist-to /var/www/kotako/.wrangler/live --show-interactive-dev-session=false
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

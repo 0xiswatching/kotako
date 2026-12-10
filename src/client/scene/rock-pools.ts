@@ -2,11 +2,22 @@ import type { Point } from "../../world/map.ts";
 import { hashUnit } from "../../world/random.ts";
 import { heightAt } from "./ground.ts";
 import { METRES_PER_UNIT, toGround } from "./island.ts";
-import { add, createForm, disc, facingOut, facingUp, triangle } from "./kit.ts";
+import {
+  add,
+  createForm,
+  disc,
+  facingOut,
+  facingUp,
+  placedAt,
+  triangle,
+} from "./kit.ts";
 import type { Form, Vec } from "./kit.ts";
-import { ROCK_POOLS_AT } from "./layout.ts";
+import { LANDMARK_STANDS, ROCK_POOLS_AT } from "./layout.ts";
 import { TAU } from "./maths.ts";
 import {
+  CORAL_ORANGE,
+  CORAL_PINK,
+  CORAL_YELLOW,
   LIMPET,
   POOL_WATER,
   ROCK_WET,
@@ -17,57 +28,58 @@ import {
   vary,
 } from "./palette.ts";
 import { ledge } from "./props.ts";
+import { brainCoral, tubeSponge } from "./reef.ts";
 import type { Site } from "./site.ts";
+import { SURFACE_MIDDLE } from "./surface.ts";
 
 /**
- * The rock pools, low on the Cove's sand: a few flat rocks that the sea is
- * over for most of the day. When the tide goes out it leaves water in the
- * hollows of them, and what lives there is left out in the air.
+ * The tide pools, beside the Shallows: a stack of flat-topped rocks that
+ * stands up off the sand as high as the top of the water, which is the top
+ * of the reef. The sea is over it for most of the day. When the tide goes
+ * out the tops of the rocks come through the top of the water, with water
+ * left in the hollows of them, and what lives there is left out in the air.
  */
 
 /**
- * Which way the rocks lie along the beach, as an angle on the map. They are
- * strung out across the slope and not down it, so they come out of the sea
- * near enough together.
+ * Which way the rocks lie along the sand, as an angle on the map. They are
+ * strung out across the slope and not down it.
  */
 const ALONG = 0.37;
 
-/** However the sand lies, no rock stands higher than this against the sea. */
+/** No rock stands higher than this against the sea at its middle height. */
 const HIGHEST = -0.15;
 
 /** How far down into the sand each rock goes, so none shows its underside. */
 const SUNK = 0.5;
 
 interface Lie {
-  /** Where it lies from the middle of them: along the beach, and down it. */
+  /** Where it lies from the middle of them: along the sand, and down it. */
   off: readonly [number, number];
-  /** How far it reaches, and how far it stands out of the sand, in metres. */
+  /** How far it reaches, and how far below the highest its top is, in metres. */
   size: readonly [number, number];
   /** How far across the pool in the top of it is, where it holds one. */
   pool: number;
 }
 
 const LIES: readonly Lie[] = [
-  { off: [0, 0], pool: 0.4, size: [0.9, 0.13] },
-  { off: [-1.5, 0.25], pool: 0.2, size: [0.6, 0.1] },
-  { off: [1.35, -0.2], pool: 0, size: [0.7, 0.15] },
-  { off: [0.55, 1], pool: 0.18, size: [0.5, 0.12] },
-  { off: [-0.7, -0.75], pool: 0, size: [0.42, 0.08] },
+  { off: [0, 0], pool: 0.4, size: [0.9, 0] },
+  { off: [-1.5, 0.25], pool: 0.2, size: [0.6, 0.03] },
+  { off: [1.35, -0.2], pool: 0, size: [0.7, 0.06] },
+  { off: [0.55, 1], pool: 0.18, size: [0.5, 0.05] },
+  { off: [-0.7, -0.75], pool: 0, size: [0.42, 0.13] },
 ];
 
-/** A rock as it lies: where it is, and how high its flat top comes. */
+/** A rock as it stands: where it is, and how high its flat top comes. */
 export interface Rock {
   at: Point;
   /** How high its top is, in metres against the sea at its middle height. */
   top: number;
-  /** How far it stands out of the sand at its middle. */
-  proud: number;
   radius: number;
   pool: number;
 }
 
 const rockFor = ({ off: [along, down], pool, size }: Lie): Rock => {
-  const [radius, proud] = size;
+  const [radius, below] = size;
 
   const at = {
     x:
@@ -78,13 +90,13 @@ const rockFor = ({ off: [along, down], pool, size }: Lie): Rock => {
       (along * Math.sin(ALONG) + down * Math.cos(ALONG)) / METRES_PER_UNIT,
   };
 
-  const sand = heightAt(at);
-  const top = Math.min(sand + proud, HIGHEST);
-
-  return { at, pool, proud: top - sand, radius, top };
+  return { at, pool, radius, top: HIGHEST - below };
 };
 
-/** The rocks, with the biggest of them, which Pikku looks at, first. */
+/** How high the top of a rock is in the picture, in metres. */
+export const topOf = (rock: Rock): number => SURFACE_MIDDLE + rock.top;
+
+/** The rocks, with the biggest of them, which Kotako looks at, first. */
 export const ROCKS: readonly Rock[] = LIES.map((lie) => rockFor(lie));
 
 /** Keeps the rolls for the pools apart from every other roll of the dice. */
@@ -220,24 +232,105 @@ const dress = (into: Form, middle: Vec, rock: Rock, seed: number): void => {
   );
 };
 
-/** Lays the rocks on the sand, with their pools and what lives in them. */
+/** How thick the lip at the top of each step of a rock is, in metres. */
+const LIP = 0.12;
+
+interface Step {
+  /** How much wider than the rock's top it is. */
+  wider: number;
+  /** How far up the rock its own top is, from the sand to the rock's top. */
+  up: number;
+  /** How far it is set away from where Kotako stands, in metres. */
+  away: number;
+}
+
+/**
+ * The steps each rock climbs by, from the sand up: each is narrower than
+ * the one under it, so the stack stands like a small hill and not a wall.
+ * They are set back from where Kotako stands to look at them, the lowest
+ * the furthest, so that Kotako has sand to stand on.
+ */
+const STEPS: readonly Step[] = [
+  { away: 0.7, up: 0.36, wider: 1.5 },
+  { away: 0.35, up: 0.7, wider: 1.22 },
+];
+
+/** Which way is away from where Kotako stands, on the ground. */
+const awayFromKotako = (): readonly [number, number] => {
+  const stand = LANDMARK_STANDS.pools.at;
+  const east = ROCK_POOLS_AT.x - stand.x;
+  const south = ROCK_POOLS_AT.y - stand.y;
+  const far = Math.hypot(east, south);
+
+  return [east / far, south / far];
+};
+
+/** What has grown on the lowest step of each rock, in turn. */
+const GROWN = [
+  (seed: number): Form => brainCoral(seed, CORAL_YELLOW),
+  (seed: number): Form => tubeSponge(seed, CORAL_ORANGE),
+  (seed: number): Form => brainCoral(seed, CORAL_PINK),
+] as const;
+
+/** Stands the rocks on the sand, with their pools and what lives in them. */
 export const layRockPools = (site: Site): void => {
+  const [east, south] = awayFromKotako();
+
   for (const [index, rock] of ROCKS.entries()) {
-    // A rock the sand has all but covered is left out.
-    if (rock.proud >= 0.03) {
-      const { x, z } = toGround(rock.at);
-      const seed = SALT + index * 17;
-      const middle: Vec = [x, rock.top, z];
+    const { x, z } = toGround(rock.at);
+    const seed = SALT + index * 17;
+    const top = topOf(rock);
+    const sand = heightAt(rock.at);
+    let foot = sand - SUNK;
+
+    // The steps are the reef's own pale stone: only the top is wet.
+    for (const [number, step] of STEPS.entries()) {
+      const level = sand + (top - sand) * step.up;
+
+      const at: Vec = [
+        x + east * step.away,
+        level - LIP,
+        z + south * step.away,
+      ];
 
       ledge(
         site.solid,
-        [x, rock.top - rock.proud, z],
-        [rock.radius, rock.proud, SUNK],
-        seed,
-        { side: ROCK_WET_FACE, top: ROCK_WET }
+        at,
+        [rock.radius * step.wider, LIP, level - LIP - foot],
+        seed + 1 + number
       );
-      fill(site.solid, middle, rock, seed);
-      dress(site.solid, middle, rock, seed);
+      foot = level - LIP;
+
+      if (number === 0) {
+        // On the side of the step that is away from Kotako.
+        const round =
+          Math.atan2(south, east) + (hashUnit(seed, 71) - 0.5) * 1.6;
+
+        const out = rock.radius * (step.wider + 1.22) * 0.5;
+        const grow = GROWN[index % GROWN.length] ?? GROWN[0];
+
+        add(
+          site.solid,
+          grow(seed + 5),
+          placedAt(
+            at[0] + Math.cos(round) * out,
+            level,
+            at[2] + Math.sin(round) * out,
+            hashUnit(seed, 72) * TAU,
+            0.55
+          )
+        );
+      }
     }
+
+    ledge(
+      site.solid,
+      [x, top - LIP, z],
+      [rock.radius, LIP, top - LIP - foot],
+      seed,
+      { side: ROCK_WET_FACE, top: ROCK_WET }
+    );
+    fill(site.solid, [x, top, z], rock, seed);
+    dress(site.solid, [x, top, z], rock, seed);
   }
 };

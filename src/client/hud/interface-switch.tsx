@@ -1,18 +1,19 @@
 import { SquareArrowDownLeftEnter, SquareArrowUpRightExit } from "lucide-react";
 
-import { FOCUS, ICON, PAPER, PRESSED } from "./surface.ts";
+import { FOCUS, ICON, KEY } from "./surface.ts";
 import { Tip } from "./tip.tsx";
 
 interface InterfaceSwitchProps {
-  /** Whether everything laid over the island has been put away. */
+  /** Whether everything laid over the reef has been put away. */
   bare: boolean;
   onSwitch: () => void;
 }
 
 /**
- * Puts away everything laid over the island, for anyone who would sooner
- * just watch, and brings it back. It is the one piece of paper that stays
- * when the rest has gone, so that there is a way back.
+ * Puts away everything laid over the reef, for anyone who would sooner
+ * just watch, and brings it back. It is the last of the round keys in the
+ * top corner, and the one thing that stays when the rest has gone, so that
+ * there is a way back.
  */
 export const InterfaceSwitch = ({ bare, onSwitch }: InterfaceSwitchProps) => {
   const Icon = bare ? SquareArrowDownLeftEnter : SquareArrowUpRightExit;
@@ -20,9 +21,9 @@ export const InterfaceSwitch = ({ bare, onSwitch }: InterfaceSwitchProps) => {
   return (
     <div className="group relative">
       <button
-        aria-label="Only the island"
+        aria-label="Only the reef"
         aria-pressed={bare}
-        className={`paper-disc grid size-10 place-items-center [--paper-turn:14deg] ${PAPER} ${PRESSED} ${FOCUS}`}
+        className={`${KEY} ${FOCUS}`}
         onClick={onSwitch}
         type="button"
       >
@@ -32,8 +33,8 @@ export const InterfaceSwitch = ({ bare, onSwitch }: InterfaceSwitchProps) => {
         />
         <Icon aria-hidden="true" className={`size-5 ${ICON}`} />
       </button>
-      <Tip edge="page-start" side="above">
-        {bare ? "Show everything" : "Show only the island"}
+      <Tip edge="page-end" side="below">
+        {bare ? "Show everything" : "Show only the reef"}
       </Tip>
     </div>
   );

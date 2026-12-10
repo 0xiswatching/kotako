@@ -1,5 +1,5 @@
 /**
- * Who a visitor is, as far as Pikku's world ever knows: a random ID in a
+ * Who a visitor is, as far as Kotako's world ever knows: a random ID in a
  * signed cookie. There are no accounts. The signature stops one visitor
  * from passing as another.
  *
@@ -10,7 +10,7 @@
  * left on is over.
  */
 
-export const VISITOR_COOKIE = "pikku_visitor";
+export const VISITOR_COOKIE = "kotako_visitor";
 
 /** A year, in seconds. */
 const COOKIE_MAX_AGE = 31_536_000;

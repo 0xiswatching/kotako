@@ -14,10 +14,10 @@ const KITE: MadeThing = {
   width: 800,
 };
 
-describe("the words beside something Pikku made", () => {
-  it("say what Pikku set out to make, and not which day it was", () => {
+describe("the words beside something Kotako made", () => {
+  it("say what Kotako set out to make, and not which day it was", () => {
     expect(describeMade(KITE)).toBe(
-      "Pikku set out to make “a kite out of leaves”."
+      "Kotako set out to make “a kite out of leaves”."
     );
   });
 

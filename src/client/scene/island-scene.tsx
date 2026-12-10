@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 
 import { hourOfDay } from "../../world/clock.ts";
 import { advanceCreature } from "../../world/creature.ts";
-import type { PlaceId } from "../../world/map.ts";
+import { moodOf } from "../../world/feelings.ts";
+import type { VisitorFish } from "../../world/fish.ts";
+import type { PlaceId, Point } from "../../world/map.ts";
 import { PLACES, PLACE_IDS } from "../../world/map.ts";
 import { moonAt } from "../../world/moon.ts";
 import { tideAt } from "../../world/tide.ts";
@@ -12,6 +14,7 @@ import { weatherAt } from "../../world/weather.ts";
 import type { Weather } from "../../world/weather.ts";
 import { monthAt, yearOf } from "../../world/year.ts";
 import { hear } from "../sound/sound.ts";
+import type { FaceName } from "./face.ts";
 import { ferryAt } from "./ferry.ts";
 import { follow } from "./follow.ts";
 import type { Drawn } from "./follow.ts";
@@ -25,8 +28,9 @@ import type { Tier } from "./quality.ts";
 import { createTuner, rangeFor, startingSharpness } from "./sharpness.ts";
 import type { Tuner } from "./sharpness.ts";
 import { createStage } from "./stage.ts";
-import type { Stage } from "./stage.ts";
-import { stage as stagePikku } from "./staging.ts";
+import type { Picked, Stage } from "./stage.ts";
+import { stage as stageKotako } from "./staging.ts";
+import type { VisitorView } from "./visitors.ts";
 
 /** Where the camera starts off, away from where it would be left alone. */
 export interface Shot {
@@ -66,7 +70,7 @@ const seaSkyAt = (
 interface IslandSceneProps {
   state: ViewerState;
   getNow: () => number;
-  /** The place Pikku is at or heading for, which is picked out by name. */
+  /** The place Kotako is at or heading for, which is picked out by name. */
   activePlace?: PlaceId;
   shot?: Shot;
   held?: SeaSky;
@@ -76,6 +80,11 @@ interface IslandSceneProps {
    * clock.
    */
   month?: number;
+  /**
+   * A face for Kotako to wear whatever it is doing. It is for looking at one
+   * while building it: a world's Kotako chooses its own.
+   */
+  face?: FaceName;
   /** How much work goes into each frame. Left out, the device decides. */
   tier?: Tier;
   /**
@@ -83,13 +92,24 @@ interface IslandSceneProps {
    * it to scroll, so a wheel and a finger both move the camera.
    */
   whole?: boolean;
-  /** What hangs in the air over Pikku's head, such as a thought. */
+  /** What hangs in the air over Kotako's head, such as a thought. */
   overhead?: ReactNode;
   /**
    * How many pixels down the right-hand side are covered by something, so
-   * that Pikku can be kept out from behind it.
+   * that Kotako can be kept out from behind it.
    */
   covered?: number;
+  /**
+   * The fish visitors swim as, which is this viewer's, and whether the
+   * camera rides behind it.
+   */
+  visitors?: {
+    fish: readonly VisitorFish[];
+    yours: string | null;
+    riding?: boolean;
+  };
+  /** Told of a tap on the picture, and what it was on, for a visitor who is a fish. */
+  onTap?: ((picked: Picked) => void) | null;
 }
 
 /** Where this device starts, before any frame has been timed. */
@@ -99,7 +119,7 @@ const startingTier = (): Tier =>
     touch: window.matchMedia("(pointer: coarse)").matches,
   });
 
-/** A place's name as a label: "the Leafy Patch" becomes "Leafy Patch". */
+/** A place's name as a label: "the Clam Garden" becomes "Leafy Patch". */
 const labelFor = (name: string): string => name.replace(/^the /u, "");
 
 const LABELS = PLACE_IDS.map((id) => ({ id, name: labelFor(PLACES[id].name) }));
@@ -187,7 +207,7 @@ const dropStill = (still: HTMLCanvasElement | null): void => {
 /** How much of the top of the picture the page keeps for its own things. */
 const TAKEN = 64;
 
-/** Keeps what hangs over Pikku's head over Pikku's head. */
+/** Keeps what hangs over Kotako's head over Kotako's head. */
 const hangOverhead = (holder: HTMLElement, built: Stage): void => {
   const frame = holder.parentElement;
 
@@ -242,20 +262,70 @@ const apart = (fingers: ReadonlyMap<number, Held>): number => {
     : 0;
 };
 
+/** How far a finger may move, in pixels, and for how long, in ms, and still be a tap. */
+const TAP_MOVES = 8;
+const TAP_LASTS = 500;
+
+/** Where a press began, to tell a tap from a drag. */
+interface Pressed extends Held {
+  at: number;
+  /** Whether a second finger came down while it was held. */
+  joined: boolean;
+}
+
 /**
  * Follows fingers or a mouse on the picture. One swings the camera round,
- * and two moving together or apart move it in and out.
+ * and two moving together or apart move it in and out. A quick touch that
+ * does not move is a tap, and what it was on is passed on.
  */
 const followDrags = (
   element: HTMLCanvasElement,
   held: Stage,
-  whole: boolean
+  whole: boolean,
+  tap: { current: ((picked: Picked) => void) | null | undefined }
 ): (() => void) => {
   const fingers = new Map<number, Held>();
+  let pressed: Pressed | null = null;
 
   const down = (event: PointerEvent): void => {
     fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     element.setPointerCapture(event.pointerId);
+
+    if (fingers.size === 1) {
+      pressed = {
+        at: event.timeStamp,
+        joined: false,
+        x: event.clientX,
+        y: event.clientY,
+      };
+    } else if (pressed) {
+      pressed.joined = true;
+    }
+  };
+
+  const tapped = (event: PointerEvent): void => {
+    const was = pressed;
+    pressed = null;
+
+    if (
+      !(was && tap.current) ||
+      was.joined ||
+      event.timeStamp - was.at > TAP_LASTS ||
+      Math.hypot(event.clientX - was.x, event.clientY - was.y) > TAP_MOVES
+    ) {
+      return;
+    }
+
+    const box = element.getBoundingClientRect();
+
+    const picked = held.pick(
+      (event.clientX - box.left) / box.width,
+      (event.clientY - box.top) / box.height
+    );
+
+    if (picked) {
+      tap.current(picked);
+    }
   };
 
   const move = (event: PointerEvent): void => {
@@ -286,6 +356,10 @@ const followDrags = (
 
   const up = (event: PointerEvent): void => {
     fingers.delete(event.pointerId);
+
+    if (event.type === "pointerup" && fingers.size === 0) {
+      tapped(event);
+    }
   };
 
   // A pinch on a trackpad arrives as a wheel with the control key held. A
@@ -316,6 +390,14 @@ const followDrags = (
   };
 };
 
+/** The visitors' fish as a frame is given them, where there are any to draw. */
+const visitorsAt = (
+  visitors: IslandSceneProps["visitors"],
+  kotako: Point,
+  now: number
+): VisitorView | undefined =>
+  visitors === undefined ? undefined : { ...visitors, kotako, now };
+
 /** Whether this browser can draw in three dimensions at all. */
 const canDraw = (): boolean => {
   try {
@@ -326,7 +408,7 @@ const canDraw = (): boolean => {
 };
 
 /**
- * The island, with Pikku on it, drawn in three dimensions. It fills whatever
+ * The reef, with Kotako on it, drawn in three dimensions. It fills whatever
  * it is put in.
  */
 export const IslandScene = ({
@@ -336,10 +418,13 @@ export const IslandScene = ({
   shot,
   held,
   month: heldMonth,
+  face,
   tier: asked,
   whole = false,
   overhead,
   covered = 0,
+  visitors,
+  onTap,
 }: IslandSceneProps) => {
   const [tier, setTier] = useState<Tier>(() => asked ?? startingTier());
   // What is in flower and in fruit is built into the scenery, so the stage
@@ -353,7 +438,10 @@ export const IslandScene = ({
   const over = useRef<HTMLDivElement>(null);
   const latest = useRef(state);
   const holding = useRef(held);
+  const wearing = useRef(face);
   const room = useRef(covered);
+  const visiting = useRef(visitors);
+  const tap = useRef(onTap);
   const stage = useRef<Stage | null>(null);
   const able = useMemo(() => canDraw(), []);
 
@@ -364,6 +452,18 @@ export const IslandScene = ({
   useEffect(() => {
     holding.current = held;
   }, [held]);
+
+  useEffect(() => {
+    wearing.current = face;
+  }, [face]);
+
+  useEffect(() => {
+    visiting.current = visitors;
+  }, [visitors]);
+
+  useEffect(() => {
+    tap.current = onTap;
+  }, [onTap]);
 
   useEffect(() => {
     room.current = covered;
@@ -411,7 +511,7 @@ export const IslandScene = ({
     document.addEventListener("visibilitychange", timeAgain);
     resizes.observe(element);
     built.resize();
-    const stopFollowing = followDrags(element, built, whole);
+    const stopFollowing = followDrags(element, built, whole, tap);
 
     let frame = 0;
     let screen = screenSharpness();
@@ -460,22 +560,25 @@ export const IslandScene = ({
       const seaSky = seaSkyAt(now, seed, holding.current);
       const { weather } = seaSky;
 
-      const pikku = follow(
+      const kotako = follow(
         drawn,
-        stagePikku(current, now, weather === "rain", seaSky.tide),
+        stageKotako(current, now, weather === "surge", seaSky.tide),
         now
       );
 
-      drawn = { at: pikku.at, when: now };
+      drawn = { at: kotako.at, when: now };
       built.render(
         {
           // Read afresh each frame, as it can be changed while the page is up.
           calm: stillness.matches,
           ferry: ferryAt(current.activity, now),
+          face: wearing.current ?? null,
+          feeling: { mood: moodOf(current), needs: current.needs },
           gifts: gifts ?? [],
           ...seaSky,
           hour,
-          pikku,
+          kotako,
+          visitors: visitorsAt(visiting.current, kotako.at, now),
         },
         time / MS_PER_SECOND,
         elapsed
@@ -515,9 +618,9 @@ export const IslandScene = ({
 
         turned = thisMonth;
         setOwnMonth(thisMonth);
-        // What Pikku is busy with is heard once Pikku has got to it, and
+        // What Kotako is busy with is heard once Kotako has got to it, and
         // not on the way over.
-        const doing = pikku.stance === "walking" ? null : pikku.kind;
+        const doing = kotako.stance === "walking" ? null : kotako.kind;
 
         hear(
           mixFor({
@@ -525,7 +628,7 @@ export const IslandScene = ({
             browsing: doing === "browsing",
             eating: doing === "eat",
             hour,
-            radio: doing === "listen",
+            listening: doing === "listen",
             weather,
             writing: doing === "posting",
           })
@@ -557,15 +660,15 @@ export const IslandScene = ({
 
   if (!able) {
     return (
-      <p className="grid size-full place-items-center bg-sky-100 p-6 text-center text-base/7 text-pretty text-stone-700 sm:text-sm/6">
-        This browser cannot draw the island. Everything else here still says
-        what Pikku is up to.
+      <p className="bg-sea text-paper-bright grid size-full place-items-center p-6 text-center text-base/7 text-pretty sm:text-sm/6">
+        This browser cannot draw the reef. Everything else here still says what
+        Kotako is up to.
       </p>
     );
   }
 
   return (
-    <div className="relative size-full overflow-hidden bg-sky-200">
+    <div className="bg-sea relative size-full overflow-hidden">
       <canvas
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 size-full"
@@ -579,12 +682,12 @@ export const IslandScene = ({
         key={`${tier} ${month}`}
         ref={canvas}
       >
-        The island, with Pikku on it.
+        The reef, with Kotako on it.
       </canvas>
       <ul className="pointer-events-none absolute inset-0" ref={names}>
         {LABELS.map((label) => (
           <li
-            className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 px-2.5 py-0.5 text-sm font-medium whitespace-nowrap text-stone-700 opacity-0 shadow-sm ring-1 ring-stone-950/5 data-active:bg-stone-900 data-active:text-white data-active:shadow-none"
+            className="bg-paper text-ink data-active:bg-ink data-active:text-foam absolute -translate-x-1/2 -translate-y-1/2 rounded-[0.2rem_0.6rem_0.25rem_0.7rem] px-2 py-0.5 text-sm font-bold whitespace-nowrap opacity-0 shadow-[2px_2px_0_var(--color-ink)] data-active:shadow-[2px_2px_0_var(--color-terracotta)]"
             data-active={label.id === activePlace ? "" : undefined}
             key={label.id}
           >
@@ -601,7 +704,7 @@ export const IslandScene = ({
         </div>
       )}
       {gifts.length > 0 ? (
-        <ul aria-label="Gifts on the island" className="sr-only">
+        <ul aria-label="Gifts on the reef" className="sr-only">
           {gifts.map((line) => (
             <li key={line}>{line}</li>
           ))}

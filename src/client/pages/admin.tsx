@@ -10,7 +10,7 @@ import {
   ago,
   dayLabel,
   describeBusy,
-  describeIsland,
+  describeReef,
   describeSpent,
   describeState,
   describeTick,
@@ -40,7 +40,7 @@ const PRIMARY = `${BUTTON} bg-stone-950 text-white hover:bg-stone-800 disabled:b
 const SOFT = `${BUTTON} bg-stone-950/5 text-stone-950 hover:bg-stone-950/10 disabled:text-stone-950/40`;
 
 const WHY: Readonly<Record<Locked, string | null>> = {
-  failed: "The island could not be reached. Try again in a moment.",
+  failed: "The reef could not be reached. Try again in a moment.",
   none: null,
   off: "There is no admin page here, because no admin secret is set.",
   wrong: "That is not the secret.",
@@ -167,7 +167,7 @@ const Loop = ({ page }: SeenProps) => {
       <Rows>
         <Row term="Last turn">{describeTurn(loop.lastTurn, now)}</Row>
         <Row term="Next heartbeat">
-          {formatClock(loop.nextBeatAt)}, island time
+          {formatClock(loop.nextBeatAt)}, reef time
         </Row>
         <Row term="Turns taken">{loop.turns}</Row>
         <Row term="Failures in a row">{loop.failures}</Row>
@@ -239,7 +239,7 @@ const Money = ({ page }: SeenProps) => {
     <Section title="Money">
       <p className={`${LINE} max-w-[65ch] text-stone-600`}>
         Money is counted by the real day, in UTC. Today ends{" "}
-        {until(now, money.dayEndsAt)}. Everything spent since Pikku was born
+        {until(now, money.dayEndsAt)}. Everything spent since Kotako was born
         comes to {dollars(money.ever)}.
       </p>
       {money.days.length === 0 ? (
@@ -312,7 +312,7 @@ interface OnXProps {
 }
 
 /**
- * Pikku's name on X: whether Pikku is signed in, what has been written
+ * Kotako's name on X: whether Kotako is signed in, what has been written
  * there today, and the way in and out. Signing in leaves this page for X,
  * which sends the browser back here once its owner has said yes or no.
  */
@@ -362,9 +362,9 @@ const OnX = ({ x, now, onConnect, onDisconnect }: OnXProps) => {
 
 const SAID = {
   empty: "Say what happens first.",
-  failed: "The island could not be reached. Try again in a moment.",
+  failed: "The reef could not be reached. Try again in a moment.",
   long: `That is too long. Keep it to ${HAPPENING_MAX_LENGTH} characters or fewer.`,
-  unfit: "That is not something that can happen on the island.",
+  unfit: "That is not something that can happen on the reef.",
 } as const;
 
 interface HappenProps {
@@ -396,7 +396,7 @@ const Happen = ({ onHappen }: HappenProps) => {
       <form className="flex max-w-xl flex-col gap-4" onSubmit={submit}>
         <div className="flex flex-col gap-2">
           <label className={LABEL} htmlFor={id}>
-            What happens on the island
+            What happens on the reef
           </label>
           <textarea
             className={FIELD}
@@ -406,12 +406,12 @@ const Happen = ({ onHappen }: HappenProps) => {
             onChange={(event) => {
               setText(event.target.value);
             }}
-            placeholder="A crate washed up at the Cove."
+            placeholder="A crate washed up at the Shallows."
             rows={2}
             value={text}
           />
           <p className={`${LINE} text-stone-500`}>
-            It is written in the diary for everyone to read, and Pikku is told
+            It is written in the diary for everyone to read, and Kotako is told
             of it at the next turn.
           </p>
         </div>
@@ -454,8 +454,8 @@ const Open = ({ page, admin, lost }: OpenProps) => {
     <>
       {lost ? (
         <output className={`${LINE} block max-w-[65ch] text-stone-950`}>
-          The island could not be reached just now. This is what it last said,
-          and the page will catch up when it answers again.
+          The reef could not be reached just now. This is what it last said, and
+          the page will catch up when it answers again.
         </output>
       ) : null}
       <div className="flex flex-col gap-4 border-t border-stone-950/10 pt-6 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
@@ -469,7 +469,7 @@ const Open = ({ page, admin, lost }: OpenProps) => {
             onClick={toggle}
             type="button"
           >
-            {paused ? "Resume Pikku" : "Pause Pikku"}
+            {paused ? "Resume Kotako" : "Pause Kotako"}
           </button>
           <button className={SOFT} onClick={lock} type="button">
             Lock
@@ -478,8 +478,8 @@ const Open = ({ page, admin, lost }: OpenProps) => {
       </div>
       <div className="@container">
         <dl className="grid grid-cols-1 gap-x-8 gap-y-6 @md:grid-cols-2 @4xl:grid-cols-4">
-          <Stat title="Island time">{describeIsland(page.island)}</Stat>
-          <Stat title="Right now">{page.island.doing}</Stat>
+          <Stat title="Reef time">{describeReef(page.reef)}</Stat>
+          <Stat title="Right now">{page.reef.doing}</Stat>
           <Stat title="Spent today">{describeSpent(page.money)}</Stat>
           <Stat title="Last tick">{describeTick(page)}</Stat>
         </dl>
@@ -514,7 +514,7 @@ const useUnlisted = (): void => {
   }, []);
 };
 
-/** How Pikku is running, for whoever holds the admin secret. */
+/** How Kotako is running, for whoever holds the admin secret. */
 export const Admin = () => {
   const admin = useAdmin();
   const { door, open } = admin;
@@ -525,8 +525,8 @@ export const Admin = () => {
   return (
     <>
       <PageHeading title="Admin">
-        How Pikku is running and what it has cost, with a way to pause Pikku and
-        to make something happen on the island.
+        How Kotako is running and what it has cost, with a way to pause Kotako
+        and to make something happen on the reef.
       </PageHeading>
       {returned === null ? null : (
         <output className={`${LINE} block max-w-[65ch] text-stone-950`}>

@@ -1,0 +1,59 @@
+---
+title: On a server of your own
+description: Running Kotako on one Linux server behind nginx, where the built Worker is run by Wrangler and the name is at Cloudflare.
+sidebar:
+  icon: server
+---
+
+Kotako is made to be [deployed to Cloudflare](/docs/running/deploying), and that is the way to run it that is looked after. It can also be run on a server of your own: the same built Worker, run by Wrangler's local runtime, behind nginx. `kotako.world` is run this way, and the files it uses are in `deploy/`.
+
+:::warning
+
+`wrangler dev` is a development server. On one machine it runs one Kotako well enough, but nothing restarts the world on another machine if this one is lost, and the world's storage is a folder on its disk. Keep a copy of that folder.
+
+:::
+
+## What is in `deploy/`
+
+| File | Goes to | What it is |
+| --- | --- | --- |
+| `kotako.service` | `/etc/systemd/system/` | The Worker, run by Wrangler on `127.0.0.1:8798`, restarted if it stops |
+| `kotako-watch.service`, `kotako-watch.timer` | `/etc/systemd/system/` | The Worker's cron: every five minutes the world [looks itself over](/docs/running/watching) |
+| `nginx-kotako.conf` | `/etc/nginx/sites-available/kotako` | The site: plain HTTP for certbot and for sending visitors on, and HTTPS |
+| `nginx-kotako-proxy.conf` | `/etc/nginx/snippets/kotako-proxy.conf` | How a request is handed to the Worker, shared by both |
+
+The paths in them are `kotako.world`'s: the repo at `/var/www/kotako`, run as `ubuntu`, with Node.js under that user's home. Change them to your own.
+
+## Bring it up
+
+1. Put the secrets in `.dev.vars`, which git ignores: `ADMIN_SECRET`, and `ANTHROPIC_API_KEY` when Kotako is to have a mind. With no key the scripted stand-in runs, which costs nothing. [The secrets that may be left out](/docs/reference/configuration#secrets) go in the same file, and the build sees that the Worker is handed them.
+2. Build the site with `bun run build`.
+3. Install the three systemd units, then `sudo systemctl enable --now kotako kotako-watch.timer`.
+4. Install the nginx snippet and only the port-80 block of the site, reload nginx, and get a certificate: `sudo certbot certonly --webroot -w /var/www/certbot -d your.domain`.
+5. Add the port-443 block and reload nginx again.
+
+To put a change live, run `bun run build` and then `sudo systemctl restart kotako`. Visitors are reconnected by themselves. A secret added to `.dev.vars` is a change like any other, and needs both.
+
+## What nginx has to do
+
+- **Say who is calling.** The Worker limits requests and counts gifts by the `CF-Connecting-IP` header, which Cloudflare sets on a Worker's requests. Here nginx sets it, to the address it has worked out, and a caller's own is never passed on. If the name is behind Cloudflare, nginx believes Cloudflare's header only from Cloudflare's addresses.
+- **Keep Wrangler's own addresses shut.** Everything under `/cdn-cgi/` is refused: Wrangler's local explorer, which can read and change the world's storage, and its scheduled handler are both there.
+- **Pass the live connection on.** Viewers hold a WebSocket open under `/agents/`.
+
+The Worker is started with `--upstream-protocol https`, so that it is told it is at `https://` and the first route in `wrangler.jsonc`. The gift form's check that a gift came from Kotako's own page, and the address X sends a sign-in back to, are both made from that.
+
+## Where the world is kept
+
+The Durable Object's storage and the pictures are in `.wrangler/live/`, which git ignores. Deleting that folder begins a new world, and cannot be undone. It is apart from `.wrangler/state/`, which `bun run dev` keeps.
+
+`bun run admin status` asks the Kotako on this machine when it is told the port: `WORLD_PORT=8798 bun run admin status`.
+
+## Taking it down
+
+```sh
+sudo systemctl disable --now kotako kotako-watch.timer
+sudo rm /etc/nginx/sites-enabled/kotako
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+The world's storage stays where it is until you delete it.

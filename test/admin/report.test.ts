@@ -7,7 +7,7 @@ import {
 } from "../../scripts/admin/report.ts";
 import { A_NOTE, A_PAGE, A_PICTURE, A_REFUSAL, NOW } from "./fixtures.ts";
 
-const LAYOUT = { origin: "https://pikku.example", zone: "UTC" };
+const LAYOUT = { origin: "https://kotako.example", zone: "UTC" };
 
 describe("the gifts, as the admin commands list them", () => {
   it("come newest first, each with what it says and the ID to remove it by", () => {
@@ -15,15 +15,15 @@ describe("the gifts, as the admin commands list them", () => {
 
     expect(reportGifts({ gifts, total: 41 }, LAYOUT)).toBe(
       [
-        "The latest 3 of 41 left at https://pikku.example, newest first:",
+        "The latest 3 of 41 left at https://kotako.example, newest first:",
         "",
-        "Kept: a note from Sam at the Jetty, left 14 Nov, 22:13, on the gifts page for anyone to see",
+        "Kept: a note from Sam at the Pass, left 14 Nov, 22:13, on the gifts page for anyone to see",
         "  “Hello from the mainland!”",
         "  ID 0b9f6c1e-52a7-4d0c-9e8b-3a1f5c7d2e4b",
         "",
-        "Kept: a picture from Kim at the Cove, left 14 Nov, 21:13, on the gifts page for anyone to see",
+        "Kept: a picture from Kim at the Shallows, left 14 Nov, 21:13, on the gifts page for anyone to see",
         "  It shows: A capybara asleep in the sun.",
-        "  https://pikku.example/api/gifts/7d2e4b0b-9f6c-41e5-a2a7-4d0c9e8b3a1f.jpg",
+        "  https://kotako.example/api/gifts/7d2e4b0b-9f6c-41e5-a2a7-4d0c9e8b3a1f.jpg",
         "  ID 7d2e4b0b-9f6c-41e5-a2a7-4d0c9e8b3a1f",
         "",
         "Refused at the door: a note, left 14 Nov, 20:13",
@@ -36,10 +36,10 @@ describe("the gifts, as the admin commands list them", () => {
     const all = reportGifts({ gifts: [A_REFUSAL], total: 1 }, LAYOUT);
 
     expect(all.split("\n")[0]).toBe(
-      "All 1 left at https://pikku.example, newest first:"
+      "All 1 left at https://kotako.example, newest first:"
     );
     expect(reportGifts({ gifts: [], total: 0 }, LAYOUT)).toBe(
-      "Nothing has been left at https://pikku.example."
+      "Nothing has been left at https://kotako.example."
     );
   });
 
@@ -56,14 +56,14 @@ describe("a gift that has been removed", () => {
   it("is told as it was, with how much of the diary went with it", () => {
     expect(reportRemoval(A_NOTE, 1, LAYOUT)).toBe(
       [
-        "Removed from https://pikku.example: a note from Sam at the Jetty. It was kept.",
+        "Removed from https://kotako.example: a note from Sam at the Pass. It was kept.",
         "  “Hello from the mainland!”",
         "The line that told of it went from the diary.",
       ].join("\n")
     );
     expect(reportRemoval(A_REFUSAL, 0, LAYOUT)).toBe(
       [
-        "Removed from https://pikku.example: a note. It was refused at the door.",
+        "Removed from https://kotako.example: a note. It was refused at the door.",
         "Nothing in the diary told of it.",
       ].join("\n")
     );
@@ -72,7 +72,7 @@ describe("a gift that has been removed", () => {
   it("is told with how many lines went, when more than one did", () => {
     expect(reportRemoval(A_PICTURE, 3, LAYOUT)).toBe(
       [
-        "Removed from https://pikku.example: a picture from Kim at the Cove. It was kept.",
+        "Removed from https://kotako.example: a picture from Kim at the Shallows. It was kept.",
         "  It shows: A capybara asleep in the sun.",
         "The 3 lines that told of it went from the diary.",
       ].join("\n")
@@ -80,15 +80,15 @@ describe("a gift that has been removed", () => {
   });
 });
 
-describe("how Pikku is doing, as the admin commands say it", () => {
-  it("is the island, the loop and the money, a line each", () => {
+describe("how Kotako is doing, as the admin commands say it", () => {
+  it("is the reef, the loop and the money, a line each", () => {
     expect(reportStatus(A_PAGE, LAYOUT)).toBe(
       [
-        "Pikku at https://pikku.example",
+        "Kotako at https://kotako.example",
         "Running.",
-        "Island time: 2:05 pm, day 2, clock at 1×",
-        "Doing: Watching the frogs at the Hollow",
-        "Mind: gpt-6-luna, 76 turns so far",
+        "Reef time: 2:05 pm, day 2, clock at 1×",
+        "Doing: Watching the frogs at the Den",
+        "Mind: claude-haiku-5-5, 76 turns so far",
         "Last tick: 3 s ago",
         "Last turn: 1 min ago, took 5 s: watch",
         "Under way now: looking at a gift",
@@ -99,7 +99,7 @@ describe("how Pikku is doing, as the admin commands say it", () => {
     );
   });
 
-  it("says when Pikku is paused, and when turns are going wrong", () => {
+  it("says when Kotako is paused, and when turns are going wrong", () => {
     const said = reportStatus(
       {
         ...A_PAGE,
@@ -110,13 +110,13 @@ describe("how Pikku is doing, as the admin commands say it", () => {
     );
 
     expect(said).toContain(
-      "Paused 2 min ago. Pikku sleeps until resumed, and nothing that costs money is started."
+      "Paused 2 min ago. Kotako sleeps until resumed, and nothing that costs money is started."
     );
     expect(said).toContain("Turns failed in a row: 3");
   });
 
   it("says what the watch makes of things, and when nobody is told", () => {
-    const trouble = "Pikku's mind has failed 5 turns in a row.";
+    const trouble = "Kotako's mind has failed 5 turns in a row.";
 
     const lines = [
       { tells: true, trouble },
@@ -126,17 +126,17 @@ describe("how Pikku is doing, as the admin commands say it", () => {
     ].map((watch) => reportStatus({ ...A_PAGE, watch }, LAYOUT).split("\n")[8]);
 
     expect(lines).toStrictEqual([
-      "Watch: Pikku's mind has failed 5 turns in a row.",
-      "Watch: Pikku's mind has failed 5 turns in a row. Nobody is told: ALERT_WEBHOOK_URL is not set.",
+      "Watch: Kotako's mind has failed 5 turns in a row.",
+      "Watch: Kotako's mind has failed 5 turns in a row. Nobody is told: ALERT_WEBHOOK_URL is not set.",
       "Watch: All is well. Nobody is told if that changes: ALERT_WEBHOOK_URL is not set.",
-      "Watch: This Pikku keeps no watch yet.",
+      "Watch: This Kotako keeps no watch yet.",
     ]);
   });
 
-  it("says how Pikku is getting on at X, where Pikku has a name there", () => {
+  it("says how Kotako is getting on at X, where Kotako has a name there", () => {
     const x = {
-      account: { handle: "pikku_world", since: NOW - 3 * 3_600_000 },
-      handle: "pikku_world",
+      account: { handle: "kotako_world", since: NOW - 3 * 3_600_000 },
+      handle: "kotako_world",
       posts: 1,
       read: 4,
       replies: 2,
@@ -159,16 +159,16 @@ describe("how Pikku is doing, as the admin commands say it", () => {
     ).split("\n");
 
     expect(well[9]).toBe(
-      "X: Signed in as @pikku_world, 3 h ago. 1 of 3 posts and 2 of 100 answers written. 1 waiting for an answer. 4 read from X."
+      "X: Signed in as @kotako_world, 3 h ago. 1 of 24 posts and 2 of 100 answers written. 1 waiting for an answer. 4 read from X."
     );
     expect(well).toHaveLength(12);
     expect(badly.slice(9, 11)).toStrictEqual([
-      "X: Not signed in. Pikku is to be @pikku_world there. 1 of 3 posts and 2 of 100 answers written. 1 waiting for an answer. 4 read from X.",
+      "X: Not signed in. Kotako is to be @kotako_world there. 1 of 24 posts and 2 of 100 answers written. 1 waiting for an answer. 4 read from X.",
       "Trouble at X: X answered 401. (5 min ago)",
     ]);
   });
 
-  it("says nothing of X for a Pikku that has no name there", () => {
+  it("says nothing of X for a Kotako that has no name there", () => {
     const off = {
       account: null,
       handle: null,
@@ -185,12 +185,12 @@ describe("how Pikku is doing, as the admin commands say it", () => {
     expect(reportStatus(A_PAGE, LAYOUT)).not.toContain("X:");
   });
 
-  it("says that a paused Pikku is not watched", () => {
+  it("says that a paused Kotako is not watched", () => {
     const said = reportStatus(
       { ...A_PAGE, paused: { since: NOW - 120_000 } },
       LAYOUT
     );
 
-    expect(said).toContain("Watch: Not kept while Pikku is paused.");
+    expect(said).toContain("Watch: Not kept while Kotako is paused.");
   });
 });

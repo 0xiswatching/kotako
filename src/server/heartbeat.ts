@@ -13,7 +13,7 @@ import { observe } from "./mind/observation.ts";
 
 /**
  * One heartbeat: bring the world up to date, then either let it be, send
- * Pikku to bed, or give the mind a turn. It takes the current state and
+ * Kotako to bed, or give the mind a turn. It takes the current state and
  * returns the next one, and leaves saving to the caller.
  */
 
@@ -26,9 +26,9 @@ export interface LoopState {
   /** Things that have happened since the mind last looked, oldest first. */
   inbox: WorldEvent[];
   /**
-   * What Pikku thought on the latest turn, if it was a turn with a thought
-   * fit to show. It is shown for as long as Pikku goes on doing what it came
-   * with, so it goes when a new turn begins or the world moves Pikku on.
+   * What Kotako thought on the latest turn, if it was a turn with a thought
+   * fit to show. It is shown for as long as Kotako goes on doing what it came
+   * with, so it goes when a new turn begins or the world moves Kotako on.
    */
   thought: string | null;
   /** How many turns in a row have gone wrong. */
@@ -48,9 +48,9 @@ export interface PendingTurn {
   heartbeat: number;
   /** How many times this turn has been started, counting restarts. */
   attempts: number;
-  /** What Pikku has tried to do this turn, in a few words, if anything yet. */
+  /** What Kotako has tried to do this turn, in a few words, if anything yet. */
   action: string | null;
-  /** Whether the world let Pikku do it. */
+  /** Whether the world let Kotako do it. */
   accepted: boolean | null;
 }
 
@@ -80,11 +80,11 @@ export interface TurnRecord {
   ok: boolean;
   /** What went wrong, if the turn failed. */
   error: string | null;
-  /** What Pikku tried to do, in a few words. */
+  /** What Kotako tried to do, in a few words. */
   action: string | null;
-  /** Whether the world let Pikku do it. */
+  /** Whether the world let Kotako do it. */
   accepted: boolean | null;
-  /** What Pikku thought, if it was a thought fit to show. */
+  /** What Kotako thought, if it was a thought fit to show. */
   thought: string | null;
   spend: Spend | null;
 }
@@ -150,16 +150,16 @@ export interface BeatOptions {
    */
   signal?: AbortSignal;
   /**
-   * Pikku must stay in bed until this moment, whatever the time of day. It
+   * Kotako must stay in bed until this moment, whatever the time of day. It
    * is how the day's spending limit stops the mind.
    */
   restUntil?: number | null;
   /** Finds what an observation brings to mind. Without it, nothing does. */
   remember?: (observation: Observation) => Remembered;
   /**
-   * Why something the world would let Pikku do cannot be done after all,
+   * Why something the world would let Kotako do cannot be done after all,
    * for a reason the world knows nothing of, or null if it can. Writing on
-   * X is such a thing: the world says whether Pikku is at the old computer
+   * X is such a thing: the world says whether Kotako is at the panel
    * with words that could go out, and only the server knows whether there
    * is anywhere for them to go.
    */
@@ -167,9 +167,9 @@ export interface BeatOptions {
 }
 
 /**
- * The gap between turns when Pikku is full of energy, and when worn out. It
- * only matters when Pikku is at a loose end: most turns come as something
- * Pikku was doing ends, and those take minutes.
+ * The gap between turns when Kotako is full of energy, and when worn out. It
+ * only matters when Kotako is at a loose end: most turns come as something
+ * Kotako was doing ends, and those take minutes.
  */
 const QUICKEST_BEAT_MS = 20 * SECOND;
 const SLOWEST_BEAT_MS = 90 * SECOND;
@@ -181,7 +181,7 @@ const FAILURE_BACKOFF_CAP_MS = 10 * MINUTE;
 /** The inbox never holds more than this, however long the mind is away. */
 const INBOX_LIMIT = 20;
 
-/** How long until the next turn: shorter the livelier Pikku feels. */
+/** How long until the next turn: shorter the livelier Kotako feels. */
 const beatDelay = (energy: number): number => {
   const liveliness = (energy + 1) / 2;
 
@@ -249,8 +249,14 @@ const backoff = (failures: number): number =>
 const isUnderWay = (activity: Activity, at: number): boolean =>
   activity.endsAt !== null && activity.endsAt > at;
 
-/** The words an action carries that are Pikku's own, if it carries any. */
+/** The words an action carries that are Kotako's own, if it carries any. */
 const wordsOf = (action: Action): string | null => {
+  // What a drawing for a post shows is sent on to be drawn, so it is checked
+  // with the words it goes with.
+  if (action.type === "post" && action.picture !== undefined) {
+    return `${action.text}\n${action.picture}`;
+  }
+
   if (
     action.type === "say" ||
     action.type === "post" ||
@@ -273,7 +279,7 @@ const UNSAYABLE =
 /** What it is told when it tries to act after its turn has ended. */
 const OVER = "That turn is over.";
 
-/** The thought as it may be shown: one that fails the check is kept to Pikku. */
+/** The thought as it may be shown: one that fails the check is kept to Kotako. */
 const shownThought = async (
   mind: Mind,
   thought: string | null
@@ -323,19 +329,19 @@ const MAX_ATTEMPTS = 3;
 
 /**
  * News that will not wait for a sit to end: something a visitor left, which
- * Pikku has just looked at.
+ * Kotako has just looked at.
  */
 export const isGiftNews = (event: WorldEvent): boolean => event.kind === "gift";
 
 /**
- * The world with what Pikku last said taken down. What Pikku says is up for
+ * The world with what Kotako last said taken down. What Kotako says is up for
  * as long as the thought of the same turn is, and goes when that does.
  */
 const hushed = (world: World): World =>
   world.said === null ? world : { ...world, said: null };
 
 /**
- * A heartbeat that does not involve the mind: it is bedtime, or Pikku is busy
+ * A heartbeat that does not involve the mind: it is bedtime, or Kotako is busy
  * and nothing new has happened. Null means the mind is due a turn.
  */
 const settle = (
@@ -358,7 +364,7 @@ const settle = (
     const { activity } = bed.world.creature;
 
     // The walk home and the sleep are the world's doing, and no thought of
-    // Pikku's was about them.
+    // Kotako's was about them.
     const sameAsBefore =
       activity.kind !== "sleeping" &&
       activity.startedAt === world.creature.activity.startedAt;
@@ -376,7 +382,7 @@ const settle = (
     };
   }
 
-  // So is the sea, when it comes back in over where Pikku is standing.
+  // So is the sea, when it comes back in over where Kotako is standing.
   const driven = turnBack(world, at);
 
   if (driven !== null) {
@@ -396,7 +402,7 @@ const settle = (
     };
   }
 
-  // Part-way through something with nothing new to react to: leave Pikku be.
+  // Part-way through something with nothing new to react to: leave Kotako be.
   // A sit can be dropped, so it is cut short for news of a gift. Anything
   // else is finished first, and the news is heard when it is.
   const { activity } = world.creature;
@@ -423,7 +429,7 @@ const takeTurn = async (
   { barred, remember, signal }: BeatOptions
 ): Promise<Beat> => {
   const { events, loop } = start;
-  // What Pikku said last turn goes as a new one begins, as its thought does.
+  // What Kotako said last turn goes as a new one begins, as its thought does.
   // A turn picked up part-way through keeps what it has already said.
   let current = loop.pending === null ? hushed(start.world) : start.world;
   let over = false;

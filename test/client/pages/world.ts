@@ -6,16 +6,16 @@ import { openLine, sendClock, sendState } from "../agent-stand-in.ts";
 import { settle } from "../page.ts";
 
 /**
- * A world for the island's page to show, and the island's part in a visit:
+ * A world for the reef's page to show, and the reef's part in a visit:
  * taking the page's connection and sending its clock and its world.
  */
 
-/** Ten in the morning on a day long after the island's clock began. */
+/** Ten in the morning on a day long after the reef's clock began. */
 export const MORNING = dayStartAt(DAY_MS * 20_000) + 4 * HOUR;
 
 const SEED = 7;
 
-/** The world as a viewer is sent it, with Pikku pottering about at home. */
+/** The world as a viewer is sent it, with Kotako pottering about at home. */
 export const worldAt = (at: number): ViewerState => {
   const { creature, said, seed } = createWorld(SEED, at);
 
@@ -30,13 +30,13 @@ export const worldAt = (at: number): ViewerState => {
   };
 };
 
-/** The same world with Pikku doing something else. */
+/** The same world with Kotako doing something else. */
 export const doing = (state: ViewerState, activity: Activity): ViewerState => ({
   ...state,
   creature: { ...state.creature, activity },
 });
 
-/** The island takes the page's connection, and sends its clock and world. */
+/** The reef takes the page's connection, and sends its clock and world. */
 export const found = async (state: ViewerState): Promise<void> => {
   await openLine();
   await sendClock(state.creature.at);

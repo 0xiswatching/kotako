@@ -11,7 +11,12 @@ import {
 import type { GiftAnswer, GiftRefusal, OwnGift } from "../../world/pages.ts";
 import { PersonCheck } from "./person-check.tsx";
 import { shrinkPicture } from "./shrink.ts";
-import { REFUSALS, describeArrival, describeRoom } from "./words.ts";
+import {
+  REFUSALS,
+  describeArrival,
+  describeSol,
+  describeRoom,
+} from "./words.ts";
 
 /** How leaving something has gone so far. */
 type Sent =
@@ -53,7 +58,7 @@ const said = (sent: Sent): string | null => {
     }
 
     case "failed": {
-      return "The island could not be reached. Try again in a moment.";
+      return "The reef could not be reached. Try again in a moment.";
     }
 
     default: {
@@ -61,6 +66,9 @@ const said = (sent: Sent): string | null => {
     }
   }
 };
+
+/** The longest an address on Solana is written. */
+const WALLET_MAX_LENGTH = 44;
 
 const LABEL = "text-base/7 font-medium text-ink sm:text-sm/6";
 const HINT = "text-base/7 text-pretty text-ink/70 sm:text-sm/6";
@@ -106,10 +114,15 @@ interface LeaveFormProps {
   siteKey: string;
   /** Called once something has been left, with what it was. */
   onLeft: (gift: OwnGift) => void;
+  /**
+   * How much SOL is sent back for a kept gift, or null on a
+   * reef that sends none, where no address is asked for.
+   */
+  shell: number | null;
 }
 
 /** The form a visitor leaves a note or a picture with. */
-export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
+export const LeaveForm = ({ siteKey, onLeft, shell }: LeaveFormProps) => {
   const [kind, setKind] = useState<GiftKind>("note");
   const [note, setNote] = useState("");
   const [picture, setPicture] = useState<Chosen | null>(null);
@@ -120,6 +133,7 @@ export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
   const nameId = useId();
   const noteId = useId();
   const pictureId = useId();
+  const walletId = useId();
   // How many pictures have been chosen, to tell the latest from one before.
   const choices = useRef(0);
 
@@ -235,7 +249,7 @@ export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
           type="text"
         />
         <p className={HINT}>
-          Shown beside anything Pikku keeps. Leave it empty to be &ldquo;
+          Shown beside anything Kotako keeps. Leave it empty to be &ldquo;
           {NO_NAME}&rdquo;.
         </p>
       </div>
@@ -287,11 +301,34 @@ export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
           </p>
         </div>
       )}
+      {shell === null ? null : (
+        <div className="flex flex-col gap-2">
+          <label className={LABEL} htmlFor={walletId}>
+            A Solana address, if you have one
+          </label>
+          <input
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            className={`${FIELD} font-mono`}
+            id={walletId}
+            maxLength={WALLET_MAX_LENGTH}
+            name="wallet"
+            spellCheck={false}
+            type="text"
+          />
+          <p className={HINT}>
+            If Kotako keeps what you leave, a shell of {describeSol(shell)} is
+            sent to it, while the day&rsquo;s shells last. Kotako is never told
+            the address. Leave it empty for no shell.
+          </p>
+        </div>
+      )}
       <PersonCheck key={round} onToken={setToken} siteKey={siteKey} />
       <p className={HINT}>
-        Notes and pictures are sent to OpenAI to be checked before Pikku sees
-        them. A picture Pikku lets go of is deleted. This site keeps one cookie,
-        to count how many things you have left today.
+        Notes and pictures are sent to Anthropic to be checked before Kotako
+        sees them. A picture Kotako lets go of is deleted. This site keeps one
+        cookie, to count how many things you have left today.
       </p>
       <div className="flex">
         <button
@@ -299,7 +336,7 @@ export const LeaveForm = ({ siteKey, onLeft }: LeaveFormProps) => {
           disabled={!ready}
           type="submit"
         >
-          {sent.status === "sending" ? "Leaving it…" : "Leave it on the island"}
+          {sent.status === "sending" ? "Leaving it…" : "Leave it on the reef"}
         </button>
       </div>
       <output className="text-ink block text-base/7 text-pretty empty:hidden sm:text-sm/6">

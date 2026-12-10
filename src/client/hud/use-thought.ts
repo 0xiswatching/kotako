@@ -6,7 +6,7 @@ import type { Shown } from "./thought.tsx";
 const FADES_FOR_MS = 300;
 
 export interface Thinking {
-  /** What Pikku thought, or null if there is nothing to show. */
+  /** What Kotako thought, or null if there is nothing to show. */
   text: string | null;
   /** Tells one thought from the next, even when the words are the same. */
   key: string | null;
@@ -22,7 +22,7 @@ export const keyOf = (thought: string | null, since: number): string | null =>
   thought === null ? null : `${since}:${thought}`;
 
 /**
- * What to show of a thought. It is up for as long as Pikku goes on doing
+ * What to show of a thought. It is up for as long as Kotako goes on doing
  * what it came with. `faded` is the key of the last thought to have gone
  * and finished fading, which is then off the page.
  */
@@ -38,14 +38,14 @@ export const thinkingOf = (
   return { key, open, text: open || faded !== key ? thought : null };
 };
 
-/** The bubble to show for it, or null if there is nothing to show. */
+/** The puff to show for it, or null if there is nothing to show. */
 export const shownOf = ({ key, open, text }: Thinking): Shown | null =>
   text === null ? null : { id: key, open, text };
 
 /**
- * Pikku's latest thought, up while Pikku is still doing what it was about:
+ * Kotako's latest thought, up while Kotako is still doing what it was about:
  * the walk, the paddle, the look round. Someone who has just come sees the
- * thought Pikku is in the middle of. What Pikku says out loud is kept up by
+ * thought Kotako is in the middle of. What Kotako says out loud is kept up by
  * the same rule.
  */
 export const useThought = (

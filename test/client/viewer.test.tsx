@@ -17,7 +17,7 @@ import { MORNING, found, worldAt } from "./pages/world.ts";
 import { handed } from "./scene-stand-in.tsx";
 
 /**
- * Whether the island is being built, as the viewer is told it. The viewer
+ * Whether the reef is being built, as the viewer is told it. The viewer
  * loads the app, and whether there is a studio at all is settled when the app
  * is first loaded, so the tests say that it is before they load either.
  */
@@ -66,10 +66,10 @@ afterAll(() => {
 });
 
 describe("the viewer, as a page of the site puts it on the screen", () => {
-  it("is the island at the island's address, listening to the one world", async () => {
+  it("is the reef at the reef's address, listening to the one world", async () => {
     const world = worldAt(MORNING);
     await openAt("/");
-    const looking = seek("output", "Looking for Pikku…");
+    const looking = seek("output", "Looking for Kotako…");
     await found(world);
 
     expect(wordsOf(find("h1"))).toBe(SITE);
@@ -78,7 +78,7 @@ describe("the viewer, as a page of the site puts it on the screen", () => {
     expect(handed.at(-1)?.state).toBe(world);
   });
 
-  it("is the island with a page of the almanac open at that page's address", async () => {
+  it("is the reef with a page of the almanac open at that page's address", async () => {
     await openAt("/diary");
 
     expect(wordsOf(find("dialog h2"))).toBe("Diary");
@@ -92,7 +92,7 @@ describe("the viewer, as a page of the site puts it on the screen", () => {
     await openAt("/nowhere");
 
     expect(wordsOf(find("main output"))).toBe(
-      "There is nothing here. Pikku is on the island."
+      "There is nothing here. Kotako is on the reef."
     );
     expect(document.title).toBe(`Not found · ${SITE}`);
     expect(listening()).toHaveLength(0);

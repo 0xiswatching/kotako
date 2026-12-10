@@ -103,11 +103,11 @@ export interface AdminTools {
   /** Asks for something to happen. Null if no answer came back. */
   happen: (text: string) => Promise<HappeningAnswer | null>;
   /**
-   * Begins signing Pikku in to X, and answers with the address at X to go
+   * Begins signing Kotako in to X, and answers with the address at X to go
    * to. Null if X is not set up, or no answer came back.
    */
   connectX: () => Promise<string | null>;
-  /** Signs Pikku out of X. */
+  /** Signs Kotako out of X. */
   disconnectX: () => Promise<void>;
 }
 

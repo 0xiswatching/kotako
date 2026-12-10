@@ -17,10 +17,10 @@ import { find, seek, wordsOf } from "./pages/find.ts";
 import { MORNING, found, worldAt } from "./pages/world.ts";
 import { handed } from "./scene-stand-in.tsx";
 
-const NOWHERE = "There is nothing here. Pikku is on the island.";
+const NOWHERE = "There is nothing here. Kotako is on the reef.";
 
 /**
- * Whether the island is being built, as the viewer is told it. Whether there
+ * Whether the reef is being built, as the viewer is told it. Whether there
  * is a studio at all is settled when the app is first loaded, so the tests
  * say that it is before they load it.
  */
@@ -30,15 +30,23 @@ const built = process.env[BUILDING];
 
 /** What each page of the almanac is called at its head. */
 const NAMES: Readonly<Record<PanelId, string>> = {
-  brain: "Who Pikku is",
+  brain: "Who Kotako is",
   diary: "Diary",
   gallery: "Gallery",
   gifts: "Gifts",
   memories: "Memories",
+  treasure: "Treasure",
 };
 
-/** The address of each page of the almanac, and which page it is. */
-const ADDRESSES = PANELS.map(({ href, id }) => [href, id] as const);
+const COINLESS = "Nothing is known of a coin on this reef yet.";
+
+/**
+ * The address of each page of the almanac that asks the server for what it
+ * shows, and which page it is. The page on the treasure asks for nothing.
+ */
+const ADDRESSES = PANELS.filter(({ id }) => id !== "treasure").map(
+  ({ href, id }) => [href, id] as const
+);
 
 /** The app, which is loaded once the stand-ins are there. */
 let App: typeof AppPage;
@@ -85,10 +93,10 @@ afterAll(() => {
 });
 
 describe("the viewer's page for an address", () => {
-  it("is the island for the bare address, with nothing open over it", async () => {
+  it("is the reef for the bare address, with nothing open over it", async () => {
     const world = worldAt(MORNING);
     await openAt("/");
-    const looking = seek("output", "Looking for Pikku…");
+    const looking = seek("output", "Looking for Kotako…");
     await found(world);
 
     expect(looking).not.toBeNull();
@@ -98,11 +106,11 @@ describe("the viewer's page for an address", () => {
   });
 
   it.each(ADDRESSES)(
-    "is the island with a page of the almanac open over it, for %s",
+    "is the reef with a page of the almanac open over it, for %s",
     async (href, id) => {
       await openAt(href);
 
-      expect(seek("output", "Looking for Pikku…")).not.toBeNull();
+      expect(seek("output", "Looking for Kotako…")).not.toBeNull();
       expect(wordsOf(find("dialog h2"))).toBe(NAMES[id]);
       expect(document.title).toBe(`${NAMES[id]} · ${SITE}`);
       expect(
@@ -111,6 +119,15 @@ describe("the viewer's page for an address", () => {
     }
   );
 
+  it("is the reef with the page on the treasure over it, which asks for nothing", async () => {
+    await openAt("/treasure");
+
+    expect(wordsOf(find("dialog h2"))).toBe("Treasure");
+    expect(document.title).toBe(`Treasure · ${SITE}`);
+    expect(seek("dialog output", COINLESS)).not.toBeNull();
+    expect(asked).toStrictEqual([]);
+  });
+
   it("is the same page for an address with a closing slash", async () => {
     await openAt("/gallery/");
 
@@ -118,7 +135,7 @@ describe("the viewer's page for an address", () => {
     expect(document.title).toBe(`Gallery · ${SITE}`);
   });
 
-  it("is the admin page for its address, apart from the island", async () => {
+  it("is the admin page for its address, apart from the reef", async () => {
     await openAt("/admin");
 
     expect(wordsOf(find("main h1"))).toBe("Admin");
@@ -138,14 +155,14 @@ describe("the viewer's page for an address", () => {
 });
 
 describe("the studio's address", () => {
-  it("is the studio while the island is being built, set from the address", async () => {
-    await openAt("/studio?doing=sleeping&place=hollow");
+  it("is the studio while the reef is being built, set from the address", async () => {
+    await openAt("/studio?doing=sleeping&place=den");
 
     expect(wordsOf(find("main h1"))).toBe("Studio");
     expect(document.title).toBe(`Studio · ${SITE}`);
     expect(handed.at(-1)?.state.creature.activity).toMatchObject({
       kind: "sleeping",
-      placeId: "hollow",
+      placeId: "den",
     });
     expect(find('nav[aria-label="Pages"] a').getAttribute("href")).toBe("/");
   });

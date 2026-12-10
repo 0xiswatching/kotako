@@ -1,0 +1,14 @@
+# /etc/systemd/system/kotako-watch.service
+# The Worker's cron, on this server: Cloudflare is not here to fire it, so a
+# timer asks Wrangler's local scheduled handler instead. It has the world
+# look itself over and send word of trouble (src/server/index.ts).
+
+[Unit]
+Description=Kotako: have the world look itself over
+After=kotako.service
+Requires=kotako.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/usr/bin/curl --silent --show-error --fail --max-time 60 --output /dev/null "http://127.0.0.1:8798/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*"

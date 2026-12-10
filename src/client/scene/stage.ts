@@ -1,71 +1,86 @@
 import {
   Color,
   DirectionalLight,
-  DoubleSide,
   Fog,
   HemisphereLight,
   Mesh,
-  MeshBasicMaterial,
   MeshDepthMaterial,
   MeshLambertMaterial,
   NeutralToneMapping,
   PCFShadowMap,
   PerspectiveCamera,
   PointLight,
+  Raycaster,
   Scene,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from "three";
-import type { BufferGeometry } from "three";
+import type { BufferGeometry, Material } from "three";
 
 import type { GiftOnMap } from "../../world/gifts.ts";
 import type { Point } from "../../world/map.ts";
 import type { Weather } from "../../world/weather.ts";
 import type { Year } from "../../world/year.ts";
+import { createAdrift } from "./adrift.ts";
 import { createAnimals } from "./animals.ts";
-import { createRig, fieldFor, sideAt } from "./camera.ts";
-import type { Framing, Rig } from "./camera.ts";
+import { createRig, fieldFor, sideAt, sideBehind } from "./camera.ts";
+import type { Framing, Rig, Subject } from "./camera.ts";
+import { createCaustics } from "./caustics.ts";
 import { createClouds } from "./clouds.ts";
 import { createCritters } from "./critters.ts";
+import type { FaceName, Feeling } from "./face.ts";
 import type { Ferry } from "./ferry.ts";
-import { FISH_SEEN, createFish } from "./fish.ts";
+import { FISH_SEEN, createFish, createRovers } from "./fish.ts";
 import { grassMaterial, growGrass } from "./grass.ts";
 import { TIDE_REACH, createGround } from "./ground.ts";
 import type { Ear } from "./hearing.ts";
 import { METRES_PER_UNIT, toGround, toMap } from "./island.ts";
+import { createKotako } from "./kotako.ts";
 import { hauntWatchedFrom } from "./layout.ts";
 import { createLife } from "./life.ts";
-import { heatAt, lightAt, shaftsAt } from "./light.ts";
+import { lightAt, shaftsAt, underWater } from "./light.ts";
 import type { Light, MoonFace } from "./light.ts";
-import { approach, clamp, mix, smoothstep, turnBetween } from "./maths.ts";
-import { createMirror } from "./mirror.ts";
+import { approach, clamp, mix, turnBetween } from "./maths.ts";
 import { LAMP_GLASS } from "./palette.ts";
+import type { Rgb } from "./palette.ts";
 import { createPicture } from "./picture.ts";
 import type { Moment } from "./picture.ts";
-import { createPikku } from "./pikku.ts";
 import { QUALITIES } from "./quality.ts";
 import type { Tier } from "./quality.ts";
-import { createRain } from "./rain.ts";
+import { clearingsFor } from "./rovers.ts";
 import { buildScenery } from "./scenery.ts";
 import { createSizing } from "./sizing.ts";
 import { createSky } from "./sky.ts";
 import type { Staged } from "./staging.ts";
+import { createSurface } from "./surface.ts";
 import { buildTerrain } from "./terrain.ts";
-import { createWater } from "./water.ts";
+import { createVisitors } from "./visitors.ts";
+import type { Ridden, VisitorView } from "./visitors.ts";
+import { createWhales } from "./whale.ts";
 import { createWind } from "./wind.ts";
 
 /**
- * The island as a scene: the ground, the sea and the sky, the one sun over
- * them, and Pikku. It is built once, and then each frame it is told what the
- * world is like and draws it.
+ * The reef as a scene: the sea floor, the water over it, the one sun that
+ * comes down through that water, and Kotako. It is built once, and then each
+ * frame it is told what the world is like and draws it.
+ *
+ * Everything is under the sea, so there is no sky: what is far off is lost
+ * in the water, which is the colour the light has left in it. The top of the
+ * water is drawn only where it is near enough to see, over the Shallows,
+ * where it stands higher and lower with the tide.
  */
 
 /** Everything a frame needs to know about the world. */
 export interface View {
-  /** The hour on Pikku's clock. */
+  /** The hour on Kotako's clock. */
   hour: number;
   weather: Weather;
-  pikku: Staged;
+  kotako: Staged;
+  /** How Kotako feels, which shows on its face. */
+  feeling: Feeling;
+  /** A face for Kotako to wear whatever else, or null for its own. */
+  face: FaceName | null;
   /** Where the ferry is and which way it points, or null when there is none. */
   ferry: Ferry | null;
   /** What visitors have left that is on the island now. */
@@ -74,9 +89,11 @@ export interface View {
   tide: number;
   /** The moon as it is tonight. */
   moon: MoonFace;
+  /** The fish visitors swim as, where there are any. */
+  visitors?: VisitorView;
   /**
    * Whether the visitor's system asks for less motion. What is alive moves
-   * all the same, since that is what there is to see, and a Pikku that
+   * all the same, since that is what there is to see, and a Kotako that
    * slides along with its legs still looks broken. What is held is what
    * moves all over the picture only to give the place its air: nothing
    * sways in the wind, the heat does not shimmer, the stars do not twinkle
@@ -119,7 +136,7 @@ export interface Stage {
   time: () => number;
   /**
    * Draws one frame. `seconds` drives everything that moves on its own, and
-   * has to keep going: held still, it stops the walk and shuts Pikku's eyes
+   * has to keep going: held still, it stops the walk and shuts Kotako's eyes
    * for as long as it is held. `elapsed` is how long it has been since the
    * last frame.
    */
@@ -128,12 +145,17 @@ export interface Stage {
   rig: Rig;
   /** Where a point on the map showed in the last frame drawn. */
   see: (point: Point, lift?: number) => Seen;
-  /** Where the air just over Pikku's head showed in the last frame drawn. */
+  /** Where the air just over Kotako's head showed in the last frame drawn. */
   overhead: () => Seen;
+  /**
+   * What is at a spot in the picture, given as how far across and down it
+   * is, from 0 to 1: Kotako, or a point on the sea floor, or nothing.
+   */
+  pick: (x: number, y: number) => Picked | null;
   /** What the camera was trained on in the last frame drawn, and from how far. */
   ear: () => Ear;
   /**
-   * Keeps so many pixels down the right of the picture clear of Pikku, for
+   * Keeps so many pixels down the right of the picture clear of Kotako, for
    * something laid over it there, by moving the whole picture over.
    */
   makeRoom: (right: number) => void;
@@ -141,23 +163,42 @@ export interface Stage {
   dispose: () => void;
 }
 
+/** What a tap on the picture found. */
+export type Picked = { kotako: true } | { kotako: false; at: Point };
+
+/** How near the line of a tap Kotako has to be for it to be on Kotako, in metres. */
+const KOTAKO_REACH = 0.9;
+
+/** How high Kotako's middle is over where it stands, in metres. */
+const KOTAKO_MIDDLE = 0.45;
+
+/** How far out a tap is looked along for the sea floor, and in what steps, in metres. */
+const PICK_FURTHEST = 220;
+const PICK_STEP = 0.2;
+
 /** How quickly the picture moves over to make room, each second. */
 const MOVE_RATE = 7;
 
-/** Where a thought is hung: this far ahead of Pikku's middle, and this high. */
+/** Where a thought is hung: this far ahead of Kotako's middle, and this high. */
 const HEAD_AHEAD = 0.34;
 const HEAD_CLEAR = 1.18;
 
-/** How far away the haze starts to hide things, and where it hides them. */
-const HAZE_FROM = 260;
-const HAZE_FULL = 2400;
+/** How far off the water starts to hide things, and where it hides them. */
+const HAZE_FROM = 8;
+const HAZE_FULL = 140;
 
-/** The same, when the air is as thick with mist as it gets. */
-const MIST_FROM = 6;
-const MIST_FULL = 330;
+/** The same, when the water is as thick with silt as it gets. */
+const MIST_FROM = 3;
+const MIST_FULL = 60;
 
-/** How bright the sun's glitter on the water is, beside the sun itself. */
-const GLITTER = 2.4;
+/** How thick murky water is, as a share of the thickest there is. */
+const MURK = 0.8;
+
+/** How much stronger the shafts of light are for coming down through water. */
+const SHAFTS_UNDER = 1.7;
+
+/** How much the water makes what is seen through it waver, from 0 to 1. */
+const WAVER = 0.22;
 
 /** A light is this many times its colour to light a thing its own colour. */
 const FULL = Math.PI;
@@ -165,13 +206,6 @@ const FULL = Math.PI;
 /** How brightly a lamp lights what is near it, and how far its light goes. */
 const LAMP_POWER = 14;
 const LAMP_REACH = 14;
-
-/** How much the sea shows of what stands over it, seen from close by. */
-const SHINE = 0.5;
-
-/** How far back the camera is as that fades, and where it is gone. */
-const SHINE_FROM = 50;
-const SHINE_GONE = 120;
 
 /**
  * How many times a frame is drawn to find what it costs. A card left idle
@@ -188,13 +222,13 @@ const clock = (): number => performance.now() / MS_PER_SECOND;
 /** How far the sun stands off from what it lights, in metres. */
 const SUN_DISTANCE = 300;
 
-/** How quickly Pikku turns to face a new way. */
+/** How quickly Kotako turns to face a new way. */
 const TURN_RATE = 5;
 
 /** How far ahead and behind the ground is felt for its slope, in metres. */
 const SLOPE_REACH = 0.4;
 
-/** How far ahead of Pikku the animals Pikku is sat watching are, in metres. */
+/** How far ahead of Kotako the animals Kotako is sat watching are, in metres. */
 const watchedAhead = (staged: Staged, tide: number): number => {
   const watched =
     staged.kind === "watching" && staged.stance !== "walking"
@@ -234,9 +268,16 @@ export const createStage = (
   const rig = createRig();
 
   const ground = createGround();
+  // No cloud is drawn from down here. They are kept for the shade they
+  // throw, which drifts over the reef as the light does under a swell.
   const clouds = createClouds();
-  scene.add(clouds.group);
-  const matte = clouds.shade(new MeshLambertMaterial({ vertexColors: true }));
+  const caustics = createCaustics();
+
+  /** Has a material take what falls from above: shade, and the waves' light. */
+  const under = <Kind extends Material>(material: Kind): Kind =>
+    caustics.light(clouds.shade(material));
+
+  const matte = under(new MeshLambertMaterial({ vertexColors: true }));
   const terrain = new Mesh(buildTerrain(ground), matte);
   terrain.receiveShadow = true;
   terrain.castShadow = true;
@@ -262,29 +303,16 @@ export const createStage = (
     return lamp;
   });
 
-  // The lids over what floats put no colour down, only how near they are,
-  // and are drawn after everything solid, the inside of a boat included. The
-  // sea comes after them and is left out wherever one is nearer than it.
-  const dry = new Mesh(
-    scenery.dry,
-    new MeshBasicMaterial({ colorWrite: false, side: DoubleSide })
-  );
+  // What floated is left out: nothing rides on a surface down here.
+  scene.add(things, glass, ...lamps);
 
-  dry.renderOrder = 1;
-
-  // What floats is drawn apart from the rest, as it rides the tide.
-  const afloat = new Mesh(scenery.afloat, matte);
-  afloat.receiveShadow = true;
-  afloat.castShadow = true;
-  scene.add(things, glass, dry, afloat, ...lamps);
-
-  // What grows is drawn apart from the rest, as it moves in the wind, and
+  // What grows is drawn apart from the rest, as it moves in the current, and
   // so does the shadow it throws.
   const wind = createWind();
 
   const growth = new Mesh(
     scenery.growing,
-    wind.sway(clouds.shade(new MeshLambertMaterial({ vertexColors: true })))
+    wind.sway(under(new MeshLambertMaterial({ vertexColors: true })))
   );
 
   growth.receiveShadow = true;
@@ -302,7 +330,7 @@ export const createStage = (
 
   const grass = growGrass(
     ground,
-    wind.sway(clouds.shade(grassMaterial())),
+    wind.sway(under(grassMaterial())),
     quality.growth
   );
 
@@ -311,20 +339,12 @@ export const createStage = (
   const life = createLife(ground, matte);
   scene.add(life.group);
 
-  const rain = createRain(ground);
-  scene.add(rain.lines);
-
-  const mirror = createMirror();
-  const water = createWater(ground, mirror);
-
-  for (const sheet of [water.sea, water.pool]) {
-    clouds.shade(sheet.material);
-  }
-
-  scene.add(water.sea, water.pool);
-
-  const critters = createCritters(ground, year.bees);
+  const critters = createCritters(ground, year.fry);
   scene.add(critters.group);
+  const surface = createSurface();
+  scene.add(surface.mesh);
+  const adrift = createAdrift(ground);
+  scene.add(adrift.group);
 
   const animals = createAnimals(ground, matte);
   scene.add(animals.group);
@@ -341,6 +361,12 @@ export const createStage = (
 
   scene.add(fish.mesh);
 
+  // The fish that rove over the reef itself, and the whale that goes by
+  // over it, are solid things, lit as the reef is.
+  const rovers = createRovers(matte, tier);
+  const whales = createWhales(matte);
+  scene.add(rovers.mesh, whales.mesh);
+
   const sky = createSky();
   scene.add(sky.group);
 
@@ -353,8 +379,15 @@ export const createStage = (
   sun.shadow.normalBias = 0.03;
   scene.add(glow, sun, sun.target);
 
-  const pikku = createPikku(clouds.shade);
-  scene.add(pikku.group);
+  const kotako = createKotako(under);
+  scene.add(kotako.group);
+
+  const visitors = createVisitors(matte);
+  scene.add(visitors.group);
+  const tapped = new Raycaster();
+  const tappedAt = new Vector2();
+  const middle = new Vector3();
+  const along = new Vector3();
 
   const picture = createPicture(renderer, scene, camera, quality);
   // How many pixels are asked for to each of the page's. To begin with, all
@@ -362,7 +395,7 @@ export const createStage = (
   let sharpest = Number.POSITIVE_INFINITY;
   const pixel = new Uint8Array(4);
   // What the last frame was drawn with, to draw it again.
-  let last: { shine: number; moment: Moment; sea: number } | null = null;
+  let last: Moment | null = null;
   let heading: number | null = null;
 
   let looking: Pick<Framing, "distance" | "target"> = {
@@ -397,7 +430,6 @@ export const createStage = (
 
     renderer.setPixelRatio(sharpness);
     renderer.setSize(width, height, false);
-    mirror.resize(canvas.width, canvas.height);
     picture.resize(canvas.width, canvas.height, sharpness);
   };
 
@@ -425,14 +457,20 @@ export const createStage = (
   };
 
   const light = (view: View, seconds: number): Light => {
-    const now = lightAt(view.hour, view.weather, view.moon);
+    const now = underWater(lightAt(view.hour, view.weather, view.moon));
     glow.color.setRGB(...now.sky);
     glow.groundColor.setRGB(...now.bounce);
     sun.color.setRGB(...now.sun);
     sky.update(now, view.calm ? 0 : seconds);
     haze.color.setRGB(...now.horizon);
-    haze.near = mix(HAZE_FROM, MIST_FROM, now.mist);
-    haze.far = mix(HAZE_FULL, MIST_FULL, now.mist);
+
+    // Murky water is thick to look through at any hour.
+    const thick =
+      view.weather === "murky" ? Math.max(now.mist, MURK) : now.mist;
+
+    haze.near = mix(HAZE_FROM, MIST_FROM, thick);
+    haze.far = mix(HAZE_FULL, MIST_FULL, thick);
+
     lit.emissiveIntensity = now.lamps * 1.1;
 
     for (const lamp of lamps) {
@@ -451,11 +489,11 @@ export const createStage = (
     return now;
   };
 
-  const placePikku = (view: View, seconds: number, elapsed: number): void => {
-    const spot = toGround(view.pikku.at);
+  const placeKotako = (view: View, seconds: number, elapsed: number): void => {
+    const spot = toGround(view.kotako.at);
     const y = ground.standingAt(spot.x, spot.z);
     // The scene turns the other way round the upright from the map.
-    const wanted = -view.pikku.heading;
+    const wanted = -view.kotako.heading;
     heading =
       heading === null || elapsed <= 0
         ? wanted
@@ -471,36 +509,56 @@ export const createStage = (
       spot.z + Math.sin(heading) * SLOPE_REACH
     );
 
-    pikku.group.position.set(spot.x, y, spot.z);
-    pikku.group.rotation.y = heading;
-    pikku.update(
+    kotako.group.position.set(spot.x, y, spot.z);
+    kotako.group.rotation.y = heading;
+    kotako.update(
       {
-        kind: view.pikku.kind,
+        face: view.face,
+        feeling: view.feeling,
+        kind: view.kotako.kind,
+        sea: view.weather,
         slope: (ahead - behind) / (SLOPE_REACH * 2),
-        stance: view.pikku.stance,
+        stance: view.kotako.stance,
       },
       seconds,
       elapsed
     );
   };
 
-  const frame = (view: View, elapsed: number): void => {
-    const at = pikku.group.position;
-
-    const framing = rig.frame(
-      {
-        ahead: watchedAhead(view.pikku, view.tide),
-        heading: view.pikku.heading,
-        side: sideAt(
-          view.pikku.at,
-          view.pikku.heading,
-          view.pikku.stance === "walking"
-        ),
+  /** What the camera follows: Kotako, or the viewer's own fish it rides behind. */
+  const subjectOf = (view: View, ridden: Ridden | null): Subject => {
+    if (view.visitors?.riding === true && ridden !== null) {
+      return {
+        heading: ridden.heading,
         kept: view.calm,
-        x: at.x,
-        y: at.y,
-        z: at.z,
-      },
+        riding: true,
+        side: sideBehind(ridden.heading),
+        x: ridden.x,
+        y: ridden.y,
+        z: ridden.z,
+      };
+    }
+
+    const at = kotako.group.position;
+
+    return {
+      ahead: watchedAhead(view.kotako, view.tide),
+      heading: view.kotako.heading,
+      side: sideAt(
+        view.kotako.at,
+        view.kotako.heading,
+        view.kotako.stance === "walking"
+      ),
+      kept: view.calm,
+      x: at.x,
+      y: at.y,
+      z: at.z,
+    };
+  };
+
+  const frame = (view: View, elapsed: number, ridden: Ridden | null): void => {
+    const framing = rig.frame(
+      subjectOf(view, ridden),
       elapsed,
       ground.heightAt,
       view.tide * TIDE_REACH
@@ -551,46 +609,10 @@ export const createStage = (
     camera.setViewOffset(width, height, made / 2, 0, width, height);
   };
 
-  /** Draws what the sea shows: the world without its water or its sky. */
-  const reflect = (sea: number): void => {
-    grass.tufts.visible = false;
-    grass.flowers.visible = false;
-    water.sea.visible = false;
-    water.pool.visible = false;
-    sky.group.visible = false;
-    // The fish are under the water, which shows only what is over it.
-    fish.mesh.visible = false;
-    scene.background = null;
-    renderer.setClearAlpha(0);
-    mirror.draw(renderer, scene, camera, sea);
-    renderer.setClearAlpha(1);
-    scene.background = backdrop;
-    fish.mesh.visible = true;
-    sky.group.visible = true;
-    water.pool.visible = true;
-    water.sea.visible = true;
-    grass.tufts.visible = true;
-    grass.flowers.visible = true;
-  };
-
-  // Whether the shadows have been drawn yet, for any frame.
-  let shadowed = false;
-
   /** Puts the world, as it has been set out, on the screen. */
-  const draw = (shine: number, moment: Moment, sea: number): void => {
-    if (shine > 0) {
-      // The mirror's picture leaves out the fish and the grass, and shadows
-      // drawn with it would leave theirs out for the whole frame. So it
-      // borrows the shadows of the frame before, which nobody can tell
-      // apart, and the frame's own are drawn with everything there. Only
-      // the first frame has none to borrow.
-      renderer.shadowMap.needsUpdate = !shadowed;
-      reflect(sea);
-    }
-
+  const draw = (moment: Moment): void => {
     renderer.shadowMap.needsUpdate = true;
     picture.draw(moment);
-    shadowed = true;
   };
 
   /** Waits for the card. Reading a pixel back is the one thing that does. */
@@ -602,10 +624,10 @@ export const createStage = (
 
   return {
     dispose: () => {
+      visitors.dispose();
       clouds.dispose();
       critters.dispose();
-      rain.dispose();
-      mirror.dispose();
+      adrift.dispose();
       picture.dispose();
       renderer.dispose();
       scene.traverse((thing) => {
@@ -621,44 +643,47 @@ export const createStage = (
     render: (view, seconds, elapsed) => {
       fit();
       moveOver(elapsed);
-      placePikku(view, seconds, elapsed);
-      frame(view, elapsed);
+      placeKotako(view, seconds, elapsed);
+
+      const ridden = view.visitors
+        ? visitors.update(view.visitors, seconds, looking.distance)
+        : null;
+
+      visitors.group.visible = view.visitors !== undefined;
+      frame(view, elapsed, ridden);
       const now = light(view, seconds);
 
-      const shine =
-        (quality.mirrored ? SHINE : 0) *
-        (1 -
-          smoothstep(
-            (looking.distance - SHINE_FROM) / (SHINE_GONE - SHINE_FROM)
-          ));
+      // How bright the day is, for what is not lit as the rest is.
+      const bright: Rgb = [
+        Math.min(1, now.sky[0] + now.sun[0] * 0.5),
+        Math.min(1, now.sky[1] + now.sun[1] * 0.5),
+        Math.min(1, now.sky[2] + now.sun[2] * 0.5),
+      ];
 
-      // Everything on the water or in it goes up and down with the tide.
-      const sea = view.tide * TIDE_REACH;
-      afloat.position.y = sea;
-      dry.position.y = sea;
-      fish.mesh.position.y = sea;
-      water.update({
-        dark: now.lamps,
-        level: sea,
-        glint: [
-          now.sun[0] * GLITTER * now.day,
-          now.sun[1] * GLITTER * now.day,
-          now.sun[2] * GLITTER * now.day,
-        ],
-        seconds,
-        shine,
-        towardsSun: now.towardsSun,
+      surface.update({
+        light: bright,
+        seconds: view.calm ? 0 : seconds,
+        tide: view.tide,
       });
       critters.update({
         dark: now.lamps,
         day: now.day,
-        light: [
-          Math.min(1, now.sky[0] + now.sun[0] * 0.5),
-          Math.min(1, now.sky[1] + now.sun[1] * 0.5),
-          Math.min(1, now.sky[2] + now.sun[2] * 0.5),
-        ],
+        light: bright,
         scale: canvas.height / (2 * Math.tan((camera.fov * Math.PI) / 360)),
         seconds,
+        weather: view.weather,
+      });
+      adrift.update({
+        camera: [camera.position.x, camera.position.y, camera.position.z],
+        dark: now.lamps,
+        light: now.horizon,
+        scale: canvas.height / (2 * Math.tan((camera.fov * Math.PI) / 360)),
+        seconds: view.calm ? 0 : seconds,
+        weather: view.weather,
+      });
+      caustics.update({
+        day: now.day,
+        seconds: view.calm ? 0 : seconds,
         weather: view.weather,
       });
       clouds.update(
@@ -673,34 +698,54 @@ export const createStage = (
       animals.update({
         dark: now.lamps,
         hour: view.hour,
-        pikku: view.pikku,
+        kotako: view.kotako,
         seconds,
       });
       fish.update(seconds, now.lamps, view.tide);
-      wind.update(view.weather, seconds, elapsed, view.calm);
-      life.update({ ...view, sea }, seconds);
-      rain.update({
-        distance: looking.distance,
+      rovers.update(
         seconds,
-        weather: view.weather,
-      });
+        clearingsFor(kotako.group.position.toArray(), camera.position.toArray())
+      );
+      whales.update(seconds, view.hour);
+
+      wind.update(view.weather, seconds, elapsed, view.calm);
+      life.update(view, seconds);
       last = {
-        moment: {
-          heat: view.weather === "hot" && !view.calm ? heatAt(view.hour) : 0,
-          seconds,
-          shafts: shaftsAt(view.hour, view.weather),
-          sun: now.sun,
-          towardsSun: now.towardsSun,
-        },
-        sea,
-        shine,
+        heat: view.calm ? 0 : WAVER,
+        seconds,
+        shafts: Math.min(1, shaftsAt(view.hour, view.weather) * SHAFTS_UNDER),
+        sun: now.sun,
+        towardsSun: now.towardsSun,
       };
-      draw(last.shine, last.moment, last.sea);
+      draw(last);
     },
     overhead: () => {
-      pikku.group.localToWorld(seen.set(HEAD_AHEAD, HEAD_CLEAR, 0));
+      kotako.group.localToWorld(seen.set(HEAD_AHEAD, HEAD_CLEAR, 0));
 
       return inPicture();
+    },
+    pick: (x, y) => {
+      tappedAt.set(x * 2 - 1, 1 - y * 2);
+      tapped.setFromCamera(tappedAt, camera);
+      const { ray } = tapped;
+      middle
+        .copy(kotako.group.position)
+        .setY(kotako.group.position.y + KOTAKO_MIDDLE);
+
+      if (ray.distanceToPoint(middle) < KOTAKO_REACH) {
+        return { kotako: true };
+      }
+
+      // Out along the line of the tap until it is under the sea floor.
+      for (let out = PICK_STEP; out < PICK_FURTHEST; out += PICK_STEP) {
+        ray.at(out, along);
+
+        if (along.y <= ground.heightAt(along.x, along.z)) {
+          return { at: toMap(along.x, along.z), kotako: false };
+        }
+      }
+
+      return null;
     },
     resize: () => {
       sizing.changed(clock());
@@ -728,14 +773,14 @@ export const createStage = (
       }
 
       for (let turn = 0; turn < WAKING; turn += 1) {
-        draw(last.shine, last.moment, last.sea);
+        draw(last);
       }
 
       settle();
       const began = performance.now();
 
       for (let turn = 0; turn < TIMED; turn += 1) {
-        draw(last.shine, last.moment, last.sea);
+        draw(last);
       }
 
       settle();

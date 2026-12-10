@@ -1,7 +1,7 @@
 /**
- * Pikku's clock. World time is a count of milliseconds, and it is real time:
- * a day for Pikku is a day for everyone else. A day starts at six in the
- * morning by the island's own clock, which is California's. Pikku does not
+ * Kotako's clock. World time is a count of milliseconds, and it is real time:
+ * a day for Kotako is a day for everyone else. A day starts at six in the
+ * morning by the reef's own clock, which is UTC. Kotako does not
  * sleep the night through: it sleeps four times a day, half an hour each
  * time, so that it is up at most hours for anyone looking in, wherever they
  * are.
@@ -15,108 +15,32 @@ const HOURS_PER_DAY = 24;
 const MINUTES_PER_HOUR = 60;
 const SECONDS_PER_MINUTE = 60;
 
-/**
- * A day by the clock. Pikku's own days are this long too, but for the two a
- * year on which the clocks change, which are an hour shorter and longer.
- */
+/** A day by the clock, which is how long each of Kotako's own days is. */
 export const DAY_MS = HOURS_PER_DAY * HOUR;
 
-/** The hour on the island's clock when a day starts, with Pikku waking. */
+/** The hour on the reef's clock when a day starts, with Kotako waking. */
 export const WAKE_HOUR = 6;
 
-/** How many times a day Pikku sleeps. */
+/** How many times a day Kotako sleeps. */
 export const SLEEPS_A_DAY = 4;
 
 /** How long each sleep is. */
 export const SLEEP_MS = 30 * MINUTE;
 
 /**
- * From one waking to the next: Pikku wakes at six and at twelve, morning
+ * From one waking to the next: Kotako wakes at six and at twelve, morning
  * and night.
  */
 export const WAKE_EVERY_MS = DAY_MS / SLEEPS_A_DAY;
 
-/** How long Pikku is up between a waking and the next sleep. */
+/** How long Kotako is up between a waking and the next sleep. */
 export const AWAKE_MS = WAKE_EVERY_MS - SLEEP_MS;
 
-/** How long after midnight on the island's clock a day starts. */
+/** How long after midnight on the reef's clock a day starts. */
 const WAKE_MS = WAKE_HOUR * HOUR;
 
-/**
- * How far the island's clock is from UTC. It keeps California's time, an
- * hour further on in summer than in winter.
- *
- * The rule is written out here, and not asked of whatever is running this,
- * because the server and every viewer work the time out for themselves and
- * have to agree. It is the one the United States has kept since 2007, used
- * for every year. If the law changes, this is the place to change it.
- */
-const WINTER_OFFSET_MS = -8 * HOUR;
-const SUMMER_OFFSET_MS = -7 * HOUR;
-
-const MARCH = 2;
-const NOVEMBER = 10;
-const DAYS_PER_WEEK = 7;
-
-/** The count of milliseconds starts on 1 January 1970, a Thursday. */
-const FIRST_WEEKDAY = 4;
-
-/** Two in the morning in winter, when the clocks go forward, by UTC. */
-const FORWARD_HOUR_UTC = 10;
-
-/** Two in the morning in summer, when they go back, by UTC. */
-const BACK_HOUR_UTC = 9;
-
-/** Midnight UTC on the first Sunday of a month. */
-const firstSunday = (year: number, month: number): number => {
-  const first = Date.UTC(year, month, 1);
-  const weekday = (first / DAY_MS + FIRST_WEEKDAY) % DAYS_PER_WEEK;
-
-  return first + ((DAYS_PER_WEEK - weekday) % DAYS_PER_WEEK) * DAY_MS;
-};
-
-interface Summer {
-  from: number;
-  to: number;
-}
-
-/** Each year's summer time once worked out, as it is asked for a great deal. */
-const SUMMERS = new Map<number, Summer>();
-
-/**
- * When summer time is kept in a year: from the second Sunday of March to
- * the first Sunday of November, changing at two in the morning each time.
- */
-const summerOf = (year: number): Summer => {
-  const known = SUMMERS.get(year);
-
-  if (known !== undefined) {
-    return known;
-  }
-
-  const summer = {
-    from:
-      firstSunday(year, MARCH) +
-      DAYS_PER_WEEK * DAY_MS +
-      FORWARD_HOUR_UTC * HOUR,
-    to: firstSunday(year, NOVEMBER) + BACK_HOUR_UTC * HOUR,
-  };
-
-  SUMMERS.set(year, summer);
-
-  return summer;
-};
-
-/** How far the island's clock is from UTC at a moment, in milliseconds. */
-export const utcOffsetAt = (at: number): number => {
-  const { from, to } = summerOf(new Date(at).getUTCFullYear());
-
-  return at >= from && at < to ? SUMMER_OFFSET_MS : WINTER_OFFSET_MS;
-};
-
-/** How long after midnight it is by the island's clock, in milliseconds. */
-const sinceMidnight = (at: number): number =>
-  (((at + utcOffsetAt(at)) % DAY_MS) + DAY_MS) % DAY_MS;
+/** How long after midnight it is by the reef's clock, in milliseconds. */
+const sinceMidnight = (at: number): number => ((at % DAY_MS) + DAY_MS) % DAY_MS;
 
 export type DayPhase =
   | "dawn"
@@ -126,7 +50,7 @@ export type DayPhase =
   | "dusk"
   | "night";
 
-/** Each phase with the hour on Pikku's clock when it begins, in order. */
+/** Each phase with the hour on Kotako's clock when it begins, in order. */
 const PHASE_STARTS: readonly (readonly [number, DayPhase])[] = [
   [5, "dawn"],
   [7, "morning"],
@@ -145,19 +69,13 @@ export const toWorldTime = (realMs: number, scale = 1): number =>
 
 /** Which day `at` falls in, counting from six in the morning to the next. */
 export const dayIndex = (at: number): number =>
-  Math.floor((at + utcOffsetAt(at) - WAKE_MS) / DAY_MS);
+  Math.floor((at - WAKE_MS) / DAY_MS);
 
 /**
- * When a day began, by its index: six in the morning on the island's clock,
- * which is when Pikku wakes from the last sleep of the day before.
+ * When a day began, by its index: six in the morning on the reef's clock,
+ * which is when Kotako wakes from the last sleep of the day before.
  */
-export const dayStartOf = (day: number): number => {
-  const onTheClock = day * DAY_MS + WAKE_MS;
-
-  // The clocks change in the small hours and never near six, so what six
-  // would be in winter is on the same side of any change as six really is.
-  return onTheClock - utcOffsetAt(onTheClock - WINTER_OFFSET_MS);
-};
+export const dayStartOf = (day: number): number => day * DAY_MS + WAKE_MS;
 
 /** When the day containing `at` began. */
 export const dayStartAt = (at: number): number => dayStartOf(dayIndex(at));
@@ -166,10 +84,8 @@ export const dayStartAt = (at: number): number => dayStartOf(dayIndex(at));
 export const nextDayAt = (at: number): number => dayStartOf(dayIndex(at) + 1);
 
 /**
- * When Pikku next wakes after `at`: six hours, twelve and eighteen into the
- * day, and when the next day begins. The clocks change between the last two,
- * so the last stretch of a day is an hour short or long twice a year, and
- * the others never are.
+ * When Kotako next wakes after `at`: six hours, twelve and eighteen into the
+ * day, and when the next day begins.
  */
 export const nextWakeAt = (at: number): number => {
   const began = dayStartAt(at);
@@ -179,7 +95,7 @@ export const nextWakeAt = (at: number): number => {
 };
 
 /**
- * When Pikku should next be asleep by: half an hour before the next waking.
+ * When Kotako should next be asleep by: half an hour before the next waking.
  * During a sleep it is when that sleep began.
  */
 export const bedtimeAt = (at: number): number => nextWakeAt(at) - SLEEP_MS;
@@ -193,7 +109,7 @@ export const isSleepTime = (at: number): boolean => at >= bedtimeAt(at);
 export const isLastSleep = (at: number): boolean =>
   at >= nextDayAt(at) - SLEEP_MS;
 
-/** The hour on Pikku's 24-hour clock, as a fraction: 13.5 is half past one. */
+/** The hour on Kotako's 24-hour clock, as a fraction: 13.5 is half past one. */
 export const hourOfDay = (at: number): number => sinceMidnight(at) / HOUR;
 
 export const dayPhase = (at: number): DayPhase => {
@@ -209,7 +125,7 @@ export const dayPhase = (at: number): DayPhase => {
   return phase;
 };
 
-/** Pikku's clock as text, such as "6:05 am". */
+/** Kotako's clock as text, such as "6:05 am". */
 export const formatClock = (at: number): string => {
   // Counted in whole minutes, so a time is never a minute out from rounding.
   const totalMinutes = Math.floor(sinceMidnight(at) / MINUTE);

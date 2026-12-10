@@ -7,13 +7,13 @@ import type { PanelId } from "../routes.ts";
 /**
  * Whether a click on a link to a panel is the browser's to deal with: one
  * that asks for a new tab or window, which opens the panel's own address.
- * Any other click opens the panel here, over the island.
+ * Any other click opens the panel here, over the reef.
  */
 export const isForBrowser = (event: MouseEvent): boolean =>
   event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0;
 
 /**
- * Which panel is open over the island. Opening one changes the address
+ * Which panel is open over the reef. Opening one changes the address
  * without leaving the page, so that it can be linked to, and so that going
  * back shuts it.
  */

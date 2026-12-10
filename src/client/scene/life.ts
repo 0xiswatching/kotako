@@ -1,12 +1,9 @@
 import {
   BufferGeometry,
   CanvasTexture,
-  Color,
   Group,
   Matrix4,
   Mesh,
-  MeshBasicMaterial,
-  RingGeometry,
   SRGBColorSpace,
   Sprite,
   SpriteMaterial,
@@ -20,29 +17,24 @@ import type { Ferry } from "./ferry.ts";
 import type { Ground } from "./ground.ts";
 import { toGround } from "./island.ts";
 import { layKept } from "./kept.ts";
-import { add, createForm, toGeometry, triangle } from "./kit.ts";
+import { add, createForm, toGeometry } from "./kit.ts";
 import type { Form, Vec } from "./kit.ts";
-import { LETTERBOX_AT, PAPER_BOAT_AT, RADIO_AT } from "./layout.ts";
+import { LETTERBOX_AT, RADIO_AT } from "./layout.ts";
 import { LETTERBOX_TOP, letterboxForm } from "./letterbox.ts";
 import { TAU } from "./maths.ts";
-import { PAPER, shade } from "./palette.ts";
-import type { Rgb } from "./palette.ts";
 import type { Staged } from "./staging.ts";
 
 /**
- * The things on the island that come and go: the ferry, a paper boat on the
- * water, what visitors have left, the z's of a sleeper, the notes from the
- * radio and the rings round a paddler's feet.
+ * The things on the reef that come and go: the turtle, what visitors have
+ * left, the z's of a sleeper and the notes from the radio.
  */
 
 export interface Living {
-  pikku: Staged;
+  kotako: Staged;
   /** Where the ferry is and which way it points, or null when there is none. */
   ferry: Ferry | null;
   /** What visitors have left that is on the island now. */
   gifts: readonly GiftOnMap[];
-  /** How high the sea stands above its middle height, in metres. */
-  sea: number;
 }
 
 export interface Life {
@@ -50,32 +42,6 @@ export interface Life {
   /** Moves everything on. */
   update: (living: Living, seconds: number) => void;
 }
-
-const both = (into: Form, a: Vec, b: Vec, c: Vec, colour: Rgb): void => {
-  triangle(into, a, b, c, colour);
-  triangle(into, a, c, b, shade(colour, 0.9));
-};
-
-/** A boat folded from a sheet of paper, bigger than a real one would be. */
-const paperBoat = (): Form => {
-  const form = createForm();
-  const bow: Vec = [0.5, 0.24, 0];
-  const stern: Vec = [-0.5, 0.24, 0];
-  const keelFore: Vec = [0.22, -0.02, 0];
-  const keelAft: Vec = [-0.22, -0.02, 0];
-  const peak: Vec = [0, 0.5, 0];
-
-  for (const side of [-1, 1]) {
-    const rail: Vec = [0, 0.17, side * 0.2];
-    both(form, bow, rail, keelFore, PAPER);
-    both(form, rail, keelAft, keelFore, shade(PAPER, 0.95));
-    both(form, rail, stern, keelAft, PAPER);
-    both(form, [0.2, 0.15, 0], rail, peak, shade(PAPER, 0.97));
-    both(form, rail, [-0.2, 0.15, 0], peak, shade(PAPER, 0.92));
-  }
-
-  return form;
-};
 
 interface Stood {
   at: Vec;
@@ -98,7 +64,7 @@ const letterboxOn = (ground: Ground): Stood => {
 
 /**
  * The gifts as one form: the letterbox with what is waiting in it, and what
- * Pikku kept lying near the place it was found at.
+ * Kotako kept lying near the place it was found at.
  */
 const giftsForm = (ground: Ground, gifts: readonly GiftOnMap[]): Form => {
   const form = createForm();
@@ -271,10 +237,6 @@ const createTag = (): Tag => {
 const FLOATING = 3;
 const FLOAT_SECONDS = 2.6;
 
-/** How many rings spread round a paddler, and how long each takes. */
-const RIPPLES = 2;
-const RIPPLE_SECONDS = 1.8;
-
 const NAPPING: ReadonlySet<string> = new Set(["nap", "sleeping"]);
 
 export const createLife = (ground: Ground, matte: Material): Life => {
@@ -288,10 +250,6 @@ export const createLife = (ground: Ground, matte: Material): Life => {
   hull.castShadow = true;
   ferry.add(hull, new Mesh(toGeometry(ferryGlass), matte));
   ferry.visible = false;
-
-  const boat = new Mesh(toGeometry(paperBoat()), matte);
-  boat.castShadow = true;
-  const boatHome = toGround(PAPER_BOAT_AT);
 
   // The letterbox is there with nothing left at all, so it is built the
   // first time round whatever there is.
@@ -311,21 +269,6 @@ export const createLife = (ground: Ground, matte: Material): Life => {
     return sprite;
   });
 
-  const ripples = Array.from({ length: RIPPLES }, () => {
-    const ring = new Mesh(
-      new RingGeometry(0.92, 1, 20),
-      new MeshBasicMaterial({
-        color: new Color(1, 1, 1),
-        depthWrite: false,
-        transparent: true,
-      })
-    );
-
-    ring.rotation.x = -Math.PI / 2;
-
-    return ring;
-  });
-
   const tag = createTag();
   const stood = letterboxOn(ground);
   tag.sprite.position.set(
@@ -334,28 +277,18 @@ export const createLife = (ground: Ground, matte: Material): Life => {
     stood.at[2]
   );
 
-  group.add(ferry, boat, gifts, tag.sprite, ...floating, ...ripples);
+  group.add(ferry, gifts, tag.sprite, ...floating);
 
-  const moveFerry = (at: Ferry | null, seconds: number, sea: number): void => {
+  const moveFerry = (at: Ferry | null, seconds: number): void => {
     ferry.visible = at !== null;
 
     if (at) {
       const spot = toGround(at);
-      ferry.position.set(spot.x, sea + Math.sin(seconds * 1.3) * 0.04, spot.z);
+      ferry.position.set(spot.x, Math.sin(seconds * 1.3) * 0.04, spot.z);
       // The scene turns the other way round the upright from the map.
       ferry.rotation.y = -at.heading;
       ferry.rotation.z = Math.sin(seconds * 0.9) * 0.012;
     }
-  };
-
-  const moveBoat = (seconds: number, sea: number): void => {
-    boat.position.set(
-      boatHome.x + Math.cos(seconds / 9) * 0.7,
-      sea + Math.sin(seconds * 1.7) * 0.02,
-      boatHome.z + Math.sin(seconds / 7) * 0.5
-    );
-    boat.rotation.y = seconds / 11;
-    boat.rotation.z = Math.sin(seconds * 1.1) * 0.05;
   };
 
   const layGifts = (left: readonly GiftOnMap[]): void => {
@@ -371,16 +304,16 @@ export const createLife = (ground: Ground, matte: Material): Life => {
 
   /** Where letters drift up from, or null when there are none. */
   const sourceOf = (
-    pikku: Staged
+    kotako: Staged
   ): { at: Vec; material: SpriteMaterial } | null => {
-    const spot = toGround(pikku.at);
+    const spot = toGround(kotako.at);
     const y = ground.standingAt(spot.x, spot.z);
 
-    if (pikku.stance === "curled" && NAPPING.has(pikku.kind)) {
+    if (kotako.stance === "curled" && NAPPING.has(kotako.kind)) {
       return { at: [spot.x, y + 0.75, spot.z], material: sleep };
     }
 
-    if (pikku.kind === "listen" && pikku.stance !== "walking") {
+    if (kotako.kind === "listen" && kotako.stance !== "walking") {
       const radio = toGround(RADIO_AT);
 
       return {
@@ -392,8 +325,8 @@ export const createLife = (ground: Ground, matte: Material): Life => {
     return null;
   };
 
-  const floatGlyphs = (pikku: Staged, seconds: number): void => {
-    const source = sourceOf(pikku);
+  const floatGlyphs = (kotako: Staged, seconds: number): void => {
+    const source = sourceOf(kotako);
 
     for (const [index, sprite] of floating.entries()) {
       sprite.visible = source !== null && seconds > 0;
@@ -413,38 +346,12 @@ export const createLife = (ground: Ground, matte: Material): Life => {
     }
   };
 
-  const spreadRipples = (pikku: Staged, seconds: number, sea: number): void => {
-    const spot = toGround(pikku.at);
-
-    const wading =
-      seconds > 0 &&
-      ground.heightAt(spot.x, spot.z) < sea - 0.05 &&
-      ground.standingAt(spot.x, spot.z) < sea;
-
-    for (const [index, ring] of ripples.entries()) {
-      ring.visible = wading;
-
-      if (wading) {
-        const spread = (seconds / RIPPLE_SECONDS + index / RIPPLES) % 1;
-        const size = 0.5 + spread * 1.1;
-        ring.position.set(spot.x, sea + 0.02, spot.z);
-        ring.scale.set(size, size, size);
-        ring.material.opacity = (1 - spread) * 0.6;
-      }
-    }
-  };
-
-  // Stand everything where it starts.
-  moveBoat(0, 0);
-
   return {
     group,
     update: (living, seconds) => {
-      moveFerry(living.ferry, seconds, living.sea);
-      moveBoat(seconds, living.sea);
+      moveFerry(living.ferry, seconds);
       layGifts(living.gifts);
-      floatGlyphs(living.pikku, seconds);
-      spreadRipples(living.pikku, seconds, living.sea);
+      floatGlyphs(living.kotako, seconds);
     },
   };
 };

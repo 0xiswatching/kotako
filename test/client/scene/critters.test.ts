@@ -11,9 +11,9 @@ import {
 import type { BufferGeometry } from "three";
 
 import {
-  BEES_A_HIVE,
-  beesAbout,
+  FRY_A_CLOUD,
   createCritters,
+  fryAbout,
 } from "../../../src/client/scene/critters.ts";
 import type { Critters, Flight } from "../../../src/client/scene/critters.ts";
 import { createGround } from "../../../src/client/scene/ground.ts";
@@ -28,8 +28,8 @@ import {
   hex,
 } from "../../../src/client/scene/palette.ts";
 import type { Rgb } from "../../../src/client/scene/palette.ts";
-import { HIVES } from "../../../src/client/scene/things.ts";
-import type { Bees } from "../../../src/world/year.ts";
+import { FRY_CLOUDS } from "../../../src/client/scene/things.ts";
+import type { Fry } from "../../../src/world/year.ts";
 
 /** How many butterflies, gulls and fireflies there are, all the year round. */
 const BUTTERFLIES = 44;
@@ -49,7 +49,7 @@ const NOON: Flight = {
   light: [1, 0.95, 0.85],
   scale: 900,
   seconds: 12,
-  weather: "clear",
+  weather: "calm",
 };
 
 const NIGHT: Flight = { ...NOON, dark: 1, day: 0, light: [0.2, 0.25, 0.4] };
@@ -101,8 +101,8 @@ const kept = (numbers: readonly number[]): string =>
 const ground = createGround();
 
 /** How many fliers there are at a time of the year. */
-const fliersWith = (bees: Bees): number =>
-  drawnOf(createCritters(ground, bees)).wings.geometry.instanceCount;
+const fliersWith = (fry: Fry): number =>
+  drawnOf(createCritters(ground, fry)).wings.geometry.instanceCount;
 
 /** How high over the ground a spot in the air is. */
 const heightOver = ([x = 0, y = 0, z = 0]: readonly number[]): number =>
@@ -116,18 +116,20 @@ const wetUnder = ([x = 0, , z = 0]: readonly number[]): number =>
   wetAt(toMap(x, z));
 
 describe("what flies over the island", () => {
-  const { wings } = drawnOf(createCritters(ground, "busy"));
+  const { wings } = drawnOf(createCritters(ground, "thick"));
   const homes = rowsOf(wings.geometry, "home");
   const rounds = rowsOf(wings.geometry, "round");
   const beats = rowsOf(wings.geometry, "wing");
   const tints = rowsOf(wings.geometry, "tint");
   const gullsEnd = BUTTERFLIES + GULLS;
 
-  it("is the butterflies, the gulls and as many bees as the year has out", () => {
-    expect(fliersWith("quiet")).toBe(BUTTERFLIES + GULLS);
-    expect(fliersWith("few")).toBe(BUTTERFLIES + GULLS + HIVES.length);
-    expect(fliersWith("busy")).toBe(
-      BUTTERFLIES + GULLS + HIVES.length * BEES_A_HIVE.busy
+  it("is the darting fish, the rays and as many fry as the year has out", () => {
+    expect(fliersWith("none")).toBe(BUTTERFLIES + GULLS);
+    expect(fliersWith("few")).toBe(
+      BUTTERFLIES + GULLS + FRY_CLOUDS.length * FRY_A_CLOUD.few
+    );
+    expect(fliersWith("thick")).toBe(
+      BUTTERFLIES + GULLS + FRY_CLOUDS.length * FRY_A_CLOUD.thick
     );
   });
 
@@ -167,7 +169,7 @@ describe("what flies over the island", () => {
     expect(astray).toHaveLength(0);
   });
 
-  it("gives the butterflies small quick wings, in the flowers' colours or amber", () => {
+  it("gives the darting fish small fins that only shiver, in the flowers' colours or amber", () => {
     const colours = new Set(WINGS.map((colour) => kept(colour)));
 
     const plain = tints
@@ -180,44 +182,46 @@ describe("what flies over the island", () => {
     expect(plain).toHaveLength(0);
     expect(Math.min(...spans)).toBeGreaterThan(0.06);
     expect(Math.max(...spans)).toBeLessThan(0.12);
-    expect(Math.min(...quick)).toBeGreaterThanOrEqual(15);
+    expect(Math.min(...quick)).toBeGreaterThanOrEqual(7);
+    expect(Math.max(...quick)).toBeLessThan(12);
   });
 
-  it("sends the gulls wheeling high and wide, on long slow wings", () => {
+  it("sends the rays gliding high and wide, on long slow wings", () => {
     const gulls = beats.slice(BUTTERFLIES, gullsEnd);
     const heights = homes.slice(BUTTERFLIES, gullsEnd).map(([, up = 0]) => up);
     const widths = rounds.slice(BUTTERFLIES, gullsEnd).map(([out = 0]) => out);
 
     expect(heights).toHaveLength(GULLS);
-    expect(Math.min(...heights)).toBeGreaterThanOrEqual(20);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(7);
+    expect(Math.max(...heights)).toBeLessThan(16);
     expect(Math.min(...widths)).toBeGreaterThanOrEqual(18);
-    expect(Math.min(...gulls.map(([span = 0]) => span))).toBeGreaterThan(0.6);
-    expect(Math.max(...gulls.map(([, beat = 0]) => beat))).toBeLessThan(4);
+    expect(Math.min(...gulls.map(([span = 0]) => span))).toBeGreaterThan(0.85);
+    expect(Math.max(...gulls.map(([, beat = 0]) => beat))).toBeLessThan(2);
   });
 
-  it("has the gulls white, whatever colour the rest are", () => {
-    const palest = tints
+  it("has the rays dark against the light, whatever colour the rest are", () => {
+    const brightest = tints
       .slice(BUTTERFLIES, gullsEnd)
-      .map((tint) => Math.min(...tint));
+      .map((tint) => Math.max(...tint));
 
-    expect(palest).toHaveLength(GULLS);
-    expect(Math.min(...palest)).toBeGreaterThan(0.85);
+    expect(brightest).toHaveLength(GULLS);
+    expect(Math.max(...brightest)).toBeLessThan(0.25);
   });
 
-  it("has the bees about the hives, each as the year sets it out", () => {
-    const bees = beesAbout(ground, "busy");
+  it("has the fry in their clouds, each as the year sets it out", () => {
+    const fry = fryAbout(ground, "thick");
 
     expect(homes.slice(gullsEnd).map((home) => kept(home))).toStrictEqual(
-      bees.map((bee) => kept(bee.home))
+      fry.map((each) => kept(each.home))
     );
     expect(rounds.slice(gullsEnd).map((round) => kept(round))).toStrictEqual(
-      bees.map((bee) => kept(bee.round))
+      fry.map((each) => kept(each.round))
     );
     expect(beats.slice(gullsEnd).map((beat) => kept(beat))).toStrictEqual(
-      bees.map((bee) => kept(bee.wing))
+      fry.map((each) => kept(each.wing))
     );
     expect(tints.slice(gullsEnd).map((tint) => kept(tint))).toStrictEqual(
-      bees.map((bee) => kept(bee.tint))
+      fry.map((each) => kept(each.tint))
     );
   });
 
@@ -228,7 +232,7 @@ describe("what flies over the island", () => {
 });
 
 describe("the fireflies", () => {
-  const { fireflies } = drawnOf(createCritters(ground, "quiet"));
+  const { fireflies } = drawnOf(createCritters(ground, "none"));
   const spots = rowsOf(fireflies.geometry, "position");
 
   it("are a hundred and ten lights, each flashing in a time of its own", () => {
@@ -303,7 +307,7 @@ describe("the critters through the day and the weather", () => {
     const critters = createCritters(ground, "few");
     const { wings } = drawnOf(critters);
 
-    const out = (["clear", "breezy", "hot", "rain"] as const).map((weather) => {
+    const out = (["calm", "murky", "warm", "surge"] as const).map((weather) => {
       critters.update({ ...NOON, weather });
 
       return wings.visible;
@@ -317,7 +321,7 @@ describe("the critters through the day and the weather", () => {
     const critters = createCritters(ground, "few");
     const { fireflies } = drawnOf(critters);
 
-    const lit = (["clear", "rain", "breezy"] as const).map((weather) => {
+    const lit = (["calm", "surge", "murky"] as const).map((weather) => {
       critters.update({ ...NIGHT, weather });
 
       return fireflies.visible;

@@ -10,14 +10,18 @@ import {
 } from "../../../src/client/scene/ground.ts";
 import {
   METRES_PER_UNIT,
-  isOnJetty,
+  PATCH,
+  isOnSpur,
+  reachIn,
   toGround,
 } from "../../../src/client/scene/island.ts";
+import { createKotako } from "../../../src/client/scene/kotako.ts";
 import {
   CAFE,
   CAFE_TABLE_AT,
   COVERS,
-  HEARTH_AT,
+  EAVES,
+  ROOFS,
   SEATS,
   SHED,
   SHELTER,
@@ -27,40 +31,40 @@ import {
   fromBuilding,
 } from "../../../src/client/scene/layout.ts";
 import { lushAt } from "../../../src/client/scene/meadow.ts";
-import { createPikku } from "../../../src/client/scene/pikku.ts";
 import { TREES } from "../../../src/client/scene/planting.ts";
-import { isUnderRoof } from "../../../src/client/scene/rain.ts";
-import { BENCH_BACK } from "../../../src/client/scene/shelter.ts";
-import { BENCHES, BENCH_DEPTH } from "../../../src/client/scene/things.ts";
 import { PLACES, PLACE_IDS } from "../../../src/world/map.ts";
 import type { Point } from "../../../src/world/map.ts";
 
 const apart = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** How far Pikku reaches behind and ahead of where it sits, in metres. */
+/** Whether a point on the map has something of the reef over it. */
+const isUnderRoof = (point: Point): boolean =>
+  ROOFS.some((roof) => clearOf(roof, point) < EAVES);
+
+/** How far Kotako reaches behind and ahead of where it sits, in metres. */
 const satDown = () => {
-  const pikku = createPikku();
+  const kotako = createKotako();
   const frame = 1 / 60;
 
-  // Long enough for Pikku to have settled down onto its rump.
+  // Long enough for Kotako to have settled down onto its rump.
   for (let step = 0; step < 600; step += 1) {
-    pikku.update(
+    kotako.update(
       { kind: "waiting", slope: 0, stance: "sat" },
       step * frame,
       frame
     );
   }
 
-  pikku.group.updateMatrixWorld(true);
-  const room = new Box3().setFromObject(pikku.group, true);
+  kotako.group.updateMatrixWorld(true);
+  const room = new Box3().setFromObject(kotako.group, true);
 
   return { ahead: room.max.x, behind: -room.min.x };
 };
 
-describe("where Pikku sits down at each place", () => {
-  it("is on dry ground, or out on the jetty, and off every track", () => {
+describe("where Kotako sits down at each place", () => {
+  it("is on dry ground, or out on the spur, and off every track", () => {
     const wet = PLACE_IDS.filter(
-      (id) => inlandOf(SEATS[id].at) < 2 && !isOnJetty(SEATS[id].at)
+      (id) => inlandOf(SEATS[id].at) < 2 && !isOnSpur(SEATS[id].at)
     );
 
     const inTheRoad = PLACE_IDS.filter(
@@ -68,7 +72,7 @@ describe("where Pikku sits down at each place", () => {
     );
 
     expect(wet).toStrictEqual([]);
-    expect(isOnJetty(SEATS.jetty.at)).toBeTruthy();
+    expect(isOnSpur(SEATS.pass.at)).toBeTruthy();
     expect(inTheRoad).toStrictEqual([]);
   });
 
@@ -88,8 +92,8 @@ describe("where Pikku sits down at each place", () => {
     expect(crowded).toStrictEqual([]);
   });
 
-  it("is at the Cafe's table, out the front, facing it", () => {
-    const seat = SEATS.cafe;
+  it("is at the Mooring's table, out the front, facing it", () => {
+    const seat = SEATS.mooring;
 
     const out =
       (seat.at.x - CAFE.at.x) * CAFE.front.x +
@@ -102,12 +106,12 @@ describe("where Pikku sits down at each place", () => {
     expect(clearOf(CAFE, seat.at)).toBeLessThan(10);
   });
 
-  it("is in front of the bed in the Hollow, and beside the fire at the Leafy Patch", () => {
-    expect(clearOf(TARP, SEATS.hollow.at)).toBe(0);
-    expect(SEATS.hollow.at.y).toBeGreaterThan(BED_AT.y + 6);
-    expect(apart(SEATS.patch.at, HEARTH_AT)).toBeLessThan(14);
-    expect(apart(SEATS.patch.at, HEARTH_AT)).toBeGreaterThan(8);
-    expect(SEATS.patch.facing).toStrictEqual(HEARTH_AT);
+  it("is in front of the bed in the Den, and at the edge of the sand at the Clam Garden", () => {
+    expect(clearOf(TARP, SEATS.den.at)).toBe(0);
+    expect(SEATS.den.at.y).toBeGreaterThan(BED_AT.y + 6);
+    expect(reachIn(PATCH, SEATS.clams.at)).toBeGreaterThan(0.8);
+    expect(reachIn(PATCH, SEATS.clams.at)).toBeLessThan(1.2);
+    expect(SEATS.clams.facing).toStrictEqual(PATCH);
   });
 
   it("has something overhead at five places, and the open sky at three", () => {
@@ -115,15 +119,15 @@ describe("where Pikku sits down at each place", () => {
     const dry = PLACE_IDS.filter((id) => isUnderRoof(SEATS[id].at)).toSorted();
 
     expect(covered).toStrictEqual([
-      "cafe",
-      "cove",
-      "hollow",
-      "lookout",
-      "shed",
+      "den",
+      "dropoff",
+      "mooring",
+      "shallows",
+      "wreck",
     ]);
     expect(dry).toStrictEqual(covered);
-    expect(clearOf(SHED, SEATS.shed.at)).toBe(0);
-    expect(clearOf(SHELTER, SEATS.lookout.at)).toBe(0);
+    expect(clearOf(SHED, SEATS.wreck.at)).toBe(0);
+    expect(clearOf(SHELTER, SEATS.dropoff.at)).toBe(0);
   });
 });
 
@@ -135,7 +139,7 @@ describe("what the world calls shelter", () => {
   });
 });
 
-describe("the shelter at the Lookout", () => {
+describe("the shelter at the Drop-off", () => {
   const ground = createGround();
 
   const corners = [-1, 1].flatMap((end) =>
@@ -148,8 +152,8 @@ describe("the shelter at the Lookout", () => {
     )
   );
 
-  it("has a floor that no ground comes up through, which Pikku stands on", () => {
-    const seat = toGround(SEATS.lookout.at);
+  it("has a floor that no ground comes up through, which Kotako stands on", () => {
+    const seat = toGround(SEATS.dropoff.at);
     const floor = ground.standingAt(seat.x, seat.z);
 
     const under = corners.map((corner) => {
@@ -169,7 +173,7 @@ describe("the shelter at the Lookout", () => {
     expect(floor).toBeGreaterThan(5);
   });
 
-  it("lets Pikku step up onto its floor, and not jump", () => {
+  it("lets Kotako step up onto its floor, and not jump", () => {
     const outside = toGround(fromBuilding(SHELTER, 0, SHELTER.width / 2 + 6));
     const edge = toGround(fromBuilding(SHELTER, 0, SHELTER.width / 2 + 1));
 
@@ -194,31 +198,11 @@ describe("the shelter at the Lookout", () => {
     expect(lushAt(SHELTER.at)).toBe(0);
   });
 
-  it("seats Pikku in front of its bench and not in it, all under the roof", () => {
+  it("seats Kotako in under it, with room for its arms", () => {
     const { ahead, behind } = satDown();
-    const seat = SEATS.lookout.at;
 
-    // How far in front of the shelter's middle Pikku sits, in metres.
-    const forward =
-      ((seat.x - SHELTER.at.x) * SHELTER.front.x +
-        (seat.y - SHELTER.at.y) * SHELTER.front.y) *
-      METRES_PER_UNIT;
-
-    // The front of the bench is behind the middle, and so less than nothing.
-    const benchFront = -(BENCH_BACK - BENCH_DEPTH / 2);
-    const nose = fromBuilding(SHELTER, (forward + ahead) / METRES_PER_UNIT, 0);
-
-    expect(behind).toBeGreaterThan(0.6);
-    expect(forward - behind).toBeGreaterThan(benchFront + 0.05);
-    expect(isUnderRoof(nose)).toBeTruthy();
-  });
-
-  it("has the Lookout's bench under it, so there is none set out there", () => {
-    const outside = BENCHES.filter(
-      (bench) => apart(bench.at, PLACES.lookout) < 80
-    );
-
-    expect(outside).toStrictEqual([]);
-    expect(BENCHES).toHaveLength(2);
+    expect(isUnderRoof(SEATS.dropoff.at)).toBeTruthy();
+    // Settled, Kotako is no wider than the ledge is.
+    expect(ahead + behind).toBeLessThan(SHELTER.width * METRES_PER_UNIT);
   });
 });

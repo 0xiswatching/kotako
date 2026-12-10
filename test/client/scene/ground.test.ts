@@ -9,10 +9,10 @@ import {
   nearestOnTracks,
 } from "../../../src/client/scene/ground.ts";
 import {
-  JETTY,
+  SPUR,
   METRES_PER_UNIT,
   POOL,
-  onJetty,
+  onSpur,
   toGround,
   toMap,
 } from "../../../src/client/scene/island.ts";
@@ -68,11 +68,11 @@ describe("the lie of the land", () => {
     expect(Math.max(...slopes)).toBeLessThan(STEEPEST_TRACK);
   });
 
-  it("puts the Lookout at the top of the island", () => {
+  it("puts the Drop-off at the top of the island", () => {
     const heights = PLACE_IDS.map((id) => heightAt(PLACES[id]));
 
-    expect(heightAt(PLACES.lookout)).toBe(Math.max(...heights));
-    expect(heightAt(PLACES.lookout)).toBeGreaterThan(6);
+    expect(heightAt(PLACES.dropoff)).toBe(Math.max(...heights));
+    expect(heightAt(PLACES.dropoff)).toBeGreaterThan(6);
   });
 });
 
@@ -141,7 +141,7 @@ describe("the water's edge", () => {
     expect(far).toBeLessThan(near);
   });
 
-  it("lets the Cove's sand run into the water with no step", () => {
+  it("lets the Shallows's sand run into the water with no step", () => {
     const beach = heightAt({ x: 300, y: 560 });
     const wading = heightAt({ x: 300, y: 590 });
 
@@ -170,16 +170,16 @@ describe("the ground as it is drawn", () => {
     expect(Math.max(...off)).toBeLessThan(0.08);
   });
 
-  it("stands Pikku on the jetty's planks, over the water", () => {
-    const end = toGround(onJetty(JETTY.length - 10, 0));
-    const beside = toGround(onJetty(JETTY.length - 10, JETTY.halfWidth + 6));
+  it("stands Kotako on the top of the spur, over the water", () => {
+    const end = toGround(onSpur(SPUR.length - 10, 0));
+    const beside = toGround(onSpur(SPUR.length - 10, SPUR.halfWidth + 6));
 
-    expect(ground.standingAt(end.x, end.z)).toBe(JETTY.deck);
+    expect(ground.standingAt(end.x, end.z)).toBe(SPUR.top);
     expect(ground.heightAt(end.x, end.z)).toBeLessThan(-1);
     expect(ground.standingAt(beside.x, beside.z)).toBeLessThan(-1);
   });
 
-  it("lays Pikku on the bed in the Hollow, and not on the earth under it", () => {
+  it("lays Kotako on the bed in the Den, and not on the earth under it", () => {
     const bed = toGround(BED_AT);
     const beside = toGround({ x: BED_AT.x + 20, y: BED_AT.y });
 
@@ -191,7 +191,7 @@ describe("the ground as it is drawn", () => {
     );
   });
 
-  it("has Pikku step up to the shelter's floor at the Lookout from the lower ground beside it", () => {
+  it("has Kotako step up to the shelter's floor at the Drop-off from the lower ground beside it", () => {
     const inside = toGround(SHELTER.at);
     const near = toGround(fromBuilding(SHELTER, 0, -(SHELTER.width / 2 + 1)));
 
@@ -203,18 +203,18 @@ describe("the ground as it is drawn", () => {
     const step = ground.standingAt(near.x, near.z);
 
     expect(floor).toBeGreaterThan(ground.heightAt(near.x, near.z) + 0.2);
-    // One unit of the map out from its edge, Pikku is part of the way up.
+    // One unit of the map out from its edge, Kotako is part of the way up.
     expect(step).toBeGreaterThan(ground.heightAt(near.x, near.z) + 0.1);
     expect(step).toBeLessThan(floor - 0.1);
     expect(ground.standingAt(further.x, further.z)).toBeLessThan(step);
   });
 
-  it("is level under the towel at the Cove, though the sand about it slopes to the sea", () => {
+  it("is level under the towel at the Shallows, though the sand about it slopes to the sea", () => {
     const pole = toGround(PARASOL.at);
     const towel = toGround(TOWEL_AT);
     const level = ground.heightAt(towel.x, towel.z);
 
-    // A ring a little past the towel's corners, which Pikku lies well within.
+    // A ring a little past the towel's corners, which Kotako lies well within.
     const off = Array.from({ length: 24 }, (_, step) => {
       const round = (step / 24) * TAU;
 

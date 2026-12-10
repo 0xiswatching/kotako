@@ -47,6 +47,25 @@ export const readRecord = (value: Json | undefined): JsonObject | null => {
   return isObject(read) ? read : null;
 };
 
+/**
+ * Reads the JSON object a model answered with. A model that was asked for an
+ * object and nothing else may still put a word before it, or fence it off as
+ * code. So what is read is the object the text holds: all of it if all of it
+ * is one, and otherwise whatever runs from its first brace to its last.
+ */
+export const readAnswer = (text: string): JsonObject | null => {
+  const whole = readRecord(text);
+
+  if (whole !== null) {
+    return whole;
+  }
+
+  const from = text.indexOf("{");
+  const to = text.lastIndexOf("}");
+
+  return from !== -1 && to > from ? readRecord(text.slice(from, to + 1)) : null;
+};
+
 /** A kind of value, as JSON Schema names it. */
 type SchemaKind =
   | "array"
@@ -63,7 +82,7 @@ export interface SchemaFields {
 
 /**
  * As much of JSON Schema as a model's answer is described in. It is a type
- * and not an interface so that it can be handed to OpenAI's client, which
+ * and not an interface so that it can be handed to Anthropic's client, which
  * asks for an object with any fields at all.
  */
 // oxlint-disable-next-line typescript/consistent-type-definitions -- see above

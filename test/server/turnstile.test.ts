@@ -35,7 +35,7 @@ const odd: typeof fetch = () => Promise.resolve(new Response("<html>"));
 
 const check = (overrides: Partial<Parameters<typeof checkTurnstile>[0]>) =>
   checkTurnstile({
-    host: "pikku.world",
+    host: "kotako.world",
     ip: "203.0.113.7",
     secret: REAL_SECRET,
     token: "a-token",
@@ -111,12 +111,16 @@ describe("the check that a gift comes from a person", () => {
 describe("a developer's own machine", () => {
   it("is told from a real site by its host", () => {
     expect(
-      ["localhost", "127.0.0.1", "[::1]", "pikku.localhost", "pikku.test"].map(
-        (host) => isLocalHost(host)
-      )
+      [
+        "localhost",
+        "127.0.0.1",
+        "[::1]",
+        "kotako.localhost",
+        "kotako.test",
+      ].map((host) => isLocalHost(host))
     ).toStrictEqual([true, true, true, true, true]);
     expect(
-      ["pikku.world", "localhost.pikku.world", "example.com"].map((host) =>
+      ["kotako.world", "localhost.kotako.world", "example.com"].map((host) =>
         isLocalHost(host)
       )
     ).toStrictEqual([false, false, false]);
@@ -127,19 +131,21 @@ describe("the keys visitors are checked with", () => {
   it("are the ones that were set, wherever the site is", () => {
     const set = { secret: REAL_SECRET, site: "0x4AAAAAAA-site" };
 
-    expect(keysFor(set.site, set.secret, "pikku.world")).toStrictEqual(set);
+    expect(keysFor(set.site, set.secret, "kotako.world")).toStrictEqual(set);
     expect(keysFor(set.site, set.secret, "localhost")).toStrictEqual(set);
   });
 
   it("are Cloudflare's testing keys on a developer's own machine with none set", () => {
     expect(keysFor(undefined, undefined, "localhost")).toBe(TEST_KEYS);
-    expect(keysFor("0x4AAAAAAA-site", undefined, "pikku.test")).toBe(TEST_KEYS);
+    expect(keysFor("0x4AAAAAAA-site", undefined, "kotako.test")).toBe(
+      TEST_KEYS
+    );
     expect(TEST_KEYS.secret).toBe(TEST_SECRET);
   });
 
   it("are not there at all on a real site until both are set", () => {
-    expect(keysFor(undefined, undefined, "pikku.world")).toBeNull();
-    expect(keysFor("0x4AAAAAAA-site", "", "pikku.world")).toBeNull();
-    expect(keysFor(undefined, REAL_SECRET, "pikku.world")).toBeNull();
+    expect(keysFor(undefined, undefined, "kotako.world")).toBeNull();
+    expect(keysFor("0x4AAAAAAA-site", "", "kotako.world")).toBeNull();
+    expect(keysFor(undefined, REAL_SECRET, "kotako.world")).toBeNull();
   });
 });

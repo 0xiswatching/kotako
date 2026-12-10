@@ -1,8 +1,8 @@
-import type { AnimalKind } from "../../world/animals.ts";
-import { animalsAt } from "../../world/animals.ts";
 import type { PlaceId, Point } from "../../world/map.ts";
 import { PLACE_IDS } from "../../world/map.ts";
 import { hashUnit } from "../../world/random.ts";
+import type { Drawn } from "./drawn.ts";
+import { drawnAt } from "./drawn.ts";
 import { METRES_PER_UNIT } from "./island.ts";
 import { HAUNTS } from "./layout.ts";
 import { TAU, mix, smoothstep, turnBetween } from "./maths.ts";
@@ -18,7 +18,7 @@ import { TAU, mix, smoothstep, turnBetween } from "./maths.ts";
  * The animals that get about on the land. The fish never sit, and how they
  * swim is worked out in `schools`.
  */
-export type Roamer = Exclude<AnimalKind, "fish">;
+export type Roamer = Exclude<Drawn, "fish">;
 
 /** How one kind of animal gets about. Lengths are in metres. */
 interface Habit {
@@ -33,22 +33,25 @@ interface Habit {
 }
 
 const HABITS: Readonly<Record<Roamer, Habit>> = {
+  // The shrimp, which swim up for anything further than a few steps.
   birds: {
     every: [2.6, 6],
     fliesFrom: 0.7,
-    hop: [0.16, 0.07, 0.2],
+    hop: [0.16, 0.04, 0.2],
     strays: 0.95,
   },
+  // The eels, which never leave their burrows: they only turn about in them.
   frogs: {
     every: [6, 13],
     fliesFrom: null,
-    hop: [0.5, 0.2, 0.42],
-    strays: 0.55,
+    hop: [0.5, 0, 0.42],
+    strays: 0.03,
   },
+  // The crabs, which scuttle.
   rabbits: {
     every: [5, 11],
     fliesFrom: null,
-    hop: [0.4, 0.13, 0.32],
+    hop: [0.2, 0.03, 0.22],
     strays: 1.1,
   },
 };
@@ -62,12 +65,11 @@ const ROOM: Readonly<Record<Roamer, number>> = {
 
 /** How many animals there are at each haunt. */
 const HOW_MANY: Readonly<Partial<Record<PlaceId, number>>> = {
-  cafe: 5,
-  hollow: 3,
-  lookout: 4,
-  patch: 4,
-  shed: 3,
-  soak: 4,
+  clams: 7,
+  den: 3,
+  mooring: 4,
+  seep: 4,
+  wreck: 3,
 };
 
 export interface Animal {
@@ -95,7 +97,7 @@ const OWN_SHARE = 0.55;
 
 const animalsIn = (place: PlaceId): Animal[] => {
   const haunt = HAUNTS[place];
-  const kind = animalsAt(place);
+  const kind = drawnAt(place);
 
   if (!haunt || kind === null || kind === "fish") {
     return [];
@@ -132,7 +134,7 @@ const animalsIn = (place: PlaceId): Animal[] => {
   });
 };
 
-/** Every animal on the island. */
+/** Every animal that gets about the reef. */
 export const ANIMALS: readonly Animal[] = PLACE_IDS.flatMap(animalsIn);
 
 export interface Whereabouts {

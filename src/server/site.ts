@@ -25,7 +25,7 @@ export default {
     }
 
     if (import.meta.env.DEV) {
-      return await passOn(request, import.meta.env.PIKKU_WORLD);
+      return await passOn(request, import.meta.env.KOTAKO_WORLD);
     }
 
     return await world.fetch(request, env);

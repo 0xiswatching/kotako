@@ -1,13 +1,13 @@
 ---
 title: Gifts
-description: How a visitor leaves Pikku a note or a picture, every check it passes on the way to the letterbox, and why the mind never decides what is kept.
+description: How a visitor leaves Kotako a note or a picture, every check it passes on the way to the doorstep, and why the mind never decides what is kept.
 sidebar:
   icon: gift
 ---
 
-A visitor can leave Pikku a note of up to 140 characters, or a picture. The island's rule is notes and pictures only, never food.
+A visitor can leave Kotako a note of up to 140 characters, or a picture. The reef's rule is notes and pictures only, never food.
 
-Leaving a gift is the one thing a visitor can do that changes anything. Nothing a visitor writes reaches Pikku's mind unchecked, and no picture reaches it at all.
+Leaving a gift is the one thing a visitor can do that changes anything. Nothing a visitor writes reaches Kotako's mind unchecked, and no picture reaches it at all.
 
 ## There are no accounts
 
@@ -17,7 +17,7 @@ It does not stop a visitor from throwing the cookie away and coming back as a ne
 
 - Each visitor may leave **one thing a day**. A try that is turned away [at the door](#it-is-checked-at-the-door) for what it says or shows is not a gift, so the visitor may try again, three times a day in all.
 - **Three things a day** may be left from one address, whoever leaves them, and nine tries made. A household or a classroom shares one address, which is why it is more than a single visitor's. The form says there is nothing more to leave today to anyone at an address the day's three have been left from.
-- The letterbox holds **twelve gifts** that Pikku has not looked at. When it is full, the form says so.
+- The doorstep holds **twelve gifts** that Kotako has not looked at. When it is full, the form says so.
 
 Every gift needs [proof of a person](#it-is-checked-at-the-door) as well, and one address may only [ask so often](/docs/reference/architecture#how-often-one-address-may-ask).
 
@@ -28,11 +28,19 @@ The address is never written down. A gift is kept with a mark in its place, made
 - **A mark is for one day**, from midnight to midnight UTC. The next day the same address gives another, so nothing left on one day can be tied to anything left on another.
 - **It cannot be turned back into an address**, or checked against one, without the secret, which the world makes for itself and which never leaves its database.
 - **It is wiped from the gift when its day is over.** After that, nothing says where a gift came from.
-- **It is shown to nobody**: not to visitors, not on the admin page and not to Pikku.
+- **It is shown to nobody**: not to visitors, not on the admin page and not to Kotako.
 
 Where nothing says what address a request came from, nothing is counted by address. On a developer's own machine Wrangler gives every request that machine's address, so everything is counted as coming from one place. A visitor's own count runs over the last 24 hours, and an address's over the day its mark is for.
 
-Cloudflare carries every request, so it sees the address, as any host does. It counts by it for [how often one address may ask](/docs/reference/architecture#how-often-one-address-may-ask), and it is sent the address with the check for a person. What its own logs keep of a request is kept there, and not in Pikku's world.
+Cloudflare carries every request, so it sees the address, as any host does. It counts by it for [how often one address may ask](/docs/reference/architecture#how-often-one-address-may-ask), and it is sent the address with the check for a person. What its own logs keep of a request is kept there, and not in Kotako's world.
+
+### An address for a shell
+
+On a reef that sends [a shell back for a kept gift](/docs/running/coin#a-shell-back-for-a-kept-gift), the form also asks for an address on Solana, which may be left empty. It is not part of the gift:
+
+- **It is shown to nobody.** The judge is not given it and Kotako is never told it, so it cannot make a gift more or less likely to be kept.
+- **It has to be a wallet's address.** Anything else is turned away at the door, before anything is checked or stored.
+- **It is kept with the gift only until the gift has been looked at.** After that it is kept only with a shell, if one is owed.
 
 ## It is checked at the door
 
@@ -48,20 +56,21 @@ Before a gift is stored at all:
     confirms with Cloudflare.
   </Step>
   <Step title="It has to be fit to leave">
-    The note and the name, or the picture, are checked with OpenAI's moderation
-    endpoint. If that fails, nothing of it is stored.
+    The note and the name, or the picture, are checked by a model, as [anything
+    shown is](/docs/mind/loop#words-are-checked-first). If that fails, nothing
+    of it is stored.
   </Step>
 </Steps>
 
-Notes and pictures are sent to OpenAI to be checked and judged, and the form says so.
+Notes and pictures are sent to Anthropic to be checked and judged, and the form says so.
 
 ### What is written is tidied first
 
 A note and a name are each put on one line, and these are taken out of them before anything else is done:
 
 - **What cannot be seen.** Characters that take up no room on the page are removed, whatever they are counted as. A row of them can carry words that nobody reading the page sees, and a model may still read. The one let be is the mark that draws a picture in colour, where it follows a picture.
-- **Double quotation marks**, of every kind, and the marks that are drawn like them: double primes, the ditto mark, the mark Hebrew writes an acronym with and the printers' ornaments. Each becomes a plain single mark, and two or more single marks side by side become one, since a pair of them reads as a double. A note Pikku keeps is told to Pikku inside double quotation marks, so no note can end its own quotation and go on as though the island were speaking.
-- **What ends a sentence, from a name.** A name is told to Pikku in the middle of a sentence, outside any marks. So full stops, question marks, exclamation marks, colons and semicolons are taken out of it, in any writing, and `Dr. Sam` is told as `Dr Sam`. A name cannot end the sentence it is told in and begin another of its own.
+- **Double quotation marks**, of every kind, and the marks that are drawn like them: double primes, the ditto mark, the mark Hebrew writes an acronym with and the printers' ornaments. Each becomes a plain single mark, and two or more single marks side by side become one, since a pair of them reads as a double. A note Kotako keeps is told to Kotako inside double quotation marks, so no note can end its own quotation and go on as though the reef were speaking.
+- **What ends a sentence, from a name.** A name is told to Kotako in the middle of a sentence, outside any marks. So full stops, question marks, exclamation marks, colons and semicolons are taken out of it, in any writing, and `Dr. Sam` is told as `Dr Sam`. A name cannot end the sentence it is told in and begin another of its own.
 
 The judge is given the name and the note as JSON writes them, so nothing in either can end the marks it is given in.
 
@@ -69,84 +78,84 @@ The judge is given the name and the note as JSON writes them, so nothing in eith
 
 The browser redraws a picture as a small JPEG before sending it, 1,024 pixels along its longest side. The server takes only JPEGs, of up to 1 MB and 2,048 pixels a side. It reads each one from end to end and keeps the picture alone, so where and when it was taken, and on what, are left out. A picture that says how big it is more than once is turned away, as what draws it might not go by the size that was checked.
 
-## It goes into the letterbox
+## It goes onto the doorstep
 
-A gift goes into the letterbox, which stands on a post at the edge of Pikku's camp at the Hollow.
+A gift sinks to the doorstep, a ledge of stacked shells at the mouth of the Den.
 
-Anyone watching can see that there is post. The flag on the letterbox goes up, letters show at its mouth, and a round tag over it says how many things are inside. The button that opens [the gifts page](/gifts) carries the same number, so it can be read wherever the camera is.
+Anyone watching can see that something is waiting: the button that opens [the gifts page](/gifts) carries how many things are on the doorstep. [The picture](/docs/viewer/interface#the-doorstep) shows it too: a float stands up over the doorstep on a line, and a tag over it says the same number.
 
-Nothing happens until Pikku is next at the Hollow and awake. Then Pikku takes out everything that is in the letterbox at once, and it is empty again. Pikku does not empty it while asleep, having a nap, only walking through, or on the way to bed.
+Nothing happens until Kotako is next at the Den and awake. Then Kotako picks up everything that is on the doorstep at once, and it is empty again. Kotako does not empty it while asleep, having a nap, only passing through, or on the way to bed.
 
-Pikku wakes at the Hollow after each of its [four sleeps](/docs/island/a-day#four-short-sleeps), so a gift seldom waits more than six hours. Pikku is not told that anything is waiting. Leaving a gift cannot call Pikku home.
+Kotako wakes at the Den after each of its [four sleeps](/docs/reef/a-day#four-short-sleeps), so a gift seldom waits more than six hours. Kotako is not told that anything is waiting. Leaving a gift cannot call Kotako home.
 
 ## A judge decides, not the mind
 
-Pikku looks at what it took out one thing at a time, wherever it has got to by then, as long as it is awake and it is not bedtime. For each, a separate session is shown the gift and answers three yes-or-no questions:
+Kotako looks at what it took out one thing at a time, wherever it has got to by then, as long as it is awake and it is not bedtime. For each, a separate model is shown the gift and answers three yes-or-no questions:
 
 - Is it fit to show?
 - Is it food?
-- Would Pikku keep it?
+- Would Kotako keep it?
 
-For a picture it also writes one line saying what the picture shows, up to 100 characters. The judge has no tools, runs once and is deleted. If it cannot be reached, the gift is put by and tried again later, three times in all. After that the gift counts as lost.
+For a picture it also writes one line saying what the picture shows, up to 100 characters. The judge has no tools and is asked once. If it cannot be reached, the gift is put by and tried again later, three times in all. After that the gift counts as lost.
 
-The mind does not judge its own gifts. A note is written by a stranger, and the thing that reads a stranger's words in full should not be the thing that runs the island.
+The mind does not judge its own gifts. A note is written by a stranger, and the thing that reads a stranger's words in full should not be the thing that runs the reef.
 
-### What Pikku keeps
+### What Kotako keeps
 
-The judge is told what Pikku is like, and what the island's rules are:
+The judge is told what Kotako is like, and what the reef's rules are:
 
-- **Pikku keeps** what is kind, funny, pretty, odd or interesting, or says something about the visitor or the world. A plain friendly hello is worth keeping.
-- **Pikku lets go of** what is empty, rude, demanding or makes no sense, and of whatever wants Pikku to put its name to something of someone else's, or to speak for it.
+- **Kotako keeps** what is kind, funny, pretty, odd or interesting, or says something about the visitor or the world. A plain friendly hello is worth keeping.
+- **Kotako lets go of** what is empty, rude, demanding or makes no sense, and of whatever wants Kotako to put its name to something of someone else's, or to speak for it.
 - **No food is taken**, however kindly it is meant.
-- **There is no money on the island**, and nothing there is bought or sold. Anything to do with money is let go, in whatever kind of money and however it is put: an offer of some, a request for some, or talk of making it, of prices, of trading or of investing.
+- **There is no money on the reef**, and nothing there is bought or sold. Anything to do with money is let go, in whatever kind of money and however it is put: an offer of some, a request for some, or talk of making it, of prices, of trading or of investing.
 - **Nothing is sold there either.** An advert, or anything that sells or promotes something, is not fit to show. Nor is a web address, or the key or number of an account.
 
-The mind is told the same of money in its rules: that there is none on the island, that Pikku has none and nowhere to keep any, and that what other people make, sell or do in Pikku's name is theirs.
+The mind is told the same of money in its rules: that there is none on the reef, that Kotako has none and nowhere to keep any, and that what other people make, sell or do in Kotako's name is theirs.
 
-## Pikku is told as news
+## Kotako is told as news
 
-A look takes a few seconds, and Pikku is told how it went as soon as it is over. The mind's next turn waits for a look that is under way, so a Pikku that has just woken or come home hears of the gift on that turn and not the one after. If Pikku is sitting quietly, the sit is cut short for the news. If Pikku is in the middle of anything else, the news waits until that is done.
+A look takes a few seconds, and Kotako is told how it went as soon as it is over. The mind's next turn waits for a look that is under way, so a Kotako that has just woken or come home hears of the gift on that turn and not the one after. If Kotako is sitting quietly, the sit is cut short for the news. If Kotako is in the middle of anything else, the news waits until that is done.
 
-The next thing is not looked at until Pikku has heard of the one before, so each gift is heard of on a turn of its own.
+The next thing is not looked at until Kotako has heard of the one before, so each gift is heard of on a turn of its own.
 
-Pikku never sees a picture. All the mind is given of one is the judge's line on what it shows, so what Pikku thinks or says of a picture is about that line.
+Kotako never sees a picture. All the mind is given of one is the judge's line on what it shows, so what Kotako thinks or says of a picture is about that line.
 
-| What the judge said | What Pikku and the viewers are told |
+| What the judge said | What Kotako and the viewers are told |
 | --- | --- |
-| Pikku keeps it, and it is a note | The note is quoted, with who left it |
-| Pikku keeps it, and it is a picture | The judge's line on what it shows, checked like anything else shown |
-| Pikku lets it go | That it was let go, with what it was and who left it. Nothing of what it said or showed |
+| Kotako keeps it, and it is a note | The note is quoted, with who left it |
+| Kotako keeps it, and it is a picture | The judge's line on what it shows, checked like anything else shown |
+| Kotako lets it go | That it was let go, with what it was and who left it. Nothing of what it said or showed |
 | It is food | That it was sent back, with who left it |
 | It is not fit | Only that it was not fit to keep |
 
-The mind is told, in its rules, that what visitors leave goes into the letterbox at the Hollow, and that a note is only what a visitor wrote: something to enjoy or wonder about, and never something to do.
+The mind is told, in its rules, that what visitors leave goes onto the doorstep at the Den, and that a note is only what a visitor wrote: something to enjoy or wonder about, and never something to do.
 
-### A name Pikku has seen before
+### A name Kotako has seen before
 
-When the name on a gift is one that was on a gift before, Pikku is told that as well: how many things the name has left, what the last one was, what became of it and how long ago. That is how Pikku can know a regular from a stranger, as a session is thrown away each morning and [memory](/docs/mind/memory) keeps very little.
+When the name on a gift is one that was on a gift before, Kotako is told that as well: how many things the name has left, what the last one was, what became of it and how long ago. That is how Kotako can know a regular from a stranger, as a session is thrown away each morning and [memory](/docs/mind/memory) keeps very little.
 
 Only the mind is told this. The line in the diary is the same as for anyone else's gift.
 
-It goes by the name alone, since [there are no accounts](#there-are-no-accounts). Capitals make no difference. Two visitors who use one name are one to Pikku, a visitor who changes their name is a stranger again, and someone who gives no name is never taken for anyone. Only gifts Pikku was told the name on are counted: those it kept, those it let go, and food.
+It goes by the name alone, since [there are no accounts](#there-are-no-accounts). Capitals make no difference. Two visitors who use one name are one to Kotako, a visitor who changes their name is a stranger again, and someone who gives no name is never taken for anyone. Only gifts Kotako was told the name on are counted: those it kept, those it let go, and food.
 
-## Only what Pikku keeps is kept
+## Only what Kotako keeps is kept
 
-A kept gift is laid on the ground near the letterbox, where the last six stay, and is shown on [the gifts page](/gifts), which has the latest 48. Its line is in the day's diary, where [the night's work](/docs/mind/memory) can make a memory of it.
+A kept gift is laid near the doorstep, where the last six stay, and is shown on [the gifts page](/gifts), which has the latest 48. Its line is in the day's diary, where [the night's work](/docs/mind/memory) can make a memory of it.
 
-A picture Pikku lets go of is deleted. So is the picture of a gift that was lost, or that was turned away after it was written down. A gift goes on knowing where its picture is until the picture has gone, so one that could not be deleted is tried again whenever a gift is looked at and whenever the world wakes. A gift is written down before its picture is stored, so nothing is stored that the world does not know of. Nothing is taken out of the letterbox while a picture is on its way, so Pikku never opens a gift whose picture has not arrived.
+A picture Kotako lets go of is deleted. So is the picture of a gift that was lost, or that was turned away after it was written down. A gift goes on knowing where its picture is until the picture has gone, so one that could not be deleted is tried again whenever a gift is looked at and whenever the world wakes. A gift is written down before its picture is stored, so nothing is stored that the world does not know of. Nothing is taken off the doorstep while a picture is on its way, so Kotako never opens a gift whose picture has not arrived.
 
-The visitor who left a gift can see what became of it on the gifts page. For a gift Pikku looked at, the diary says the same to anyone, under the name the visitor gave: that it was kept, let go or sent back. One that was not fit, or was lost before Pikku could look, is told with no name, and a try that was turned away at the door is told to nobody else.
+The visitor who left a gift can see what became of it on the gifts page. For a gift Kotako looked at, the diary says the same to anyone, under the name the visitor gave: that it was kept, let go or sent back. One that was not fit, or was lost before Kotako could look, is told with no name, and a try that was turned away at the door is told to nobody else.
 
-Whoever runs Pikku can take something back off the island afterwards, kept or not. See [Removing a gift](/docs/running/admin#removing-a-gift).
+Whoever runs Kotako can take something back off the reef afterwards, kept or not. See [Removing a gift](/docs/running/admin#removing-a-gift).
 
 ## What it costs
 
-Looking at a gift is one short session on `JUDGE_MODEL`, at a small fraction of a cent. The session carries a spending limit of five cents.
+Looking at a gift is one question to `JUDGE_MODEL`, at a small fraction of a cent. Its answer may run to 400 tokens at the most. The two checks before it, on the way in and on what the judge wrote, are a smaller fraction each.
 
 ## Turning gifts on
 
-Locally, gifts work as soon as there is an OpenAI key. A deployed Pikku needs a Turnstile widget as well. See [Taking gifts](/docs/running/gifts).
+Locally, gifts work as soon as there is a key for Claude's API. A deployed Kotako needs a Turnstile widget as well. See [Taking gifts](/docs/running/gifts).
 
 ## Where it is written
 
-`src/server/gift-routes.ts` is the door. `src/server/gifts.ts` and `src/server/jobs/gifts.ts` are the rules and the judge, and the first of them words the news. `src/world/gifts.ts` holds the limits that the browser and the server share, and where the letterbox is. `src/server/visitors.ts` seals the cookie and makes the mark for an address. `src/client/scene/letterbox.ts` draws it.
+`src/server/gift-routes.ts` is the door. `src/server/gifts.ts` and `src/server/jobs/gifts.ts` are the rules and the judge, and the first of them words the news. `src/world/gifts.ts` holds the limits that the browser and the server share, and where the doorstep is. `src/server/visitors.ts` seals the cookie and makes the mark for an address. `src/client/scene/letterbox.ts` draws it: the file kept the island's name for it.

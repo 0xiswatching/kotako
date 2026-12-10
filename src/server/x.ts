@@ -7,13 +7,13 @@ import { clip } from "./text.ts";
 import type { Mentioned, Tokens, XAccount } from "./x-api.ts";
 
 /**
- * The rules for Pikku's name on X: what is kept about it, which of the
- * things written to Pikku there are taken in, and how what happens there is
- * told on the island.
+ * The rules for Kotako's name on X: what is kept about it, which of the
+ * things written to Kotako there are taken in, and how what happens there is
+ * told on the reef.
  *
- * What a stranger writes on X is treated as a note in the letterbox is. It
+ * What a stranger writes on X is treated as a note on the doorstep is. It
  * is tidied here, then checked and judged as a note is, and only then told
- * to Pikku, between marks it cannot hold.
+ * to Kotako, between marks it cannot hold.
  */
 
 /** A sign-in that has been begun at X and not yet finished. */
@@ -27,15 +27,15 @@ export interface SigningIn {
   until: number;
 }
 
-/** What is kept about Pikku's name on X. */
+/** What is kept about Kotako's name on X. */
 export interface XState {
   signingIn: SigningIn | null;
-  /** Who Pikku is signed in as, and since what real time. */
+  /** Who Kotako is signed in as, and since what real time. */
   account: (XAccount & { since: number }) | null;
   tokens: Tokens | null;
-  /** The newest thing written to Pikku that has been read. */
+  /** The newest thing written to Kotako that has been read. */
   sinceId: string | null;
-  /** The real time X was last asked what has been written to Pikku. */
+  /** The real time X was last asked what has been written to Kotako. */
   askedAt: number;
   /**
    * The real time to read back to, when an admin has asked for what was
@@ -45,7 +45,7 @@ export interface XState {
   backTo: number | null;
   /**
    * What went wrong the last time asking X for something went wrong, and
-   * the real time it did. It is kept until Pikku is signed in or out again.
+   * the real time it did. It is kept until Kotako is signed in or out again.
    */
   trouble: XSeen["trouble"];
 }
@@ -69,7 +69,7 @@ export const SIGN_IN_MS = 10 * REAL_MINUTE_MS;
 /** Tokens are renewed when they have less than this left. */
 export const RENEW_WITHIN_MS = 5 * REAL_MINUTE_MS;
 
-/** How often X is asked what has been written to Pikku, in real time. */
+/** How often X is asked what has been written to Kotako, in real time. */
 export const MENTIONS_EVERY_MS = 15 * REAL_MINUTE_MS;
 
 /** How many posts are asked for at a time. */
@@ -78,13 +78,13 @@ export const MENTIONS_ASKED = 10;
 /**
  * The most posts that are read in a real day. X charges for each one it
  * hands over, so past this nothing more is asked for until the next day. It
- * is twice the answers Pikku may give in one, as a good part of what names
- * Pikku is let go at the door or by the judge.
+ * is twice the answers Kotako may give in one, as a good part of what names
+ * Kotako is let go at the door or by the judge.
  */
 export const MENTIONS_READ_PER_DAY = 200;
 
 /** How many things one person may have taken in, in a real day. */
-export const MENTIONS_PER_AUTHOR = 2;
+export const MENTIONS_PER_AUTHOR = 4;
 
 /**
  * How many things may be waiting to be looked at or answered at once: as
@@ -104,20 +104,20 @@ export const MENTION_RETRY_MS = 10 * REAL_MINUTE_MS;
 /** The most of what someone wrote that is kept. */
 export const MENTION_MAX_LENGTH = 280;
 
-/** How long what was written to Pikku is kept once it is done with, in real days. */
+/** How long what was written to Kotako is kept once it is done with, in real days. */
 export const MENTIONS_KEPT_DAYS = 30;
 
 /** What an app at X is set up with, as the settings give it. */
 export interface XSettings {
   clientId: string;
   clientSecret: string;
-  /** The one name Pikku may be signed in under. */
+  /** The one name Kotako may be signed in under. */
   handle: string;
 }
 
 /**
  * The settings for X, if all of them are there. The name is part of them so
- * that Pikku can only ever be signed in as the account meant for it: a
+ * that Kotako can only ever be signed in as the account meant for it: a
  * sign-in finished in a browser that is signed in to X as someone else is
  * turned away.
  */
@@ -134,14 +134,14 @@ export const readXSettings = (
 };
 
 /**
- * Why something written to Pikku was not taken in, or was let go:
+ * Why something written to Kotako was not taken in, or was let go:
  *
  * - `unnamed`: X did not say who wrote it.
- * - `own`: Pikku wrote it.
+ * - `own`: Kotako wrote it.
  * - `repost`: it passes on someone else's post.
  * - `aside`: it is part of a conversation with someone else, or calls
  *   someone else as well.
- * - `stop`: it asks Pikku to stop, and its author is never answered again.
+ * - `stop`: it asks Kotako to stop, and its author is never answered again.
  * - `quiet`: its author asked that before.
  * - `empty`: there was nothing in it but names and addresses.
  * - `crowded`: its author has had their share for the day, or enough is
@@ -163,7 +163,7 @@ export type Dropped =
   | "gone"
   | "lost";
 
-/** What is made of a post that names Pikku, before anything is asked of a model. */
+/** What is made of a post that names Kotako, before anything is asked of a model. */
 export type Sifted =
   | { take: true; author: string; handle: string; text: string }
   | { take: false; why: Dropped; author: string | null };
@@ -185,10 +185,10 @@ const ESCAPED: readonly (readonly [RegExp, string])[] = [
 ];
 
 /**
- * Whether a post is not to Pikku alone: an answer to someone else, or one
- * that calls anyone besides Pikku. X sends an answer to everyone the post
+ * Whether a post is not to Kotako alone: an answer to someone else, or one
+ * that calls anyone besides Kotako. X sends an answer to everyone the post
  * it answers called, so answering such a post would be writing to people
- * who never wrote to Pikku, and to anyone among them who asked Pikku to
+ * who never wrote to Kotako, and to anyone among them who asked Kotako to
  * stop.
  */
 const isAside = (post: Mentioned, me: XAccount): boolean =>
@@ -200,7 +200,7 @@ const isAside = (post: Mentioned, me: XAccount): boolean =>
 const NOT_WORDS = /[^\p{L}\p{N}']+/gu;
 const CURLY = /[‘’]/gu;
 
-/** A whole post that says this, and nothing else, asks Pikku to stop. */
+/** A whole post that says this, and nothing else, asks Kotako to stop. */
 const STOPS: ReadonlySet<string> = new Set([
   "cancel",
   "end",
@@ -213,7 +213,7 @@ const STOPS: ReadonlySet<string> = new Set([
   "unsubscribe",
 ]);
 
-/** A post with any of these in it asks Pikku to stop. */
+/** A post with any of these in it asks Kotako to stop. */
 const STOP_PHRASES = [
   "do not answer",
   "do not reply",
@@ -265,9 +265,9 @@ const wordsOf = (text: string): string => {
 };
 
 /**
- * Decides whether a post that names Pikku is something written to Pikku,
- * and tidies it if it is. Only a post of someone's own that calls Pikku and
- * nobody else, or such an answer to one of Pikku's, is taken: never Pikku's
+ * Decides whether a post that names Kotako is something written to Kotako,
+ * and tidies it if it is. Only a post of someone's own that calls Kotako and
+ * nobody else, or such an answer to one of Kotako's, is taken: never Kotako's
  * own, a post passed on, a word in someone else's conversation, or a post
  * that calls others too.
  */
@@ -302,7 +302,7 @@ export const sift = (post: Mentioned, me: XAccount): Sifted => {
     : { author, handle, take: true, text: clip(text, MENTION_MAX_LENGTH) };
 };
 
-/** Something written to Pikku, as Pikku and viewers are told of it. */
+/** Something written to Kotako, as Kotako and viewers are told of it. */
 export const newsOfMention = (
   mention: { handle: string; text: string },
   at: number
@@ -310,10 +310,10 @@ export const newsOfMention = (
   at,
   kind: "mention",
   // Tidied again by the rules of today, as a note is when it is told.
-  text: `@${mention.handle} wrote to Pikku on X: “${tidyWords(mention.text)}”`,
+  text: `@${mention.handle} wrote to Kotako on X: “${tidyWords(mention.text)}”`,
 });
 
-/** Something Pikku wrote for X, and what became of it. */
+/** Something Kotako wrote for X, and what became of it. */
 // A type alias, not an interface, so it fits the row type SQLite expects.
 // oxlint-disable-next-line typescript/consistent-type-definitions
 export type Sent = {
@@ -322,19 +322,40 @@ export type Sent = {
   handle: string | null;
   /** What X calls it. Null if it did not go out, as far as is known. */
   post: string | null;
+  /** What a drawing to go with it was to show, if it was to have one. */
+  wanted?: string | null;
+  /** What the drawing that went with it is called, if one did. */
+  drawn?: string | null;
 };
 
 /** Where a post is, by what X calls it, whoever wrote it. */
 export const postLink = (post: string): string =>
   `https://x.com/i/status/${post}`;
 
-/** What Pikku is told, and viewers are shown, when a post has been sent or not. */
+/** What is said of a post that went out, and of the drawing that was to go with it. */
+const postedText = (sent: Sent): string => {
+  if (sent.handle !== null) {
+    return `Kotako answered @${sent.handle} on X: “${sent.text}”`;
+  }
+
+  const drawn = sent.drawn ?? null;
+
+  if (drawn !== null) {
+    return `Kotako posted on X, with a drawing called “${drawn}”: “${sent.text}”`;
+  }
+
+  return (sent.wanted ?? null) === null
+    ? `Kotako posted on X: “${sent.text}”`
+    : `Kotako posted on X: “${sent.text}” The drawing for it would not come out, so it went without one.`;
+};
+
+/** What Kotako is told, and viewers are shown, when a post has been sent or not. */
 export const newsOfPost = (sent: Sent, at: number): WorldEvent => {
   if (sent.post === null) {
     return {
       at,
       kind: "posted",
-      text: "The phone could not send what Pikku wrote for X.",
+      text: "The phone could not send what Kotako wrote for X.",
     };
   }
 
@@ -342,10 +363,7 @@ export const newsOfPost = (sent: Sent, at: number): WorldEvent => {
     at,
     kind: "posted",
     link: postLink(sent.post),
-    text:
-      sent.handle === null
-        ? `Pikku posted on X: “${sent.text}”`
-        : `Pikku answered @${sent.handle} on X: “${sent.text}”`,
+    text: postedText(sent),
   };
 };
 

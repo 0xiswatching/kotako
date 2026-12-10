@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
 import { settledAt } from "../../../src/client/scene/animals.ts";
+import type { Drawn } from "../../../src/client/scene/drawn.ts";
+import { DRAWN_PLACES, drawnAt } from "../../../src/client/scene/drawn.ts";
 import {
   TRACK_HALF_WIDTH,
   heightAt,
@@ -15,31 +17,29 @@ import {
 } from "../../../src/client/scene/layout.ts";
 import { TREES } from "../../../src/client/scene/planting.ts";
 import { ANIMALS, roam } from "../../../src/client/scene/roaming.ts";
-import type { AnimalKind } from "../../../src/world/animals.ts";
-import { ANIMAL_PLACES, animalsAt } from "../../../src/world/animals.ts";
 import type { Point } from "../../../src/world/map.ts";
 import { PLACES } from "../../../src/world/map.ts";
 
 const awake = (): number => 0;
 
 /** The night, for everything but the frogs. */
-const night = (kind: AnimalKind): number => (kind === "frogs" ? 0 : 1);
+const night = (kind: Drawn): number => (kind === "frogs" ? 0 : 1);
 
 const between = (one: Point, other: Point): number =>
   Math.hypot(one.x - other.x, one.y - other.y);
 
 /** The places whose animals live on the land, and the ones in the sea. */
-const ASHORE = ANIMAL_PLACES.filter((place) => animalsAt(place) !== "fish");
-const AFLOAT = ANIMAL_PLACES.filter((place) => animalsAt(place) === "fish");
+const ASHORE = DRAWN_PLACES.filter((place) => drawnAt(place) !== "fish");
+const AFLOAT = DRAWN_PLACES.filter((place) => drawnAt(place) === "fish");
 
-/** How far Pikku will walk from a place to sit with its animals. */
+/** How far Kotako will walk from a place to sit with its animals. */
 const A_SHORT_WALK = 45;
 
-/** The fish are further: Pikku goes down to the water's edge for them. */
+/** The fish are further: Kotako goes down to the water's edge for them. */
 const DOWN_TO_THE_WATER = 55;
 
 /** Points round the edge of a haunt, and its middle. */
-const groundOf = (place: (typeof ANIMAL_PLACES)[number]): Point[] => {
+const groundOf = (place: (typeof DRAWN_PLACES)[number]): Point[] => {
   const haunt = HAUNTS[place];
 
   if (!haunt) {
@@ -77,14 +77,14 @@ const furthestInAFrame = (seconds: number): number => {
 describe("where the animals live", () => {
   it("is beside every place the world says they live, and no other", () => {
     expect(Object.keys(HAUNTS).toSorted()).toStrictEqual(
-      ANIMAL_PLACES.toSorted()
+      DRAWN_PLACES.toSorted()
     );
     // The fish are not among them: they swim in schools of their own.
     expect(new Set(ANIMALS.map((animal) => animal.place))).toStrictEqual(
       new Set(ASHORE)
     );
     expect(
-      ANIMALS.every((animal) => animal.kind === animalsAt(animal.place))
+      ANIMALS.every((animal) => animal.kind === drawnAt(animal.place))
     ).toBeTruthy();
   });
 
@@ -104,16 +104,21 @@ describe("where the animals live", () => {
     expect(Math.max(...spreads.map((found) => found.spread))).toBeLessThan(1);
   });
 
-  it("is under the sea all over for the fish, with dry sand to watch from", () => {
+  it("is low water all over where the fish school, with a bank to watch from", () => {
+    // The fish off the Drop-off are out over the edge, and have no haunt drawn.
+    const schooled = AFLOAT.filter((place) => place !== "dropoff");
+
     const shallowest = Math.max(
-      ...AFLOAT.flatMap((place) => groundOf(place)).map((point) =>
-        heightAt(point)
-      )
+      ...schooled
+        .flatMap((place) => groundOf(place))
+        .map((point) => heightAt(point))
     );
 
-    const watched = AFLOAT.map((place) => HAUNTS[place]?.from ?? PLACES[place]);
+    const watched = schooled.map(
+      (place) => HAUNTS[place]?.from ?? PLACES[place]
+    );
 
-    expect(AFLOAT).toStrictEqual(["cove"]);
+    expect(AFLOAT).toStrictEqual(["dropoff", "shallows"]);
     expect(shallowest).toBeLessThan(-0.25);
     expect(
       Math.min(...watched.map((point) => heightAt(point)))
@@ -121,7 +126,7 @@ describe("where the animals live", () => {
   });
 
   it("is off the tracks and clear of walls", () => {
-    const crowded = ANIMAL_PLACES.filter((place) => {
+    const crowded = DRAWN_PLACES.filter((place) => {
       const reach = HAUNTS[place]?.reach ?? 0;
       const middle = HAUNTS[place]?.at ?? PLACES[place];
 
@@ -140,8 +145,8 @@ describe("where the animals live", () => {
     expect(nearest).toBeGreaterThan(4);
   });
 
-  it("is a short walk from the place, with Pikku sat just outside it", () => {
-    const awkward = ANIMAL_PLACES.filter((place) => {
+  it("is a short walk from the place, with Kotako sat just outside it", () => {
+    const awkward = DRAWN_PLACES.filter((place) => {
       const haunt = HAUNTS[place];
 
       const walk = AFLOAT.includes(place) ? DOWN_TO_THE_WATER : A_SHORT_WALK;
@@ -222,8 +227,8 @@ describe("how the animals get about", () => {
     const stirred = ANIMALS.filter(
       (_, index) =>
         between(
-          early[index]?.at ?? PLACES.soak,
-          late[index]?.at ?? PLACES.soak
+          early[index]?.at ?? PLACES.seep,
+          late[index]?.at ?? PLACES.seep
         ) > 0.01
     );
 

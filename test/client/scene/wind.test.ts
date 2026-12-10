@@ -40,120 +40,120 @@ const windIn = (weather: Weather): Wind => {
 
 describe("the wind", () => {
   it("blows hardest in a breeze and least in the heat", () => {
-    expect(STRENGTH.breezy).toBe(1);
-    expect(STRENGTH.rain).toBeLessThan(STRENGTH.breezy);
-    expect(STRENGTH.clear).toBeLessThan(STRENGTH.rain);
-    expect(STRENGTH.hot).toBeLessThan(STRENGTH.clear);
-    expect(STRENGTH.hot).toBeGreaterThan(0);
+    expect(STRENGTH.murky).toBe(1);
+    expect(STRENGTH.surge).toBeLessThan(STRENGTH.murky);
+    expect(STRENGTH.calm).toBeLessThan(STRENGTH.surge);
+    expect(STRENGTH.warm).toBeLessThan(STRENGTH.calm);
+    expect(STRENGTH.warm).toBeGreaterThan(0);
   });
 
   it("blows as hard as the weather it starts in, from the first", () => {
     const wind = createWind();
-    wind.update("rain", 30, 5, false);
+    wind.update("surge", 30, 5, false);
 
-    expect(blowing(wind).hard).toBeCloseTo(STRENGTH.rain, 10);
-    expect(blowing(windIn("breezy")).hard).toBeCloseTo(STRENGTH.breezy, 10);
-    expect(blowing(windIn("clear")).hard).toBeCloseTo(STRENGTH.clear, 10);
-    expect(blowing(windIn("hot")).hard).toBeCloseTo(STRENGTH.hot, 10);
+    expect(blowing(wind).hard).toBeCloseTo(STRENGTH.surge, 10);
+    expect(blowing(windIn("murky")).hard).toBeCloseTo(STRENGTH.murky, 10);
+    expect(blowing(windIn("calm")).hard).toBeCloseTo(STRENGTH.calm, 10);
+    expect(blowing(windIn("warm")).hard).toBeCloseTo(STRENGTH.warm, 10);
   });
 
   it("blows out of the west, whatever the weather", () => {
-    const breezy = blowing(windIn("breezy")).way;
+    const breezy = blowing(windIn("murky")).way;
 
     expect(breezy).toBeGreaterThan(0);
     expect(breezy).toBeLessThan(Math.PI / 4);
-    expect(blowing(windIn("hot")).way).toBeCloseTo(breezy, 10);
-    expect(blowing(windIn("rain")).way).toBeCloseTo(breezy, 10);
+    expect(blowing(windIn("warm")).way).toBeCloseTo(breezy, 10);
+    expect(blowing(windIn("surge")).way).toBeCloseTo(breezy, 10);
   });
 
   it("comes round to a change in the weather over some seconds", () => {
-    const wind = windIn("hot");
-    wind.update("breezy", 1, 1, false);
+    const wind = windIn("warm");
+    wind.update("murky", 1, 1, false);
     const soon = blowing(wind).hard;
 
     for (let second = 2; second <= 60; second += 1) {
-      wind.update("breezy", second, 1, false);
+      wind.update("murky", second, 1, false);
     }
 
-    expect(soon).toBeGreaterThan(STRENGTH.hot + 0.1);
-    expect(soon).toBeLessThan(STRENGTH.breezy - 0.3);
-    expect(blowing(wind).hard).toBeCloseTo(STRENGTH.breezy, 6);
+    expect(soon).toBeGreaterThan(STRENGTH.warm + 0.1);
+    expect(soon).toBeLessThan(STRENGTH.murky - 0.3);
+    expect(blowing(wind).hard).toBeCloseTo(STRENGTH.murky, 6);
   });
 
   it("changes just as quickly whatever the frame rate", () => {
-    const slow = windIn("clear");
-    const quick = windIn("clear");
-    slow.update("breezy", 2, 2, false);
+    const slow = windIn("calm");
+    const quick = windIn("calm");
+    slow.update("murky", 2, 2, false);
 
     for (let frame = 1; frame <= 120; frame += 1) {
-      quick.update("breezy", frame / 60, 1 / 60, false);
+      quick.update("murky", frame / 60, 1 / 60, false);
     }
 
     expect(blowing(quick).hard).toBeCloseTo(blowing(slow).hard, 10);
   });
 
   it("takes up a change at once when no time has gone by", () => {
-    const wind = windIn("hot");
-    wind.update("breezy", 0, 0, false);
+    const wind = windIn("warm");
+    wind.update("murky", 0, 0, false);
 
-    expect(blowing(wind).hard).toBeCloseTo(STRENGTH.breezy, 10);
+    expect(blowing(wind).hard).toBeCloseTo(STRENGTH.murky, 10);
   });
 
   it("drops when it is held still, whatever the weather", () => {
-    const wind = windIn("breezy");
-    wind.update("breezy", 1, 1, true);
+    const wind = windIn("murky");
+    wind.update("murky", 1, 1, true);
     const dropping = blowing(wind).hard;
 
     for (let second = 2; second <= 60; second += 1) {
-      wind.update("breezy", second, 1, true);
+      wind.update("murky", second, 1, true);
     }
 
     const held = createWind();
-    held.update("breezy", 0, 0, true);
+    held.update("murky", 0, 0, true);
 
-    expect(dropping).toBeLessThan(STRENGTH.breezy - 0.2);
+    expect(dropping).toBeLessThan(STRENGTH.murky - 0.2);
     expect(dropping).toBeGreaterThan(0.5);
     expect(blowing(wind).hard).toBeCloseTo(0, 6);
     expect(blowing(held).hard).toBe(0);
   });
 
   it("keeps the time its gusts cross the grass by", () => {
-    const wind = windIn("clear");
+    const wind = windIn("calm");
     const before = blowing(wind).gust;
-    wind.update("clear", 12.5, 0.016, false);
+    wind.update("calm", 12.5, 0.016, false);
 
     expect(before).toBe(0);
     expect(blowing(wind).gust).toBe(12.5);
   });
 
   it("begins the time again on a page left open, before the card keeps it coarsely", () => {
-    const wind = windIn("clear");
-    wind.update("clear", CARD_TIME_SECONDS - 1, 0.016, false);
+    const wind = windIn("calm");
+    wind.update("calm", CARD_TIME_SECONDS - 1, 0.016, false);
     const late = blowing(wind).gust;
-    wind.update("clear", CARD_TIME_SECONDS * 14 + 2.5, 0.016, false);
+    wind.update("calm", CARD_TIME_SECONDS * 14 + 2.5, 0.016, false);
 
     expect(late).toBe(CARD_TIME_SECONDS - 1);
     expect(blowing(wind).gust).toBe(2.5);
   });
 
   it("drops to nothing when it is held still, and not only towards it", () => {
-    const wind = windIn("breezy");
+    const wind = windIn("murky");
 
     for (let frame = 1; frame <= 30 * 60; frame += 1) {
-      wind.update("breezy", frame / 60, 1 / 60, true);
+      wind.update("murky", frame / 60, 1 / 60, true);
     }
 
     expect(blowing(wind).hard).toBe(0);
   });
 
   it("gets all the way to the weather's own strength", () => {
-    const wind = windIn("hot");
+    const wind = windIn("warm");
 
     for (let frame = 1; frame <= 30 * 60; frame += 1) {
-      wind.update("breezy", frame / 60, 1 / 60, false);
+      wind.update("murky", frame / 60, 1 / 60, false);
     }
 
-    expect(blowing(wind).hard).toBeCloseTo(STRENGTH.breezy, 12);
+    expect(blowing(wind).hard).toBeCloseTo(STRENGTH.murky, 12);
   });
 
   it("leaves cloth hanging in no wind, and stills its wave with the last of one", () => {
@@ -211,12 +211,12 @@ describe("what sways in the wind", () => {
     const wind = createWind();
     const grass = compiled(wind.sway(grassMaterial())).uniforms;
     const leaves = compiled(wind.sway(new MeshLambertMaterial())).uniforms;
-    wind.update("breezy", 7, 0, false);
+    wind.update("murky", 7, 0, false);
 
     expect(grass.uGust).toBe(leaves.uGust);
     expect(grass.uBreeze).toBe(leaves.uBreeze);
     expect(grass.uGust?.value).toBe(7);
-    expect(grass.uBreeze?.value.length()).toBeCloseTo(STRENGTH.breezy, 10);
+    expect(grass.uBreeze?.value.length()).toBeCloseTo(STRENGTH.murky, 10);
   });
 
   it("keeps what the material already did to its own programs", () => {

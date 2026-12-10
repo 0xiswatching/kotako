@@ -14,8 +14,8 @@ interface IslandProps {
   opened: PanelId | null;
 }
 
-/** The island's page, saying which panel is open over it. */
-const Island = ({ opened }: IslandProps) => {
+/** The reef's page, saying which panel is open over it. */
+const Reef = ({ opened }: IslandProps) => {
   const [panel, show] = usePanel(opened);
 
   return (
@@ -68,21 +68,21 @@ const go = async (way: "back" | "forward"): Promise<void> => {
 const open = (within: ParentNode): string | undefined =>
   within.querySelector("output")?.textContent;
 
-describe("the panel that is open over the island", () => {
+describe("the panel that is open over the reef", () => {
   afterEach(() => {
     window.history.replaceState(null, "", "/");
   });
 
   it("is the one the page was opened at the address of", async () => {
-    const diary = await draw(<Island opened="diary" />);
-    const island = await draw(<Island opened={null} />);
+    const diary = await draw(<Reef opened="diary" />);
+    const reef = await draw(<Reef opened={null} />);
 
     expect(open(diary)).toBe("diary");
-    expect(open(island)).toBe("none");
+    expect(open(reef)).toBe("none");
   });
 
   it("changes the address when a panel is opened, without leaving the page", async () => {
-    const within = await draw(<Island opened={null} />);
+    const within = await draw(<Reef opened={null} />);
     const pages = window.history.length;
     await press(worded(within, "button", "Open the gifts"));
 
@@ -91,9 +91,9 @@ describe("the panel that is open over the island", () => {
     expect(window.history.length).toBe(pages + 1);
   });
 
-  it("goes back to the island's own address when the panel is shut", async () => {
+  it("goes back to the reef's own address when the panel is shut", async () => {
     window.history.replaceState(null, "", "/diary");
-    const within = await draw(<Island opened="diary" />);
+    const within = await draw(<Reef opened="diary" />);
     await press(worded(within, "button", "Shut the panel"));
 
     expect(open(within)).toBe("none");
@@ -101,7 +101,7 @@ describe("the panel that is open over the island", () => {
   });
 
   it("is shut by the browser's back button, and opened again by going forward", async () => {
-    const within = await draw(<Island opened={null} />);
+    const within = await draw(<Reef opened={null} />);
     await press(worded(within, "button", "Open the gifts"));
     await go("back");
     const back = [open(within), window.location.pathname];
@@ -114,7 +114,7 @@ describe("the panel that is open over the island", () => {
 
   it("stops following the address once the page is gone", async () => {
     const stopped = spyOn(window, "removeEventListener");
-    const within = await draw(<Island opened={null} />);
+    const within = await draw(<Reef opened={null} />);
     await draw(null, within);
     const followed = stopped.mock.calls.map(([kind]) => kind);
     stopped.mockRestore();

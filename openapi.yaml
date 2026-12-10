@@ -11,15 +11,15 @@ openapi: 3.1.0
 # together.
 
 info:
-  title: Pikku API
+  title: Kotako API
   version: "1"
   summary: The requests the viewer makes, which you can make too.
   description: |
     The Worker answers a small API, which the viewer uses and which you can use too. Nearly all of it only reads.
 
     - Everything is JSON, but for pictures.
-    - Only `GET` is answered, but for leaving a gift and the requests for looking after Pikku. Anything else gets a 404.
-    - Times are in milliseconds since 1970, on the island's clock unless it says real time. A `day` is the day of Pikku's life, counting from 1.
+    - Only `GET` is answered, but for leaving a gift and the requests for looking after Kotako. Anything else gets a 404.
+    - Times are in milliseconds since 1970, on the reef's clock unless it says real time. A `day` is the day of Kotako's life, counting from 1.
     - The pages are cached for five seconds.
     - Each answer tells a browser to take it for what it says it is, to load nothing from it and to show it in no frame.
 
@@ -41,12 +41,12 @@ info:
     # The live connection
 
     ```txt
-    wss://your-pikku.example/agents/creature-agent/pikku
+    wss://your-kotako.example/agents/creature-agent/kotako
     ```
 
-    A WebSocket, in the form the [Agents SDK](https://developers.cloudflare.com/agents/) gives its clients. The viewer connects with `useAgent`, from `agents/react`. On connecting it is sent the state of the world, and a message of the form `{ "type": "pikku:clock", "now": … }` to set its clock by. After that it is sent the whole state again whenever something changes.
+    A WebSocket, in the form the [Agents SDK](https://developers.cloudflare.com/agents/) gives its clients. The viewer connects with `useAgent`, from `agents/react`. On connecting it is sent the state of the world, and a message of the form `{ "type": "kotako:clock", "now": … }` to set its clock by. After that it is sent the whole state again whenever something changes.
 
-    The connection is read-only, and `pikku` is the only name there is. See [Following the world](/docs/viewer/live) for what the state holds.
+    A viewer may send one thing back: what it asks of the fish its visitor swims as, `{ "type": "kotako:ask", "do": … }`, where `do` is `join`, `leave`, `follow`, `bubbles`, `loop`, `nudge`, `glass` or `swim`, and a swim carries `to`, a point on the map. Nothing else it sends is listened to, and none of it changes the world. The fish are sent as `{ "type": "kotako:fish", "fish": [ … ] }`, and the viewer is told which is its own as `{ "type": "kotako:you", "id": …, "why": …, "glass": … }`. `kotako` is the only name there is. See [Following the world](/docs/viewer/live) for what the state holds.
 
     # Where it is written
 
@@ -56,17 +56,17 @@ info:
     identifier: MIT
 
 servers:
-  - url: https://pikku.world
-    description: Pikku's own island
+  - url: https://kotako.world
+    description: Kotako's own reef
 
 tags:
   - name: Reading
-    description: What the pages beside the island are filled from. Each of these only reads.
+    description: What the pages beside the reef are filled from. Each of these only reads.
   - name: Giving
-    description: What visitors have left that Pikku kept, a visitor's own gifts, and the one request a visitor can make that changes anything.
+    description: What visitors have left that Kotako kept, a visitor's own gifts, and the one request a visitor can make that changes anything.
   - name: Looking after
     description: |
-      The requests of whoever runs Pikku, which [the admin page](/docs/running/admin) and `bun run admin` make. They are answered only when an admin secret is set, and each has to carry it:
+      The requests of whoever runs Kotako, which [the admin page](/docs/running/admin) and `bun run admin` make. They are answered only when an admin secret is set, and each has to carry it:
 
       ```txt
       Authorization: Bearer <the admin secret>
@@ -82,11 +82,11 @@ paths:
       operationId: readDiary
       tags: [Reading]
       summary: A day of the diary
-      description: "One day of the diary: Pikku's thoughts and what happened, oldest first."
+      description: "One day of the diary: Kotako's thoughts and what happened, oldest first."
       parameters:
         - name: day
           in: query
-          description: The day of Pikku's life to read, as a whole number from 1. Today, if left out. A day that has not come yet, or anything that is not a day, is a `404`.
+          description: The day of Kotako's life to read, as a whole number from 1. Today, if left out. A day that has not come yet, or anything that is not a day, is a `404`.
           schema:
             type: integer
             minimum: 1
@@ -103,7 +103,7 @@ paths:
                 entries:
                   - at: 1796480040000
                     kind: arrived
-                    text: Pikku reached the Lookout.
+                    text: Kotako reached the Drop-off.
                     place: null
                     mood: null
                     link: null
@@ -115,8 +115,8 @@ paths:
     get:
       operationId: readMemories
       tags: [Reading]
-      summary: What Pikku remembers
-      description: What Pikku remembers, firmest first.
+      summary: What Kotako remembers
+      description: What Kotako remembers, firmest first.
       responses:
         "200":
           description: The memories, and how many there is room for.
@@ -135,11 +135,11 @@ paths:
     get:
       operationId: readBrain
       tags: [Reading]
-      summary: Who Pikku is
-      description: The persona Pikku began with, and what has been added to it since.
+      summary: Who Kotako is
+      description: The persona Kotako began with, and what has been added to it since.
       responses:
         "200":
-          description: Who Pikku is.
+          description: Who Kotako is.
           content:
             application/json:
               schema:
@@ -149,11 +149,11 @@ paths:
     get:
       operationId: readGallery
       tags: [Reading]
-      summary: What Pikku has made
-      description: What Pikku has made, newest first.
+      summary: What Kotako has made
+      description: What Kotako has made, newest first.
       responses:
         "200":
-          description: The things Pikku has made.
+          description: The things Kotako has made.
           content:
             application/json:
               schema:
@@ -164,7 +164,7 @@ paths:
       operationId: madePicture
       tags: [Reading]
       summary: The picture of a made thing
-      description: The picture of one thing Pikku made, as a PNG. Cached for an hour.
+      description: The picture of one thing Kotako made, as a PNG. Cached for an hour.
       parameters:
         - name: id
           in: path
@@ -188,11 +188,11 @@ paths:
     get:
       operationId: readGifts
       tags: [Giving]
-      summary: What Pikku has kept
-      description: What Pikku has kept, and what a browser needs to leave something.
+      summary: What Kotako has kept
+      description: What Kotako has kept, and what a browser needs to leave something.
       responses:
         "200":
-          description: The gifts Pikku kept.
+          description: The gifts Kotako kept.
           content:
             application/json:
               schema:
@@ -204,7 +204,7 @@ paths:
       description: |
         Leaves a gift. This is the one request a visitor can make that changes anything. It is a form, sent as `multipart/form-data`, and has to come from the site's own page.
 
-        A cookie is set if the visitor had none, whether or not the gift is taken, as long as the request reached the island: a try that was turned away is counted by it as well.
+        A cookie is set if the visitor had none, whether or not the gift is taken, as long as the request reached the reef: a try that was turned away is counted by it as well.
 
         If it is taken, the answer is the gift as [a visitor's own gifts](/api/giving/read-own-gifts) show it. If it is not, the answer says `why`:
 
@@ -214,9 +214,10 @@ paths:
         | `person` | 403 | The check for a person did not pass, or the request did not come from the site |
         | `empty` | 400 | There was nothing in it, or the note was too long |
         | `picture` | 400 | The picture was too big or could not be used |
+        | `wallet` | 400 | What was given as an address for [a shell back](/docs/running/coin#a-shell-back-for-a-kept-gift) is not a wallet's address on Solana |
         | `unfit` | 422 | It did not pass the check for what is fit to leave |
         | `limit` | 429 | This visitor has left the day's gift or used up the day's tries, or as much has been left or tried from their address as may be in a day |
-        | `full` | 429 | The letterbox is full |
+        | `full` | 429 | The doorstep is full |
       requestBody:
         required: true
         content:
@@ -240,6 +241,10 @@ paths:
                   format: binary
                   contentMediaType: image/jpeg
                   description: A JPEG of up to 1 MB. For a `picture`.
+                wallet:
+                  type: string
+                  maxLength: 44
+                  description: An address on Solana to send a shell back to, if Kotako keeps the gift. It is optional, and is only looked at on a reef that sends shells. It is never shown to the judge or to Kotako.
                 cf-turnstile-response:
                   type: string
                   description: The token from the Turnstile widget.
@@ -248,7 +253,7 @@ paths:
           description: The gift was taken.
           headers:
             Set-Cookie:
-              description: The visitor's cookie, `pikku_visitor`, if they had none. A refusal that reached the island sets it as well.
+              description: The visitor's cookie, `kotako_visitor`, if they had none. A refusal that reached the reef sets it as well.
               schema:
                 type: string
           content:
@@ -260,11 +265,11 @@ paths:
                 gift:
                   id: 0b9c2f0e-6c1e-4f0a-9d53-2f1f3a1c7e55
                   kind: note
-                  place: hollow
+                  place: den
                   leftAt: 1796480040000
                   fate: null
         "400":
-          description: There was nothing in it, the note was too long, or the picture could not be used.
+          description: There was nothing in it, the note was too long, the picture could not be used, or the address given for a shell is not a wallet's.
           content:
             application/json:
               schema:
@@ -291,7 +296,7 @@ paths:
                 ok: false
                 why: unfit
         "429":
-          description: This visitor has left the day's gift or used up the day's tries, as much has been left or tried from their address as may be in a day, or the letterbox is full.
+          description: This visitor has left the day's gift or used up the day's tries, as much has been left or tried from their address as may be in a day, or the doorstep is full.
           content:
             application/json:
               schema:
@@ -313,8 +318,8 @@ paths:
     get:
       operationId: giftPicture
       tags: [Giving]
-      summary: A picture Pikku kept
-      description: A picture Pikku kept, as a JPEG. Cached for an hour. A picture Pikku did not keep has no address.
+      summary: A picture Kotako kept
+      description: A picture Kotako kept, as a JPEG. Cached for an hour. A picture Kotako did not keep has no address.
       parameters:
         - name: id
           in: path
@@ -352,15 +357,39 @@ paths:
                 gifts:
                   - id: 0b9c2f0e-6c1e-4f0a-9d53-2f1f3a1c7e55
                     kind: note
-                    place: hollow
+                    place: den
                     leftAt: 1796480040000
                     fate: null
+
+  /api/shells:
+    get:
+      operationId: readShells
+      tags: [Reading]
+      summary: The shells the reef has sent
+      description: |
+        The reef's own record of [the shells it has sent](/docs/running/coin#the-ledger): each one that landed, newest first, by the name it goes by on Solana, with how much it was and the day its gift was kept.
+
+        It says nothing of the gift a shell was for, of who left it or of the address it went to, and it gives the day and not the hour. A shell that is still owed, is on its way, failed or lapsed is not in it. A reef that sends no shells answers with none.
+      responses:
+        "200":
+          description: The shells that landed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShellsPage"
+              example:
+                total: 1
+                sol: 0.02
+                shells:
+                  - signature: 2suyp15TUn7xbGfVjPmZ9VRvUeTo8FAKffjthhmpkjtjKfXZJcwdV9BFh33BrkmRvFND87MqvovUDcGxySjEn9U
+                    sol: 0.02
+                    day: 1796774400000
 
   /api/admin:
     get:
       operationId: readAdmin
       tags: [Looking after]
-      summary: How Pikku is doing
+      summary: How Kotako is doing
       description: How the loop is doing, what has been spent, which sessions and models are in use, and what [the watch](/docs/running/watching) makes of things.
       security:
         - adminSecret: []
@@ -376,8 +405,8 @@ paths:
     post:
       operationId: pause
       tags: [Looking after]
-      summary: Put Pikku to bed
-      description: Puts Pikku to bed until resumed.
+      summary: Put Kotako to bed
+      description: Puts Kotako to bed until resumed.
       security:
         - adminSecret: []
       responses:
@@ -392,8 +421,8 @@ paths:
     post:
       operationId: resume
       tags: [Looking after]
-      summary: Let Pikku up
-      description: Lets Pikku up after a pause.
+      summary: Let Kotako up
+      description: Lets Kotako up after a pause.
       security:
         - adminSecret: []
       responses:
@@ -409,7 +438,7 @@ paths:
       operationId: placeEvent
       tags: [Looking after]
       summary: Make something happen
-      description: Makes something happen on the island, for Pikku to come across.
+      description: Makes something happen on the reef, for Kotako to come across.
       security:
         - adminSecret: []
       requestBody:
@@ -425,7 +454,7 @@ paths:
                   maxLength: 200
                   description: The sentence, of up to 200 characters.
             example:
-              text: A boat went past the Cove, a long way out.
+              text: A boat went past the Shallows, a long way out.
       responses:
         "200":
           description: It happened.
@@ -470,11 +499,11 @@ paths:
 
         | State | What it means |
         | --- | --- |
-        | `waiting` | It is in the letterbox, or Pikku has taken it out and not looked at it yet |
+        | `waiting` | It is on the doorstep, or Kotako has taken it out and not looked at it yet |
         | `judging` | It is being looked at |
         | `kept`, `gone`, `food`, `unfit`, `lost` | What became of it once it was looked at. See [Gifts](/docs/mind/gifts) |
-        | `refused` | The check turned it away before it reached the island |
-        | `removed` | An admin took it off the island |
+        | `refused` | The check turned it away before it reached the reef |
+        | `removed` | An admin took it off the reef |
 
         Nothing is kept of a gift that was refused or removed, so those come with no name and no note.
       security:
@@ -505,7 +534,7 @@ paths:
       operationId: removeGift
       tags: [Looking after]
       summary: Remove a gift
-      description: Takes a gift off the island for good. See [Removing a gift](/docs/running/admin#removing-a-gift) for what goes and what stays.
+      description: Takes a gift off the reef for good. See [Removing a gift](/docs/running/admin#removing-a-gift) for what goes and what stays.
       security:
         - adminSecret: []
       requestBody:
@@ -556,7 +585,7 @@ paths:
                     type: string
                     const: unknown
         "409":
-          description: There is nothing to remove. The gift has already been removed, or it was a try that was turned away at the door, which left nothing on the island.
+          description: There is nothing to remove. The gift has already been removed, or it was a try that was turned away at the door, which left nothing on the reef.
           content:
             application/json:
               schema:
@@ -628,9 +657,9 @@ paths:
     post:
       operationId: beginSignIn
       tags: [Looking after]
-      summary: Begin signing Pikku in to X
+      summary: Begin signing Kotako in to X
       description: |
-        Begins signing Pikku in to [X](/docs/running/x), and answers with the address at X to open in a browser that is signed in there as Pikku's account. It takes no body.
+        Begins signing Kotako in to [X](/docs/running/x), and answers with the address at X to open in a browser that is signed in there as Kotako's account. It takes no body.
 
         The address carries a ticket made for this sign-in alone, which is good once and for ten minutes. Nothing is asked of X by this request.
       security:
@@ -674,8 +703,8 @@ paths:
     post:
       operationId: signOut
       tags: [Looking after]
-      summary: Sign Pikku out of X
-      description: Throws away the tokens Pikku holds for X, and tells X they are done with. Whatever X says to that, they are gone from the island. It takes no body, and does no harm to a Pikku that is not signed in.
+      summary: Sign Kotako out of X
+      description: Throws away the tokens Kotako holds for X, and tells X they are done with. Whatever X says to that, they are gone from the reef. It takes no body, and does no harm to a Kotako that is not signed in.
       security:
         - adminSecret: []
       responses:
@@ -690,11 +719,11 @@ paths:
     post:
       operationId: lookBack
       tags: [Looking after]
-      summary: Read what was written to Pikku on X before it was signed in
+      summary: Read what was written to Kotako on X before it was signed in
       description: |
-        Has Pikku read what was written to it on [X](/docs/running/x#what-was-written-before-the-sign-in) in so many hours before it was last signed in, which it never reads otherwise.
+        Has Kotako read what was written to it on [X](/docs/running/x#what-was-written-before-the-sign-in) in so many hours before it was last signed in, which it never reads otherwise.
 
-        Nothing is asked of X by this request. Pikku asks the next time it looks, once, for the ten posts written last in that time at most, and takes them in as it does anything written to it. The usual reading carries on from where it was.
+        Nothing is asked of X by this request. Kotako asks the next time it looks, once, for the ten posts written last in that time at most, and takes them in as it does anything written to it. The usual reading carries on from where it was.
       security:
         - adminSecret: []
       requestBody:
@@ -713,7 +742,7 @@ paths:
                   examples: [3]
       responses:
         "200":
-          description: The real times Pikku will read between.
+          description: The real times Kotako will read between.
           content:
             application/json:
               schema:
@@ -728,13 +757,13 @@ paths:
                     description: The real time the look back begins at, in milliseconds.
                   until:
                     type: integer
-                    description: The real time Pikku was signed in, where the look back ends, in milliseconds.
+                    description: The real time Kotako was signed in, where the look back ends, in milliseconds.
         "401":
           $ref: "#/components/responses/WrongSecret"
         "404":
           $ref: "#/components/responses/NoSecret"
         "409":
-          description: Pikku is not signed in to X, so there is nothing to read back over.
+          description: Kotako is not signed in to X, so there is nothing to read back over.
           content:
             application/json:
               schema:
@@ -770,7 +799,7 @@ paths:
       description: |
         Where X sends a browser back to once the person there has said yes or no to [a sign-in](/docs/running/x#what-the-sign-in-is). It is for a browser and not for a script.
 
-        It carries no admin secret, as a browser coming from X has none to show. The ticket stands in for it: nothing is done for one that [beginning a sign-in](/api/looking-after/begin-sign-in) did not just make, and each is good once. With a good ticket, the code is exchanged at X for tokens, and they are kept only if they are for the one account Pikku is to have.
+        It carries no admin secret, as a browser coming from X has none to show. The ticket stands in for it: nothing is done for one that [beginning a sign-in](/api/looking-after/begin-sign-in) did not just make, and each is good once. With a good ticket, the code is exchanged at X for tokens, and they are kept only if they are for the one account Kotako is to have.
 
         Whatever comes of it, the answer sends the browser on to the admin page, which says how it went. It is counted with the requests that change something.
       security: []
@@ -792,10 +821,10 @@ paths:
           description: |
             The browser is sent to `/admin?x=…`, with one word for how it went:
 
-            - `connected`: Pikku is signed in.
+            - `connected`: Kotako is signed in.
             - `refused`: the person said no at X.
             - `expired`: no sign-in with this ticket was under way. It took more than ten minutes, was finished already or was never begun, or X is not set up.
-            - `wrong`: the browser was signed in to X as an account other than Pikku's. Nothing was kept.
+            - `wrong`: the browser was signed in to X as an account other than Kotako's. Nothing was kept.
             - `failed`: X would not exchange the code, or could not be reached.
           headers:
             Location:
@@ -824,7 +853,7 @@ components:
             type: string
             const: Not found
     Admin:
-      description: How Pikku is doing now.
+      description: How Kotako is doing now.
       content:
         application/json:
           schema:
@@ -847,8 +876,8 @@ components:
   schemas:
     PlaceId:
       type: string
-      enum: [hollow, patch, lookout, soak, shed, cafe, jetty, cove]
-      description: A place on the island, by its ID.
+      enum: [den, clams, dropoff, seep, wreck, mooring, pass, shallows]
+      description: A place on the reef, by its ID.
 
     GiftKind:
       type: string
@@ -857,7 +886,7 @@ components:
     GiftFate:
       type: string
       enum: [kept, gone, food, unfit, lost]
-      description: What became of a gift once Pikku had looked at it. `gone` is one Pikku let go.
+      description: What became of a gift once Kotako had looked at it. `gone` is one Kotako let go.
 
     Errand:
       type: object
@@ -866,10 +895,10 @@ components:
         kind:
           type: string
           enum: [browse, make]
-          description: "`browse` for something Pikku sat down to look up, `make` for something Pikku set to work on."
+          description: "`browse` for something Kotako sat down to look up, `make` for something Kotako set to work on."
         words:
           type: string
-          description: What it was, in Pikku's own words.
+          description: What it was, in Kotako's own words.
 
     DiaryEntry:
       type: object
@@ -877,7 +906,7 @@ components:
       properties:
         at:
           type: integer
-          description: When, on the island's clock.
+          description: When, on the reef's clock.
         kind:
           type: string
           enum:
@@ -887,27 +916,29 @@ components:
             - gift
             - happened
             - made
+            - mention
+            - posted
             - read
             - refused
             - said
             - slept
             - woke
-          description: "`thought` for something Pikku thought. Otherwise what kind of thing happened."
+          description: "`thought` for something Kotako thought. Otherwise what kind of thing happened."
         text:
           type: string
         place:
           type: [string, "null"]
-          description: Where Pikku was when Pikku thought it. Null for something that happened.
+          description: Where Kotako was when Kotako thought it. Null for something that happened.
         mood:
           type: [number, "null"]
           minimum: -1
           maximum: 1
-          description: How Pikku felt then, from -1 to 1. Null for something that happened.
+          description: How Kotako felt then, from -1 to 1. Null for something that happened.
         link:
           type: [string, "null"]
-          description: The page it is about. For something Pikku read on the web that is the page read, and for something Pikku made it is the gallery.
+          description: The page it is about. For something Kotako read on the web that is the page read, for something Kotako made it is the gallery, and for something Kotako wrote on X it is the post itself.
         errand:
-          description: What a thought had Pikku start on. Null for a thought that led to neither, for one the world did not let Pikku start, and for something that happened.
+          description: What a thought had Kotako start on. Null for a thought that led to neither, for one the world did not let Kotako start, and for something that happened.
           oneOf:
             - $ref: "#/components/schemas/Errand"
             - type: "null"
@@ -918,7 +949,7 @@ components:
       properties:
         day:
           type: integer
-          description: The day of Pikku's life these lines are from.
+          description: The day of Kotako's life these lines are from.
         today:
           type: integer
           description: The day it is now.
@@ -981,7 +1012,7 @@ components:
           type: string
         madeOn:
           type: integer
-          description: The day Pikku added it.
+          description: The day Kotako added it.
 
     CuriousView:
       type: object
@@ -992,7 +1023,7 @@ components:
           description: A word or two.
         lasting:
           type: boolean
-          description: Whether it is one Pikku keeps coming back to.
+          description: Whether it is one Kotako keeps coming back to.
 
     WonderView:
       type: object
@@ -1000,17 +1031,17 @@ components:
       properties:
         text:
           type: string
-          description: The question, as Pikku asked it.
+          description: The question, as Kotako asked it.
         stage:
           type: string
           enum: [passing, carried, leaning]
           description: Asked once, come back to on another day, or come to with a view that is being tried against the days.
         view:
           type: [string, "null"]
-          description: What Pikku thinks about it so far, once Pikku thinks anything.
+          description: What Kotako thinks about it so far, once Kotako thinks anything.
         askedOn:
           type: integer
-          description: The day Pikku first asked it.
+          description: The day Kotako first asked it.
 
     SettledView:
       type: object
@@ -1023,7 +1054,7 @@ components:
           description: The question it began as.
         heldSince:
           type: integer
-          description: The day Pikku came to think so.
+          description: The day Kotako came to think so.
 
     BrainPage:
       type: object
@@ -1031,31 +1062,31 @@ components:
       properties:
         persona:
           type: string
-          description: The persona Pikku began with, which never changes.
+          description: The persona Kotako began with, which never changes.
         curious:
           type: array
           maxItems: 8
-          description: What Pikku is curious about, the keenest today first, eight at most.
+          description: What Kotako is curious about, the keenest today first, eight at most.
           items:
             $ref: "#/components/schemas/CuriousView"
         traits:
           type: array
-          description: How Pikku has changed since.
+          description: How Kotako has changed since.
           items:
             $ref: "#/components/schemas/NoteView"
         skills:
           type: array
-          description: What Pikku has worked out.
+          description: What Kotako has worked out.
           items:
             $ref: "#/components/schemas/NoteView"
         wonders:
           type: array
-          description: What Pikku wonders about, the ones furthest along first.
+          description: What Kotako wonders about, the ones furthest along first.
           items:
             $ref: "#/components/schemas/WonderView"
         views:
           type: array
-          description: What Pikku has come to think.
+          description: What Kotako has come to think.
           items:
             $ref: "#/components/schemas/SettledView"
 
@@ -1067,13 +1098,13 @@ components:
           type: integer
         title:
           type: string
-          description: What Pikku called it.
+          description: What Kotako called it.
         shows:
           type: string
           description: One line saying what its picture shows.
         what:
           type: string
-          description: What Pikku set out to make, in Pikku's own words.
+          description: What Kotako set out to make, in Kotako's own words.
         width:
           type: integer
           description: How wide its picture is, in pixels.
@@ -1082,10 +1113,10 @@ components:
           description: How tall its picture is, in pixels.
         at:
           type: integer
-          description: When it was finished, on the island's clock.
+          description: When it was finished, on the reef's clock.
         day:
           type: integer
-          description: The day of Pikku's life it was finished on.
+          description: The day of Kotako's life it was finished on.
 
     GalleryPage:
       type: object
@@ -1093,12 +1124,12 @@ components:
       properties:
         things:
           type: array
-          description: The latest 60 things Pikku made, newest first.
+          description: The latest 60 things Kotako made, newest first.
           items:
             $ref: "#/components/schemas/MadeThing"
         total:
           type: integer
-          description: How many things Pikku has made in all, which may be more than `things` holds.
+          description: How many things Kotako has made in all, which may be more than `things` holds.
 
     KeptGift:
       type: object
@@ -1120,13 +1151,13 @@ components:
           description: What a picture shows, in a line. Null for a note.
         place:
           $ref: "#/components/schemas/PlaceId"
-          description: Where Pikku found it.
+          description: Where Kotako found it.
         day:
           type: integer
-          description: The day of Pikku's life it was found on.
+          description: The day of Kotako's life it was found on.
         at:
           type: integer
-          description: When it was found, on the island's clock.
+          description: When it was found, on the reef's clock.
 
     GiftsPage:
       type: object
@@ -1135,15 +1166,18 @@ components:
         open:
           type: boolean
           description: Whether anything can be left at the moment.
+        shell:
+          type: [number, "null"]
+          description: How much SOL is sent back for a kept gift, to an address given with it. Null on a reef that sends none.
         siteKey:
           type: [string, "null"]
           description: The public key for the check that a visitor is a person, when gifts are open.
         waiting:
           type: integer
-          description: How many gifts are in the letterbox, for Pikku to take out.
+          description: How many gifts are on the doorstep, for Kotako to take out.
         kept:
           type: array
-          description: The latest 48 things Pikku kept, newest first.
+          description: The latest 48 things Kotako kept, newest first.
           items:
             $ref: "#/components/schemas/KeptGift"
 
@@ -1157,7 +1191,7 @@ components:
         kind:
           $ref: "#/components/schemas/GiftKind"
         place:
-          description: Where the letterbox stands. Null for one that was turned away at the door.
+          description: Where the doorstep stands. Null for one that was turned away at the door.
           oneOf:
             - $ref: "#/components/schemas/PlaceId"
             - type: "null"
@@ -1165,10 +1199,28 @@ components:
           type: integer
           description: When it was left, in real time.
         fate:
-          description: Null until Pikku has looked at the gift.
+          description: Null until Kotako has looked at the gift.
           oneOf:
             - $ref: "#/components/schemas/GiftFate"
             - type: "null"
+        shell:
+          $ref: "#/components/schemas/OwnShell"
+
+    OwnShell:
+      type: object
+      description: The shell sent back for a gift Kotako kept. It is left out for a gift that has none, and until the visitor has been told what became of the gift.
+      required: [sol, state, signature]
+      properties:
+        sol:
+          type: number
+          description: How much, in SOL.
+        state:
+          type: string
+          enum: [owed, sent, landed, failed]
+          description: Where it has got to. It is `owed` until it is sent, `sent` until Solana says what became of it, then `landed` or `failed`.
+        signature:
+          type: [string, "null"]
+          description: The name the sending goes by on Solana, once it has been sent.
 
     OwnGiftsPage:
       type: object
@@ -1182,6 +1234,37 @@ components:
         left:
           type: integer
           description: How many more things this visitor may leave today. It is 0 once they have left the day's gift or used up the day's tries, and 0 for anyone at an address that as much has been left or tried from as may be in a day.
+
+    SentShell:
+      type: object
+      description: One shell the reef sent for a kept gift, once it has landed.
+      required: [signature, sol, day]
+      properties:
+        signature:
+          type: string
+          description: The name the sending goes by on Solana, which is the way to look it up.
+        sol:
+          type: number
+          description: How much it was, in SOL.
+        day:
+          type: integer
+          description: The day its gift was kept, as the real time, in milliseconds, of the midnight UTC that day began at. The hour is left out.
+
+    ShellsPage:
+      type: object
+      required: [shells, total, sol]
+      properties:
+        shells:
+          type: array
+          description: The latest 50 shells that landed, newest first.
+          items:
+            $ref: "#/components/schemas/SentShell"
+        total:
+          type: integer
+          description: How many shells have landed in all, which may be more than `shells` holds.
+        sol:
+          type: number
+          description: How much SOL all of them come to.
 
     GiftTaken:
       type: object
@@ -1202,7 +1285,7 @@ components:
           const: false
         why:
           type: string
-          enum: [closed, limit, full, empty, picture, unfit, person]
+          enum: [closed, limit, full, empty, picture, unfit, person, wallet]
 
     SpendDay:
       type: object
@@ -1217,7 +1300,7 @@ components:
           description: The mind's turns.
         sleep:
           type: number
-          description: Going over each day while Pikku sleeps.
+          description: Going over each day while Kotako sleeps.
         reading:
           type: number
           description: Looking things up on the web.
@@ -1253,31 +1336,31 @@ components:
 
     AdminPage:
       type: object
-      required: [now, island, paused, loop, money, sessions, models]
+      required: [now, reef, paused, loop, money, sessions, models]
       properties:
         now:
           type: integer
           description: The real time this was read.
-        island:
+        reef:
           type: object
           required: [at, day, clockScale, doing]
           properties:
             at:
               type: integer
-              description: The island's time.
+              description: The reef's time.
             day:
               type: integer
-              description: The day of Pikku's life.
+              description: The day of Kotako's life.
             clockScale:
               type: number
-              description: How many of the island's milliseconds pass for each real one.
+              description: How many of the reef's milliseconds pass for each real one.
             doing:
               type: string
-              description: What Pikku is doing, in a few words.
+              description: What Kotako is doing, in a few words.
         paused:
           type: [object, "null"]
           required: [since]
-          description: Since when Pikku has been paused, in real time, if Pikku is.
+          description: Since when Kotako has been paused, in real time, if Kotako is.
           properties:
             since:
               type: integer
@@ -1303,7 +1386,7 @@ components:
               description: How many turns the mind has been given, ever.
             nextBeatAt:
               type: integer
-              description: The island time of the next heartbeat.
+              description: The reef time of the next heartbeat.
             failures:
               type: integer
               description: How many turns in a row have gone wrong.
@@ -1348,7 +1431,7 @@ components:
               type: number
             spent:
               type: boolean
-              description: Whether Pikku is in bed because the day's money is spent.
+              description: Whether Kotako is in bed because the day's money is spent.
             dayEndsAt:
               type: integer
               description: The real time the spending day ends.
@@ -1359,7 +1442,7 @@ components:
                 $ref: "#/components/schemas/SpendDay"
             ever:
               type: number
-              description: Everything spent since Pikku was born.
+              description: Everything spent since Kotako was born.
         sessions:
           type: object
           required: [mind, making]
@@ -1367,7 +1450,7 @@ components:
             mind:
               type: [object, "null"]
               required: [id, day, stale]
-              description: The session the mind is in, and the day of Pikku's it was opened on.
+              description: The session the mind is in, and the day of Kotako's it was opened on.
               properties:
                 id:
                   type: string
@@ -1401,7 +1484,7 @@ components:
         watch:
           type: object
           required: [tells, trouble]
-          description: The watch kept over Pikku, which sends word when something is wrong. A Pikku from before there was a watch says nothing of one.
+          description: The watch kept over Kotako, which sends word when something is wrong. A Kotako from before there was a watch says nothing of one.
           properties:
             tells:
               type: boolean
@@ -1412,38 +1495,38 @@ components:
         x:
           type: object
           required: [handle, account, posts, replies, waiting, read, trouble]
-          description: Pikku's name on [X](/docs/running/x). A Pikku from before it could have one says nothing of it. The tokens are never part of it.
+          description: Kotako's name on [X](/docs/running/x). A Kotako from before it could have one says nothing of it. The tokens are never part of it.
           properties:
             handle:
               type: [string, "null"]
-              description: The one account Pikku may be signed in as, as it is set. Null if X is not set up, which is when the name or one of the app's two keys is missing.
+              description: The one account Kotako may be signed in as, as it is set. Null if X is not set up, which is when the name or one of the app's two keys is missing.
             account:
               type: [object, "null"]
               required: [handle, since]
-              description: Who Pikku is signed in as, if Pikku is.
+              description: Who Kotako is signed in as, if Kotako is.
               properties:
                 handle:
                   type: string
                   description: The account's name, as X gives it.
                 since:
                   type: integer
-                  description: The real time Pikku was signed in.
+                  description: The real time Kotako was signed in.
             posts:
               type: integer
-              description: How many posts of its own Pikku has written today, of three.
+              description: How many posts of its own Kotako has written today, of three.
             replies:
               type: integer
-              description: How many answers Pikku has given today, of a hundred.
+              description: How many answers Kotako has given today, of a hundred.
             waiting:
               type: integer
-              description: How many things written to Pikku are waiting for an answer.
+              description: How many things written to Kotako are waiting for an answer.
             read:
               type: integer
               description: How many posts X has handed over today, which is what it charges for. Two hundred are read in a day at most.
             trouble:
               type: [object, "null"]
               required: [why, at]
-              description: What went wrong the last time asking X for something went wrong, or null if nothing has since Pikku was last signed in or out.
+              description: What went wrong the last time asking X for something went wrong, or null if nothing has since Kotako was last signed in or out.
               properties:
                 why:
                   type: string
@@ -1480,7 +1563,7 @@ components:
           type: [string, "null"]
           description: What the judge saw in a picture.
         place:
-          description: Null for one that never reached the island.
+          description: Null for one that never reached the reef.
           oneOf:
             - $ref: "#/components/schemas/PlaceId"
             - type: "null"
@@ -1502,7 +1585,7 @@ components:
           description: Where it has got to.
         shown:
           type: boolean
-          description: Whether it is on the page of what Pikku has kept, for anyone to see.
+          description: Whether it is on the page of what Kotako has kept, for anyone to see.
         pictured:
           type: boolean
           description: Whether a picture of it is still kept.

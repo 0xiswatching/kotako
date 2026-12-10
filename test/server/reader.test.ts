@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import {
   READER_INSTRUCTIONS,
   READING_MAX,
+  SEARCHES_A_LOOK,
   createReader,
   fitReading,
   parseReading,
@@ -10,11 +11,12 @@ import {
 } from "../../src/server/jobs/reader.ts";
 import { TurnError } from "../../src/server/mind/mind.ts";
 import { clip } from "../../src/server/text.ts";
-import type { Answer } from "../fake-agents-api.ts";
-import { createFakeApi } from "../fake-agents-api.ts";
+import type { Answer } from "../fake-claude-api.ts";
+import { createFakeApi } from "../fake-claude-api.ts";
 import { failureOf } from "./failure.ts";
 
-const PRICE = { cached: 0.01, input: 0.1, output: 0.5 };
+const PRICE = { cached: 0.01, input: 0.1, output: 0.5, written: 0.125 };
+const MODEL = "claude-haiku-5-5";
 
 /** An address that would run a script, which must never be kept. */
 const SCRIPT = ["javascript", "alert(1)"].join(":");
@@ -180,23 +182,23 @@ describe("checking a reading", () => {
 });
 
 const setUp = (respond: () => Answer) => {
-  const api = createFakeApi({ respond, usageAfterReads: 1 });
+  const api = createFakeApi({ respond });
 
   const reader = createReader({
     client: api.client,
     effort: "low",
-    log: () => {
-      // Nothing is expected to be said.
-    },
-    model: "gpt-6-luna",
+    model: MODEL,
     price: PRICE,
-    world: "world-1",
   });
 
   return { api, reader };
 };
 
-const searching = (): Answer => ({ search: true, text: JSON.stringify(found) });
+const searching = (): Answer => ({
+  aside: "Let me look.",
+  searches: 1,
+  text: JSON.stringify(found),
+});
 
 describe("what the reader is told to leave alone", () => {
   it("is what is unfit for a child, and what is selling something", () => {
@@ -207,32 +209,42 @@ describe("what the reader is told to leave alone", () => {
 });
 
 describe("looking something up with a model", () => {
-  it("asks once, in a session that can search the web and do nothing else", async () => {
+  it("asks once, of a model that can search the web a few times and do nothing else", async () => {
     const { api, reader } = setUp(searching);
     await reader("  what lives in\ntide pools  ");
-    const [params] = api.created.values();
 
-    expect(api.created.size).toBe(1);
-    expect(params).toMatchObject({
-      agent: {
-        instructions: READER_INSTRUCTIONS,
-        model: "gpt-6-luna",
+    expect(api.questions).toStrictEqual([
+      {
+        max_tokens: 4000,
+        messages: [
+          {
+            content: [
+              {
+                text: "Kotako wants to know about: what lives in tide pools",
+                type: "text",
+              },
+            ],
+            role: "user",
+          },
+        ],
+        model: MODEL,
+        output_config: { effort: "low" },
+        system: READER_INSTRUCTIONS,
         tools: [
-          { context_size: "low", type: "web_search" },
-          { enabled: false, type: "programmatic_tool_calling" },
+          {
+            allowed_callers: ["direct"],
+            max_uses: SEARCHES_A_LOOK,
+            name: "web_search",
+            type: "web_search_20260318",
+          },
         ],
       },
-      environment: { type: "none" },
-      metadata: { purpose: "pikku-reader", world: "world-1" },
-      spend_control: { limit: 10 },
-    });
-    expect(api.messages[0]).toBe(
-      "Pikku wants to know about: what lives in tide pools"
-    );
+    ]);
+    expect(SEARCHES_A_LOOK).toBe(3);
   });
 
   it("gives the reading and what it cost, searches included", async () => {
-    const { api, reader } = setUp(searching);
+    const { reader } = setUp(searching);
     const read = await reader("tide pools");
 
     const tokens = read.spend
@@ -242,49 +254,53 @@ describe("looking something up with a model", () => {
       : 0;
 
     expect(read.reading?.site).toBe("example.org");
+    expect(read.spend?.model).toBe(MODEL);
     expect(read.spend?.dollars).toBeCloseTo(tokens + 0.01, 6);
-    expect(api.open()).toStrictEqual([]);
   });
 
   it("gives nothing, and still says what it cost, if nothing turned up", async () => {
     const { reader } = setUp(() => ({
-      search: true,
+      searches: 2,
       text: JSON.stringify({ ...found, title: "" }),
     }));
 
     const read = await reader("tide pools");
 
     expect(read.reading).toBeNull();
-    expect(read.spend?.dollars).toBeGreaterThan(0.01);
+    expect(read.spend?.dollars).toBeGreaterThan(0.02);
   });
 
-  it("fails, and still removes the session, if the turn does", async () => {
-    const { api, reader } = setUp(() => ({ fail: "server_error", text: "" }));
-    await expect(reader("tide pools")).rejects.toBeInstanceOf(TurnError);
-    expect(api.open()).toStrictEqual([]);
+  it("fails, with why and what it cost, if the answer was cut off", async () => {
+    const { reader } = setUp(() => ({ stopReason: "max_tokens", text: "{" }));
+    const failed = await failureOf(reader("tide pools"));
+
+    expect(failed).toBeInstanceOf(TurnError);
+    expect(failed.message).toBe("The answer was cut short.");
+    expect(failed.spend?.dollars).toBeGreaterThan(0);
   });
 
   it("fails, with what it cost, if the answer cannot be read", async () => {
-    const { api, reader } = setUp(() => ({ text: "I found a lovely page." }));
+    const { reader } = setUp(() => ({ text: "I found a lovely page." }));
     const failed = await failureOf(reader("tide pools"));
 
     expect(failed.message).toBe("The answer was not a JSON object.");
     expect(failed.spend?.dollars).toBeGreaterThan(0);
-    expect(api.open()).toStrictEqual([]);
   });
 
-  it("still gives the reading when what it cost cannot be found out", async () => {
-    const { api, reader } = setUp(searching);
-
-    // The turn cannot be read back, as with no network.
-    Object.assign(api.client.beta.agents.sessions.turns, {
-      retrieve: () => Promise.reject(new Error("No route.")),
-    });
+  it("reads an answer that has words round it, as a model sometimes gives one", async () => {
+    const { reader } = setUp(() => ({
+      text: `Here is what I found:\n${JSON.stringify(found)}\nI hope that helps.`,
+    }));
 
     const read = await reader("tide pools");
 
     expect(read.reading?.site).toBe("example.org");
-    expect(read.spend).toBeNull();
-    expect(api.open()).toStrictEqual([]);
+  });
+
+  it("throws when the model cannot be asked at all", async () => {
+    const { api, reader } = setUp(searching);
+    api.fail("messages.create", new Error("No route."));
+
+    await expect(reader("tide pools")).rejects.toThrow("No route.");
   });
 });

@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { globSync } from "node:fs";
 import path from "node:path";
 
-// Two things the viewer loads cannot be loaded here: the island as it is
-// drawn, and the line to a running Pikku. These stand in for both, as they
+// Two things the viewer loads cannot be loaded here: the reef as it is
+// drawn, and the line to a running Kotako. These stand in for both, as they
 // do in the viewer's own tests, and have to be in place before it is loaded.
 import "../client/agent-stand-in.ts";
 import "../client/scene-stand-in.tsx";
@@ -32,28 +32,28 @@ const OUTSIDE: readonly Outside[] = [
     why: "The Durable Object, its storage and its Worker. They are tested inside workerd, by test/agent/, and measured there by Vitest: see vitest.config.ts.",
   },
   {
-    files: ["src/server/site.ts", "scripts/spike/worker.ts"],
-    why: "Workers that only the Workers runtime can load.",
+    files: ["src/server/site.ts"],
+    why: "A Worker that only the Workers runtime can load.",
   },
   {
     files: [
       "src/client/scene/island-scene.tsx",
       "src/client/scene/life.ts",
-      "src/client/scene/mirror.ts",
       "src/client/scene/picture.ts",
       "src/client/scene/stage.ts",
     ],
-    why: "What draws the island with the graphics card, or words on a canvas. They need a real browser.",
+    why: "What draws the reef with the graphics card, or words on a canvas. They need a real browser.",
   },
   {
-    files: ["src/client/sound/engine.ts", "src/client/sound/render.worker.ts"],
-    why: "What plays the island's sound. It needs a real browser's audio.",
+    files: ["src/client/sound/engine.ts"],
+    why: "What plays the reef's sound. It needs a real browser's audio.",
   },
   {
     files: [
       "scripts/admin.ts",
       "scripts/finish-build.ts",
-      "scripts/spike-agents-api.ts",
+      "scripts/shell-wallet.ts",
+      "scripts/spike.ts",
     ],
     why: "What is run from a terminal. Each begins its work as soon as it is loaded.",
   },

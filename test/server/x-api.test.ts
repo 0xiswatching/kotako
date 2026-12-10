@@ -9,20 +9,22 @@ import {
   exchangeCode,
   randomWord,
   readMentions,
+  describePicture,
   refreshTokens,
   revokeToken,
   sendPost,
+  uploadPicture,
   whoAmI,
 } from "../../src/server/x-api.ts";
 import type { Tokens, XApp } from "../../src/server/x-api.ts";
 import type { FakeX } from "../fake-x-api.ts";
-import { PIKKU, createFakeX } from "../fake-x-api.ts";
+import { KOTAKO, createFakeX } from "../fake-x-api.ts";
 
-const CLIENT = { clientId: "pikkus-app", clientSecret: "not-a-real-secret" };
-const REDIRECT = "https://pikku.test/api/x/callback";
+const CLIENT = { clientId: "kotakos-app", clientSecret: "not-a-real-secret" };
+const REDIRECT = "https://kotako.test/api/x/callback";
 
 /** What the app shows X to say who it is: its name and secret, as one word. */
-const AS_APP = `Basic ${btoa("pikkus-app:not-a-real-secret")}`;
+const AS_APP = `Basic ${btoa("kotakos-app:not-a-real-secret")}`;
 
 const NOW = Date.UTC(2026, 11, 7, 12);
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
@@ -95,7 +97,7 @@ describe("a sign-in to X, as it is begun", () => {
 
     expect(`${url.origin}${url.pathname}`).toBe(AUTHORIZE_URL);
     expect(Object.fromEntries(url.searchParams)).toStrictEqual({
-      client_id: "pikkus-app",
+      client_id: "kotakos-app",
       code_challenge: "the-hash",
       code_challenge_method: "S256",
       redirect_uri: REDIRECT,
@@ -105,7 +107,7 @@ describe("a sign-in to X, as it is begun", () => {
     });
     // The scopes are parted as X's own examples part them.
     expect(address).toContain(
-      "scope=tweet.read%20tweet.write%20users.read%20offline.access"
+      "scope=tweet.read%20tweet.write%20users.read%20media%20offline.access"
     );
     expect(address).not.toContain("+");
   });
@@ -120,6 +122,7 @@ describe("the tokens X hands over", () => {
     expect(tokens).toStrictEqual({
       access: "access-1",
       expiresAt: NOW + TWO_HOURS_MS,
+      media: true,
       refresh: "refresh-1",
     });
     expect(sent).toMatchObject({
@@ -173,6 +176,7 @@ describe("the tokens X hands over", () => {
     expect(second).toStrictEqual({
       access: "access-2",
       expiresAt: later + TWO_HOURS_MS,
+      media: true,
       refresh: "refresh-2",
     });
     expect(x.sent.at(-1)).toMatchObject({
@@ -191,8 +195,26 @@ describe("the tokens X hands over", () => {
     ).resolves.toStrictEqual({
       access: "access-9",
       expiresAt: NOW + TWO_HOURS_MS,
+      media: false,
       refresh: "refresh-1",
     });
+  });
+
+  it("say whether pictures may be put up, as X says, and as they were if X does not say", async () => {
+    const x = createFakeX({ ...CLIENT, scope: "tweet.read tweet.write" });
+    const without = await signIn(x);
+
+    x.answerNext(200, { access_token: "access-8", scope: "media.write" });
+    const named = await refreshTokens(appFor(x), "refresh-1", NOW);
+
+    x.answerNext(200, { access_token: "access-9" });
+    const held = await refreshTokens(appFor(x), "refresh-1", NOW, true);
+
+    expect([without.media, named.media, held.media]).toStrictEqual([
+      false,
+      true,
+      true,
+    ]);
   });
 
   it("last as long as X says they do", async () => {
@@ -244,7 +266,7 @@ describe("asking X who is signed in", () => {
     const { access } = await signIn(x);
 
     await expect(whoAmI(x.ask, access)).resolves.toStrictEqual({
-      handle: "pikku_world",
+      handle: "kotako_world",
       id: "2001",
     });
     expect(x.sent.at(-1)).toMatchObject({
@@ -257,7 +279,7 @@ describe("asking X who is signed in", () => {
   it("fails if X does not say", async () => {
     const x = createFakeX(CLIENT);
     x.answerNext(200, {
-      data: { id: "not a number", username: "pikku_world" },
+      data: { id: "not a number", username: "kotako_world" },
     });
     x.answerNext(200, { data: { id: "2001" } });
     x.answerNext(200, "not JSON at all");
@@ -322,14 +344,19 @@ describe("asking X for anything", () => {
   });
 });
 
-describe("reading what has been written to Pikku on X", () => {
-  const asked = { most: 10, sinceId: null, startAt: NOW, userId: PIKKU.id };
+describe("reading what has been written to Kotako on X", () => {
+  const asked = { most: 10, sinceId: null, startAt: NOW, userId: KOTAKO.id };
 
-  it("asks for what was written since Pikku signed in, with who wrote each", async () => {
+  it("asks for what was written since Kotako signed in, with who wrote each", async () => {
     const x = createFakeX(CLIENT);
     const { access } = await signIn(x);
-    x.write({ from: SAM, id: "5001", text: "@pikku_world hello!" });
-    x.write({ answers: PIKKU, from: MO, id: "5002", text: "@pikku_world yes" });
+    x.write({ from: SAM, id: "5001", text: "@kotako_world hello!" });
+    x.write({
+      answers: KOTAKO,
+      from: MO,
+      id: "5002",
+      text: "@kotako_world yes",
+    });
     const mentions = await readMentions(x.ask, access, asked);
 
     expect(mentions).toStrictEqual({
@@ -340,14 +367,14 @@ describe("reading what has been written to Pikku on X", () => {
           handle: "Mo_2",
           id: "5002",
           inReplyTo: "2001",
-          text: "@pikku_world yes",
+          text: "@kotako_world yes",
         },
         {
           authorId: "301",
           handle: "sam",
           id: "5001",
           inReplyTo: null,
-          text: "@pikku_world hello!",
+          text: "@kotako_world hello!",
         },
       ],
     });
@@ -368,8 +395,8 @@ describe("reading what has been written to Pikku on X", () => {
   it("asks only for what is newer than the newest it has read", async () => {
     const x = createFakeX(CLIENT);
     const { access } = await signIn(x);
-    x.write({ from: SAM, id: "5001", text: "@pikku_world hello!" });
-    x.write({ from: SAM, id: "5002", text: "@pikku_world are you there?" });
+    x.write({ from: SAM, id: "5001", text: "@kotako_world hello!" });
+    x.write({ from: SAM, id: "5002", text: "@kotako_world are you there?" });
 
     const mentions = await readMentions(x.ask, access, {
       ...asked,
@@ -390,9 +417,9 @@ describe("reading what has been written to Pikku on X", () => {
     const hour = 3_600_000;
     const early = { at: NOW - 4 * hour, from: SAM, id: "4001" };
     const before = { at: NOW - 2 * hour, from: SAM, id: "4002" };
-    x.write({ ...early, text: "@pikku_world is anyone there?" });
-    x.write({ ...before, text: "@pikku_world hello!" });
-    x.write({ from: MO, id: "5001", text: "@pikku_world just now" });
+    x.write({ ...early, text: "@kotako_world is anyone there?" });
+    x.write({ ...before, text: "@kotako_world hello!" });
+    x.write({ from: MO, id: "5001", text: "@kotako_world just now" });
     const back = { ...asked, endAt: NOW, startAt: NOW - 3 * hour };
     const mentions = await readMentions(x.ask, access, back);
 
@@ -422,7 +449,7 @@ describe("reading what has been written to Pikku on X", () => {
     const x = createFakeX(CLIENT);
     const { access } = await signIn(x);
     x.bare = true;
-    x.write({ from: SAM, id: "5001", text: "@pikku_world hello!" });
+    x.write({ from: SAM, id: "5001", text: "@kotako_world hello!" });
     const mentions = await readMentions(x.ask, access, asked);
 
     expect(mentions.posts).toStrictEqual([
@@ -431,7 +458,7 @@ describe("reading what has been written to Pikku on X", () => {
         handle: null,
         id: "5001",
         inReplyTo: null,
-        text: "@pikku_world hello!",
+        text: "@kotako_world hello!",
       },
     ]);
   });
@@ -480,7 +507,7 @@ describe("reading what has been written to Pikku on X", () => {
     const { access } = await signIn(x);
 
     for (let id = 5001; id <= 5020; id += 1) {
-      x.write({ from: SAM, id: String(id), text: "@pikku_world hello!" });
+      x.write({ from: SAM, id: String(id), text: "@kotako_world hello!" });
     }
 
     const before = x.sent.length;
@@ -540,6 +567,69 @@ describe("posting to X", () => {
 
     expect(refusal.message).toBe(
       "X took the post and did not say what it is called."
+    );
+  });
+});
+
+describe("putting a picture with a post", () => {
+  const BYTES = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+
+  it("puts the picture up whole, says what it shows, and posts it with the words", async () => {
+    const x = createFakeX(CLIENT);
+    const { access } = await signIn(x);
+    const media = await uploadPicture(x.ask, access, BYTES);
+
+    await describePicture(x.ask, access, {
+      media,
+      shows: "A crab peeping out of an anemone.",
+    });
+
+    await sendPost(x.ask, access, {
+      media,
+      replyTo: null,
+      text: "look who it is",
+    });
+
+    expect(media).toBe("7001");
+    expect(x.sent.at(-3)?.json).toStrictEqual({
+      media: Buffer.from(BYTES).toString("base64"),
+      media_category: "tweet_image",
+    });
+    expect(x.uploaded).toStrictEqual([
+      {
+        alt: "A crab peeping out of an anemone.",
+        bytes: BYTES.length,
+        category: "tweet_image",
+        id: "7001",
+      },
+    ]);
+    expect(x.sent.at(-2)).toMatchObject({
+      address: "https://api.x.com/2/media/metadata",
+      json: {
+        id: "7001",
+        metadata: { alt_text: { text: "A crab peeping out of an anemone." } },
+      },
+    });
+    expect(x.posted).toStrictEqual([
+      { answers: null, id: "9001", media: ["7001"], text: "look who it is" },
+    ]);
+  });
+
+  it("is refused where the sign-in may not put pictures up", async () => {
+    const x = createFakeX({ ...CLIENT, scope: "tweet.read tweet.write" });
+    const { access } = await signIn(x);
+    const refusal = await refusalOf(uploadPicture(x.ask, access, BYTES));
+
+    expect(refusal.status).toBe(403);
+  });
+
+  it("fails if X does not say what the picture is called", async () => {
+    const x = createFakeX(CLIENT);
+    x.answerNext(200, { data: { media_key: "3_7001" } });
+    const refusal = await refusalOf(uploadPicture(x.ask, "access-1", BYTES));
+
+    expect(refusal.message).toBe(
+      "X took the picture and did not say what it is called."
     );
   });
 });

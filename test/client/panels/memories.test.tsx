@@ -90,7 +90,7 @@ withPage();
 
 withRounds();
 
-describe("the page of what Pikku remembers", () => {
+describe("the page of what Kotako remembers", () => {
   it("says it is remembering until the server answers", async () => {
     keepWaiting();
     const within = await draw(<Memories />);
@@ -117,7 +117,7 @@ describe("the page of what Pikku remembers", () => {
     await settle();
 
     expect(said(within, "output")).toStrictEqual([
-      "Pikku’s memories could not be reached. Try again in a moment.",
+      "Kotako’s memories could not be reached. Try again in a moment.",
     ]);
   });
 
@@ -127,7 +127,7 @@ describe("the page of what Pikku remembers", () => {
     await settle();
 
     expect(said(within, "output")).toStrictEqual([
-      "Pikku’s memories could not be reached. Try again in a moment.",
+      "Kotako’s memories could not be reached. Try again in a moment.",
     ]);
   });
 
@@ -135,7 +135,7 @@ describe("the page of what Pikku remembers", () => {
     const within = await open(NONE);
 
     expect(within.textContent).toContain(
-      "Pikku has not kept anything yet. Memories are made while Pikku sleeps."
+      "Kotako has not kept anything yet. Memories are made while Kotako sleeps."
     );
     expect(within.textContent).not.toContain("Closest to being lost");
     expect(said(within, "li")).toStrictEqual([]);
@@ -172,7 +172,7 @@ describe("the page of what Pikku remembers", () => {
     expect(within.textContent).toContain(
       "Closest to being lost: “A test memory, faint.”"
     );
-    expect(within.textContent).not.toContain("Pikku has not kept anything");
+    expect(within.textContent).not.toContain("Kotako has not kept anything");
   });
 
   it("puts each memory under its own part, the firmest first", async () => {

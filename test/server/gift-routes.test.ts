@@ -13,7 +13,7 @@ import { PICTURE_MAX_BYTES, TOKEN_FIELD } from "../../src/world/gifts.ts";
 import type { GiftAnswer } from "../../src/world/pages.ts";
 import { tinyJpeg } from "./fixtures/tiny-jpeg.ts";
 
-const SITE = "https://pikku.world";
+const SITE = "https://kotako.world";
 
 const KEYS = {
   secret: "0x4AAAAAAA-not-a-real-secret",
@@ -46,7 +46,7 @@ const setUp = (overrides: Partial<GiftDoor> = {}) => {
             id: ID,
             kind: offer.kind,
             leftAt: 1,
-            place: "cove",
+            place: "shallows",
           },
           ok: true,
         },
@@ -117,7 +117,7 @@ const whyOf = async (response: Response): Promise<string> => {
   return answer.ok ? "ok" : answer.why;
 };
 
-describe("leaving something for Pikku", () => {
+describe("leaving something for Kotako", () => {
   it("hands a note to the world, and gives a new visitor their cookie", async () => {
     const { door, offers } = setUp();
     const response = await leaveGift(post(note()), door);
@@ -131,10 +131,11 @@ describe("leaving something for Pikku", () => {
         name: "Sam",
         note: "Hello!",
         picture: null,
+        wallet: "",
       },
     ]);
     expect(response.headers.get("Set-Cookie")).toContain(
-      "pikku_visitor=new.sealed"
+      "kotako_visitor=new.sealed"
     );
     expect(response.headers.get("Set-Cookie")).toContain("Secure");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
@@ -152,12 +153,12 @@ describe("leaving something for Pikku", () => {
     });
 
     const response = await leaveGift(
-      post(body, { Cookie: "pikku_visitor=old.sealed" }),
+      post(body, { Cookie: "kotako_visitor=old.sealed" }),
       door
     );
 
     expect(response.headers.get("Set-Cookie")).toBeNull();
-    expect(offers[0]?.cookie).toBe("pikku_visitor=old.sealed");
+    expect(offers[0]?.cookie).toBe("kotako_visitor=old.sealed");
     expect(offers[0]?.note).toBeNull();
     expect(offers[0]?.picture).toStrictEqual(tinyJpeg());
   });
@@ -292,7 +293,7 @@ describe("leaving something for Pikku", () => {
   });
 });
 
-describe("the page of what Pikku has kept", () => {
+describe("the page of what Kotako has kept", () => {
   it("says whether anything can be left, and gives the public key if so", async () => {
     const open = await showGifts(setUp().door);
     const shut = await showGifts(setUp({ keys: null }).door);
@@ -322,13 +323,13 @@ describe("the page of what Pikku has kept", () => {
     const { asked, door } = setUp();
 
     const request = new Request(`${SITE}/api/gifts/mine`, {
-      headers: { Cookie: "pikku_visitor=old.sealed" },
+      headers: { Cookie: "kotako_visitor=old.sealed" },
     });
 
     const response = await showOwnGifts(request, door);
 
     expect(asked).toStrictEqual([
-      { cookie: "pikku_visitor=old.sealed", from: null },
+      { cookie: "kotako_visitor=old.sealed", from: null },
     ]);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     await expect(response.json()).resolves.toStrictEqual({
@@ -350,7 +351,7 @@ describe("the page of what Pikku has kept", () => {
   });
 });
 
-describe("a picture Pikku kept", () => {
+describe("a picture Kotako kept", () => {
   it("is found by its gift's ID, and by nothing else", () => {
     expect(pictureIdOf(`/api/gifts/${ID}.jpg`)).toBe(ID);
     expect(pictureIdOf("/api/gifts/mine")).toBeNull();
@@ -370,7 +371,7 @@ describe("a picture Pikku kept", () => {
     );
   });
 
-  it("is not there for a gift Pikku did not keep", async () => {
+  it("is not there for a gift Kotako did not keep", async () => {
     const other = "11111111-2222-4333-8444-555555555555";
     const response = await showPicture(other, setUp().door);
 

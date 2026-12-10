@@ -80,14 +80,14 @@ describe("lengths of time on the admin page", () => {
 describe("the loop on the admin page", () => {
   it("says how the last turn went", () => {
     const turn = {
-      action: "go_to cove",
+      action: "go_to shallows",
       error: null,
       ms: 5200,
       ok: true,
       realAt: NOW - 12_000,
     };
 
-    expect(describeTurn(turn, NOW)).toBe("12 s ago, took 5 s: go_to cove");
+    expect(describeTurn(turn, NOW)).toBe("12 s ago, took 5 s: go_to shallows");
     expect(
       describeTurn({ ...turn, error: "It timed out.", ok: false }, NOW)
     ).toBe("12 s ago, took 5 s, failed: It timed out.");
@@ -108,7 +108,7 @@ describe("the loop on the admin page", () => {
     expect(describeTick(pageWith({}))).toBe("Not since the last restart");
   });
 
-  it("says whether Pikku is running, and why not if not", () => {
+  it("says whether Kotako is running, and why not if not", () => {
     const paused = pageWith({ paused: { since: NOW - 120_000 }, spent: true });
 
     expect(describeState(pageWith({}))).toBe("Running.");
@@ -131,26 +131,26 @@ describe("X on the admin page", () => {
     waiting: 0,
   };
 
-  const out: XSeen = { ...off, handle: "pikku_world" };
+  const out: XSeen = { ...off, handle: "kotako_world" };
 
   const signedIn: XSeen = {
     ...out,
-    account: { handle: "Pikku_World", since: NOW - 2 * 3_600_000 },
+    account: { handle: "Kotako_World", since: NOW - 2 * 3_600_000 },
     posts: 1,
     read: 12,
     replies: 3,
     waiting: 2,
   };
 
-  it("says whether Pikku has a name there, and is signed in under it", () => {
+  it("says whether Kotako has a name there, and is signed in under it", () => {
     expect(describeX(off, NOW)).toBe(
-      "Not set up. Pikku has no name there until X_HANDLE and the app’s two keys are set."
+      "Not set up. Kotako has no name there until X_HANDLE and the app’s two keys are set."
     );
     expect(describeX(out, NOW)).toBe(
-      "Not signed in. Pikku is to be @pikku_world there."
+      "Not signed in. Kotako is to be @kotako_world there."
     );
     expect(describeX(signedIn, NOW)).toBe(
-      "Signed in as @Pikku_World, 2 h ago."
+      "Signed in as @Kotako_World, 2 h ago."
     );
   });
 
@@ -166,15 +166,15 @@ describe("X on the admin page", () => {
 
   it("says what has been written there today, against what may be", () => {
     expect(describeXDay(signedIn)).toBe(
-      "1 of 3 posts and 3 of 100 answers written. 2 waiting for an answer. 12 read from X."
+      "1 of 24 posts and 3 of 100 answers written. 2 waiting for an answer. 12 read from X."
     );
   });
 
   it("says how a sign-in went, to whoever X has just sent back", () => {
-    expect(returnedFromX("?x=connected")).toBe("Pikku is signed in to X.");
+    expect(returnedFromX("?x=connected")).toBe("Kotako is signed in to X.");
     expect(returnedFromX("?x=refused")).toContain("turned down at X");
     expect(returnedFromX("?x=wrong")).toContain(
-      "not the account Pikku is to have"
+      "not the account Kotako is to have"
     );
 
     for (const outcome of X_OUTCOMES) {

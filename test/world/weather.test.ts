@@ -35,10 +35,10 @@ describe("weather", () => {
     }
 
     expect([...seen].toSorted()).toStrictEqual([
-      "breezy",
-      "clear",
-      "hot",
-      "rain",
+      "calm",
+      "murky",
+      "surge",
+      "warm",
     ]);
   });
 
@@ -52,7 +52,7 @@ describe("weather", () => {
     }
 
     expect(afterDark.length).toBeGreaterThan(0);
-    expect(afterDark).not.toContain("hot");
+    expect(afterDark).not.toContain("warm");
   });
 
   it("differs between seeds", () => {

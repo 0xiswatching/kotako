@@ -6,6 +6,7 @@ import {
   lightAt,
   mistAt,
   shaftsAt,
+  underWater,
 } from "../../../src/client/scene/light.ts";
 import type { Rgb } from "../../../src/client/scene/palette.ts";
 import { SUNRISE, SUNSET } from "../../../src/world/daylight.ts";
@@ -17,13 +18,13 @@ const HALF = { lit: 0.5, waxing: true };
 const NEW = { lit: 0, waxing: true };
 
 /** How brightly the stars show at an hour of a dry night with no moon. */
-const stars = (hour: number): number => lightAt(hour, "clear", NEW).stars;
+const stars = (hour: number): number => lightAt(hour, "calm", NEW).stars;
 
 describe("the light over the island", () => {
   it("has the sun rise in the east, cross the south and set in the west", () => {
-    const morning = lightAt(SUNRISE + 1, "clear").towardsSun;
-    const noon = lightAt((SUNRISE + SUNSET) / 2, "clear").towardsSun;
-    const evening = lightAt(SUNSET - 1, "clear").towardsSun;
+    const morning = lightAt(SUNRISE + 1, "calm").towardsSun;
+    const noon = lightAt((SUNRISE + SUNSET) / 2, "calm").towardsSun;
+    const evening = lightAt(SUNSET - 1, "calm").towardsSun;
 
     expect(morning[0]).toBeGreaterThan(0.8);
     expect(evening[0]).toBeLessThan(-0.8);
@@ -34,37 +35,37 @@ describe("the light over the island", () => {
   it("always comes from above, by day and by night", () => {
     const heights = Array.from(
       { length: 48 },
-      (_, half) => lightAt(half / 2, "clear").towardsSun[1]
+      (_, half) => lightAt(half / 2, "calm").towardsSun[1]
     );
 
     expect(Math.min(...heights)).toBeGreaterThan(0.1);
   });
 
   it("is brightest in the middle of the day and dim at night", () => {
-    const noon = lightAt(12, "clear");
-    const midnight = lightAt(0, "clear");
+    const noon = lightAt(12, "calm");
+    const midnight = lightAt(0, "calm");
 
     expect(brightness(noon.sun)).toBeGreaterThan(brightness(midnight.sun) * 2);
     expect(brightness(noon.sky)).toBeGreaterThan(brightness(midnight.sky) * 3);
   });
 
   it("goes out altogether for a moment as the sun and the moon change over", () => {
-    expect(brightness(lightAt(SUNRISE, "clear").sun)).toBeCloseTo(0);
-    expect(brightness(lightAt(SUNSET, "clear").sun)).toBeCloseTo(0);
+    expect(brightness(lightAt(SUNRISE, "calm").sun)).toBeCloseTo(0);
+    expect(brightness(lightAt(SUNSET, "calm").sun)).toBeCloseTo(0);
   });
 
   it("dims the sun in the rain and hides the stars", () => {
-    const clear = lightAt(13, "clear");
-    const rain = lightAt(13, "rain");
+    const clear = lightAt(13, "calm");
+    const rain = lightAt(13, "surge");
 
     expect(brightness(rain.sun)).toBeLessThan(brightness(clear.sun) / 2);
-    expect(lightAt(23, "clear", NEW).stars).toBe(1);
-    expect(lightAt(23, "rain", NEW).stars).toBe(0);
+    expect(lightAt(23, "calm", NEW).stars).toBe(1);
+    expect(lightAt(23, "surge", NEW).stars).toBe(0);
   });
 
   it("hazes the horizon and yellows the sun on a hot day, and leaves the sky be", () => {
-    const clear = lightAt(13, "clear");
-    const hot = lightAt(13, "hot");
+    const clear = lightAt(13, "calm");
+    const hot = lightAt(13, "warm");
 
     // Sandier down at the horizon: more red in it, and less blue.
     expect(hot.horizon[0]).toBeGreaterThan(clear.horizon[0]);
@@ -75,9 +76,9 @@ describe("the light over the island", () => {
   });
 
   it("keeps nearly all of the sun on a hot day, where rain takes most of it", () => {
-    const clear = lightAt(13, "clear");
-    const hot = lightAt(13, "hot");
-    const rain = lightAt(13, "rain");
+    const clear = lightAt(13, "calm");
+    const hot = lightAt(13, "warm");
+    const rain = lightAt(13, "surge");
 
     expect(brightness(hot.sun)).toBeGreaterThan(brightness(clear.sun) * 0.9);
     expect(brightness(hot.sun)).toBeGreaterThan(brightness(rain.sun) * 2);
@@ -85,8 +86,8 @@ describe("the light over the island", () => {
   });
 
   it("takes an hour past the end of the clock for the middle of the night", () => {
-    const midnight = lightAt(0, "clear");
-    const past = lightAt(25, "clear");
+    const midnight = lightAt(0, "calm");
+    const past = lightAt(25, "calm");
 
     expect(past.sun).toStrictEqual(midnight.sun);
     expect(past.sky).toStrictEqual(midnight.sky);
@@ -96,9 +97,9 @@ describe("the light over the island", () => {
   });
 
   it("is darker at night the less of the moon is lit", () => {
-    const full = lightAt(0, "clear", FULL);
-    const half = lightAt(0, "clear", HALF);
-    const dark = lightAt(0, "clear", NEW);
+    const full = lightAt(0, "calm", FULL);
+    const half = lightAt(0, "calm", HALF);
+    const dark = lightAt(0, "calm", NEW);
 
     expect(brightness(half.sun)).toBeLessThan(brightness(full.sun));
     expect(brightness(dark.sun)).toBeLessThan(brightness(half.sun) * 0.6);
@@ -108,11 +109,11 @@ describe("the light over the island", () => {
   });
 
   it("is the same by day whatever the moon is doing", () => {
-    expect(lightAt(13, "clear", NEW).sun).toStrictEqual(
-      lightAt(13, "clear", FULL).sun
+    expect(lightAt(13, "calm", NEW).sun).toStrictEqual(
+      lightAt(13, "calm", FULL).sun
     );
-    expect(lightAt(13, "clear", NEW).sky).toStrictEqual(
-      lightAt(13, "clear", FULL).sky
+    expect(lightAt(13, "calm", NEW).sky).toStrictEqual(
+      lightAt(13, "calm", FULL).sky
     );
   });
 
@@ -130,22 +131,22 @@ describe("the light over the island", () => {
   });
 
   it("leaves fewer stars to be seen the brighter the moon is", () => {
-    expect(lightAt(23, "clear", FULL).stars).toBeLessThan(
-      lightAt(23, "clear", HALF).stars
+    expect(lightAt(23, "calm", FULL).stars).toBeLessThan(
+      lightAt(23, "calm", HALF).stars
     );
-    expect(lightAt(23, "clear", FULL).stars).toBeGreaterThan(0.5);
+    expect(lightAt(23, "calm", FULL).stars).toBeGreaterThan(0.5);
   });
 
   it("shows the moon after dark, and not by day or through the rain", () => {
-    expect(lightAt(0, "clear", HALF).moonShown).toBe(1);
-    expect(lightAt(13, "clear", HALF).moonShown).toBe(0);
-    expect(lightAt(0, "rain", HALF).moonShown).toBe(0);
-    expect(lightAt(SUNSET + 0.5, "clear", HALF).moonShown).toBeGreaterThan(0);
-    expect(lightAt(SUNSET + 0.5, "clear", HALF).moonShown).toBeLessThan(1);
+    expect(lightAt(0, "calm", HALF).moonShown).toBe(1);
+    expect(lightAt(13, "calm", HALF).moonShown).toBe(0);
+    expect(lightAt(0, "surge", HALF).moonShown).toBe(0);
+    expect(lightAt(SUNSET + 0.5, "calm", HALF).moonShown).toBeGreaterThan(0);
+    expect(lightAt(SUNSET + 0.5, "calm", HALF).moonShown).toBeLessThan(1);
   });
 
   it("draws the moon low, the way its light comes from", () => {
-    const night = lightAt(0, "clear", HALF);
+    const night = lightAt(0, "calm", HALF);
     const [x, y, z] = night.towardsMoon;
     const [lightX, , lightZ] = night.towardsSun;
 
@@ -160,7 +161,7 @@ describe("the light over the island", () => {
     expect(lampGlowAt(12)).toBe(0);
     expect(lampGlowAt(21)).toBe(1);
     expect(lampGlowAt(2)).toBe(1);
-    expect(lightAt(12, "clear").stars).toBe(0);
+    expect(lightAt(12, "calm").stars).toBe(0);
   });
 
   it("shimmers with heat in the afternoon, and not in the cool of the day", () => {
@@ -170,26 +171,77 @@ describe("the light over the island", () => {
   });
 
   it("is misty at dawn, clear by mid-morning, and misty again in rain", () => {
-    expect(mistAt(6.1, "clear")).toBeCloseTo(1);
-    expect(mistAt(10, "clear")).toBe(0);
-    expect(mistAt(3, "clear")).toBe(0);
-    expect(mistAt(14, "rain")).toBeGreaterThan(0.4);
-    expect(mistAt(6.1, "hot")).toBeLessThan(mistAt(6.1, "clear"));
+    expect(mistAt(6.1, "calm")).toBeCloseTo(1);
+    expect(mistAt(10, "calm")).toBe(0);
+    expect(mistAt(3, "calm")).toBe(0);
+    expect(mistAt(14, "surge")).toBeGreaterThan(0.4);
+    expect(mistAt(6.1, "warm")).toBeLessThan(mistAt(6.1, "calm"));
   });
 
   it("knows the day from the night", () => {
-    expect(lightAt(12, "clear").day).toBe(1);
-    expect(lightAt(23, "clear").day).toBe(0);
-    expect(lightAt(SUNRISE - 0.5, "clear").day).toBe(0);
+    expect(lightAt(12, "calm").day).toBe(1);
+    expect(lightAt(23, "calm").day).toBe(0);
+    expect(lightAt(SUNRISE - 0.5, "calm").day).toBe(0);
   });
 
   it("pours in shafts when the sun is low, faintly at noon, never in rain", () => {
-    const early = shaftsAt(SUNRISE + 1.5, "clear");
-    const noon = shaftsAt((SUNRISE + SUNSET) / 2, "clear");
+    const early = shaftsAt(SUNRISE + 1.5, "calm");
+    const noon = shaftsAt((SUNRISE + SUNSET) / 2, "calm");
 
     expect(early).toBeGreaterThan(noon * 1.5);
     expect(noon).toBeGreaterThan(0);
-    expect(shaftsAt(SUNRISE + 1.5, "rain")).toBe(0);
-    expect(shaftsAt(1, "clear")).toBeLessThan(noon);
+    expect(shaftsAt(SUNRISE + 1.5, "surge")).toBe(0);
+    expect(shaftsAt(1, "calm")).toBeLessThan(noon);
+  });
+});
+
+describe("the light under the sea", () => {
+  const noon = (SUNRISE + SUNSET) / 2;
+
+  it("has the red taken out of whatever comes down through the water", () => {
+    const above = lightAt(noon, "calm");
+    const below = underWater(above);
+
+    expect(below.sun[0] / above.sun[0]).toBeLessThan(0.7);
+    expect(below.sun[2]).toBeCloseTo(above.sun[2], 5);
+    expect(below.sky[0] / above.sky[0]).toBeLessThan(0.7);
+    expect(below.bounce[1]).toBeLessThan(above.bounce[1]);
+    expect(below.towardsSun).toStrictEqual(above.towardsSun);
+  });
+
+  it("is the colour of the water all round: bright by day, dark by night", () => {
+    const day = underWater(lightAt(noon, "calm"));
+    const night = underWater(lightAt(1, "calm"));
+
+    expect(brightness(day.horizon)).toBeGreaterThan(
+      brightness(night.horizon) * 2
+    );
+    // Blue and green, and never the pale of a sky.
+    expect(day.horizon[2]).toBeGreaterThan(day.horizon[0] * 2);
+    expect(night.horizon[2]).toBeGreaterThan(night.horizon[0] * 2);
+    // Overhead is the underside of the surface, which is the brighter.
+    expect(brightness(day.zenith)).toBeGreaterThan(brightness(day.horizon));
+    expect(brightness(night.zenith)).toBeGreaterThan(brightness(night.horizon));
+  });
+
+  it("is darker water under a surge than on a calm day", () => {
+    expect(brightness(underWater(lightAt(noon, "surge")).horizon)).toBeLessThan(
+      brightness(underWater(lightAt(noon, "calm")).horizon)
+    );
+  });
+
+  it("shows neither the moon nor a star, and has more glow by night for it", () => {
+    const above = lightAt(1, "calm", NEW);
+    const below = underWater(above);
+
+    expect(above.stars).toBeGreaterThan(0);
+    expect(below.stars).toBe(0);
+    expect(below.moonShown).toBe(0);
+    expect(below.sky[2]).toBeGreaterThan(above.sky[2]);
+    // By day the glow is the sky's own, and no more.
+    expect(underWater(lightAt(noon, "calm")).sky[2]).toBeCloseTo(
+      lightAt(noon, "calm").sky[2],
+      5
+    );
   });
 });

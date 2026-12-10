@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
 
 interface TipProps {
-  /** Which side of the thing it names it shows on. */
-  side: "above" | "below";
+  /**
+   * Which side of the thing it names it shows on: over it or under it, or
+   * beside it, before it or after it as the page is read.
+   */
+  side: "above" | "below" | "before" | "after";
   /**
    * The end of that thing it lines up with on a narrow screen, where one
    * near the edge has no room to sit in the middle. Everywhere else, and
@@ -24,7 +27,7 @@ interface TipProps {
 export const Tip = ({ side, edge, children }: TipProps) => (
   <p
     aria-hidden="true"
-    className="bg-ink text-paper-bright pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 rounded-full px-3 py-1 text-sm/5 font-semibold whitespace-nowrap tabular-nums shadow-md not-group-hover:not-group-has-focus-visible:hidden data-[edge=page-end]:right-0 data-[edge=page-end]:left-auto data-[edge=page-end]:translate-x-0 data-[edge=page-start]:left-0 data-[edge=page-start]:translate-x-0 data-[side=above]:bottom-full data-[side=above]:-translate-y-2 data-[side=below]:top-full data-[side=below]:translate-y-2 max-sm:data-[edge=end]:right-0 max-sm:data-[edge=end]:left-auto max-sm:data-[edge=end]:translate-x-0 max-sm:data-[edge=start]:left-0 max-sm:data-[edge=start]:translate-x-0"
+    className="bg-foam text-ink pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 rounded-full px-3 py-1 text-sm/5 font-bold whitespace-nowrap tabular-nums shadow-[0_6px_14px_-8px_rgb(15_35_22/0.7)] not-group-hover:not-group-has-focus-visible:hidden data-[edge=page-end]:right-0 data-[edge=page-end]:left-auto data-[edge=page-end]:translate-x-0 data-[edge=page-start]:left-0 data-[edge=page-start]:translate-x-0 data-[side=above]:bottom-full data-[side=above]:-translate-y-2 data-[side=after]:top-1/2 data-[side=after]:left-full data-[side=after]:translate-x-2.5 data-[side=after]:-translate-y-1/2 data-[side=before]:top-1/2 data-[side=before]:right-full data-[side=before]:left-auto data-[side=before]:-translate-x-2.5 data-[side=before]:-translate-y-1/2 data-[side=below]:top-full data-[side=below]:translate-y-2 max-sm:data-[edge=end]:right-0 max-sm:data-[edge=end]:left-auto max-sm:data-[edge=end]:translate-x-0 max-sm:data-[edge=start]:left-0 max-sm:data-[edge=start]:translate-x-0"
     data-edge={edge}
     data-side={side}
   >

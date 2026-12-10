@@ -193,10 +193,10 @@ const outlines = (clouds: readonly Cloud[]): DataTexture => {
 
 /** How fast the clouds drift in each weather, in metres a second. */
 const DRIFT: Readonly<Record<Weather, number>> = {
-  breezy: 6.5,
-  clear: 3,
-  hot: 1.4,
-  rain: 5,
+  murky: 6.5,
+  calm: 3,
+  warm: 1.4,
+  surge: 5,
 };
 
 /** The way they drift, as an angle on the map: with the wind. */
@@ -204,10 +204,10 @@ const DRIFTS = 0.32;
 
 /** How big the clouds are in each weather, and how grey. */
 const COVER: Readonly<Record<Weather, number>> = {
-  breezy: 1,
-  clear: 0.9,
-  hot: 0.6,
-  rain: 1.9,
+  murky: 1,
+  calm: 0.9,
+  warm: 0.6,
+  surge: 1.9,
 };
 
 const RAIN_GREY = 0.52;
@@ -333,7 +333,7 @@ export const createClouds = (): Clouds => {
         cover === null
           ? COVER[weather]
           : cover + (COVER[weather] - cover) * ease;
-      const wanted = weather === "rain" ? RAIN_GREY : 1;
+      const wanted = weather === "surge" ? RAIN_GREY : 1;
       grey = grey === null ? wanted : grey + (wanted - grey) * ease;
 
       const moved = (DRIFT[weather] * Math.max(elapsed, 0)) / FIELD;
@@ -346,7 +346,7 @@ export const createClouds = (): Clouds => {
       slant.value.set(x / steep, z / steep);
       // Rain clouds are one grey lid, which throws no shadows of its own.
       shade.value =
-        SHADE * clamp(0.3 + day * 0.7, 0, 1) * (weather === "rain" ? 0 : 1);
+        SHADE * clamp(0.3 + day * 0.7, 0, 1) * (weather === "surge" ? 0 : 1);
 
       material.color.setScalar(grey);
       material.opacity =

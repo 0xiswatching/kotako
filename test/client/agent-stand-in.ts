@@ -7,8 +7,8 @@ import { CLOCK_MESSAGE } from "../../src/world/viewer.ts";
 import type { ClockMessage, ViewerState } from "../../src/world/viewer.ts";
 
 /**
- * The viewer listens to the island over a WebSocket, through `useAgent` from
- * the Agents SDK. The tests have no island to listen to and must not open a
+ * The viewer listens to the reef over a WebSocket, through `useAgent` from
+ * the Agents SDK. The tests have no reef to listen to and must not open a
  * socket, so this takes that hook's place. It keeps what a page set it up
  * with, and lets a test play the server's part.
  *
@@ -18,7 +18,7 @@ import type { ClockMessage, ViewerState } from "../../src/world/viewer.ts";
  * Importing this file is what puts it there, for every test that runs after.
  */
 
-/** What the island sends as its state: a world, or null before it has one. */
+/** What the reef sends as its state: a world, or null before it has one. */
 type Sent = ViewerState | null;
 
 /** What a page sets the hook up with, as the real one takes it. */
@@ -30,7 +30,16 @@ interface Line {
   name: string;
   /** The latest state the server sent. Undefined until it sends one. */
   state: Sent | undefined;
+  /** Sends the server words, which are kept for a test to read. */
+  send: (text: string) => void;
 }
+
+/** What every page has sent the server, first to last. */
+export const sent: string[] = [];
+
+const send = (text: string): void => {
+  sent.push(text);
+};
 
 /** One page that is listening, and the way to tell it something. */
 interface Listener {
@@ -61,7 +70,7 @@ const useAgent = (setUp: SetUp): Line => {
     };
   });
 
-  return { agent: setUp.agent, name: setUp.name ?? "default", state };
+  return { agent: setUp.agent, name: setUp.name ?? "default", send, state };
 };
 
 mock.module("agents/react", () => ({ useAgent }));
@@ -79,7 +88,7 @@ export const openLine = async (): Promise<void> => {
   });
 };
 
-/** The connection drops, as when the island is restarted. */
+/** The connection drops, as when the reef is restarted. */
 export const closeLine = async (): Promise<void> => {
   await act(() => {
     for (const setUp of listening()) {
@@ -108,7 +117,7 @@ export const sendMessage = async (
   });
 };
 
-/** The server says what the time on the island is, as it does on connecting. */
+/** The server says what the time on the reef is, as it does on connecting. */
 export const sendClock = async (now: number): Promise<void> => {
   const message: ClockMessage = { now, type: CLOCK_MESSAGE };
 

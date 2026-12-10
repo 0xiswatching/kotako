@@ -1,6 +1,6 @@
 ---
 title: Development
-description: Running Pikku on your own machine, the commands, the settings for one machine, the studio and the tests.
+description: Running Kotako on your own machine, the commands, the settings for one machine, the studio and the tests.
 sidebar:
   icon: terminal
 ---
@@ -17,7 +17,7 @@ bun run dev
 Two things, from one command.
 
 - **The site**, at `http://localhost:4321`. [Blume](https://useblume.dev) serves it and reloads it as you edit. It is the viewer and these docs together, with the docs' assistant and search.
-- **The Worker**, beside it on port 8787, under Wrangler. In development it is the world alone, and holds Pikku's world in a local Durable Object.
+- **The Worker**, beside it on port 8787, under Wrangler. In development it is the world alone, and holds Kotako's world in a local Durable Object.
 
 The site passes on to the Worker what is the world's to answer: the live connection, under `/agents`, and everything under `/api/` but the site's own, which is `/api/ask`, whatever is under `/api/docs/`, and the pages of the [API reference](/api) under `/api/reading/`, `/api/giving/` and `/api/looking-after/`. So the browser only ever talks to port 4321, and there is one world however it is reached.
 
@@ -37,13 +37,13 @@ The world is saved under `.wrangler/state` in the project folder, and carries on
 | --- | --- |
 | `bun run dev` | Runs the site and the Worker together |
 | `bun run build` | Builds the site into `dist/`: its pages, and the Worker that serves them |
-| `bun run preview` | Builds the site and serves it from the Worker, as a deployed Pikku does |
+| `bun run preview` | Builds the site and serves it from the Worker, as a deployed Kotako does |
 | `bun run test` | Runs the tests |
 | `bun run check` | Lints and checks formatting, with [Ultracite](https://www.ultracite.ai) |
 | `bun run fix` | Fixes what it can of both |
 | `bun run types` | Regenerates the Worker's types and typechecks. Rerun it after changing `wrangler.jsonc` |
 | `bun run deploy` | Builds the site and deploys the Worker. See [Deploying](/docs/running/deploying) |
-| `bun run admin` | Looks after a running Pikku from the terminal. See [The admin page](/docs/running/admin#from-the-command-line) |
+| `bun run admin` | Looks after a running Kotako from the terminal. See [The admin page](/docs/running/admin#from-the-command-line) |
 
 A pre-commit hook runs `check`, `test` and `types`.
 
@@ -57,11 +57,11 @@ A pre-commit hook runs `check`, `test` and `types`.
 
 Settings that are yours alone go in a file named `.dev.vars` at the top of the project. Git ignores it. Restart `bun run dev` after changing it.
 
-It is the only place the world on your machine takes them from. Nothing is read from a `.env` file or from your shell, so a key for OpenAI that is exported there gives Pikku no mind and costs nothing.
+It is the only place the world on your machine takes them from. Nothing is read from a `.env` file or from your shell, so a key for Claude's API that is exported there gives Kotako no mind and costs nothing.
 
 ```sh title=".dev.vars"
-# Give Pikku a mind. Without it the stand-in runs, which costs nothing.
-OPENAI_API_KEY=sk-...
+# Give Kotako a mind. Without it the stand-in runs, which costs nothing.
+ANTHROPIC_API_KEY=sk-ant-...
 
 # Open the admin page. At least sixteen characters.
 ADMIN_SECRET=something-long-and-random
@@ -77,7 +77,7 @@ Every setting is listed in [Configuration](/docs/reference/configuration).
 
 :::note
 
-Blume warns at the start that `OPENAI_API_KEY` is not set, as the docs' assistant needs it. It looks in the environment and not in `.dev.vars`, so it says so even when the key is there. The assistant reads `.dev.vars` all the same. Without a key it answers that it is not configured, and nothing else is any different.
+Blume warns at the start that `ANTHROPIC_API_KEY` is not set, as the docs' assistant needs it. It looks in the environment and not in `.dev.vars`, so it says so even when the key is there. The assistant reads `.dev.vars` all the same. Without a key it answers that it is not configured, and nothing else is any different.
 
 It may also warn that `GITHUB_TOKEN` is not set. [The changelog](/changelog) is read from the repository's releases on GitHub, which needs no token for a public repository. If the releases cannot be read, the changelog is empty and nothing else is any different.
 
@@ -85,7 +85,7 @@ It may also warn that `GITHUB_TOKEN` is not set. [The changelog](/changelog) is 
 
 ## A faster clock
 
-A day for Pikku is a real day, which is a long time to wait when you are checking that bedtime works. `CLOCK_SCALE` is how many of the island's milliseconds pass for each real one.
+A day for Kotako is a real day, which is a long time to wait when you are checking that bedtime works. `CLOCK_SCALE` is how many of the reef's milliseconds pass for each real one.
 
 | `CLOCK_SCALE` | A day passes in |
 | ------------- | --------------- |
@@ -93,29 +93,32 @@ A day for Pikku is a real day, which is a long time to wait when you are checkin
 | `24`          | An hour         |
 | `240`         | Six minutes     |
 
-A real mind still takes a second or two to answer, so on a very fast clock Pikku is slow to react, and a faster clock means more turns in a real hour, which costs more. The tests always run at normal speed.
+A real mind still takes a second or two to answer, so on a very fast clock Kotako is slow to react, and a faster clock means more turns in a real hour, which costs more. The tests always run at normal speed.
 
 ## The studio
 
-`/studio` shows the island with Pikku doing any one thing, at any hour, in any weather, and with the tide and the moon wherever they are wanted. The weather is held for as long as the page is open, and can be one the hour would never have, such as heat at night. It is there in development only, and the built site has no such address. It is the way to look at a change to the scene.
+`/studio` shows the picture with Kotako doing any one thing, at any hour, in any state of the sea, and with the tide and the moon wherever they are wanted. The sea is held for as long as the page is open, and can be one the hour would never have, such as warm water at night. Setting the tide moves the top of the water over the Shallows, brings the tops of the tide pools out of it at low water, and changes where Kotako plays there. It is there in development only, and the built site has no such address. It is the way to look at a change to the scene.
 
 ```txt
-http://localhost:4321/studio?doing=sleeping&place=hollow&hour=22
+http://localhost:4321/studio?doing=sleeping&place=den&hour=22
 ```
 
 | Option | What it sets | Default |
 | --- | --- | --- |
-| `doing` | What Pikku is doing: `idle`, `walking`, `waiting`, `thinking`, `inspecting`, `wandering`, `watching`, `browsing`, `making`, `posting`, `sleeping`, or what a place is for, such as `eat` or `paddle` | `idle` |
-| `place` | Where, by a place's ID: `hollow`, `patch`, `lookout`, `soak`, `shed`, `cafe`, `jetty` or `cove` | `jetty` |
-| `to` | Where a walk is headed | `cafe` |
-| `landmark` | A landmark to be out at, or with `doing=walking` to walk out to, by its ID: `orchard`, `hives`, `cairn`, `boat`, `wall`, `bench` or `pools`. It takes the place of `place`. The rock pools are under the sea unless `tide` is `low` or `lowest` | none |
-| `thought` | Something for Pikku to be thinking, to see the bubble with | none |
-| `said` | Something for Pikku to have said out loud, to see that bubble with | none |
-| `hour` | The hour on the island's clock, from 0 to 24 | `10` |
-| `weather` | `clear`, `breezy`, `rain` or `hot` | `clear` |
+| `doing` | What Kotako is doing: `idle`, `walking`, `waiting`, `thinking`, `inspecting`, `wandering`, `watching`, `browsing`, `making`, `posting`, `sleeping`, or what a place is for, such as `eat` or `play` | `idle` |
+| `face` | A [face](/docs/viewer/scene#it-has-a-face) for Kotako to wear whatever it is doing: `content`, `happy`, `delighted`, `blissful`, `curious`, `surprised`, `focused`, `keen`, `sleepy`, `yawning`, `asleep`, `hungry`, `munching`, `grumpy`, `lonely`, `worried`, `bored`, `smug`, `silly` or `dizzy`. `own` leaves Kotako to choose | `own` |
+| `needs` | How full every one of Kotako's needs is, from 0 to 1, to see the faces it has for being short of things | `0.8` |
+| `mood` | How far Kotako's mood has been moved, from -0.8 to 0.3, to see the faces it has for its mood | `0` |
+| `place` | Where, by a place's ID: `den`, `clams`, `dropoff`, `seep`, `wreck`, `mooring`, `pass` or `shallows` | `pass` |
+| `to` | Where Kotako is headed, with `doing=walking` | `mooring` |
+| `landmark` | A landmark to be out at, or with `doing=walking` to go out to, by its ID: `anemones`, `vents`, `fan`, `anchor`, `coral`, `arch` or `pools`. It takes the place of `place`. The tide pools are under the sea unless `tide` is `low` or `lowest` | none |
+| `thought` | Something for Kotako to be thinking, to see the bubble with | none |
+| `said` | Something for Kotako to have written in ink, to see that bubble with | none |
+| `hour` | The hour on the reef's clock, from 0 to 24 | `10` |
+| `weather` | How the sea is: `calm`, `murky`, `surge` or `warm` | `calm` |
 | `tide` | How high the sea is held: `lowest`, `low`, `middle`, `high` or `highest`. `own` leaves it to the world's own tide at that hour | `own` |
 | `moon` | The moon to hold in the sky, by its phase: `new`, `waxing crescent`, `first quarter`, `waxing gibbous`, `full`, `waning gibbous`, `last quarter` or `waning crescent`. `own` leaves it to the moon of that night | `own` |
-| `month` | The month to hold [the year](/docs/island/the-year) at, from `1` for January to `12`. `own` leaves it to the month the studio's own day falls in, which is October | `own` |
+| `month` | The month to hold [the year](/docs/reef/the-year) at, from `1` for January to `12`. `own` leaves it to the month the studio's own day falls in, which is October | `own` |
 | `since` | How many seconds into the activity to begin | `60` |
 | `speed` | How many times faster than life time passes | `1` |
 | `swing`, `tip` | How far round the camera is swung and how far up it is tipped, in degrees | `0` |
@@ -123,7 +126,9 @@ http://localhost:4321/studio?doing=sleeping&place=hollow&hour=22
 | `tier` | How much work goes into the picture: `full`, `lean` or `plain` | `full` |
 | `gifts` | `on` leaves a few things at the place | off |
 
-Look at a change by day and by night. Much of the island is different after dark.
+The [whale](/docs/viewer/scene#a-whale-goes-by-overhead) keeps to the reef's clock, five minutes to a round from the hour, so `since` says where she is and `speed=0` holds her there: `hour=10&since=147&speed=0` has her over the middle of the reef, and with `place=clams&swing=100&tip=-4` she is in the picture.
+
+Look at a change by day and by night. Much of the reef is different after dark.
 
 ## Tests
 
@@ -140,11 +145,11 @@ The tests are in `test/`, in folders that match `src/`.
 
 `bun run test` also measures how much of the code each lot ran, and fails unless that is all of it: every line and every function of each file. The tables it prints name any line that was missed.
 
-Bun counts only the files its tests load, so one test, `test/measure/measured.test.ts`, loads every file of the code: a new file with no test of its own fails the run. That test also names the files left out, and why. They are the Durable Object, its storage and its Worker, which are tested inside workerd, where Bun cannot measure them and Vitest does (`vitest.config.ts` names them); what draws the island with the graphics card and what plays its sound, which need a real browser; the Workers that only the Workers runtime can load; and the scripts that begin work as soon as they are loaded.
+Bun counts only the files its tests load, so one test, `test/measure/measured.test.ts`, loads every file of the code: a new file with no test of its own fails the run. That test also names the files left out, and why. They are the Durable Object, its storage and its Worker, which are tested inside workerd, where Bun cannot measure them and Vitest does (`vitest.config.ts` names them); what draws the reef with the graphics card and what plays its sound, which need a real browser; the Workers that only the Workers runtime can load; and the scripts that begin work as soon as they are loaded.
 
 Run by themselves, `bun test` and `bunx vitest run` measure nothing, so the tests in one file can be run alone: `bun test test/world/map.test.ts`.
 
-Tests cost nothing. Anything that talks to OpenAI's Agents API is tested against a pretend one, in `test/fake-agents-api.ts`, and anything that talks to X against a pretend X, in `test/fake-x-api.ts`. No test posts anything anywhere. What a page under test asks of the server is answered by the test, and fails if the test has no answer for it. The tests of the Durable Object pin the mind to the stand-in and the clock to real time, whatever your `.dev.vars` says. A few of them, in `test/agent/keyed/`, test what the Durable Object builds to talk to OpenAI with: they give it a key that is not one, models it knows a price for, and a pretend API in place of the real one. Whatever a Worker under test asks of the network is refused, so that no test can spend money.
+Tests cost nothing. Anything that talks to Claude's API is tested against a pretend one, in `test/fake-claude-api.ts`, and anything that talks to X against a pretend X, in `test/fake-x-api.ts`. No test posts anything anywhere. What a page under test asks of the server is answered by the test, and fails if the test has no answer for it. The tests of the Durable Object pin the mind to the stand-in and the clock to real time, whatever your `.dev.vars` says. A few of them, in `test/agent/keyed/`, test what the Durable Object builds to talk to Claude with: they give it a key that is not one, models it knows a price for, and a pretend API in place of the real one. Whatever a Worker under test asks of the network is refused, so that no test can spend money.
 
 ## Trying a build
 
@@ -152,7 +157,7 @@ Tests cost nothing. Anything that talks to OpenAI's Agents API is tested against
 bun run preview
 ```
 
-This builds the site and serves it from the Worker alone, on port 8787, with no dev server in front. It is what a deployed Pikku is, on your machine.
+This builds the site and serves it from the Worker alone, on port 8787, with no dev server in front. It is what a deployed Kotako is, on your machine.
 
 A preview takes its settings from `.dev.vars` at the top of the project, as development does, so it has the same clock and the same mind. A build also leaves a copy of the file beside the built Worker, in `dist/server/`, which is read only if Wrangler is pointed at the built config itself. The copy stays on your machine: git ignores `dist/`, and a deploy does not send it.
 
@@ -160,21 +165,21 @@ A preview takes its settings from `.dev.vars` at the top of the project, as deve
 
 | Path | What |
 | --- | --- |
-| `src/world/` | The simulation: places, needs, weather and the clock. Plain TypeScript with no dependencies, shared by the Worker and the viewer |
+| `src/world/` | The simulation: places, needs, the state of the sea and the clock. Plain TypeScript with no dependencies, shared by the Worker and the viewer |
 | `src/server/` | The Worker and the Durable Object |
 | `src/server/mind/` | The mind, and the stand-in that takes its place when there is no key |
 | `src/server/memory/` | The rules for what is remembered |
 | `src/server/jobs/` | The work done beside the mind: going over the day, reading the web, making things and judging gifts |
 | `src/server/db/` | What is kept in SQLite |
 | `src/client/` | The viewer |
-| `src/client/scene/` | The island in three dimensions |
+| `src/client/scene/` | The reef in three dimensions |
 | `src/client/sound/` | What is heard |
-| `src/client/hud/`, `src/client/panels/` | What is laid over the island, and the almanac's pages |
+| `src/client/hud/`, `src/client/panels/` | What is laid over the reef, and the almanac's pages |
 | `src/client/live/` | Following the server |
 | `pages/` | The viewer's addresses, as pages of the site |
 | `docs/` | These docs, in Markdown |
 | `test/` | Tests for each of these, in matching folders |
-| `scripts/` | The Agents API test, the admin commands and the last step of a build |
+| `scripts/` | The paid check of the mind, the admin commands and the last step of a build |
 | `blume.config.ts` | The site's settings, and what starts the Worker beside it in development |
 | `wrangler.jsonc` | The Worker's settings |
 

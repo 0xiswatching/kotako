@@ -3,22 +3,24 @@ import { PLACES, WALK_SPEED, isPlaceId, lineLength, routeLine } from "./map.ts";
 import { belowFor, tideAt } from "./tide.ts";
 
 /**
- * The landmarks: things that stand on the island away from the tracks. No
- * track leads to one and none is for anything. Each is a short walk over
- * open ground from one of the places, and Pikku knows of none of them until
+ * The landmarks: things that stand on the reef away from the tracks. No
+ * track leads to one and none is for anything. Each is a short way over
+ * open reef from one of the places, and Kotako knows of none of them until
  * a wander off the track from that place comes across it.
  *
- * One of them is under the sea for most of the day. It can only be come
- * across, or walked back out to, while the tide is low.
+ * One of them is the top of the reef, which the sea is over for most of the
+ * day. It is only pools while the tide is low, and can only be come across,
+ * or gone back out to, then: Kotako crawls out over the wet rock, as an
+ * octopus will.
  */
 
 export const LANDMARK_IDS = [
-  "orchard",
-  "hives",
-  "cairn",
-  "boat",
-  "wall",
-  "bench",
+  "anemones",
+  "vents",
+  "fan",
+  "anchor",
+  "coral",
+  "arch",
   "pools",
 ] as const;
 
@@ -30,11 +32,11 @@ const KNOWN_LANDMARKS = new Set<string>(LANDMARK_IDS);
 export const isLandmarkId = (value: string): value is LandmarkId =>
   KNOWN_LANDMARKS.has(value);
 
-/** A landmark. Its point on the map is where Pikku stands at it. */
+/** A landmark. Its point on the map is where Kotako stops at it. */
 export interface Landmark extends Point {
   id: LandmarkId;
   name: string;
-  /** What it is, in a sentence, as Pikku is told on first coming across it. */
+  /** What it is, in a sentence, as Kotako is told on first coming across it. */
   blurb: string;
   /** The place it is a wander from. */
   near: PlaceId;
@@ -50,79 +52,85 @@ export interface Landmark extends Point {
 }
 
 /**
- * How low the tide has to be to leave the rock pools dry. The smallest
- * tides only just get there, and the biggest leave them out for some hours.
+ * How low the tide has to be to leave the tide pools out of the sea. The
+ * smallest tides only just get there, and the biggest leave them out for
+ * some hours.
  */
 const POOLS_BELOW = -0.6;
 
 export const LANDMARKS: Readonly<Record<LandmarkId, Landmark>> = {
-  bench: {
-    blurb: "A bench above the shore, on its own, looking out to sea.",
-    id: "bench",
-    name: "the bench above the shore",
-    near: "jetty",
-    via: [],
-    x: 870.5,
-    y: 523.5,
-  },
-  boat: {
-    blurb: "An old blue boat, pulled up on the sand and left there.",
-    id: "boat",
-    name: "the beached boat",
-    near: "cove",
+  anchor: {
+    blurb:
+      "An old anchor, lying on its side in the sand and grown over with weed and barnacles.",
+    id: "anchor",
+    name: "the old anchor",
+    near: "shallows",
     via: [],
     x: 252,
     y: 558,
   },
-  cairn: {
-    blurb: "A cairn: stones piled one on another, at the top of the hill.",
-    id: "cairn",
-    name: "the cairn",
-    near: "lookout",
-    // Round the north side of the flag, and not through it.
+  anemones: {
+    blurb:
+      "A field of anemones: a shelf of rock covered in them, all leaning the same way with the water.",
+    id: "anemones",
+    name: "the anemone field",
+    near: "clams",
+    via: [],
+    x: 392,
+    y: 284,
+  },
+  arch: {
+    blurb:
+      "A stone arch: the reef is worn right through here, and has left a doorway of rock with open water on both sides.",
+    id: "arch",
+    name: "the stone arch",
+    near: "pass",
+    via: [],
+    x: 870.5,
+    y: 523.5,
+  },
+  coral: {
+    blurb:
+      "A brain coral: one round boulder of coral, with grooves wandering all over it and never crossing.",
+    id: "coral",
+    name: "the brain coral",
+    near: "den",
+    via: [],
+    x: 277,
+    y: 285,
+  },
+  fan: {
+    blurb:
+      "A great sea fan: one flat fan of red lace, standing out from the lip of the drop and leaning with the current.",
+    id: "fan",
+    name: "the great sea fan",
+    near: "dropoff",
+    // Round the north side of the ledge, and not over it.
     via: [{ x: 608, y: 100 }],
     x: 626,
     y: 93,
   },
-  hives: {
-    blurb: "Three beehives, standing together in the grass.",
-    id: "hives",
-    name: "the beehives",
-    near: "soak",
-    via: [],
-    x: 552,
-    y: 369,
-  },
   pools: {
     blurb:
-      "Rock pools: low rocks down by the water's edge, with the sea left behind in the hollows of them. They are under the water unless the tide is well out.",
+      "Tide pools: the top of the reef, out of the sea, with water left behind in the hollows of it. The sea is over them unless the tide is well out.",
     id: "pools",
-    name: "the rock pools",
-    near: "cove",
-    showing: "Low rocks are showing, down by the water's edge.",
+    name: "the tide pools",
+    near: "shallows",
+    showing: "The top of the reef is out of the water near by, wet and dark.",
     uncoveredBelow: POOLS_BELOW,
     via: [],
     x: 320,
     y: 582,
   },
-  orchard: {
+  vents: {
     blurb:
-      "An old orchard: orange trees in rows, and what was left among them when the picking stopped.",
-    id: "orchard",
-    name: "the old orchard",
-    near: "patch",
+      "The bubble vents: cracks in the sand where threads of warm bubbles come up and wobble all the way to the top.",
+    id: "vents",
+    name: "the bubble vents",
+    near: "seep",
     via: [],
-    x: 392,
-    y: 284,
-  },
-  wall: {
-    blurb: "A run of old stone wall, standing by itself in the grass.",
-    id: "wall",
-    name: "the old wall",
-    near: "hollow",
-    via: [],
-    x: 277,
-    y: 285,
+    x: 552,
+    y: 369,
   },
 };
 
@@ -175,7 +183,7 @@ export interface Walk {
   landmark?: LandmarkId;
 }
 
-/** The line Pikku walks along on a walk, as map points. */
+/** The line Kotako walks along on a walk, as map points. */
 export const walkLine = (walk: Walk): Point[] => {
   const back =
     walk.leaving === undefined

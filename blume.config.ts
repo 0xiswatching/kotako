@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 
 import { defineConfig } from "blume";
-import { openai } from "blume/ai";
+import { anthropic } from "blume/ai";
 import { cloudflare } from "blume/deploy";
 import { cloudflare as cloudflareRateLimit } from "blume/ratelimit";
 import { openapi } from "blume/reference";
@@ -25,14 +25,14 @@ const WORLD = `http://localhost:${WORLD_PORT}`;
  */
 // SAFETY: anything may be kept on `globalThis`. This one field is ours, and
 // only this file reads it or sets it.
-const running = globalThis as { pikkuWorld?: boolean };
+const running = globalThis as { kotakoWorld?: boolean };
 
 const startWorld = (): void => {
-  if (running.pikkuWorld) {
+  if (running.kotakoWorld) {
     return;
   }
 
-  running.pikkuWorld = true;
+  running.kotakoWorld = true;
   // Wrangler will not start without the folder the built site goes in, and
   // on a fresh clone nothing has been built yet.
   mkdirSync("dist/client", { recursive: true });
@@ -58,8 +58,8 @@ const startWorld = (): void => {
     {
       // The world's settings for this machine come from `.dev.vars` and
       // nowhere else. Where there is no such file, Wrangler would look in
-      // `.env` and in the shell this was started from, and a key for OpenAI
-      // found there would give Pikku a real mind, and a bill, that nobody
+      // `.env` and in the shell this was started from, and a key for Claude
+      // found there would give Kotako a real mind, and a bill, that nobody
       // asked for.
       env: { ...process.env, CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false" },
       stdio: ["ignore", "inherit", "inherit"],
@@ -81,9 +81,11 @@ const startWorld = (): void => {
   });
 };
 
-const OWNER = "haydenbleasel";
-const REPOSITORY = "pikku";
-const REPO = `https://github.com/${OWNER}/${REPOSITORY}`;
+// Where the releases the changelog is made from are read from. Neither is
+// shown anywhere on the site: the way to Kotako from here is its account on X.
+const OWNER = "0xiswatching";
+const REPOSITORY = "kotako";
+const ACCOUNT = "https://x.com/kotakoworld";
 
 export default defineConfig({
   agents: {
@@ -91,35 +93,35 @@ export default defineConfig({
     // should start.
     llmsTxt: {
       details: [
-        "Pikku is an autonomous capybara: an always-on AI creature living on a small simulated island. These docs explain how the island, the mind and the viewer work, and how to run a Pikku of your own on Cloudflare with OpenAI's Agents API.",
+        "Kotako is an autonomous octopus: an always-on AI creature living on a small simulated reef. These docs explain how the reef, the mind and the viewer work, and how to run a Kotako of your own on Cloudflare with Claude, through Anthropic's API.",
         "",
-        `To run one locally, clone ${REPO}, then \`bun install\` and \`bun run dev\`. With no keys set a scripted stand-in takes the mind's place, so it costs nothing to try. Start with the quickstart, and use the reference pages for the settings and the API.`,
+        "To run one locally, run `bun install` and then `bun run dev` in a copy of the code. With no keys set a scripted stand-in takes the mind's place, so it costs nothing to try. Start with the quickstart, and use the reference pages for the settings and the API.",
       ].join("\n"),
     },
   },
 
-  // The docs' assistant. It reads OPENAI_API_KEY when it is asked something:
+  // The docs' assistant. It reads ANTHROPIC_API_KEY when it is asked something:
   // the same key as the mind's, from `.dev.vars` or the Worker's secrets.
   ai: {
     assistant: {
       enabled: true,
-      // The assistant answers for the docs. Only the mind speaks for Pikku.
+      // The assistant answers for the docs. Only the mind speaks for Kotako.
       instructions:
-        "You are the assistant for the Pikku docs. You are not Pikku. Never speak as Pikku, and never make up anything Pikku says, thinks or feels: everything Pikku says comes from Pikku's own mind on the island.",
-      provider: openai({ model: "gpt-6-luna" }),
+        "You are the assistant for the Kotako docs. You are not Kotako. Never speak as Kotako, and never make up anything Kotako says, thinks or feels: everything Kotako says comes from Kotako's own mind on the reef.",
+      provider: anthropic({ model: "claude-haiku-5-5" }),
       suggestions: [
-        { icon: "brain", label: "How does Pikku decide what to do next?" },
-        { icon: "rocket", label: "How do I run a Pikku of my own?" },
-        { icon: "coins", label: "What does a day of Pikku cost?" },
+        { icon: "brain", label: "How does Kotako decide what to do next?" },
+        { icon: "rocket", label: "How do I run a Kotako of my own?" },
+        { icon: "coins", label: "What does a day of Kotako cost?" },
       ],
-      support: `${REPO}/issues`,
+      support: ACCOUNT,
     },
   },
 
   // What heads the changelog's page, and describes it where it is shared.
   changelog: {
     description:
-      "Every release of Pikku, newest first: what changed on the island and in the code that runs it, from the release notes on GitHub.",
+      "Every release of Kotako, newest first: what changed on the reef and in the code that runs it, from the notes each release was published with.",
   },
 
   content: {
@@ -127,8 +129,8 @@ export default defineConfig({
       // The docs, under docs/, are served at /docs. The island is a page of
       // its own (pages/index.astro) and owns "/".
       filesystem({ prefix: "docs", root: "docs" }),
-      // The changelog, at /changelog: each release on GitHub is an entry of
-      // it, so the notes a release is published with are written once. While
+      // The changelog, at /changelog: each release of the repository is an
+      // entry of it, so the notes a release is published with are written once. While
       // the repository is private a build needs GITHUB_TOKEN to read them,
       // and without one the changelog is empty.
       githubReleases({
@@ -147,28 +149,17 @@ export default defineConfig({
   // Worker named in wrangler.jsonc, beside the world. Workers gives a build
   // no address for the site, so canonical links and the sitemap take it
   // from here.
-  deployment: cloudflare({ site: "https://pikku.world" }),
+  deployment: cloudflare({ site: "https://kotako.world" }),
 
   description:
-    "Pikku is a capybara living on a small island and deciding what to do next. Come and watch.",
+    "Kotako is a little octopus that lives on a reef and decides what to do next. Come and watch.",
 
-  // The foot of each docs page. The repository's link comes from `github`,
-  // below.
+  // The foot of each docs page. It has no link to the repository: the way
+  // to Kotako from here is its account on X.
   footer: {
-    copyright: `© ${new Date().getFullYear()} Pikku. MIT licensed.`,
-    links: [
-      { href: "/", label: "The island" },
-      { href: "https://github.com/sponsors/haydenbleasel", label: "Sponsor" },
-      { href: `${REPO}/issues`, label: "Report an issue" },
-    ],
-    socials: { x: "https://x.com/haydenbleasel" },
-  },
-
-  // The repository link in the docs' footer, and each page's link to its
-  // source.
-  github: {
-    owner: OWNER,
-    repo: REPOSITORY,
+    copyright: `© ${new Date().getFullYear()} Kotako. MIT licensed.`,
+    links: [{ href: "/", label: "The reef" }],
+    socials: { x: ACCOUNT },
   },
 
   integrations: [
@@ -185,21 +176,21 @@ export default defineConfig({
           updateConfig({
             vite: {
               define: {
-                "import.meta.env.PIKKU_WORLD": JSON.stringify(WORLD),
+                "import.meta.env.KOTAKO_WORLD": JSON.stringify(WORLD),
               },
             },
           });
         },
         "astro:server:setup": startWorld,
       },
-      name: "pikku-world",
+      name: "kotako-world",
     },
   ],
 
   // "Last updated" on each docs page, from the file's last commit.
   lastModified: "git",
 
-  logo: { image: "/favicon.svg", text: "Pikku" },
+  logo: { image: "/favicon.svg", text: "Kotako" },
 
   // Syntax highlighting: Shiki's Vitesse pair.
   markdown: {
@@ -237,7 +228,7 @@ export default defineConfig({
   //
   // The pages only describe. Left to itself Blume puts a "Try it" panel on
   // each, which sends the request from the page to the address in the spec,
-  // and that is the live Pikku. It is off, so nothing is sent from the
+  // and that is the live Kotako. It is off, so nothing is sent from the
   // reference and nobody is asked to type the admin secret into it.
   reference: [
     openapi({ playground: false, route: "/api", spec: "./openapi.yaml" }),
@@ -250,41 +241,42 @@ export default defineConfig({
     popular: [
       { href: "/docs", label: "Docs" },
       { href: "/docs/quickstart", label: "Quickstart" },
-      { href: "/docs/island/a-day", label: "A day on the island" },
-      { href: "/docs/island/places", label: "The places" },
-      { href: "/docs/island/needs", label: "Needs, mood and energy" },
-      { href: "/docs/island/actions", label: "What Pikku can do" },
+      { href: "/docs/reef/a-day", label: "A day on the reef" },
+      { href: "/docs/reef/places", label: "The places" },
+      { href: "/docs/reef/needs", label: "Needs, mood and energy" },
+      { href: "/docs/reef/actions", label: "What Kotako can do" },
     ],
   },
 
   seo: {
     og: {
       // The docs' share cards, on the almanac's own page: plum ink on pale
-      // paper. The viewer's pages are shared with a picture of the island
+      // paper. The viewer's pages are shared with a picture of Kotako
       // (public/og.png), set in pages/_viewer.astro.
       palette: {
-        background: "#fff2cf",
-        border: "#d7c79c",
-        foreground: "#482434",
-        muted: "rgb(72 36 52 / 0.7)",
+        background: "#f8f1df",
+        border: "#d9ccac",
+        foreground: "#3d1c2e",
+        muted: "rgb(61 28 46 / 0.7)",
       },
     },
     // JSON-LD: who is behind the site.
     organization: {
       logo: "/favicon.svg",
-      name: "Pikku",
-      sameAs: [REPO, "https://x.com/haydenbleasel"],
+      name: "Kotako",
+      sameAs: [ACCOUNT],
     },
     // twitter:site and twitter:creator on every docs page.
-    x: { creator: "haydenbleasel", handle: "haydenbleasel" },
+    x: { creator: "kotakoworld", handle: "kotakoworld" },
   },
 
   theme: {
-    // The almanac's forest green by day and the jade of its gauges by night.
-    accent: { dark: "#06a56d", light: "#285e48" },
-    // A paler sheet of the almanac's paper by day. Night keeps Blume's own.
-    background: { light: "#fff8e6" },
+    // The forest green of Kotako's prints by day, and by night the sea-green
+    // the viewer's vials are filled with.
+    accent: { dark: "#8fd9bf", light: "#285e48" },
+    // The paper the viewer's pages are on by day. Night keeps Blume's own.
+    background: { light: "#fbf6e8" },
   },
 
-  title: "Pikku",
+  title: "Kotako",
 });

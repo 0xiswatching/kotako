@@ -1,17 +1,24 @@
 import type { GiftFate, GiftKind } from "../../world/gifts.ts";
 import { NOTE_MAX_LENGTH } from "../../world/gifts.ts";
 import { PLACES } from "../../world/map.ts";
-import type { GiftRefusal, KeptGift, OwnGift } from "../../world/pages.ts";
+import type {
+  GiftRefusal,
+  KeptGift,
+  OwnGift,
+  OwnShell,
+} from "../../world/pages.ts";
 
 /** What a visitor is told when something cannot be left, and why. */
 export const REFUSALS: Readonly<Record<GiftRefusal, string>> = {
-  closed: "Pikku is not taking gifts at the moment.",
+  closed: "Kotako is not taking gifts at the moment.",
   empty: `A note needs something in it, and no more than ${NOTE_MAX_LENGTH} characters.`,
-  full: "The letterbox is full until Pikku has been through it. Try again later.",
+  full: "The doorstep is full until Kotako has been through it. Try again later.",
   limit: "Nothing more can be left from here for now. Try again in a day.",
   person: "The check that you are a person did not pass. Try again.",
   picture: "That picture could not be used. Try another one.",
-  unfit: "That is not something that can be left on the island.",
+  unfit: "That is not something that can be left on the reef.",
+  wallet:
+    "That is not the address of a wallet on Solana. Check it, or leave it out.",
 };
 
 /** How much more a note has room for, in a few words. */
@@ -20,7 +27,7 @@ export const describeRoom = (left: number): string =>
 
 /**
  * What stands in place of a visitor's own gifts when there are none to
- * list: that there are none, only once the island has said so.
+ * list: that there are none, only once the reef has said so.
  */
 export const NOTHING_OWN = {
   failed: "What you have left could not be looked up just now.",
@@ -29,19 +36,19 @@ export const NOTHING_OWN = {
   ready: "You have not left anything yet.",
 } as const;
 
-/** What a visitor is told once something of theirs is in the letterbox. */
+/** What a visitor is told once something of theirs is on the doorstep. */
 export const describeArrival = ({ kind, place }: OwnGift): string => {
-  const where = place === null ? "the island" : PLACES[place].name;
+  const where = place === null ? "the reef" : PLACES[place].name;
 
-  return `Your ${kind} is in the letterbox at ${where}. Pikku looks in when Pikku is next home and awake.`;
+  return `Your ${kind} is on the doorstep at ${where}. Kotako looks in when Kotako is next home and awake.`;
 };
 
 const FATES: Readonly<Record<GiftFate, string>> = {
-  food: "It went back on the ferry. Notes and pictures only, never food.",
-  gone: "Pikku had a look and let it go.",
-  kept: "Pikku kept it.",
-  lost: "The wind took it before Pikku could look.",
-  unfit: "It could not be left on the island.",
+  food: "It went back up to the surface. Notes and pictures only, never food.",
+  gone: "Kotako had a look and let it go.",
+  kept: "Kotako kept it.",
+  lost: "The current took it before Kotako could look.",
+  unfit: "It could not be left on the reef.",
 };
 
 export const nameOfKind = (kind: GiftKind): string =>
@@ -53,10 +60,42 @@ export const describeOwn = (gift: OwnGift): string => {
     return FATES[gift.fate ?? "unfit"];
   }
 
-  return `It went into the letterbox at ${PLACES[gift.place].name}. Pikku has not looked at it yet.`;
+  return `It went onto the doorstep at ${PLACES[gift.place].name}. Kotako has not looked at it yet.`;
 };
 
-/** Who left something Pikku kept, and where Pikku found it. */
+const SOL = new Intl.NumberFormat("en-US", { maximumFractionDigits: 9 });
+
+/** So much SOL, as it is written out. */
+export const describeSol = (sol: number): string => `${SOL.format(sol)} SOL`;
+
+/** Where the shell sent back for a kept gift has got to, in a line. */
+export const describeShell = ({ sol, state }: OwnShell): string => {
+  const shell = `A shell of ${describeSol(sol)}`;
+
+  switch (state) {
+    case "landed": {
+      return `${shell} was sent to the address you gave.`;
+    }
+
+    case "sent": {
+      return `${shell} is on its way to the address you gave.`;
+    }
+
+    case "failed": {
+      return `${shell} could not be sent to the address you gave.`;
+    }
+
+    default: {
+      return `${shell} will be sent to the address you gave.`;
+    }
+  }
+};
+
+/** Where anyone can look up a shell that was sent, by the name it goes by. */
+export const shellAddress = (signature: string): string =>
+  `https://solscan.io/tx/${signature}`;
+
+/** Who left something Kotako kept, and where Kotako found it. */
 export const describeKept = (gift: KeptGift): string =>
   `From ${gift.from}, found at ${PLACES[gift.place].name}`;
 
@@ -69,13 +108,13 @@ export const describeLeft = (left: number): string => {
   return left === 1 ? "One more today" : `${left} more today`;
 };
 
-/** How many gifts are in the letterbox, in a sentence. */
+/** How many gifts are on the doorstep, in a sentence. */
 export const describeWaiting = (waiting: number): string => {
   if (waiting === 0) {
-    return "The letterbox is empty just now.";
+    return "The doorstep is empty just now.";
   }
 
   return waiting === 1
-    ? "One gift is in the letterbox, waiting for Pikku to look in."
-    : `${waiting} gifts are in the letterbox, waiting for Pikku to look in.`;
+    ? "One gift is on the doorstep, waiting for Kotako to look in."
+    : `${waiting} gifts are on the doorstep, waiting for Kotako to look in.`;
 };

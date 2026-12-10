@@ -9,12 +9,15 @@ import { createGround } from "../../../src/client/scene/ground.ts";
 import { toGround, toMap } from "../../../src/client/scene/island.ts";
 import type { Vec } from "../../../src/client/scene/kit.ts";
 import { HAUNTS } from "../../../src/client/scene/layout.ts";
-import { mix, turnBetween } from "../../../src/client/scene/maths.ts";
+import { turnBetween } from "../../../src/client/scene/maths.ts";
 import {
   BEAK,
   BIRD_BACK,
   BIRD_BREAST,
   BIRD_LEG,
+  BURROW,
+  CRAB,
+  CRAB_PALE,
   EYE,
   FROG_BACKS,
   FROG_THROAT,
@@ -36,7 +39,7 @@ import type { PlaceId } from "../../../src/world/map.ts";
 const ground = createGround();
 const material = new MeshLambertMaterial();
 
-/** Pikku off at the far corner of the map, doing nothing in particular. */
+/** Kotako off at the far corner of the map, doing nothing in particular. */
 const AWAY: Staged = {
   at: { x: 0, y: 0 },
   heading: 0,
@@ -47,13 +50,13 @@ const AWAY: Staged = {
 /** Everything the animals are told but the time. */
 type Setting = Omit<Roaming, "seconds">;
 
-const DAY: Setting = { dark: 0, hour: 12, pikku: AWAY };
-const DUSK: Setting = { dark: 0.5, hour: 20.4, pikku: AWAY };
-const NIGHT: Setting = { dark: 1, hour: 23, pikku: AWAY };
-const BEFORE_DAWN: Setting = { dark: 1, hour: 3, pikku: AWAY };
-const MORNING: Setting = { dark: 0, hour: 7, pikku: AWAY };
+const DAY: Setting = { dark: 0, hour: 12, kotako: AWAY };
+const DUSK: Setting = { dark: 0.5, hour: 20.4, kotako: AWAY };
+const NIGHT: Setting = { dark: 1, hour: 23, kotako: AWAY };
+const BEFORE_DAWN: Setting = { dark: 1, hour: 3, kotako: AWAY };
+const MORNING: Setting = { dark: 0, hour: 7, kotako: AWAY };
 
-/** Pikku sat where a place's animals are watched from, watching them. */
+/** Kotako sat where a place's animals are watched from, watching them. */
 const watchingAt = (place: PlaceId): Staged => ({
   at: HAUNTS[place]?.from ?? PLACES[place],
   heading: 0,
@@ -219,11 +222,6 @@ const onEachSide = (
   corners.filter((corner) => corner[ACROSS] > 0).length,
 ];
 
-/** How far out to the side some corners are, on the whole. */
-const outOf = (corners: readonly Vec[]): number =>
-  corners.reduce((sum, corner) => sum + Math.abs(corner[ACROSS]), 0) /
-  corners.length;
-
 /**
  * How many flat pieces some facets are the faces of. A piece that is seen
  * from both of its sides has two faces, on the same three corners.
@@ -237,10 +235,6 @@ const leavesIn = (facets: readonly Facet[]): number =>
         .join(" ")
     )
   ).size;
-
-/** Which of some colours a part has on it somewhere, unmixed. */
-const wornBy = (part: Object3D, colours: readonly Rgb[]): Rgb[] =>
-  colours.filter((colour) => coloured(part, colour).length > 0);
 
 /** How many times life size a kind is drawn, for each size of it there is. */
 const timesLife = (kind: Roamer): number[] => [
@@ -279,8 +273,8 @@ const watch = (
   const animals = createAnimals(ground, material);
   const all = drawn(animals);
   const settled = settledAt(setting.hour);
-  // The frogs are up all night.
-  const settledFor = (kind: Roamer): number => (kind === "frogs" ? 0 : settled);
+  // Only the eels, which the picture calls frogs, go down for the night.
+  const settledFor = (kind: Roamer): number => (kind === "frogs" ? settled : 0);
 
   for (let at = 0; at < seconds; at += FRAME) {
     animals.update({ ...setting, seconds: at });
@@ -315,15 +309,18 @@ const wingsOf = ({ wings }: Drawn): string =>
 /** A wing folded back along each side, its edge hanging down. */
 const FOLDED = "1.4 -0.85 -1.4 0.85";
 
-/** How big a throat gets with breathing alone, and a little over. */
+/** How tall an eel gets with breathing alone, and a little over. */
 const BREATH = 1.07;
 
-/** Each sit a frog swells its throat out in, over two minutes. */
-const croakedIn = (setting: Setting): Set<string> => {
+/** How tall an eel stands at full stretch, and a little over. */
+const TALLEST = 1.52;
+
+/** Each stay an eel stretches up tall in, over two minutes. */
+const stretchedIn = (setting: Setting): Set<string> => {
   const sits = new Set<string>();
 
-  watch(setting, 120, ({ animal, front: throat, index }, where) => {
-    if (animal.kind === "frogs" && throat.scale.x > BREATH) {
+  watch(setting, 120, ({ animal, front: eel, index }, where) => {
+    if (animal.kind === "frogs" && eel.scale.y > BREATH) {
       sits.add(`${index} in sit ${where.sit}`);
     }
   });
@@ -353,41 +350,31 @@ const doingsOf = ({ frame, front: head, wings: [left] }: Drawn): string[] => {
   return doings;
 };
 
-/** Each angle the animals that sleep are seen to hold their heads down at. */
-interface Tucked {
-  birds: number[];
-  rabbits: number[];
-}
+/** The tallest and the shortest the eels are seen to stand, beside full height. */
+const standingIn = (
+  setting: Setting
+): readonly [least: number, most: number] => {
+  let least = Number.POSITIVE_INFINITY;
+  let most = 0;
 
-/**
- * How far down the rabbits and the birds hold their heads between one sit
- * and the next, when they are at nothing else.
- */
-const tuckedIn = (setting: Setting): Tucked => {
-  const birds = new Set<number>();
-  const rabbits = new Set<number>();
-
-  watch(setting, 30, ({ animal, front: head }, where) => {
-    if (animal.kind === "birds" && where.sat === 0) {
-      birds.add(rounded(head.rotation.z));
-    }
-
-    if (animal.kind === "rabbits" && where.sat === 0) {
-      rabbits.add(rounded(head.rotation.z));
+  watch(setting, 30, ({ animal, front: eel }) => {
+    if (animal.kind === "frogs") {
+      least = Math.min(least, eel.scale.y);
+      most = Math.max(most, eel.scale.y);
     }
   });
 
-  return { birds: [...birds], rabbits: [...rabbits] };
+  return [least, most];
 };
 
 /** How far round from the way it was facing an animal has been turned. */
 const turnedFrom = ({ root }: Drawn, where: Whereabouts): number =>
   Math.abs(turnBetween(where.heading, -root.rotation.y));
 
-/** How far round from facing Pikku an animal is. */
-const turnedFromPikku = ({ root }: Drawn, pikku: Staged): number => {
+/** How far round from facing Kotako an animal is. */
+const turnedFromKotako = ({ root }: Drawn, kotako: Staged): number => {
   const at = toMap(root.position.x, root.position.z);
-  const towards = Math.atan2(pikku.at.y - at.y, pikku.at.x - at.x);
+  const towards = Math.atan2(kotako.at.y - at.y, kotako.at.x - at.x);
 
   return Math.abs(turnBetween(towards, -root.rotation.y));
 };
@@ -406,7 +393,7 @@ const mostTurned = (setting: Setting): number => {
 /** As near as two angles or two heights come that are meant to be the same. */
 const SAME = 1e-9;
 
-describe("the rabbits, the frogs and the birds", () => {
+describe("the crabs, the eels and the shrimp", () => {
   it("are each drawn once, bigger than life so that they read from afar", () => {
     expect(MADE).toHaveLength(ANIMALS.length);
     expect(timesLife("birds")).toStrictEqual([1.5]);
@@ -478,23 +465,25 @@ describe("the rabbits, the frogs and the birds", () => {
     expect(askew).toBe(0);
   });
 
-  it("sit on the ground between moves, and leave it to hop or to fly", () => {
+  it("sit on the sand between moves, and all but the eels leave it to get about", () => {
     let offTheGround = 0;
     const highest = new Map<number, number>();
 
     watch(DAY, 60, (one, where) => {
       const lift = liftOf(one);
 
-      if (where.sat > 0) {
+      if (where.sat > 0 || one.animal.kind === "frogs") {
         offTheGround = Math.max(offTheGround, Math.abs(lift));
       }
 
-      highest.set(one.index, Math.max(highest.get(one.index) ?? 0, lift));
+      if (one.animal.kind !== "frogs") {
+        highest.set(one.index, Math.max(highest.get(one.index) ?? 0, lift));
+      }
     });
 
     expect(offTheGround).toBeLessThan(SAME);
-    expect(highest.size).toBe(ANIMALS.length);
-    expect(Math.min(...highest.values())).toBeGreaterThan(0.05);
+    expect(highest.size).toBe(ANIMALS.length - FROGS.length);
+    expect(Math.min(...highest.values())).toBeGreaterThan(0.02);
   });
 
   it("face the way they are going", () => {
@@ -543,283 +532,236 @@ describe("the rabbits, the frogs and the birds", () => {
   });
 });
 
-describe("a rabbit", () => {
-  it("is a body with a head on it, and a white tail at the other end", () => {
-    const wrong = RABBITS.filter(({ body, front: head }) => {
-      const [rear, fore] = span(coloured(body, SCUT), ALONG);
-
-      return !(
-        rear === span(allOf(body), ALONG)[0] &&
-        fore < 0 &&
-        head.position.x > 0 &&
-        head.position.y > 0
+describe("a hermit crab", () => {
+  it("is a shell with the crab looking out of the front of it", () => {
+    for (const { body, front } of RABBITS) {
+      const [back, mouth] = span(
+        inShadesOf(body, RABBIT_COATS).flatMap((facet) => facet.corners),
+        ALONG
       );
-    });
 
-    expect(RABBITS.map(({ frame }) => madeOf(frame))).toStrictEqual(
-      RABBITS.map(() => "Mesh Group")
+      expect(madeOf(front)).toBe("Mesh");
+      expect(front.position.x).toBeGreaterThan(mouth - 0.05);
+      expect(front.position.x).toBeGreaterThan(back + 0.25);
+      // The shell comes to a pale point, high up at the back.
+      expect(span(coloured(body, SCUT), ALONG)[1]).toBeLessThan(back + 0.06);
+      expect(span(coloured(body, SCUT), UP)[0]).toBeGreaterThan(0.15);
+    }
+  });
+
+  it("comes in one of the shells, banded pale, and they are not all in the same one", () => {
+    const worn = RABBITS.map(({ body }) =>
+      RABBIT_COATS.filter((shell) => inShadesOf(body, [shell]).length > 10)
     );
-    expect(RABBITS.map(({ front: head }) => madeOf(head))).toStrictEqual(
-      RABBITS.map(() => "Mesh")
-    );
-    expect(seedsOf(wrong)).toStrictEqual([]);
+
+    expect(worn.filter((shells) => shells.length !== 1)).toStrictEqual([]);
+    expect(new Set(worn.flat()).size).toBeGreaterThan(1);
+
+    for (const [index, { body }] of RABBITS.entries()) {
+      const shell = worn[index] ?? [];
+
+      // Whatever is not the shell's own colour is its pale band, or a leg.
+      expect(otherThan(body, shell).length).toBeGreaterThan(10);
+    }
   });
 
-  it("has two long ears that stand up above its head, one on each side", () => {
-    const earless = RABBITS.filter(({ front: head }) => {
-      const corners = allOf(head);
-      const [low, high] = span(corners, UP);
-      const [rear, fore] = span(corners, ALONG);
-      const tipsFrom = mix(low, high, 0.75);
-      const tips = corners.filter((corner) => corner[UP] > tipsFrom);
-      const [left, right] = onEachSide(tips);
-
-      // Nothing as high as the tips of its ears is on the middle of its head,
-      // and with them its head is taller than it is long.
-      return !(
-        left > 0 &&
-        left === right &&
-        left + right === tips.length &&
-        high - low > fore - rear
-      );
-    });
-
-    expect(seedsOf(earless)).toStrictEqual([]);
-  });
-
-  it("has a dark nose at the very front of its face", () => {
-    const noseless = RABBITS.filter(({ front: head }) => {
-      const [coat = SCUT] = wornBy(head, RABBIT_COATS);
-
-      const dark = facetsOf(head).filter(
-        ({ colour }) => !isColour(colour, EYE) && colour[0] < coat[0] * 0.7
-      );
-
-      return span(cornersOf(dark), ALONG)[1] !== span(allOf(head), ALONG)[1];
-    });
-
-    expect(seedsOf(noseless)).toStrictEqual([]);
-  });
-
-  it("comes in one of the rabbits' coats, and they are not all in the same one", () => {
-    const coats = RABBITS.map(({ front: head }) => wornBy(head, RABBIT_COATS));
-
-    expect(coats.map((found) => found.length)).toStrictEqual(
-      RABBITS.map(() => 1)
-    );
-    expect(new Set(coats.flat()).size).toBeGreaterThan(1);
-  });
-
-  it("is paler underneath than on its back, down to its feet", () => {
-    const upsideDown = RABBITS.filter(({ body, front: head }) => {
-      const [coat = SCUT] = wornBy(head, RABBIT_COATS);
-
-      const under = otherThan(body, [coat, SCUT]);
-      const [lowest] = span(cornersOf(under), UP);
-
-      return !(
-        under.every(({ colour }) => colour[0] > coat[0]) &&
-        heightOf(under) < heightOf(inShadesOf(body, [coat])) &&
-        lowest === 0
-      );
-    });
-
-    expect(seedsOf(upsideDown)).toStrictEqual([]);
-  });
-});
-
-describe("a frog", () => {
-  it("is a squat body with a pale throat under its chin, and no neck", () => {
-    const lanky = FROGS.filter(({ body }) => {
-      const corners = allOf(body);
-      const [bottom, top] = span(corners, UP);
-      const [left, right] = span(corners, ACROSS);
-
-      return right - left <= top - bottom;
-    });
-
-    const chinless = FROGS.filter(({ body, front: throat }) => {
-      const [bottom, top] = span(allOf(body), UP);
-      const [, reach] = span(allOf(throat), ACROSS);
-
-      return !(
-        throat.position.x > 0 &&
-        throat.position.y < mix(bottom, top, 0.5) &&
-        reach > 0 &&
-        reach < span(allOf(body), ACROSS)[1] &&
-        otherThan(throat, [FROG_THROAT]).length === 0
-      );
-    });
-
-    expect(FROGS.map(({ frame }) => madeOf(frame))).toStrictEqual(
-      FROGS.map(() => "Mesh Mesh")
-    );
-    expect(seedsOf(lanky)).toStrictEqual([]);
-    expect(seedsOf(chinless)).toStrictEqual([]);
-  });
-
-  it("squats on legs folded out to either side, wider than its body", () => {
-    const legless = FROGS.filter(({ body }) => {
-      const [back = SCUT] = wornBy(body, FROG_BACKS);
-      const trunk = [back, FROG_THROAT, EYE];
-      const legs = cornersOf(otherThan(body, trunk));
+  it("walks on three legs a side, which are the lowest of it and wider than its shell", () => {
+    for (const { body } of RABBITS) {
+      const legs = [...coloured(body, CRAB), ...coloured(body, CRAB_PALE)];
+      const shell = cornersOf(inShadesOf(body, RABBIT_COATS));
       const [left, right] = onEachSide(legs);
-      const [, widest] = span(cornersOf(inShadesOf(body, trunk)), ACROSS);
 
-      return !(
-        left > 0 &&
-        left === right &&
-        span(legs, ACROSS)[1] > widest &&
-        span(legs, UP)[0] <= 0
-      );
-    });
-
-    expect(seedsOf(legless)).toStrictEqual([]);
+      expect(left).toBe(right);
+      expect(left).toBeGreaterThan(0);
+      expect(span(legs, UP)[0]).toBeCloseTo(span(allOf(body), UP)[0], 5);
+      expect(span(legs, ACROSS)[1]).toBeGreaterThan(span(shell, ACROSS)[1]);
+    }
   });
 
-  it("is one of the frogs' greens above and pale underneath", () => {
-    const backs = FROGS.map(({ body }) => wornBy(body, FROG_BACKS));
+  it("has its eyes up on stalks, above everything else on its front", () => {
+    for (const { front } of RABBITS) {
+      const eyes = coloured(front, EYE);
 
-    const upsideDown = FROGS.filter(({ body }) => {
-      const [back = SCUT] = wornBy(body, FROG_BACKS);
-
-      return !(
-        heightOf(inShadesOf(body, [FROG_THROAT])) <
-        heightOf(inShadesOf(body, [back]))
-      );
-    });
-
-    expect(backs.map((found) => found.length)).toStrictEqual(
-      FROGS.map(() => 1)
-    );
-    expect(new Set(backs.flat()).size).toBeGreaterThan(1);
-    expect(seedsOf(upsideDown)).toStrictEqual([]);
+      expect(onEachSide(eyes)[0]).toBe(onEachSide(eyes)[1]);
+      expect(span(eyes, UP)[1]).toBeCloseTo(span(allOf(front), UP)[1], 5);
+      expect(span(eyes, UP)[0]).toBeGreaterThan(0.08);
+    }
   });
 
-  it("has eyes that stand up out of its head, with the bead on the outside", () => {
-    const flat = FROGS.filter(({ body }) => {
-      const [back = SCUT] = wornBy(body, FROG_BACKS);
-      // Only what its eyes stand on is the green of its back with no shading.
-      const stalks = coloured(body, back);
+  it("holds two claws out in front, and its left is the great one", () => {
+    for (const { front } of RABBITS) {
+      const low = allOf(front).filter((corner) => corner[UP] < -0.02);
+      const left = low.filter((corner) => corner[ACROSS] < 0);
+      const right = low.filter((corner) => corner[ACROSS] > 0);
 
-      return !(
-        span(stalks, UP)[1] === span(allOf(body), UP)[1] &&
-        outOf(coloured(body, EYE)) > outOf(stalks)
+      expect(span(low, ALONG)[1]).toBeGreaterThan(0.1);
+      expect(span(left, ALONG)[1] - span(left, ALONG)[0]).toBeGreaterThan(
+        span(right, ALONG)[1] - span(right, ALONG)[0]
       );
-    });
-
-    expect(seedsOf(flat)).toStrictEqual([]);
+    }
   });
 });
 
-describe("a bird", () => {
-  it("has a head, and a wing hinged at each shoulder that reaches out its own side", () => {
-    const hinged = BIRDS.map(({ wings }) =>
-      wings.map((wing) => Math.sign(wing.position.z))
-    );
-
-    const reaches = BIRDS.map(({ wings }) =>
-      wings.map((wing) => span(allOf(wing), ACROSS).map(rounded))
-    );
-
-    expect(BIRDS.map(({ frame }) => madeOf(frame))).toStrictEqual(
-      BIRDS.map(() => "Mesh Group Group Group")
-    );
-    expect(hinged).toStrictEqual(BIRDS.map(() => [-1, 1]));
-    expect(reaches).toStrictEqual(
-      BIRDS.map(() => [
-        [-0.15, 0],
-        [0, 0.15],
-      ])
-    );
+describe("a garden eel", () => {
+  it("is a mound of sand with the eel stood in it, and no head of its own to turn", () => {
+    for (const { body, front: eel, wings } of FROGS) {
+      expect(body.type).toBe("Mesh");
+      expect(eel.type).toBe("Mesh");
+      expect(wings).toHaveLength(0);
+      expect(span(allOf(body), UP)[1]).toBeLessThan(0.04);
+      expect(inShadesOf(body, [BURROW])).toHaveLength(facetsOf(body).length);
+    }
   });
 
-  it("is brown above, with a breast the colour of rust", () => {
-    const upsideDown = BIRDS.filter(
-      ({ body }) =>
-        !(
-          heightOf(inShadesOf(body, [BIRD_BREAST])) <
-          heightOf(inShadesOf(body, [BIRD_BACK]))
-        )
-    );
+  it("stands many times taller than it is thick, rooted under the sand", () => {
+    for (const { front: eel } of FROGS) {
+      const [low, high] = span(allOf(eel), UP);
+      const [, out] = span(allOf(eel), ACROSS);
 
-    expect(seedsOf(upsideDown)).toStrictEqual([]);
+      expect(low).toBeLessThan(0);
+      expect(high).toBeGreaterThan(0.38);
+      expect(out).toBeLessThan(0.04);
+    }
   });
 
-  it("holds its head up at the front, with a dark beak out in front of that", () => {
-    const beakless = BIRDS.filter(
-      ({ front: head }) =>
-        span(coloured(head, BEAK), ALONG)[1] !== span(allOf(head), ALONG)[1]
-    );
+  it("bends over at the top to look ahead, with an eye on each side of its head", () => {
+    for (const { front: eel } of FROGS) {
+      const eyes = coloured(eel, EYE);
+      const foot = allOf(eel).filter((corner) => corner[UP] < 0.1);
 
-    const hangdog = BIRDS.filter(
-      ({ body, front: head }) =>
-        !(
-          head.position.x > 0 &&
-          head.position.y + span(allOf(head), UP)[1] > span(allOf(body), UP)[1]
-        )
-    );
-
-    expect(seedsOf(beakless)).toStrictEqual([]);
-    expect(seedsOf(hangdog)).toStrictEqual([]);
+      expect(onEachSide(eyes)[0]).toBe(onEachSide(eyes)[1]);
+      expect(span(eyes, UP)[0]).toBeGreaterThan(0.36);
+      expect(span(eyes, ALONG)[0]).toBeGreaterThan(span(foot, ALONG)[1]);
+    }
   });
 
-  it("has a flat tail out behind, and flat wings, each with a face above and below", () => {
-    const tailless = BIRDS.filter(({ body }) => {
-      const tail = otherThan(body, [BIRD_BACK, BIRD_BREAST, BIRD_LEG]);
-      const [rear] = span(cornersOf(tail), ALONG);
+  it("is banded all the way up in one of the eels' colours, and they are not all the same", () => {
+    const worn = FROGS.map(({ front: eel }) =>
+      FROG_BACKS.filter((band) => inShadesOf(eel, [band]).length > 0)
+    );
 
-      return !(
-        tail.length === 2 &&
-        leavesIn(tail) === 1 &&
-        rear === span(allOf(body), ALONG)[0]
+    expect(new Set(worn.flat()).size).toBeGreaterThan(1);
+
+    for (const { front: eel } of FROGS) {
+      const pale = inShadesOf(eel, [FROG_THROAT]);
+      const banded = inShadesOf(eel, FROG_BACKS);
+
+      expect(pale.length).toBeGreaterThan(10);
+      expect(banded.length).toBeGreaterThan(10);
+      // The bands go right up it: there is pale above a band and below one.
+      expect(Math.max(...pale.map((facet) => facet.height))).toBeGreaterThan(
+        heightOf(banded)
       );
-    });
+      expect(Math.min(...pale.map((facet) => facet.height))).toBeLessThan(
+        heightOf(banded)
+      );
+    }
+  });
+});
 
-    const wings = BIRDS.flatMap((bird) => bird.wings.map(facetsOf));
+describe("a cleaner shrimp", () => {
+  it("has a head, and a feeler hinged at each side of it that reaches out its own side", () => {
+    for (const { front: head, wings } of BIRDS) {
+      const [left, right] = wings;
 
-    expect(seedsOf(tailless)).toStrictEqual([]);
-    expect(wings.map((wing) => [wing.length, leavesIn(wing)])).toStrictEqual(
-      wings.map(() => [4, 2])
-    );
+      expect(madeOf(head)).toBe("Mesh");
+      expect(wings).toHaveLength(2);
+      expect(left?.position.z).toBeLessThan(0);
+      expect(right?.position.z).toBe(-(left?.position.z ?? 0));
+      expect(left?.position.x).toBeGreaterThan(head.position.x);
+      expect(span(allOf(left ?? head), ACROSS)[0]).toBeLessThan(-0.25);
+      expect(span(allOf(right ?? head), ACROSS)[1]).toBeGreaterThan(0.25);
+    }
   });
 
-  it("stands on two legs, which are the lowest of it", () => {
-    const legless = BIRDS.filter(({ body }) => {
+  it("is red above and pale underneath", () => {
+    for (const { body } of BIRDS) {
+      const back = inShadesOf(body, [BIRD_BACK]);
+      const under = inShadesOf(body, [BIRD_BREAST]);
+
+      expect(back.length).toBeGreaterThan(10);
+      expect(under.length).toBeGreaterThan(4);
+      expect(heightOf(back)).toBeGreaterThan(heightOf(under));
+    }
+  });
+
+  it("carries a white spike out in front of its eyes", () => {
+    for (const { front: head } of BIRDS) {
+      const spike = coloured(head, BEAK);
+
+      expect(spike.length).toBeGreaterThan(0);
+      expect(span(spike, ALONG)[1]).toBeCloseTo(span(allOf(head), ALONG)[1], 5);
+      expect(span(spike, ALONG)[1]).toBeGreaterThan(
+        span(coloured(head, EYE), ALONG)[1] + 0.05
+      );
+    }
+  });
+
+  it("has a flat fan of a tail out behind, and flat feelers, each with a face above and below", () => {
+    for (const { body, wings } of BIRDS) {
+      const tail = facetsOf(body).filter(
+        (facet) =>
+          isColour(facet.colour, BEAK) ||
+          isColour(facet.colour, shade(BEAK, 0.88))
+      );
+
+      expect(leavesIn(tail)).toBe(1);
+      expect(tail).toHaveLength(2);
+      expect(span(cornersOf(tail), ALONG)[0]).toBeCloseTo(
+        span(allOf(body), ALONG)[0],
+        5
+      );
+
+      for (const feeler of wings) {
+        expect(facetsOf(feeler)).toHaveLength(4);
+        expect(leavesIn(facetsOf(feeler))).toBe(2);
+      }
+    }
+  });
+
+  it("stands on three thin legs a side, which are the lowest of it", () => {
+    for (const { body } of BIRDS) {
       const legs = coloured(body, BIRD_LEG);
       const [left, right] = onEachSide(legs);
-      const [foot] = span(legs, UP);
 
-      return !(left > 0 && left === right && foot === span(allOf(body), UP)[0]);
-    });
-
-    expect(seedsOf(legless)).toStrictEqual([]);
+      expect(left).toBe(right);
+      expect(left).toBeGreaterThan(0);
+      expect(span(legs, UP)[0]).toBeCloseTo(span(allOf(body), UP)[0], 5);
+      expect(span(legs, UP)[0]).toBeCloseTo(0, 2);
+    }
   });
 });
 
-describe("a rabbit or a frog in the middle of a hop", () => {
-  it("is tipped nose-up as it leaps and nose-down as it lands, a frog further than a rabbit", () => {
+describe("a crab in the middle of a step, and an eel as it shifts", () => {
+  it("are tipped one way as they set off and the other as they land, an eel further", () => {
     const steepest = new Map<Roamer, number>();
     let wrongWay = 0;
 
-    watch(DAY, 60, ({ animal, frame }, where) => {
-      if (animal.kind !== "birds" && where.hop > 0) {
+    watch(DAY, 60, ({ animal, frame, front }, where) => {
+      if (animal.kind === "rabbits" && where.hop > 0) {
         const lean = frame.rotation.z;
         wrongWay += Math.sign(lean) === Math.sign(0.5 - where.hop) ? 0 : 1;
+        steepest.set("rabbits", Math.max(steepest.get("rabbits") ?? 0, lean));
+      }
+
+      if (animal.kind === "frogs") {
+        // The burrow stays level: it is the eel that leans, and sways too.
+        wrongWay += frame.rotation.z === 0 ? 0 : 1;
         steepest.set(
-          animal.kind,
-          Math.max(steepest.get(animal.kind) ?? 0, Math.abs(lean))
+          "frogs",
+          Math.max(steepest.get("frogs") ?? 0, Math.abs(front.rotation.z))
         );
       }
     });
 
     expect(wrongWay).toBe(0);
     expect(steepest.get("rabbits")).toBeCloseTo(0.32, 1);
-    expect(steepest.get("frogs")).toBeCloseTo(0.5, 1);
+    expect(steepest.get("frogs")).toBeGreaterThan(0.5);
+    expect(steepest.get("frogs")).toBeLessThan(0.65);
   });
 });
 
-describe("a rabbit that has sat down", () => {
+describe("a crab that has stopped", () => {
   it("nibbles, or sits up on its haunches, or only sits, and not the same every time", () => {
     const leans = new Map<number, Set<number>>();
     const still = new Set<string>();
@@ -885,41 +827,46 @@ describe("a rabbit that has sat down", () => {
   });
 });
 
-describe("a frog that has sat down", () => {
-  it("breathes all the time, and swells its throat right out to croak", () => {
-    let smallest = Number.POSITIVE_INFINITY;
-    let biggest = 0;
-    let biggestOnTheMove = 0;
+describe("an eel in its burrow", () => {
+  it("breathes and sways all the time, and stretches up tall for some of its stays", () => {
+    let shortest = Number.POSITIVE_INFINITY;
+    let tallest = 0;
+    let tallestOnTheTurn = 0;
+    const leans = new Set<number>();
 
-    watch(DAY, 60, ({ animal, front: throat }, where) => {
+    watch(DAY, 60, ({ animal, front: eel }, where) => {
       if (animal.kind === "frogs") {
-        smallest = Math.min(smallest, ...throat.scale.toArray());
-        biggest = Math.max(biggest, ...throat.scale.toArray());
+        shortest = Math.min(shortest, eel.scale.y);
+        tallest = Math.max(tallest, eel.scale.y);
+        leans.add(rounded(eel.rotation.z));
+        // It gets no thicker for standing taller.
+        expect(eel.scale.x).toBe(1);
       }
 
       if (animal.kind === "frogs" && where.sat === 0) {
-        biggestOnTheMove = Math.max(biggestOnTheMove, throat.scale.x);
+        tallestOnTheTurn = Math.max(tallestOnTheTurn, eel.scale.y);
       }
     });
 
-    expect(smallest).toBeGreaterThan(0.93);
-    expect(smallest).toBeLessThan(0.95);
-    expect(biggestOnTheMove).toBeGreaterThan(1.05);
-    expect(biggestOnTheMove).toBeLessThan(BREATH);
-    expect(biggest).toBeGreaterThan(1.8);
+    expect(shortest).toBeGreaterThan(0.93);
+    expect(shortest).toBeLessThan(0.95);
+    expect(tallestOnTheTurn).toBeGreaterThan(1.05);
+    expect(tallestOnTheTurn).toBeLessThan(BREATH);
+    expect(tallest).toBeGreaterThan(1.45);
+    expect(leans.size).toBeGreaterThan(50);
   });
 
-  it("is one of more that croak after dark, with none that croaked by day gone quiet", () => {
-    const byDay = croakedIn(DAY);
-    const afterDark = croakedIn(NIGHT);
+  it("is one of fewer that stand tall as the light goes, with none standing then that did not by day", () => {
+    const byDay = stretchedIn(DAY);
+    const atDusk = stretchedIn({ ...DAY, dark: 1 });
 
-    expect(byDay.size).toBeGreaterThan(0);
-    expect(afterDark.size).toBeGreaterThan(byDay.size);
-    expect([...byDay].filter((sit) => !afterDark.has(sit))).toStrictEqual([]);
+    expect(atDusk.size).toBeGreaterThan(0);
+    expect(byDay.size).toBeGreaterThan(atDusk.size);
+    expect([...atDusk].filter((sit) => !byDay.has(sit))).toStrictEqual([]);
   });
 });
 
-describe("a bird on the move", () => {
+describe("a shrimp on the move", () => {
   it("keeps its wings folded back along its sides to hop, and holds itself level", () => {
     const wings = new Set<string>();
     const leans = new Set<number>();
@@ -962,7 +909,7 @@ describe("a bird on the move", () => {
   });
 });
 
-describe("a bird that has sat down", () => {
+describe("a shrimp that has stopped", () => {
   it("pecks at the ground, or looks sharply about, or shakes out its wings, one thing to a sit", () => {
     const sits = new Map<string, Set<string>>();
 
@@ -1004,77 +951,69 @@ describe("a bird that has sat down", () => {
 });
 
 describe("the night", () => {
-  it("has the rabbits and the birds tucked down where they are, and still", () => {
-    const rabbits = new Set<string>();
-    const birds = new Set<string>();
+  it("has the eels drawn right down into their burrows, and still", () => {
     const from = new Map<number, Vector3>();
     let stirred = 0;
 
     watch(NIGHT, 30, (one) => {
-      if (one.animal.kind === "rabbits") {
-        rabbits.add(poseOf(one));
-      }
-
-      if (one.animal.kind === "birds") {
-        birds.add(`${poseOf(one)}, ${wingsOf(one)}`);
-      }
-
-      if (one.animal.kind !== "frogs") {
+      if (one.animal.kind === "frogs") {
         const first = from.get(one.index) ?? one.root.position.clone();
         from.set(one.index, first);
         stirred = Math.max(stirred, first.distanceTo(one.root.position));
       }
     });
 
-    // Sunk a little, with the head down: a bird's further than a rabbit's.
-    expect([...rabbits]).toStrictEqual(["0 -0.012 0 -0.3"]);
-    expect([...birds]).toStrictEqual([`0 -0.03 0 -0.5, ${FOLDED}`]);
+    const [least, most] = standingIn(NIGHT);
+
+    expect(most).toBeLessThan(0.1);
+    expect(least).toBeGreaterThan(0);
     expect(stirred).toBeLessThan(SAME);
   });
 
-  it("leaves the frogs up, hopping about and croaking", () => {
+  it("leaves the crabs and the shrimp up, getting about as they do by day", () => {
+    const doing = new Map<Roamer, Set<string>>();
     let highest = 0;
-    let biggest = 0;
 
     watch(NIGHT, 30, (one) => {
-      if (one.animal.kind === "frogs") {
+      if (one.animal.kind !== "frogs") {
         highest = Math.max(highest, liftOf(one));
-        biggest = Math.max(biggest, one.front.scale.x);
+        const seen = doing.get(one.animal.kind) ?? new Set<string>();
+        doing.set(one.animal.kind, seen.add(poseOf(one)));
       }
     });
 
     expect(highest).toBeGreaterThan(0.15);
-    expect(biggest).toBeGreaterThan(1.8);
+    expect(doing.get("rabbits")?.size).toBeGreaterThan(20);
+    expect(doing.get("birds")?.size).toBeGreaterThan(20);
   });
 
-  it("comes on by degrees: at dusk their heads are part of the way down", () => {
+  it("comes on by degrees: at dusk the eels are part of the way down", () => {
     const part = settledAt(DUSK.hour);
+    const [least, most] = standingIn({ ...DUSK, dark: 1 });
 
     expect(part).toBeGreaterThan(0.4);
     expect(part).toBeLessThan(0.6);
-    expect(tuckedIn(DUSK)).toStrictEqual({
-      birds: [rounded(-0.5 * part)],
-      rabbits: [rounded(-0.3 * part)],
-    });
+    // Even the tallest of them is well short of what it stands by day.
+    expect(most).toBeLessThan(TALLEST * (1 - part * 0.9));
+    expect(least).toBeGreaterThan(0.3);
   });
 
-  it("lasts until dawn, and by morning their heads are up again", () => {
-    expect(tuckedIn(NIGHT)).toStrictEqual({ birds: [-0.5], rabbits: [-0.3] });
-    expect(tuckedIn(BEFORE_DAWN)).toStrictEqual(tuckedIn(NIGHT));
-    expect(tuckedIn(MORNING)).toStrictEqual({ birds: [0], rabbits: [0] });
+  it("lasts until dawn, and by morning the eels are up again", () => {
+    expect(standingIn(BEFORE_DAWN)[1]).toBeLessThan(0.1);
+    expect(standingIn(MORNING)[0]).toBeGreaterThan(0.93);
   });
 });
 
-describe("an animal that Pikku has come to watch", () => {
-  it("turns right round to look back at Pikku for some of its sits, and not for others", () => {
-    const pikku = watchingAt("patch");
+describe("an animal that Kotako has come to watch", () => {
+  it("turns right round to look back at Kotako for some of its sits, and not for others", () => {
+    const kotako = watchingAt("clams");
     const lookedBack = new Set<number>();
     const lookedAway = new Set<number>();
     let between = 0;
 
-    watch({ ...DAY, pikku }, 120, (one, where) => {
-      if (one.animal.place === "patch" && isAtIt(where)) {
-        const back = turnedFromPikku(one, pikku) < SAME;
+    watch({ ...DAY, kotako }, 120, (one, where) => {
+      if (one.animal.place === "clams" && isAtIt(where)) {
+        const back = turnedFromKotako(one, kotako) < SAME;
         const away = turnedFrom(one, where) < SAME;
         (back ? lookedBack : lookedAway).add(one.index);
         between += back || away ? 0 : 1;
@@ -1091,8 +1030,8 @@ describe("an animal that Pikku has come to watch", () => {
     let onTheMove = 0;
     let moves = 0;
 
-    watch({ ...DAY, pikku: watchingAt("patch") }, 60, (one, where) => {
-      if (one.animal.place === "patch" && where.sat === 0) {
+    watch({ ...DAY, kotako: watchingAt("clams") }, 60, (one, where) => {
+      if (one.animal.place === "clams" && where.sat === 0) {
         moves += 1;
         onTheMove = Math.max(onTheMove, turnedFrom(one, where));
       }
@@ -1105,8 +1044,8 @@ describe("an animal that Pikku has come to watch", () => {
   it("looks back alone: the animals of the other places take no notice", () => {
     let elsewhere = 0;
 
-    watch({ ...DAY, pikku: watchingAt("patch") }, 60, (one, where) => {
-      if (one.animal.place !== "patch") {
+    watch({ ...DAY, kotako: watchingAt("clams") }, 60, (one, where) => {
+      if (one.animal.place !== "clams") {
         elsewhere = Math.max(elsewhere, turnedFrom(one, where));
       }
     });
@@ -1114,21 +1053,21 @@ describe("an animal that Pikku has come to watch", () => {
     expect(elsewhere).toBe(0);
   });
 
-  it("takes no notice until Pikku has sat down to watch, at the spot it is watched from", () => {
-    const sat = watchingAt("patch");
+  it("takes no notice until Kotako has sat down to watch, at the spot it is watched from", () => {
+    const sat = watchingAt("clams");
 
-    expect(mostTurned({ ...DAY, pikku: sat })).toBeGreaterThan(1);
-    expect(mostTurned({ ...DAY, pikku: { ...sat, stance: "walking" } })).toBe(
+    expect(mostTurned({ ...DAY, kotako: sat })).toBeGreaterThan(1);
+    expect(mostTurned({ ...DAY, kotako: { ...sat, stance: "walking" } })).toBe(
       0
     );
-    expect(mostTurned({ ...DAY, pikku: { ...sat, kind: "idle" } })).toBe(0);
-    expect(mostTurned({ ...DAY, pikku: { ...sat, at: AWAY.at } })).toBe(0);
+    expect(mostTurned({ ...DAY, kotako: { ...sat, kind: "idle" } })).toBe(0);
+    expect(mostTurned({ ...DAY, kotako: { ...sat, at: AWAY.at } })).toBe(0);
   });
 
-  it("sleeps through it at night, though a frog, being up, still looks back", () => {
-    expect(mostTurned({ ...NIGHT, pikku: watchingAt("patch") })).toBe(0);
-    expect(
-      mostTurned({ ...NIGHT, pikku: watchingAt("hollow") })
-    ).toBeGreaterThan(1);
+  it("sleeps through it at night if it is an eel, though a crab, being up, still looks back", () => {
+    expect(mostTurned({ ...NIGHT, kotako: watchingAt("clams") })).toBe(0);
+    expect(mostTurned({ ...NIGHT, kotako: watchingAt("den") })).toBeGreaterThan(
+      1
+    );
   });
 });

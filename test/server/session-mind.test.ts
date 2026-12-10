@@ -1,7 +1,5 @@
 import { describe, expect, it, spyOn } from "bun:test";
 
-import { APIError, APIUserAbortError } from "openai";
-
 import type { ActionCall, Turn } from "../../src/server/mind/mind.ts";
 import { observe } from "../../src/server/mind/observation.ts";
 import type { Observation } from "../../src/server/mind/observation.ts";
@@ -9,70 +7,90 @@ import type { SessionState } from "../../src/server/mind/session-mind.ts";
 import {
   callIdFor,
   createSessionMind,
-  describeError,
   earlierWith,
   unreadable,
 } from "../../src/server/mind/session-mind.ts";
+import type { Fixed, Fixtures } from "../../src/server/mind/sessions.ts";
+import { createFixtures } from "../../src/server/mind/sessions.ts";
 import type { ActionResult } from "../../src/world/actions.ts";
 import { DAY_MS, HOUR, SECOND } from "../../src/world/clock.ts";
 import type { LandmarkId } from "../../src/world/landmarks.ts";
 import type { WorldEvent } from "../../src/world/world.ts";
 import { createWorld } from "../../src/world/world.ts";
-import type { Answer, Asked, FakeOptions } from "../fake-agents-api.ts";
-import { createFakeApi } from "../fake-agents-api.ts";
+import type {
+  Answer,
+  Asked,
+  FakeApi,
+  FakeOptions,
+} from "../fake-claude-api.ts";
+import { createFakeApi } from "../fake-claude-api.ts";
 import { failureOf } from "./failure.ts";
 
 const START = 200 * DAY_MS;
-const PRICE = { cached: 0.01, input: 0.1, output: 0.5 };
+const PRICE = { cached: 0.01, input: 0.1, output: 0.5, written: 0.125 };
+const MODEL = "claude-haiku-5-5";
 
 const WORKED: ActionResult = {
   ok: true,
-  summary: "Walking to the Leafy Patch.",
+  summary: "Swimming to the Clam Garden.",
 };
 
 const WORLD = "world-1";
 
-/** A pretend Pikku who walks to the patch and says which turn it is. */
+/** A pretend Kotako who walks to the patch and says which turn it is. */
 const toThePatch = (asked: Asked): Answer => ({
   text: JSON.stringify({
-    do: { action: "go_to", place: "patch" },
+    do: { action: "go_to", place: "clams" },
     thought: `Thought ${asked.turn + 1}.`,
   }),
 });
 
 interface TurnOptions {
-  /** How many of Pikku's days after the start this turn is. */
+  /** How many of Kotako's days after the start this turn is. */
   day?: number;
-  /** What Pikku remembers best, as memory would have it. */
+  /** What Kotako remembers best, as memory would have it. */
   known?: string[];
-  /** The landmarks Pikku has come across by this turn. */
+  /** The landmarks Kotako has come across by this turn. */
   found?: LandmarkId[];
-  /** The questions Pikku carries, as they would be told to a new session. */
+  /** The questions Kotako carries, as they would be told to a new session. */
   wonders?: string[];
-  /** What Pikku keeps coming back to. */
+  /** What Kotako keeps coming back to. */
   lasting?: string[];
   /** What has happened since the mind last looked. */
   news?: WorldEvent[];
-  /** What there is to do on X, for a Pikku with a name there. */
+  /** What there is to do on X, for a Kotako with a name there. */
   x?: Observation["x"];
   heartbeat?: number;
   signal?: AbortSignal;
   result?: ActionResult;
-  /** Something that happens just as Pikku's move is made. */
+  /** Something that happens just as Kotako's move is made. */
   onAct?: () => void;
 }
+
+/** A world's agent and environment on a pretend API, kept only for the test. */
+const fixedOn = (api: FakeApi): Fixed => {
+  let fixtures: Fixtures | null = null;
+
+  return createFixtures({
+    client: api.client,
+    memory: {
+      load: () => fixtures,
+      save: (next) => {
+        fixtures = next;
+      },
+    },
+    model: MODEL,
+    world: WORLD,
+  });
+};
 
 /** A mind on a pretend API, with what it remembers kept where it can be seen. */
 const setUp = (
   fake: Partial<FakeOptions> = {},
   stored: Partial<SessionState> | null = null
 ) => {
-  const api = createFakeApi({
-    respond: toThePatch,
-    usageAfterReads: 1,
-    ...fake,
-  });
-
+  const api = createFakeApi({ respond: toThePatch, ...fake });
+  const fixed = fixedOn(api);
   let state = stored;
   let traits: string[] = [];
   let name: string | null = null;
@@ -82,6 +100,7 @@ const setUp = (
     abilities: () => ({ x: name }),
     client: api.client,
     effort: "low",
+    fixed,
     growth: () => ({ skills: [], traits }),
     log: (line) => {
       lines.push(line);
@@ -92,7 +111,7 @@ const setUp = (
         state = next;
       },
     },
-    model: "gpt-6-luna",
+    model: MODEL,
     moderate: () => Promise.resolve(true),
     price: PRICE,
     world: WORLD,
@@ -130,12 +149,12 @@ const setUp = (
     state = { ...state, ...changes };
   };
 
-  /** Changes Pikku, as a night's sleep might. */
+  /** Changes Kotako, as a night's sleep might. */
   const become = (trait: string): void => {
     traits = [trait];
   };
 
-  /** Gives Pikku a name on X, as an admin signing it in does. */
+  /** Gives Kotako a name on X, as an admin signing it in does. */
   const signIn = (handle: string): void => {
     name = handle;
   };
@@ -145,6 +164,7 @@ const setUp = (
     api,
     become,
     calls,
+    fixed,
     lines,
     remembered: () => state,
     signIn,
@@ -154,31 +174,36 @@ const setUp = (
 
 /** Opens a session on the pretend API as some other program might have. */
 const openStray = async (
-  api: ReturnType<typeof createFakeApi>,
+  api: FakeApi,
+  fixed: Fixed,
   world: string
 ): Promise<void> => {
-  const events = await api.client.beta.agents.sessions.create({
-    agent: { model: "gpt-6-luna" },
-    environment: { type: "none" },
-    input: "Hello.",
-    metadata: { purpose: "pikku-mind", world },
-    stream: true,
-  });
+  const { agentId, environmentId } = await fixed.get();
 
-  for await (const event of events) {
-    if (event.type === "agent.session.idle") {
-      break;
-    }
-  }
+  await api.client.beta.sessions.create({
+    agent: { id: agentId, type: "agent_with_overrides" },
+    environment_id: environmentId,
+    metadata: { purpose: "kotako-mind", world },
+  });
 };
 
-/** A pretend Pikku who reaches for a tool before saying where to go. */
-const reaching = (asked: Asked): Answer => ({
+/** A pretend Kotako who says something to itself before saying where to go. */
+const musing = (asked: Asked): Answer => ({
   ...toThePatch(asked),
-  call: { args: { place: "patch" }, name: "go_to" },
+  aside: "Now, where shall I go?",
 });
 
-/** A pretend Pikku whose second turn runs out of time just as it starts. */
+/** A pretend Kotako whose second turn goes wrong at the model's end. */
+const failsSecond = (asked: Asked): Answer =>
+  asked.turn === 1
+    ? { error: "It went wrong.", stop: "retries_exhausted", text: "" }
+    : toThePatch(asked);
+
+/** A pretend Kotako whose second turn is never finished. */
+const hangsSecond = (asked: Asked): Answer =>
+  asked.turn === 1 ? { hangs: true, text: "" } : toThePatch(asked);
+
+/** A pretend Kotako whose second turn runs out of time just as it starts. */
 const cutShort =
   (stop: AbortController) =>
   (asked: Asked): Answer => {
@@ -189,22 +214,16 @@ const cutShort =
     return toThePatch(asked);
   };
 
-/** A pretend Pikku who thinks the same thing every turn. */
+/** A pretend Kotako who thinks the same thing every turn. */
 const ofOneMind = (): Answer => ({
   text: JSON.stringify({
-    do: { action: "go_to", place: "patch" },
+    do: { action: "go_to", place: "clams" },
     thought: "Grass again.",
   }),
 });
 
-/** A request to the pretend API that fails as one would with no network. */
-const unreachable = (): Promise<never> =>
-  Promise.reject(new Error("No route."));
-
-/** A list of sessions that cannot be had, for the same reason. */
-const unlistable = (): AsyncIterable<never> => ({
-  [Symbol.asyncIterator]: () => ({ next: unreachable }),
-});
+/** How a request to the pretend API fails with no network. */
+const noRoute = (): Error => new Error("No route.");
 
 /**
  * Does some work with the console's warnings kept, not printed. The console
@@ -241,7 +260,7 @@ describe("a mind that is a session", () => {
       "beat-2",
       "beat-3",
     ]);
-    expect(calls[0]?.action).toStrictEqual({ place: "patch", type: "go_to" });
+    expect(calls[0]?.action).toStrictEqual({ place: "clams", type: "go_to" });
   });
 
   it("gives the session the mind's settings and a spending limit", async () => {
@@ -251,17 +270,34 @@ describe("a mind that is a session", () => {
 
     expect(params).toMatchObject({
       agent: {
-        model: "gpt-6-luna",
-        multi_agent: { enabled: false },
-        reasoning: { effort: "low" },
-        text: { format: { type: "json_schema" }, verbosity: "low" },
-        tools: [{ enabled: false, type: "programmatic_tool_calling" }],
+        id: "agent_1",
+        mcp_servers: [],
+        model: { effort: "low", id: MODEL },
+        skills: [],
+        tools: [],
+        type: "agent_with_overrides",
       },
-      environment: { type: "none" },
-      metadata: { purpose: "pikku-mind", world: WORLD },
-      spend_control: { limit: 100 },
-      stream: true,
+      budget: {
+        max_list_cost: { amount: "500", currency: "USD" },
+        type: "limit",
+      },
+      environment_id: "env_1",
+      metadata: { purpose: "kotako-mind", world: WORLD },
     });
+    expect(params?.initial_events).toBeUndefined();
+    expect(api.session("session_1").system).toContain(
+      "Give your answer as one JSON object and nothing else"
+    );
+  });
+
+  it("makes the world's agent and environment once, for every session", async () => {
+    const { api, turn } = setUp();
+    await turn();
+    await turn({ day: 1 });
+
+    expect(api.created.size).toBe(2);
+    expect(api.agents.size).toBe(1);
+    expect(api.environments.size).toBe(1);
   });
 
   it("tells the model how its last move went", async () => {
@@ -272,96 +308,75 @@ describe("a mind that is a session", () => {
 
     expect(api.messages[0]).not.toContain("Your last move");
     expect(api.messages[1]).toContain(
-      "Your last move worked: Walking to the Leafy Patch."
+      "Your last move worked: Swimming to the Clam Garden."
     );
     expect(api.messages[2]).toContain(
       "Your last move did not work: You are already there."
     );
   });
 
-  it("says what a turn cost during the turn after it", async () => {
+  it("says what each turn cost as it ends: its tokens and the time at work", async () => {
     const { turn } = setUp({ baseTokens: 8000, tokensPerTurn: 200 });
     const first = await turn();
     const second = await turn();
-    const third = await turn();
 
-    expect(first.settled).toStrictEqual([]);
-    expect(second.settled).toStrictEqual([
-      {
-        heartbeat: 1,
-        spend: {
-          dollars: 0.00082,
-          model: "gpt-6-luna",
-          usage: { cached: 0, input: 8000, output: 40, reasoning: 0 },
-        },
+    expect(first.spend).toMatchObject({
+      model: MODEL,
+      usage: {
+        cached: 0,
+        input: 8000,
+        output: 40,
+        reasoning: 0,
+        written: 7900,
       },
-    ]);
-    expect(third.settled?.[0]).toMatchObject({
-      heartbeat: 2,
-      spend: { usage: { cached: 7380, input: 8200 } },
+    });
+    // A hundred tokens read, 7,900 written to the cache and forty written
+    // out, and two seconds of a session at eight cents an hour.
+    expect(first.spend?.dollars).toBeCloseTo(0.0010175 + 0.08 / 1800, 10);
+    expect(second.spend).toMatchObject({
+      usage: { cached: 7380, input: 8200, written: 0 },
     });
   });
 
-  it("keeps asking for a cost that is slow to turn up", async () => {
-    const { turn } = setUp({ usageAfterReads: 2 });
-    await turn();
-    const second = await turn();
-    const third = await turn();
-
-    expect(second.settled).toStrictEqual([]);
-    expect(third.settled?.map((settled) => settled.heartbeat)).toStrictEqual([
-      1,
-    ]);
-  });
-
-  it("turns down any tool the model reaches for, and still takes its answer", async () => {
-    const { api, calls, turn } = setUp({ respond: reaching });
+  it("takes the last thing the model says as its answer", async () => {
+    const { calls, turn } = setUp({ respond: musing });
     const first = await turn();
 
-    expect(api.results).toStrictEqual([
-      {
-        call_id: "call_turn_sess_1_1",
-        error: "There are no tools here.",
-        success: false,
-        turn_id: "turn_sess_1_1",
-        type: "agent.session.input.tool_result",
-      },
-    ]);
     expect(first.thought).toBe("Thought 1.");
     expect(calls.map((call) => call.id)).toStrictEqual(["beat-1"]);
   });
 });
 
-/** Six in the morning on the island, on the day the tests begin. */
-const SIX = START + 13 * HOUR;
+/** Six in the morning on the reef, on the day the tests begin. */
+const SIX = START + 6 * HOUR;
 
 const FOUND: WorldEvent = {
   aside: "An old orchard: orange trees in rows.",
   at: SIX,
   kind: "finished",
-  text: "Pikku wandered off the track from the Leafy Patch and came across the old orchard.",
+  text: "Kotako wandered off the track from the Clam Garden and came across the anemone field.",
 };
 
 const MADE: WorldEvent = {
   at: SIX + HOUR,
   kind: "made",
-  text: "Pikku made \u201Ca wooden wheel\u201D at the workbench in the Shed.",
+  text: "Kotako made \u201Ca wooden wheel\u201D at the workbench in the Wreck.",
 };
 
-/** A look round the Leafy Patch, and what it showed. */
+/** A look round the Clam Garden, and what it showed. */
 const looked = (at: number, aside: string): WorldEvent => ({
   aside,
   at,
   kind: "finished",
-  text: "Pikku had a good look around the Leafy Patch.",
+  text: "Kotako had a good look around the Clam Garden.",
 });
 
 describe("what the day has held so far", () => {
-  it("keeps what Pikku made, read and came across, as Pikku was told it", () => {
+  it("keeps what Kotako made, read and came across, as Kotako was told it", () => {
     const read: WorldEvent = {
       at: SIX + 2 * HOUR,
       kind: "read",
-      text: "Pikku read \u201COranges\u201D on a site: They ripen in winter.",
+      text: "Kotako read \u201COranges\u201D on a site: They ripen in winter.",
     };
 
     expect(earlierWith([], [FOUND, MADE, read])).toStrictEqual([
@@ -379,13 +394,13 @@ describe("what the day has held so far", () => {
     const reached: WorldEvent = {
       at: SIX,
       kind: "arrived",
-      text: "Pikku reached the Leafy Patch.",
+      text: "Kotako reached the Clam Garden.",
     };
 
     const fed: WorldEvent = {
       at: SIX + HOUR,
       kind: "finished",
-      text: "Pikku had a feed at the Leafy Patch.",
+      text: "Kotako cracked one open and ate at the Clam Garden.",
     };
 
     expect(earlierWith([], [reached, fed])).toStrictEqual([]);
@@ -398,7 +413,7 @@ describe("what the day has held so far", () => {
 
     expect(kept.map((one) => one.at)).toStrictEqual([MADE.at, second.at]);
     expect(kept.at(-1)?.text).toBe(
-      "Pikku had a good look around the Leafy Patch. The rabbits have gone to ground."
+      "Kotako had a good look around the Clam Garden. The rabbits have gone to ground."
     );
   });
 
@@ -445,20 +460,17 @@ describe("starting a new session", () => {
     await turn({ news: [MADE] });
     const [, second] = api.messages;
 
-    expect(second).toContain("Earlier today:\n- 6:00 am: Pikku wandered off");
+    expect(second).toContain("Earlier today:\n- 6:00 am: Kotako wandered off");
     expect(second?.split("a wooden wheel")).toHaveLength(2);
   });
 
   it("tells news that a failed turn did not take in once, and as news", async () => {
     const { api, remembered, turn } = setUp({
-      respond: (asked) =>
-        asked.turn === 1
-          ? { fail: "server_error", text: "" }
-          : toThePatch(asked),
+      respond: failsSecond,
     });
 
     await turn();
-    await expect(turn({ news: [MADE] })).rejects.toThrow("server_error");
+    await expect(turn({ news: [MADE] })).rejects.toThrow("It went wrong.");
     await turn({ news: [MADE] });
     const third = api.messages.at(2);
 
@@ -479,31 +491,20 @@ describe("starting a new session", () => {
     expect(remembered()?.today).toStrictEqual([]);
   });
 
-  it("does so each morning, and passes on what Pikku was thinking", async () => {
+  it("does so each morning, and passes on what Kotako was thinking", async () => {
     const { api, turn } = setUp();
     await turn();
     await turn();
     await turn({ day: 1 });
 
     expect(api.created.size).toBe(2);
-    expect(api.deleted).toStrictEqual(["sess_1"]);
+    expect(api.deleted).toStrictEqual(["session_1"]);
     expect(api.messages[2]).toContain(
       "Earlier, you were thinking: Thought 1. Thought 2."
     );
   });
 
-  it("reads what the old session's turns cost before removing it", async () => {
-    const { api, turn } = setUp();
-    await turn();
-    const next = await turn({ day: 1 });
-
-    expect(api.deleted).toStrictEqual(["sess_1"]);
-    expect(next.settled?.map((settled) => settled.heartbeat)).toStrictEqual([
-      1,
-    ]);
-  });
-
-  it("passes a thought on once, however often Pikku has had it", async () => {
+  it("passes a thought on once, however often Kotako has had it", async () => {
     const { api, remembered, turn } = setUp({ respond: ofOneMind });
     await turn();
     await turn();
@@ -520,8 +521,9 @@ describe("starting a new session", () => {
     await turn();
 
     expect(api.created.size).toBe(2);
-    expect(api.deleted).toStrictEqual(["sess_1"]);
-    expect(remembered()?.inputs).toStrictEqual([]);
+    expect(api.deleted).toStrictEqual(["session_1"]);
+    // The new session's size is judged from its own turns alone.
+    expect(remembered()?.inputs).toStrictEqual([3000]);
   });
 
   it("is not taken in by one turn the API counted twice", async () => {
@@ -542,44 +544,38 @@ describe("starting a new session", () => {
     await turn();
 
     expect(api.created.size).toBe(2);
-    expect(api.deleted).toStrictEqual(["sess_1"]);
+    expect(api.deleted).toStrictEqual(["session_1"]);
   });
 
-  it("does so when Pikku has changed, with the change in its instructions", async () => {
+  it("does so when Kotako has changed, with the change in its instructions", async () => {
     const { api, become, turn } = setUp();
     await turn();
     become("You have grown fond of rainy mornings.");
     await turn();
-    const [, second] = api.created.values();
 
     expect(api.created.size).toBe(2);
-    expect(api.deleted).toStrictEqual(["sess_1"]);
-    expect(second?.agent?.instructions).toContain(
+    expect(api.deleted).toStrictEqual(["session_1"]);
+    expect(api.session("session_2").system).toContain(
       "- You have grown fond of rainy mornings."
     );
   });
 
-  it("does so when Pikku is given a name on X, with what is done there in its instructions and its answers", async () => {
+  it("does so when Kotako is given a name on X, with what is done there in its instructions and its answers", async () => {
     const { api, signIn, turn } = setUp();
     await turn();
-    signIn("pikku_world");
+    signIn("kotako_world");
     await turn();
-    const [first, second] = api.created.values();
-
-    const offered = (agent: typeof first) =>
-      JSON.stringify(agent?.agent?.text?.format ?? null);
+    const first = api.created.get("session_1");
+    const second = api.session("session_2").system;
 
     expect(api.created.size).toBe(2);
-    expect(api.deleted).toStrictEqual(["sess_1"]);
-    expect(first?.agent?.instructions).not.toContain("- post: ");
-    expect(offered(first)).not.toContain('"post"');
-    expect(second?.agent?.instructions).toContain(
-      "goes out under the name @pikku_world"
-    );
-    expect(offered(second)).toContain('"post"');
+    expect(api.deleted).toStrictEqual(["session_1"]);
+    expect(JSON.stringify(first)).not.toContain("post");
+    expect(second).toContain("goes out under the name @kotako_world");
+    expect(second).toContain('- {"action": "post", "text": "…"}');
   });
 
-  it("reminds a new session of what has been written to Pikku on X and not answered", async () => {
+  it("reminds a new session of what has been written to Kotako on X and not answered", async () => {
     const x = {
       postReadyInSeconds: 0,
       postsLeft: 3,
@@ -598,7 +594,7 @@ describe("starting a new session", () => {
     expect(api.messages[1]).toContain("Not yet answered there (reply): @sam");
   });
 
-  it("reminds a new session of what Pikku remembers best", async () => {
+  it("reminds a new session of what Kotako remembers best", async () => {
     const { api, turn } = setUp();
     await turn({ known: ["The ferry is often late."] });
     await turn({ known: ["The ferry is often late."] });
@@ -609,18 +605,18 @@ describe("starting a new session", () => {
     expect(api.messages[1]).not.toContain("What you remember best");
   });
 
-  it("reminds a new session of what Pikku has found off the tracks", async () => {
+  it("reminds a new session of what Kotako has found off the tracks", async () => {
     const { api, turn } = setUp();
-    await turn({ found: ["cairn"] });
-    await turn({ found: ["cairn"] });
+    await turn({ found: ["fan"] });
+    await turn({ found: ["fan"] });
 
     expect(api.messages[0]).toContain(
-      "Off the tracks, you have come across: the cairn (a wander from lookout)."
+      "Off the tracks, you have come across: the great sea fan (a wander from dropoff)."
     );
     expect(api.messages[1]).not.toContain("you have come across");
   });
 
-  it("reminds a new session of what Pikku keeps coming back to", async () => {
+  it("reminds a new session of what Kotako keeps coming back to", async () => {
     const { api, turn } = setUp();
     await turn({ lasting: ["tides", "kites"] });
     await turn({ lasting: ["tides", "kites"] });
@@ -629,7 +625,7 @@ describe("starting a new session", () => {
     expect(api.messages[1]).not.toContain("You keep coming back to");
   });
 
-  it("reminds a new session of what Pikku has been wondering about", async () => {
+  it("reminds a new session of what Kotako has been wondering about", async () => {
     const { api, turn } = setUp();
     await turn({ wonders: ["Where does the ferry go at night?"] });
     await turn({ wonders: ["Where does the ferry go at night?"] });
@@ -642,18 +638,17 @@ describe("starting a new session", () => {
 
   it("does so after a turn that went wrong", async () => {
     const { api, turn } = setUp({
-      respond: (asked) =>
-        asked.turn === 1
-          ? { fail: "server_error", text: "" }
-          : toThePatch(asked),
+      respond: failsSecond,
     });
 
     await turn();
-    await expect(turn()).rejects.toThrow("server_error: It went wrong.");
+    await expect(turn()).rejects.toThrow(
+      "model_overloaded_error: It went wrong."
+    );
     await turn();
 
     expect(api.created.size).toBe(2);
-    expect(api.deleted).toStrictEqual(["sess_1"]);
+    expect(api.deleted).toStrictEqual(["session_1"]);
   });
 
   it("does so after an answer it cannot read", async () => {
@@ -668,21 +663,21 @@ describe("starting a new session", () => {
     await turn();
 
     expect(calls).toHaveLength(1);
-    expect(api.deleted).toStrictEqual(["sess_1"]);
+    expect(api.deleted).toStrictEqual(["session_1"]);
   });
 
   it("says what a turn produced when it ends with no answer", async () => {
     const empty = setUp({ respond: () => ({ text: " " }) });
 
     const aside = setUp({
-      respond: () => ({ aside: true, text: "Off to the patch!" }),
+      respond: () => ({ aside: "Off to the patch!", text: " " }),
     });
 
     await expect(empty.turn()).rejects.toThrow(
-      "The turn ended with no answer. It produced: 1 message."
+      "The turn ended with no answer. It produced: 1 span.model_request_start, 1 agent.message, 1 span.model_request_end."
     );
     await expect(aside.turn()).rejects.toThrow(
-      "The turn ended with no answer. It produced: 1 message. The last thing said while working was: Off to the patch!"
+      "The turn ended with no answer. It produced: 1 span.model_request_start, 2 agent.message, 1 span.model_request_end. The last thing said while working was: Off to the patch!"
     );
     expect(
       unreadable("Unread.", { commentary: null, items: {}, text: "" })
@@ -691,97 +686,64 @@ describe("starting a new session", () => {
 });
 
 describe("a turn that fails", () => {
-  it("still says what earlier turns cost", async () => {
-    const { turn } = setUp({
-      respond: (asked) =>
-        asked.turn === 1
-          ? { fail: "server_error", text: "" }
-          : toThePatch(asked),
-    });
-
+  it("still says what it cost", async () => {
+    const { turn } = setUp({ respond: failsSecond });
     await turn();
     const failure = await failureOf(turn());
 
-    expect(failure.settled.map((settled) => settled.heartbeat)).toStrictEqual([
-      1,
-    ]);
+    expect(failure.spend).toMatchObject({
+      model: MODEL,
+      usage: { input: 3400, output: 40 },
+    });
   });
 
   it("leaves the news of the last move for the turn after", async () => {
     const { api, turn } = setUp({
-      respond: (asked) =>
-        asked.turn === 1
-          ? { fail: "server_error", text: "" }
-          : toThePatch(asked),
+      respond: failsSecond,
     });
 
     await turn();
-    await expect(turn()).rejects.toThrow("server_error");
+    await expect(turn()).rejects.toThrow("It went wrong.");
     await turn();
 
     expect(api.messages[2]).toContain(
-      "Your last move worked: Walking to the Leafy Patch."
+      "Your last move worked: Swimming to the Clam Garden."
     );
   });
 
   it("gives up when it runs out of time, and leaves that session", async () => {
     const { api, turn } = setUp();
     await turn();
-
-    await expect(turn({ signal: AbortSignal.abort() })).rejects.toThrow(
-      "Timed out."
-    );
-    await turn();
-
-    expect(api.created.size).toBe(2);
-    expect(api.deleted).toStrictEqual(["sess_1"]);
-  });
-
-  it("keeps what earlier turns cost for the turn after, with nobody left to hear it", async () => {
-    const { turn } = setUp();
-    await turn();
     const failure = await failureOf(turn({ signal: AbortSignal.abort() }));
-    const next = await turn();
-
-    expect(failure.settled).toStrictEqual([]);
-    expect(next.settled?.map((settled) => settled.heartbeat)).toStrictEqual([
-      1,
-    ]);
-  });
-
-  it("keeps it too when the time runs out as Pikku's move is made", async () => {
-    const stop = new AbortController();
-    const { remembered, turn } = setUp();
     await turn();
 
-    const late = await turn({
-      onAct: () => {
-        stop.abort();
-      },
-      signal: stop.signal,
-    });
-
-    const kept = remembered()?.unheard?.map((settled) => settled.heartbeat);
-    const next = await turn();
-
-    expect(late.settled).toStrictEqual([]);
-    expect(kept).toStrictEqual([1]);
-    expect(next.settled?.map((settled) => settled.heartbeat)).toStrictEqual([
-      1, 2,
-    ]);
-    expect(remembered()?.unheard).toStrictEqual([]);
+    expect(failure.message).toBe("Timed out.");
+    expect(failure.spend).toBeNull();
+    expect(api.created.size).toBe(2);
+    expect(api.deleted).toStrictEqual(["session_1"]);
   });
 
-  it("still owes the cost of a turn cut short once it had begun", async () => {
+  it("costs nothing when it is cut short before anything came of it", async () => {
     const stop = new AbortController();
-    const { remembered, turn } = setUp({ respond: cutShort(stop) });
+    const { turn } = setUp({ respond: cutShort(stop) });
+    await turn();
+    const failure = await failureOf(turn({ signal: stop.signal }));
+
+    expect(failure.message).toBe("Timed out.");
+    expect(failure.spend).toBeNull();
+  });
+
+  it("still costs what it had used when it is cut short part-way", async () => {
+    const { api, turn } = setUp({ respond: hangsSecond });
+    await turn();
+    const failure = await failureOf(turn({ signal: AbortSignal.timeout(20) }));
     await turn();
 
-    await expect(turn({ signal: stop.signal })).rejects.toThrow("Timed out.");
-
-    expect(remembered()?.owed).toStrictEqual([
-      { heartbeat: 2, sessionId: "sess_1", turnId: "turn_sess_1_2" },
-    ]);
+    expect(failure.message).toBe("Timed out.");
+    expect(failure.spend).toMatchObject({ usage: { input: 3400 } });
+    // The session was still at work, so it is stopped before it is removed.
+    expect(api.interrupted).toStrictEqual(["session_1"]);
+    expect(api.deleted).toStrictEqual(["session_1"]);
   });
 });
 
@@ -791,7 +753,7 @@ describe("after a restart", () => {
       {},
       {
         decided: {
-          action: { place: "cove", type: "go_to" },
+          action: { place: "shallows", type: "go_to" },
           heartbeat: 7,
           thought: "A paddle, I think.",
         },
@@ -803,11 +765,11 @@ describe("after a restart", () => {
 
     expect(again.thought).toBe("A paddle, I think.");
     expect(calls).toStrictEqual([
-      { action: { place: "cove", type: "go_to" }, id: callIdFor(7) },
+      { action: { place: "shallows", type: "go_to" }, id: callIdFor(7) },
     ]);
     expect(api.messages).toStrictEqual([]);
     expect(remembered()?.lastMove).toBe(
-      "Your last move worked: Walking to the Leafy Patch."
+      "Your last move worked: Swimming to the Clam Garden."
     );
   });
 
@@ -819,7 +781,7 @@ describe("after a restart", () => {
     await turn();
 
     expect(api.created.size).toBe(2);
-    expect(api.deleted).toStrictEqual(["sess_1"]);
+    expect(api.deleted).toStrictEqual(["session_1"]);
     expect(remembered()?.stale).toBeFalsy();
   });
 });
@@ -828,17 +790,17 @@ describe("sessions nobody is using", () => {
   it("are removed each morning, if they are this world's", async () => {
     let longAgo = true;
 
-    const { api, turn } = setUp({
-      createdAt: () => (longAgo ? 0 : Date.now() / 1000),
+    const { api, fixed, turn } = setUp({
+      createdAt: () => (longAgo ? 0 : Date.now()),
     });
 
-    await openStray(api, WORLD);
-    await openStray(api, "another-world");
+    await openStray(api, fixed, WORLD);
+    await openStray(api, fixed, "another-world");
     longAgo = false;
     await turn();
 
-    expect(api.deleted).toStrictEqual(["sess_1"]);
-    expect(api.open()).toStrictEqual(["sess_2", "sess_3"]);
+    expect(api.deleted).toStrictEqual(["session_1"]);
+    expect(api.open()).toStrictEqual(["session_2", "session_3"]);
   });
 
   it("are no trouble if they have already gone", async () => {
@@ -850,8 +812,8 @@ describe("sessions nobody is using", () => {
   });
 
   it("are left alone if they have only just been opened", async () => {
-    const { api, turn } = setUp();
-    await openStray(api, WORLD);
+    const { api, fixed, turn } = setUp();
+    await openStray(api, fixed, WORLD);
     await turn();
 
     expect(api.deleted).toStrictEqual([]);
@@ -859,20 +821,20 @@ describe("sessions nobody is using", () => {
 
   it("do not hold a turn up when one cannot be removed, which is noted", async () => {
     const { api, lines, turn } = setUp();
-    Object.assign(api.client.beta.agents.sessions, { delete: unreachable });
+    api.fail("sessions.delete", noRoute());
     await turn();
     const next = await turn({ day: 1 });
 
     expect(next.thought).toBe("Thought 2.");
     expect(api.created.size).toBe(2);
     expect(lines).toStrictEqual([
-      "Could not remove session sess_1: Error: No route.",
+      "Could not remove session session_1: Error: No route.",
     ]);
   });
 
   it("do not hold a turn up when they cannot be looked for, which is noted", async () => {
     const { api, lines, turn } = setUp();
-    Object.assign(api.client.beta.agents.sessions, { list: unlistable });
+    api.fail("sessions.list", noRoute());
     const first = await turn();
 
     expect(first.thought).toBe("Thought 1.");
@@ -882,19 +844,20 @@ describe("sessions nobody is using", () => {
   });
 
   it("are noted on the console by a mind given nowhere else to note them", async () => {
-    const api = createFakeApi({ respond: toThePatch, usageAfterReads: 1 });
-    Object.assign(api.client.beta.agents.sessions, { list: unlistable });
+    const api = createFakeApi({ respond: toThePatch });
+    api.fail("sessions.list", noRoute());
 
     const mind = createSessionMind({
       client: api.client,
       effort: "low",
+      fixed: fixedOn(api),
       memory: {
         load: () => null,
         save: () => {
           // One turn has nothing to remember for the next.
         },
       },
-      model: "gpt-6-luna",
+      model: MODEL,
       moderate: () => Promise.resolve(true),
       price: PRICE,
       world: WORLD,
@@ -911,35 +874,5 @@ describe("sessions nobody is using", () => {
     expect(warned).toStrictEqual([
       "Could not look for stray sessions: Error: No route.",
     ]);
-  });
-});
-
-describe("why a request went wrong", () => {
-  it("is that it timed out, however the wait was called off", () => {
-    const late = new DOMException("The operation timed out.", "TimeoutError");
-
-    expect(describeError(new APIUserAbortError())).toBe("Timed out.");
-    expect(describeError(late)).toBe("Timed out.");
-  });
-
-  it("is the API's own code for it, and what the API said", () => {
-    const refused = APIError.generate(
-      429,
-      { error: { code: "rate_limited", message: "Slow down." } },
-      undefined,
-      new Headers()
-    );
-
-    expect(describeError(refused)).toBe("rate_limited: 429 Slow down.");
-  });
-
-  it("is the name of any other error, and what it says", () => {
-    expect(describeError(new TypeError("The socket closed."))).toBe(
-      "TypeError: The socket closed."
-    );
-  });
-
-  it("is whatever was thrown, if that was not an error at all", () => {
-    expect(describeError("Out of paper.")).toBe("Out of paper.");
   });
 });

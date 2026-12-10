@@ -48,18 +48,18 @@ describe("the name on the browser's tab", () => {
   });
 });
 
-describe("what is round a page that is not the island", () => {
+describe("what is round a page that is not the reef", () => {
   it("names the tab after the page", async () => {
     await draw(<Shell title="Admin">Nothing yet.</Shell>);
 
     expect(document.title).toBe(`Admin · ${SITE}`);
   });
 
-  it("has the way back to the island above the page", async () => {
+  it("has the way back to the reef above the page", async () => {
     await draw(<Shell title="Admin">Nothing yet.</Shell>);
     const back = find('nav[aria-label="Pages"] a');
 
-    expect(wordsOf(back)).toBe("← Back to the island");
+    expect(wordsOf(back)).toBe("← Back to the reef");
     expect(back.getAttribute("href")).toBe("/");
   });
 

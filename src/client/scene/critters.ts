@@ -14,19 +14,22 @@ import {
 
 import { createRandom } from "../../world/random.ts";
 import type { Weather } from "../../world/weather.ts";
-import type { Bees } from "../../world/year.ts";
+import type { Fry } from "../../world/year.ts";
 import { tuftsOn } from "./grass.ts";
 import type { Ground } from "./ground.ts";
 import { toGround } from "./island.ts";
 import { TAU, cardTime } from "./maths.ts";
 import type { Rgb } from "./palette.ts";
-import { BEE, BROOM, DAISY, LAVENDER, POPPY, hex } from "./palette.ts";
-import { HIVES } from "./things.ts";
+import { BROOM, DAISY, FRY, LAVENDER, POPPY, hex } from "./palette.ts";
+import { FRY_CLOUDS } from "./things.ts";
 
 /**
- * The small things that fly: butterflies over the flowers by day, bees
- * about the hives while the year has them out, gulls wheeling over the
- * island, and fireflies after dark where it is damp.
+ * The small things that swim free: little bright fish that dart over the
+ * sea grass by day, the fry in their clouds while the year has them out,
+ * rays gliding high over the reef, and the sparks of light in the water
+ * after dark. Some names here are still the island's, whose butterflies,
+ * gulls and fireflies the darting fish, the rays and the sparks were (see
+ * `drawn.ts`).
  * None of them is anything but a few triangles or a dot of light, moved
  * about on the graphics card along a path each keeps to.
  */
@@ -45,42 +48,48 @@ export interface Flier {
 }
 
 const WINGS: readonly Rgb[] = [DAISY, BROOM, LAVENDER, POPPY, hex("#F6B26B")];
-const GULL: Rgb = hex("#F4F6F8");
 
-/** How many butterflies and gulls there are. */
+/** A ray, seen from below against the light. */
+const GULL: Rgb = hex("#35566F");
+
+/** How many darting fish and rays there are. */
 const BUTTERFLIES = 44;
 const GULLS = 7;
 
-/** How many bees are about each hive, at each time of the year. */
-export const BEES_A_HIVE: Readonly<Record<Bees, number>> = {
-  busy: 6,
-  few: 1,
-  quiet: 0,
+/** How many fry are in each cloud, at each time of the year. */
+export const FRY_A_CLOUD: Readonly<Record<Fry, number>> = {
+  few: 3,
+  none: 0,
+  thick: 14,
 };
 
-/** How high above the grass the bees keep, about the hives' doors. */
-const BEES_FLY_AT = 0.5;
+/** How high over the sea floor the lowest of the fry keep, in metres. */
+const FRY_SWIM_AT = 0.5;
 
-/** The bees: small, quick, and never far from the hive they belong to. */
-export const beesAbout = (ground: Ground, out: Bees): Flier[] => {
+/**
+ * The fry: this year's young fish, very small and pale, in clouds over the
+ * warm water. Each keeps to a small round of its own and never goes far
+ * from its cloud.
+ */
+export const fryAbout = (ground: Ground, out: Fry): Flier[] => {
   const random = createRandom(SEED + 2);
   const found: Flier[] = [];
 
-  for (const hive of HIVES) {
-    const spot = toGround(hive);
+  for (const cloud of FRY_CLOUDS) {
+    const spot = toGround(cloud);
     const foot = ground.heightAt(spot.x, spot.z);
 
-    for (let bee = 0; bee < BEES_A_HIVE[out]; bee += 1) {
+    for (let each = 0; each < FRY_A_CLOUD[out]; each += 1) {
       found.push({
         home: [
-          spot.x + (random() - 0.5) * 0.4,
-          foot + BEES_FLY_AT + random() * 0.5,
-          spot.z + (random() - 0.5) * 0.4,
+          spot.x + (random() - 0.5) * 0.9,
+          foot + FRY_SWIM_AT + random() * 0.9,
+          spot.z + (random() - 0.5) * 0.9,
         ],
-        // Wide enough a round to come out from behind the hive.
-        round: [0.45 + random() * 0.4, 1.8 + random() * 1.6, 0.5, 0.16],
-        tint: BEE,
-        wing: [0.05 + random() * 0.015, 46 + random() * 14, 0.9],
+        round: [0.3 + random() * 0.45, 0.9 + random() * 0.8, 0.5, 0.14],
+        tint: FRY,
+        // Fins that only shiver, as the other fishes' do.
+        wing: [0.04 + random() * 0.015, 9 + random() * 4, 0.3],
       });
     }
   }
@@ -88,7 +97,7 @@ export const beesAbout = (ground: Ground, out: Bees): Flier[] => {
   return found;
 };
 
-const fliers = (ground: Ground, bees: Bees): Flier[] => {
+const fliers = (ground: Ground, fry: Fry): Flier[] => {
   const random = createRandom(SEED);
   const meadow = tuftsOn().filter((tuft) => tuft.lush > 0.5);
   const found: Flier[] = [];
@@ -102,7 +111,8 @@ const fliers = (ground: Ground, bees: Bees): Flier[] => {
         home: [spot.x, ground.heightAt(spot.x, spot.z) + 0.5, spot.z],
         round: [0.9 + random() * 1.6, 0.5 + random() * 0.5, 0.5, 0.22],
         tint: WINGS[Math.floor(random() * WINGS.length)] ?? DAISY,
-        wing: [0.07 + random() * 0.04, 15 + random() * 8, 1.1],
+        // A fish's fins only shiver: they do not beat as a wing does.
+        wing: [0.07 + random() * 0.04, 7 + random() * 4, 0.28],
       });
     }
   }
@@ -113,16 +123,16 @@ const fliers = (ground: Ground, bees: Bees): Flier[] => {
     found.push({
       home: [
         20 + Math.cos(about) * out,
-        20 + random() * 26,
+        7 + random() * 9,
         -10 + Math.sin(about) * out,
       ],
       round: [18 + random() * 30, 0.16 + random() * 0.1, 0.12, 1.4],
       tint: GULL,
-      wing: [0.62 + random() * 0.2, 2.6 + random() * 1.2, 0.5],
+      wing: [0.9 + random() * 0.3, 1.1 + random() * 0.5, 0.4],
     });
   }
 
-  found.push(...beesAbout(ground, bees));
+  found.push(...fryAbout(ground, fry));
 
   return found;
 };
@@ -214,7 +224,7 @@ const GLOWN = `
     float glow =
       (1.0 - smoothstep(0.0, 1.0, reach)) * 0.35 +
       (1.0 - smoothstep(0.0, 0.3, reach));
-    gl_FragColor = vec4(vec3(0.82, 1.0, 0.36) * glow * vLit * 2.6, 1.0);
+    gl_FragColor = vec4(vec3(0.36, 0.92, 1.0) * glow * vLit * 2.6, 1.0);
     #include <colorspace_fragment>
   }
 `;
@@ -238,8 +248,8 @@ export interface Critters {
   dispose: () => void;
 }
 
-export const createCritters = (ground: Ground, bees: Bees): Critters => {
-  const flying = fliers(ground, bees);
+export const createCritters = (ground: Ground, fry: Fry): Critters => {
+  const flying = fliers(ground, fry);
   const pair = new InstancedBufferGeometry();
   pair.setAttribute(
     "position",
@@ -296,7 +306,7 @@ export const createCritters = (ground: Ground, bees: Bees): Critters => {
 
   wingsMesh.frustumCulled = false;
 
-  // Fireflies keep to where it is damp: the Hollow, the Soak, the Patch.
+  // Fireflies keep to where it is damp: the Den, the Warm Seep, the Patch.
   const damp = tuftsOn().filter((tuft) => tuft.wet > 0.25 && tuft.lush > 0.3);
   const spots: number[] = [];
   const phases: number[] = [];
@@ -358,11 +368,11 @@ export const createCritters = (ground: Ground, bees: Bees): Critters => {
     update: ({ seconds, weather, day, dark, light, scale }) => {
       flown.uTime.value = cardTime(seconds);
       // Nothing flies in the rain, and the butterflies are gone by dark.
-      flown.uOut.value = weather === "rain" ? 0 : day * (1 - dark);
+      flown.uOut.value = weather === "surge" ? 0 : day * (1 - dark);
       flown.uLight.value.setRGB(...light);
       wingsMesh.visible = flown.uOut.value > 0.01;
       glown.uTime.value = cardTime(seconds);
-      glown.uLit.value = weather === "rain" ? 0 : dark;
+      glown.uLit.value = weather === "surge" ? 0 : dark;
       glown.uScale.value = scale;
       fireflies.visible = glown.uLit.value > 0.01;
     },

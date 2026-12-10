@@ -1,4 +1,4 @@
-// Pikku runs as one Worker: it serves the site that Blume builds, which is the
+// Kotako runs as one Worker: it serves the site that Blume builds, which is the
 // viewer and the docs, and routes everything else to a single Durable Object
 // that holds the whole world.
 //
@@ -7,7 +7,7 @@
 // which requests reach it. `wrangler deploy` finds that file by itself.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "pikku",
+  "name": "kotako",
   // The world, and beside it the site's own server code (the docs' assistant
   // and search). In development and in the tests the world runs alone, from
   // `src/server/index.ts`.
@@ -16,7 +16,7 @@
   // The `agents` package needs Node.js APIs.
   "compatibility_flags": ["nodejs_compat"],
   // A Workers Custom Domain: Cloudflare manages its DNS record and certificate.
-  "routes": [{ "pattern": "pikku.world", "custom_domain": true }],
+  "routes": [{ "pattern": "kotako.world", "custom_domain": true }],
   // The site's pages are plain files, which `blume build` writes to
   // `dist/client/`. The paths listed always reach the Worker. A build adds
   // every page to them, so that a docs page can be asked for as Markdown.
@@ -28,9 +28,9 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/agents/*", "/api/*"],
   },
-  // Pictures: the ones visitors leave for Pikku, of which only those Pikku
-  // keeps stay here, and the ones of what Pikku makes.
-  "r2_buckets": [{ "binding": "PICTURES", "bucket_name": "pikku-pictures" }],
+  // Pictures: the ones visitors leave for Kotako, of which only those Kotako
+  // keeps stay here, and the ones of what Kotako makes.
+  "r2_buckets": [{ "binding": "PICTURES", "bucket_name": "kotako-pictures" }],
   "durable_objects": {
     "bindings": [{ "name": "CreatureAgent", "class_name": "CreatureAgent" }],
     // A deploy changes the site at once. Left alone, Cloudflare lets a
@@ -49,53 +49,73 @@
     // to watch a whole day go by in a few minutes.
     "CLOCK_SCALE": "1",
     // The most the mind may spend in a day, in US dollars. Once it is spent
-    // Pikku goes to bed early and sleeps until the first waking after the
+    // Kotako goes to bed early and sleeps until the first waking after the
     // next day of spending begins, at midnight UTC.
-    "DAILY_BUDGET_DOLLARS": "10",
-    // The model Pikku's mind runs on. Set it to "none" in `.dev.vars` to run
+    "DAILY_BUDGET_DOLLARS": "30",
+    // The model Kotako's mind runs on. Set it to "none" in `.dev.vars` to run
     // the scripted stand-in, which costs nothing.
-    "MIND_MODEL": "gpt-6-luna",
-    // The model that goes over each day while Pikku sleeps and proposes what
-    // to remember. It runs once a day of Pikku's, so it can be a stronger one.
-    "SLEEP_MODEL": "gpt-6.1-terra",
-    // The model that searches the web when Pikku looks something up. It only
+    "MIND_MODEL": "claude-opus-5-5",
+    // The model that goes over each day while Kotako sleeps and proposes what
+    // to remember. It runs once a day of Kotako's, so it can be a stronger one.
+    "SLEEP_MODEL": "claude-sonnet-5-5",
+    // The model that searches the web when Kotako looks something up. It only
     // reads and sums up, so a small one does.
-    "READER_MODEL": "gpt-6-luna",
+    "READER_MODEL": "claude-haiku-5-5",
     // The model that looks at what a visitor has left, and decides whether
-    // Pikku keeps it. It answers a few yes-or-no questions, so a small one
+    // Kotako keeps it. It answers a few yes-or-no questions, so a small one
     // does, but it must be able to see pictures.
-    "JUDGE_MODEL": "gpt-6-luna",
-    // The model that draws what Pikku makes at the workbench, on a small
+    "JUDGE_MODEL": "claude-haiku-5-5",
+    // The model that draws what Kotako makes at the workbench, on a small
     // computer of its own. A bigger one draws no better and costs far more.
-    "MAKER_MODEL": "gpt-6-luna",
+    "MAKER_MODEL": "claude-haiku-5-5",
     // The site key of the Turnstile widget that checks a visitor is a person
     // before they leave anything. It is public. Its secret key is set with
     // `wrangler secret put TURNSTILE_SECRET_KEY`. Until both are set nothing
     // can be left, except on a developer's own machine, where Cloudflare's
-    // testing keys are used.
-    "TURNSTILE_SITE_KEY": "0x4AAAAAAGg5Rf8GG8ZHk3Lt",
-    // The one name on X that Pikku may be signed in under, without the @.
-    // A sign-in as anyone else is turned away, so Pikku can never post as
+    // testing keys are used. This one is kotako.world's own widget: a reef
+    // of your own needs a widget of its own.
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGnW5PGnJHMO-qTI",
+    // The one name on X that Kotako may be signed in under, without the @.
+    // A sign-in as anyone else is turned away, so Kotako can never post as
     // whoever happens to be signed in to X in the browser it is done from.
     // It does nothing until the app's two keys are set, with
     // `wrangler secret put X_CLIENT_ID` and `wrangler secret put
-    // X_CLIENT_SECRET`, and Pikku is signed in from the admin page. Leave
-    // it empty for a Pikku with no name there.
-    "X_HANDLE": "pikku_world",
+    // X_CLIENT_SECRET`, and Kotako is signed in from the admin page. Leave
+    // it empty for a Kotako with no name there. Until the two keys are set
+    // and Kotako is signed in, the name alone does nothing.
+    "X_HANDLE": "kotakoworld",
+    // Kotako's coin on Solana, which the picture is drawn from: a fish to
+    // each of its largest holders, and a chest for the treasury. Both are
+    // public addresses. With the mint left empty the reef has no coin.
+    "COIN_MINT": "82sxdXNCc8dN7xeUNLxbbeNMnAg2NRi57oVxPEjspump",
+    "COIN_TREASURY": "C3b93fQLAaAiZF6s51jg2GS7CRp5zCfmk86N2Bzocto",
+    // Where Solana is asked. The public server answers for the treasury and
+    // refuses to say who holds a coin, so a reef that wants its holders
+    // sets a server of its own in `.dev.vars`, or as a secret: such an
+    // address has a key in it.
+    "SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com",
+    // A shell back for a kept gift: how much SOL is sent to the address a
+    // visitor gives with what they leave, and how many shells may be owed
+    // in a day. Nothing is sent until the secret of a wallet to send them
+    // from is set as well, as `SHELL_WALLET_SECRET_KEY`, in `.dev.vars` or
+    // with `wrangler secret put`. That wallet should hold only what may be
+    // given away. Leave `SHELL_SOL` empty to send none.
+    "SHELL_SOL": "0.02",
+    "SHELLS_A_DAY": "20",
   },
   // Both are set with `wrangler secret put`, and for local development in
   // `.dev.vars`, which only hands over the secrets named here.
   //
-  // OPENAI_API_KEY is the key for OpenAI's API. Without it Pikku runs on the
-  // stand-in.
+  // ANTHROPIC_API_KEY is the key for Claude's API. Without it Kotako runs on
+  // the stand-in.
   //
-  // ADMIN_SECRET opens the admin page, where Pikku can be paused. Make it
+  // ADMIN_SECRET opens the admin page, where Kotako can be paused. Make it
   // long and random: one shorter than sixteen characters opens nothing.
-  "secrets": { "required": ["OPENAI_API_KEY", "ADMIN_SECRET"] },
+  "secrets": { "required": ["ANTHROPIC_API_KEY", "ADMIN_SECRET"] },
   // How often one address may ask the world for anything. The world is one
-  // Durable Object, which answers one thing at a time and gives Pikku's mind
+  // Durable Object, which answers one thing at a time and gives Kotako's mind
   // its turns in between, so asking without end from one place would crowd
-  // out everybody else, and Pikku. Cloudflare keeps the count where a
+  // out everybody else, and Kotako. Cloudflare keeps the count where a
   // request arrives, and the Worker turns away what is over it before
   // anything is asked of the object (src/server/limits.ts).
   //

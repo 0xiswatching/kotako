@@ -3,8 +3,8 @@ import { mock } from "bun:test";
 import type { IslandScene } from "../../src/client/scene/island-scene.tsx";
 
 /**
- * The island as it is drawn needs a graphics card, which the tests have not
- * got. A page that shows the island is tested with this in the scene's
+ * The reef as it is drawn needs a graphics card, which the tests have not
+ * got. A page that shows the reef is tested with this in the scene's
  * place: it draws nothing, and keeps what the page handed it.
  *
  * Importing this file is what puts it there, for every test that runs after.

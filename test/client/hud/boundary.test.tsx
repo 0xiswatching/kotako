@@ -25,10 +25,10 @@ const Page = () => {
   return <p>All of the page.</p>;
 };
 
-/** A page inside what holds it, with the island still beside it. */
+/** A page inside what holds it, with the reef still beside it. */
 const Viewer = () => (
   <>
-    <h1>The island</h1>
+    <h1>The reef</h1>
     <Boundary>
       <Page />
     </Boundary>
@@ -49,14 +49,14 @@ describe("what holds a page of the almanac", () => {
   it("shows a page that can be drawn", async () => {
     const within = await draw(<Viewer />);
 
-    expect(within.textContent).toBe("The islandAll of the page.");
+    expect(within.textContent).toBe("The reefAll of the page.");
   });
 
   it("stands in for a page that cannot be drawn, and leaves the rest be", async () => {
     world.broken = true;
     const within = await draw(<Viewer />);
 
-    expect(within.textContent).toBe(`The island${SORRY}`);
+    expect(within.textContent).toBe(`The reef${SORRY}`);
   });
 
   it("draws the page again when asked to try again", async () => {
@@ -65,7 +65,7 @@ describe("what holds a page of the almanac", () => {
     world.broken = false;
     await press(worded(within, "button", "Try again."));
 
-    expect(within.textContent).toBe("The islandAll of the page.");
+    expect(within.textContent).toBe("The reefAll of the page.");
   });
 
   it("stands in again for a page that still cannot be drawn", async () => {
@@ -73,6 +73,6 @@ describe("what holds a page of the almanac", () => {
     const within = await draw(<Viewer />);
     await press(worded(within, "button", "Try again."));
 
-    expect(within.textContent).toBe(`The island${SORRY}`);
+    expect(within.textContent).toBe(`The reef${SORRY}`);
   });
 });

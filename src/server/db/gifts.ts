@@ -14,9 +14,9 @@ import type { Spend } from "../mind/mind.ts";
 import { spendColumns } from "./store.ts";
 
 /**
- * What visitors have left for Pikku, and what became of each thing. A gift
- * waits where it landed until Pikku comes across it, is judged once, and is
- * then told to Pikku and to anyone watching.
+ * What visitors have left for Kotako, and what became of each thing. A gift
+ * waits where it landed until Kotako comes across it, is judged once, and is
+ * then told to Kotako and to anyone watching.
  */
 
 /** A gift as it arrives, already checked. */
@@ -39,14 +39,19 @@ export interface NewGift {
    * said where that was, and once the day is over.
    */
   source: string | null;
+  /**
+   * The address on Solana the visitor gave for a shell back, if they gave
+   * one. It is kept only until the gift has been looked at.
+   */
+  wallet: string | null;
 }
 
 export const addGift = (sql: SqlStorage, gift: NewGift): void => {
   sql.exec(
     `INSERT INTO gifts (
        id, visitor, name, kind, note, picture, place, left_at, real_at, source,
-       status
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting')`,
+       wallet, status
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting')`,
     gift.id,
     gift.visitor,
     gift.name,
@@ -56,7 +61,8 @@ export const addGift = (sql: SqlStorage, gift: NewGift): void => {
     gift.place,
     gift.at,
     gift.realAt,
-    gift.source
+    gift.source,
+    gift.wallet
   );
 };
 
@@ -102,8 +108,8 @@ export const triedBy = (
 
 /**
  * A try that was turned away at the door. It was judged without ever being
- * found, as nothing else is but a gift an admin took off the island before
- * Pikku got to it, and that one was left.
+ * found, as nothing else is but a gift an admin took off the reef before
+ * Kotako got to it, and that one was left.
  */
 const TURNED_AWAY =
   "status = 'judged' AND found_at IS NULL AND removed_at IS NULL";
@@ -157,33 +163,33 @@ export const giftCount = (sql: SqlStorage): number =>
   count(sql, "SELECT COUNT(*) AS total FROM gifts");
 
 /**
- * How many gifts Pikku has not looked at yet, whether they are still in the
- * letterbox or Pikku has taken them out of it.
+ * How many gifts Kotako has not looked at yet, whether they are still in the
+ * doorstep or Kotako has taken them out of it.
  */
 export const unseenCount = (sql: SqlStorage): number =>
   count(sql, "SELECT COUNT(*) AS total FROM gifts WHERE status != 'judged'");
 
 /**
- * A gift is in the letterbox until Pikku takes it out, and when that was is
+ * A gift is on the doorstep until Kotako takes it out, and when that was is
  * kept as when it was found. So one that is waiting and was never found is
  * still in there.
  */
-const IN_LETTERBOX = "status = 'waiting' AND found_at IS NULL";
+const ON_DOORSTEP = "status = 'waiting' AND found_at IS NULL";
 
-/** How many gifts are in the letterbox. */
-export const inLetterbox = (sql: SqlStorage): number =>
-  count(sql, `SELECT COUNT(*) AS total FROM gifts WHERE ${IN_LETTERBOX}`);
+/** How many gifts are on the doorstep. */
+export const inDoorstep = (sql: SqlStorage): number =>
+  count(sql, `SELECT COUNT(*) AS total FROM gifts WHERE ${ON_DOORSTEP}`);
 
 /**
- * Takes everything out of the letterbox, for Pikku to look at one at a time,
+ * Takes everything out of the doorstep, for Kotako to look at one at a time,
  * and says how many things there were.
  */
-export const emptyLetterbox = (sql: SqlStorage, at: number): number =>
-  sql.exec(`UPDATE gifts SET found_at = ? WHERE ${IN_LETTERBOX}`, at)
+export const emptyDoorstep = (sql: SqlStorage, at: number): number =>
+  sql.exec(`UPDATE gifts SET found_at = ? WHERE ${ON_DOORSTEP}`, at)
     .rowsWritten;
 
 /**
- * The gift Pikku has had out of the letterbox longest and not yet looked
+ * The gift Kotako has had out of the doorstep longest and not yet looked
  * at, if there is one. One that could not be looked at a moment ago is left
  * alone for a while first.
  */
@@ -307,9 +313,9 @@ export const turnAway = (sql: SqlStorage, id: string, at: number): void => {
 type PictureRow = { id: string; picture: string };
 
 /**
- * The pictures still kept of gifts that will never be shown: those Pikku let
+ * The pictures still kept of gifts that will never be shown: those Kotako let
  * go of, those that were lost, and those that were turned away or taken off
- * the island. Each is deleted as soon as that is so, and its gift forgets it
+ * the reef. Each is deleted as soon as that is so, and its gift forgets it
  * then. One that is still here could not be deleted at the time.
  */
 export const unshownPictures = (sql: SqlStorage): PictureRow[] =>
@@ -330,8 +336,8 @@ export const untoldGifts = (sql: SqlStorage): Opened[] =>
     .toArray();
 
 /**
- * Every gift Pikku has been told of with a name on it, oldest first. One an
- * admin took off the island has no name left, so it is not among them.
+ * Every gift Kotako has been told of with a name on it, oldest first. One an
+ * admin took off the reef has no name left, so it is not among them.
  */
 export const toldBefore = (sql: SqlStorage): Earlier[] =>
   sql
@@ -344,7 +350,7 @@ export const toldBefore = (sql: SqlStorage): Earlier[] =>
     .toArray();
 
 /**
- * Notes that Pikku and viewers have been told of a gift, and keeps what they
+ * Notes that Kotako and viewers have been told of a gift, and keeps what they
  * were told. The line is kept with the gift's ID, so that it can be found
  * again by the gift.
  */
@@ -390,7 +396,7 @@ export const latestGifts = (sql: SqlStorage, limit: number): AdminRow[] =>
 
 /**
  * Whether a row is a try that was turned away at the door, as `TURNED_AWAY`
- * has it. Nothing of such a try is on the island.
+ * has it. Nothing of such a try is on the reef.
  */
 export const wasTurnedAway = (row: AdminRow): boolean =>
   row.status === "judged" && row.found_at === null && row.removed_at === null;
@@ -401,7 +407,7 @@ export const giftById = (sql: SqlStorage, id: string): AdminRow | null =>
     .toArray()[0] ?? null;
 
 /**
- * Takes a gift off the island for good. It is left as one that was turned
+ * Takes a gift off the reef for good. It is left as one that was turned
  * away at the door is: nothing of what it was is kept, only that it was
  * left, so that it still counts towards what its visitor may leave and what
  * looking at it cost. What was told of it goes too. Where its picture is
@@ -429,14 +435,14 @@ export const removeGift = (
 type MapRow = { id: string; place: PlaceId; kind: GiftKind };
 
 /**
- * The gifts to draw on the map: every one still in the letterbox, and the
- * last few Pikku kept, where they were found.
+ * The gifts to draw on the map: every one still on the doorstep, and the
+ * last few Kotako kept, where they were found.
  */
 export const giftsOnMap = (sql: SqlStorage, kept: number): GiftOnMap[] => [
   ...sql
     .exec<MapRow>(
       `SELECT id, place, kind FROM gifts
-       WHERE ${IN_LETTERBOX} ORDER BY left_at`
+       WHERE ${ON_DOORSTEP} ORDER BY left_at`
     )
     .toArray()
     .map((row) => ({ ...row, state: "waiting" as const })),
@@ -451,7 +457,7 @@ export const giftsOnMap = (sql: SqlStorage, kept: number): GiftOnMap[] => [
     .map((row) => ({ ...row, state: "kept" as const })),
 ];
 
-/** What Pikku has kept, newest first. Only what has been told is shown. */
+/** What Kotako has kept, newest first. Only what has been told is shown. */
 export const keptGifts = (sql: SqlStorage, limit: number): KeptRow[] =>
   sql
     .exec<KeptRow>(
@@ -463,7 +469,7 @@ export const keptGifts = (sql: SqlStorage, limit: number): KeptRow[] =>
     .toArray();
 
 /**
- * Where the picture Pikku kept is, by its key in the bucket. Null unless the
+ * Where the picture Kotako kept is, by its key in the bucket. Null unless the
  * gift is a picture that was kept and has been told, so that nothing can be
  * seen before it has been looked at.
  */
@@ -484,8 +490,12 @@ export const giftsOf = (
 ): OwnRow[] =>
   sql
     .exec<OwnRow>(
-      `SELECT id, kind, place, real_at, outcome, told_at FROM gifts
-       WHERE visitor = ? ORDER BY real_at DESC, rowid DESC LIMIT ?`,
+      `SELECT gifts.id, gifts.kind, gifts.place, gifts.real_at, gifts.outcome,
+              gifts.told_at, shells.status AS shell, shells.lamports,
+              shells.signature
+       FROM gifts LEFT JOIN shells ON shells.gift = gifts.id
+       WHERE gifts.visitor = ?
+       ORDER BY gifts.real_at DESC, gifts.rowid DESC LIMIT ?`,
       visitor,
       limit
     )

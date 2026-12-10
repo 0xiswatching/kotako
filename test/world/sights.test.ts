@@ -42,11 +42,11 @@ const whenOf = (place: PlaceId, sight: string | null): When | undefined =>
 
 /** The times a watch of a lot may be told as, at a moment. */
 const fitting = (place: PlaceId, at: number): (When | undefined)[] =>
-  isAsleep(animalsAt(place) ?? "frogs", at)
+  isAsleep(animalsAt(place) ?? "crabs", at)
     ? ["asleep"]
     : ["up", ...occasionsAt(at, SEED)];
 
-/** The parts of a tide, each of which the fish have things written for. */
+/** The parts of a tide, each of which the fish over the Shallows have things written for. */
 const TIDES: readonly When[] = ["high", "falling", "low", "rising"];
 
 /** Whether a moment is said to be one of the times. */
@@ -55,21 +55,20 @@ const isSaid = (at: number, occasion: Occasion): boolean =>
 
 describe("what the animals are seen getting up to", () => {
   it("tells nothing where nobody lives", () => {
-    expect(sightOf("jetty", TURNS[0] ?? 0, SEED)).toBeNull();
-    expect(written("jetty")).toStrictEqual([]);
+    expect(sightOf("pass", TURNS[0] ?? 0, SEED)).toBeNull();
+    expect(written("pass")).toStrictEqual([]);
   });
 
   it("tells the same visit the same way every time, and each world its own way", () => {
     const [at = 0] = TURNS;
-    const first = sightOf("hollow", at, SEED);
+    const first = sightOf("den", at, SEED);
 
     const elsewhere = TURNS.filter(
-      (turn) =>
-        sightOf("hollow", turn, SEED + 1) !== sightOf("hollow", turn, SEED)
+      (turn) => sightOf("den", turn, SEED + 1) !== sightOf("den", turn, SEED)
     );
 
     expect(first).toMatch(/^\S.+\.$/u);
-    expect(sightOf("hollow", at, SEED)).toBe(first);
+    expect(sightOf("den", at, SEED)).toBe(first);
     expect(elsewhere.length).toBeGreaterThan(TURNS.length / 2);
   });
 
@@ -136,26 +135,29 @@ describe("what the animals are seen getting up to", () => {
   });
 
   it("has the ones that sleep seen asleep by night, and the rest still up", () => {
-    const night = TURNS.filter((at) => isAsleep("rabbits", at));
+    const night = TURNS.filter((at) => isAsleep("eels", at));
 
     const tellsOf = (place: PlaceId): Set<When | undefined> =>
       new Set(night.map((at) => whenOf(place, sightOf(place, at, SEED))));
 
     expect(night.length).toBeGreaterThan(1000);
-    expect([...tellsOf("shed")]).toStrictEqual(["asleep"]);
-    expect([...tellsOf("cafe")]).toStrictEqual(["asleep"]);
-    expect(tellsOf("soak").has("asleep")).toBeFalsy();
-    expect(tellsOf("soak").has("dark")).toBeTruthy();
+    expect([...tellsOf("clams")]).toStrictEqual(["asleep"]);
+    expect([...tellsOf("dropoff")]).toStrictEqual(["asleep"]);
+    expect(tellsOf("seep").has("asleep")).toBeFalsy();
+    expect(tellsOf("seep").has("dark")).toBeTruthy();
   });
 
   it("tells of the moment about half the time, where the moment has things of its own", () => {
-    const sights = shown("cove");
-
-    const ofTheMoment = sights.filter(
-      (sight) => whenOf("cove", sight) !== "up"
+    // The fish sleep, and asleep there is nothing else to tell.
+    const sights = shown("shallows").filter(
+      (_sight, turn) => !isAsleep("fish", TURNS[turn] ?? 0)
     );
 
-    const tides = new Set(sights.map((sight) => whenOf("cove", sight)));
+    const ofTheMoment = sights.filter(
+      (sight) => whenOf("shallows", sight) !== "up"
+    );
+
+    const tides = new Set(sights.map((sight) => whenOf("shallows", sight)));
 
     expect(ofTheMoment.length / sights.length).toBeGreaterThan(0.45);
     expect(ofTheMoment.length / sights.length).toBeLessThan(0.55);
@@ -168,15 +170,15 @@ describe("what the animals are seen getting up to", () => {
 });
 
 describe("the times that have things of their own", () => {
-  it("names the weather, when it is not clear", () => {
+  it("names the sea, when it is not calm", () => {
     const amiss = TURNS.filter((at) => {
       const weather = weatherAt(at, SEED);
 
-      const said = (["rain", "hot", "breezy"] as const).filter((one) =>
+      const said = (["surge", "warm", "murky"] as const).filter((one) =>
         isSaid(at, one)
       );
 
-      return weather === "clear"
+      return weather === "calm"
         ? said.length > 0
         : said.length !== 1 || said[0] !== weather;
     });
@@ -204,7 +206,7 @@ describe("the times that have things of their own", () => {
     ).toStrictEqual([]);
   });
 
-  it("calls a night a bright one when most of the moon is lit and no rain hides it", () => {
+  it("calls a night a bright one when most of the moon is lit and no surge hides it", () => {
     const bright = TURNS.filter((at) => isSaid(at, "moonlit"));
     const dim = TURNS.filter((at) => isDark(at) && !isSaid(at, "moonlit"));
 
@@ -212,12 +214,12 @@ describe("the times that have things of their own", () => {
     expect(
       bright.filter(
         (at) =>
-          !isDark(at) || weatherAt(at, SEED) === "rain" || moonAt(at).lit < 0.6
+          !isDark(at) || weatherAt(at, SEED) === "surge" || moonAt(at).lit < 0.6
       )
     ).toStrictEqual([]);
     expect(
       dim.filter(
-        (at) => weatherAt(at, SEED) !== "rain" && moonAt(at).lit >= 0.6
+        (at) => weatherAt(at, SEED) !== "surge" && moonAt(at).lit >= 0.6
       )
     ).toStrictEqual([]);
   });

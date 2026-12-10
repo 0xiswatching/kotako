@@ -1,23 +1,22 @@
 import type { Activity } from "../../world/activities.ts";
 import type { Point } from "../../world/map.ts";
-import { box, beam, slab, triangle } from "./kit.ts";
+import { blob, triangle } from "./kit.ts";
 import type { Form } from "./kit.ts";
 import { FERRY_BERTH, FERRY_LINE_UP, FERRY_OFFING } from "./layout.ts";
 import { smoothstep } from "./maths.ts";
 import {
-  CANVAS,
-  INDOORS,
-  PAPER,
-  TERRACOTTA,
-  TERRACOTTA_DARK,
-  TIMBER,
-  TIMBER_DARK,
-  shade,
+  EYE,
+  TURTLE_BELLY,
+  TURTLE_SHELL,
+  TURTLE_SKIN,
+  vary,
 } from "./palette.ts";
 
 /**
- * The ferry, which comes in when Pikku goes to meet it. It is only ever
- * there for a visit: it arrives, ties up beside the jetty and leaves again.
+ * The turtle, which comes through the Pass when Kotako goes to watch it go
+ * by. The picture has it move as the island's ferry did, whose names it
+ * keeps: it glides in, hangs a while off the end of the spur, turns
+ * about and goes out again.
  */
 
 /** The share of a visit the ferry spends coming in, and the point it leaves. */
@@ -26,7 +25,7 @@ const LEAVES_FROM = 0.76;
 
 /**
  * Leaving has three parts, given here as shares of the time it takes. The
- * ferry backs off its berth until it is clear of the jetty, swings round,
+ * ferry backs off its berth until it is clear of the spur, swings round,
  * and goes out bow first. It begins to swing before it has stopped backing
  * and is going ahead before the swing is done, so the three run together.
  */
@@ -80,7 +79,7 @@ export interface Ferry extends Point {
 /**
  * Where the ferry is when it is so far out, from 0 (tied up) to 1 (as far
  * out as it goes), and the way it points coming in. It comes in on a curve
- * that keeps it off the islets and brings it in line with the jetty, and it
+ * that keeps it off the islets and brings it in line with the spur, and it
  * goes out the same way.
  */
 export const ferryOn = (out: number): Ferry => {
@@ -130,58 +129,78 @@ export const ferryAt = (activity: Activity, now: number): Ferry | null => {
   return ferryThrough((now - activity.startedAt) / length);
 };
 
-/** How long the ferry is and how wide, in metres. */
-export const FERRY_LENGTH = 7.4;
+/** How long the turtle is from its nose to its tail, in metres. */
+export const FERRY_LENGTH = 3.4;
 const LENGTH = FERRY_LENGTH;
-const BEAM = 2.5;
 
-/** The shape of the deck from above: a blunt bow and a square stern. */
-const outline = (grow: number): (readonly [number, number])[] => {
-  const half = (BEAM / 2) * grow;
-  const fore = (LENGTH / 2) * grow;
+/** How far out each of its long front flippers reaches. */
+const FLIPPER = 1.75;
 
-  return [
-    [fore, 0],
-    [fore * 0.62, half * 0.82],
-    [0, half],
-    [-fore, half * 0.9],
-    [-fore, -half * 0.9],
-    [0, -half],
-    [fore * 0.62, -half * 0.82],
-  ];
+/** A flat piece of it, seen from above and from below. */
+const fin = (
+  into: Form,
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+  c: readonly [number, number, number]
+): void => {
+  triangle(into, a, b, c, TURTLE_SKIN);
+  triangle(into, a, c, b, TURTLE_BELLY);
 };
 
 /**
- * The ferry itself, built along its own length with its bow towards +x and
- * its waterline at height zero.
+ * The turtle itself, built along its own length with its head towards +x
+ * and swimming at height zero. The eyes go in a form of their own, since
+ * they catch the light where the rest of it does not. The picture still
+ * calls it the ferry, which is what came in here on the island (see
+ * `drawn.ts`).
  */
-export const buildFerry = (into: Form, glass: Form): void => {
-  slab(into, outline(0.86), [-0.4, 0.28], {
-    side: TERRACOTTA_DARK,
-    top: TERRACOTTA_DARK,
+export const buildFerry = (into: Form, eyes: Form): void => {
+  const half = LENGTH / 2;
+
+  // The shell: domed above, and flat and pale underneath.
+  blob(into, [-0.15, 0.08, 0], {
+    colour: (roll) => vary(TURTLE_SHELL, roll, 0.12),
+    radius: [half * 0.66, 0.36, half * 0.52],
+    roughness: 0.03,
+    seed: 71,
   });
-  slab(into, outline(1), [0.28, 0.62], { side: PAPER, top: TIMBER });
-  slab(into, outline(1.03), [0.62, 0.72], {
-    side: TERRACOTTA,
-    top: shade(TIMBER, 1.06),
+  blob(into, [-0.15, -0.1, 0], {
+    colour: () => TURTLE_BELLY,
+    radius: [half * 0.6, 0.16, half * 0.45],
+    roughness: 0,
+    seed: 72,
   });
 
-  // The cabin, with a window down each side, and its roof.
-  box(into, [-0.7, 0.72, 0], [3, 1.2, 1.7], { side: CANVAS, top: CANVAS });
+  // The head, out in front on a short neck.
+  blob(into, [half - 0.3, 0.06, 0], {
+    colour: (roll) => vary(TURTLE_SKIN, roll, 0.06),
+    radius: [0.3, 0.2, 0.22],
+    roughness: 0.02,
+    seed: 73,
+  });
 
   for (const side of [-1, 1]) {
-    box(glass, [-0.7, 1.2, side * 0.86], [2.3, 0.46, 0.04], INDOORS);
+    blob(eyes, [half - 0.2, 0.12, side * 0.19], {
+      colour: () => EYE,
+      radius: [0.05, 0.05, 0.035],
+      roughness: 0,
+      seed: 74,
+    });
+    // A long flipper at each shoulder, swept back, and a short one behind.
+    fin(
+      into,
+      [0.75, 0, side * 0.55],
+      [0.2, 0, side * 0.7],
+      [-0.35, -0.12, side * FLIPPER]
+    );
+    fin(
+      into,
+      [-0.95, 0, side * 0.5],
+      [-1.2, 0, side * 0.3],
+      [-1.5, -0.06, side * 0.85]
+    );
   }
 
-  box(glass, [0.81, 1.2, 0], [0.04, 0.46, 1.2], INDOORS);
-  box(into, [-0.7, 1.92, 0], [3.5, 0.12, 2.1], {
-    side: TERRACOTTA_DARK,
-    top: TERRACOTTA,
-  });
-
-  // A short mast with a pennant, and a bench at the bow.
-  beam(into, [-1.6, 2.04, 0], [-1.6, 3.3, 0], 0.08, TIMBER_DARK);
-  triangle(into, [-1.6, 3.26, 0], [-1.6, 2.9, 0], [-2.3, 3.06, 0], TERRACOTTA);
-  triangle(into, [-1.6, 3.26, 0], [-2.3, 3.06, 0], [-1.6, 2.9, 0], TERRACOTTA);
-  box(into, [2.1, 0.72, 0], [0.5, 0.3, 1.3], TIMBER);
+  // A stub of a tail.
+  fin(into, [-1.2, 0, 0.12], [-1.2, 0, -0.12], [-half, -0.04, 0]);
 };

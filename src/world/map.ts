@@ -1,7 +1,7 @@
 /**
- * The island: its places and the tracks between them. This is static data
- * shared by the server, which uses it to move Pikku, and the viewer, which
- * uses it to draw the map. Between places Pikku walks along the tracks, and
+ * The reef: its places and the tracks between them. This is static data
+ * shared by the server, which uses it to move Kotako, and the viewer, which
+ * uses it to draw the map. Between places Kotako crawls along the tracks, and
  * leaves them only to wander out to a landmark and back.
  */
 
@@ -9,27 +9,27 @@ export const MAP_WIDTH = 1000;
 export const MAP_HEIGHT = 680;
 
 /**
- * How far Pikku travels in one second, in map units. It is an amble: the
- * longest walk on the island takes a little over three minutes.
+ * How far Kotako travels in one second, in map units. It is a crawl: the
+ * longest one on the reef takes a little over three minutes.
  */
 export const WALK_SPEED = 4;
 
 export const PLACE_IDS = [
-  "hollow",
-  "patch",
-  "lookout",
-  "soak",
-  "shed",
-  "cafe",
-  "jetty",
-  "cove",
+  "den",
+  "clams",
+  "dropoff",
+  "seep",
+  "wreck",
+  "mooring",
+  "pass",
+  "shallows",
 ] as const;
 
 export type PlaceId = (typeof PLACE_IDS)[number];
 
 const KNOWN_PLACES = new Set<string>(PLACE_IDS);
 
-/** Whether a word is the id of a place on the island. */
+/** Whether a word is the id of a place on the reef. */
 export const isPlaceId = (value: string): value is PlaceId =>
   KNOWN_PLACES.has(value);
 
@@ -44,76 +44,77 @@ export interface Place extends Point {
   /** What the place is, in a few words. */
   blurb: string;
   /**
-   * Whether there is something to get under here: a roof, a tarp or a
-   * parasol. Under it the weather barely touches Pikku's comfort.
+   * Whether there is something to get under here: a ledge, a hull or a
+   * crevice. Under it the sea barely touches Kotako's comfort.
    */
   sheltered: boolean;
 }
 
 export const PLACES: Readonly<Record<PlaceId, Place>> = {
-  cove: {
-    blurb: "A quiet curve of sand with shallow, clear water.",
-    id: "cove",
-    name: "the Cove",
+  shallows: {
+    blurb: "Sunlit water on the reef top, where the light plays on the sand.",
+    id: "shallows",
+    name: "the Shallows",
     sheltered: true,
     x: 300,
     y: 520,
   },
-  hollow: {
-    blurb: "Home. A snug hollow under the tea-trees.",
-    id: "hollow",
-    name: "the Hollow",
+  den: {
+    blurb: "Home. A crevice in the reef, with a doorstep of stacked shells.",
+    id: "den",
+    name: "the Den",
     sheltered: true,
     x: 215,
     y: 300,
   },
-  jetty: {
-    blurb: "Where the ferry comes in and visitors step ashore.",
-    id: "jetty",
-    name: "the Jetty",
+  pass: {
+    blurb: "A gap in the reef where big travellers come through.",
+    id: "pass",
+    name: "the Pass",
     sheltered: false,
     x: 850,
     y: 560,
   },
-  lookout: {
-    blurb: "The top of the hill. You can see the whole island.",
-    id: "lookout",
-    name: "the Lookout",
+  dropoff: {
+    blurb:
+      "Where the reef falls away into open blue. You can stare a long way down.",
+    id: "dropoff",
+    name: "the Drop-off",
     sheltered: true,
     x: 590,
     y: 120,
   },
-  cafe: {
+  mooring: {
     blurb:
-      "A table out the front, a radio on the counter and an old computer round the side.",
-    id: "cafe",
-    name: "the Cafe",
+      "The anchor block of a research buoy, which hums, with a small instrument panel on its side.",
+    id: "mooring",
+    name: "the Mooring",
     sheltered: true,
     x: 760,
     y: 420,
   },
-  patch: {
-    blurb:
-      "A patch of soft green leaves and berry bushes, with a pot on the fire. Good for eating.",
-    id: "patch",
-    name: "the Leafy Patch",
+  clams: {
+    blurb: "A sandy patch of clams and mussels. Good for eating.",
+    id: "clams",
+    name: "the Clam Garden",
     sheltered: false,
     x: 400,
     y: 215,
   },
-  shed: {
+  wreck: {
     blurb:
-      "A shed with a tiled roof, open at the front, full of odds and ends for making things.",
-    id: "shed",
-    name: "the Shed",
+      "A small sunken boat, open at the hold, full of odds and ends for making things.",
+    id: "wreck",
+    name: "the Wreck",
     sheltered: true,
     x: 700,
     y: 270,
   },
-  soak: {
-    blurb: "A freshwater pool in the middle of the island.",
-    id: "soak",
-    name: "the Soak",
+  seep: {
+    blurb:
+      "Warm water trickling up through the sand in the middle of the reef.",
+    id: "seep",
+    name: "the Warm Seep",
     sheltered: false,
     x: 500,
     y: 370,
@@ -128,19 +129,19 @@ interface Track {
 }
 
 const TRACKS: readonly Track[] = [
-  { from: "hollow", to: "patch", via: [{ x: 300, y: 235 }] },
-  { from: "hollow", to: "cove", via: [{ x: 225, y: 420 }] },
-  { from: "patch", to: "lookout", via: [{ x: 490, y: 150 }] },
-  { from: "patch", to: "soak", via: [{ x: 465, y: 290 }] },
-  { from: "soak", to: "cove", via: [{ x: 400, y: 460 }] },
-  { from: "soak", to: "shed", via: [{ x: 610, y: 330 }] },
-  { from: "soak", to: "cafe", via: [{ x: 640, y: 410 }] },
-  { from: "shed", to: "lookout", via: [{ x: 665, y: 180 }] },
-  { from: "shed", to: "cafe", via: [{ x: 745, y: 345 }] },
-  { from: "cafe", to: "jetty", via: [{ x: 815, y: 490 }] },
+  { from: "den", to: "clams", via: [{ x: 300, y: 235 }] },
+  { from: "den", to: "shallows", via: [{ x: 225, y: 420 }] },
+  { from: "clams", to: "dropoff", via: [{ x: 490, y: 150 }] },
+  { from: "clams", to: "seep", via: [{ x: 465, y: 290 }] },
+  { from: "seep", to: "shallows", via: [{ x: 400, y: 460 }] },
+  { from: "seep", to: "wreck", via: [{ x: 610, y: 330 }] },
+  { from: "seep", to: "mooring", via: [{ x: 640, y: 410 }] },
+  { from: "wreck", to: "dropoff", via: [{ x: 665, y: 180 }] },
+  { from: "wreck", to: "mooring", via: [{ x: 745, y: 345 }] },
+  { from: "mooring", to: "pass", via: [{ x: 815, y: 490 }] },
   {
-    from: "cove",
-    to: "jetty",
+    from: "shallows",
+    to: "pass",
     via: [
       { x: 450, y: 580 },
       { x: 650, y: 590 },
@@ -296,7 +297,7 @@ export const findRoute = (from: PlaceId, to: PlaceId): PlaceId[] => {
   return route;
 };
 
-/** The line Pikku walks along for a route, as map points. */
+/** The line Kotako walks along for a route, as map points. */
 export const routeLine = (route: readonly PlaceId[]): Point[] => {
   const [first] = route;
 

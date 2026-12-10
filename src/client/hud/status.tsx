@@ -1,4 +1,4 @@
-import { CloudRain, Sun, ThermometerSun, Wind } from "lucide-react";
+import { Haze, Moon, Sun, ThermometerSun, Wind } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import type { Activity } from "../../world/activities.ts";
@@ -11,111 +11,55 @@ import {
 } from "../../world/describe.ts";
 import type { Weather } from "../../world/weather.ts";
 import { hrefFor } from "../routes.ts";
-import { ICON, PAPER } from "./surface.ts";
-import { Tip } from "./tip.tsx";
+import { PANE } from "./surface.ts";
 import { isForBrowser } from "./use-panel.ts";
 
-const SKIES: Readonly<Record<Weather, LucideIcon>> = {
-  breezy: Wind,
-  clear: Sun,
-  hot: ThermometerSun,
-  rain: CloudRain,
+/**
+ * The sea, as a small picture: the light coming down through clear water,
+ * the haze of a murky one, the pull of a surge, and warmth.
+ */
+const SEAS: Readonly<Record<Weather, LucideIcon>> = {
+  calm: Sun,
+  murky: Haze,
+  surge: Wind,
+  warm: ThermometerSun,
 };
 
-/** The skies with something shining in them. */
-const SHINING: ReadonlySet<Weather> = new Set<Weather>(["clear", "hot"]);
-
-/**
- * The three short rays by the clock, drawn on the same grid as its head,
- * which is 52 across. They fan out from the bite in its upper right.
- */
-const RAYS: readonly (readonly [number, number, number, number])[] = [
-  [51.5, -0.4, 53.6, -9.2],
-  [57.2, 2.3, 62.6, -4.9],
-  [61.5, 7.1, 69.3, 2.6],
-];
-
-/** How big the picture in the clock's head is, as a share of the head. */
-const SKY = "size-[calc(var(--head)*0.6)] -translate-x-[4%] translate-y-[4%]";
-
-/**
- * How big the moon is, as a share of the head. Its picture is cut close
- * about it, so it is two thirds of the way across the head: a crescent is
- * mostly gap, and at the size of the others it looked lost in there.
- */
-const MOON = "size-[calc(var(--head)*0.74)]";
-
-/**
- * The moon as a plain crescent with its horns towards the bite in the
- * clock. It is a circle with a smaller one cut out of its upper right.
- */
-const Crescent = () => (
-  <svg
-    className={`fill-ink stroke-ink ${MOON}`}
-    strokeLinejoin="round"
-    strokeWidth="1.4"
-    viewBox="1 3 20 20"
-  >
-    <path d="M9.29 4.164A9 9 0 1 0 19.836 14.71 7.6 7.6 0 0 1 9.29 4.164Z" />
-  </svg>
-);
-
 interface TimeProps {
-  /** The moment on the island, in world time. */
+  /** The moment on the reef, in world time. */
   now: number;
   weather: Weather;
   phase: DayPhase;
 }
 
 /**
- * The time on Pikku's clock, with the sky as the picture in its head: the
- * weather, or the moon on a clear night. A sky with something shining in it
- * gets three rays beside it.
+ * The clock in the top corner, on a small pane of its own: the time on the
+ * reef, and the state of the sea in a word with its picture. On a calm night the
+ * picture is the moon, whose light is what comes down through the water
+ * then.
  */
 export const Time = ({ now, weather, phase }: TimeProps) => {
-  const moonlit = weather === "clear" && phase === "night";
-  const Icon = SKIES[weather];
+  const Icon = weather === "calm" && phase === "night" ? Moon : SEAS[weather];
 
   return (
-    <div className="group relative">
-      <p className="clock text-ink text-xl/7 font-bold whitespace-nowrap tabular-nums max-sm:text-lg/7">
-        <span
-          aria-hidden="true"
-          className="grid size-(--head) shrink-0 place-items-center"
-        >
-          {moonlit ? (
-            <Crescent />
-          ) : (
-            // The sun is printed solid, like the moon, and the rest in outline.
-            <Icon
-              className={`data-solid:fill-ink ${SKY} ${ICON}`}
-              data-solid={weather === "clear" ? "" : undefined}
-            />
-          )}
+    <p
+      className={`${PANE} flex h-10 items-center gap-2.5 px-4 whitespace-nowrap [--pane-round:999px]`}
+    >
+      <span className="font-display text-lg/6 font-bold tabular-nums">
+        <span className="sr-only">The time on the reef is </span>
+        {formatClock(now)}
+        <span className="sr-only">
+          . The sea is {describeWeather(weather).toLowerCase()}.
         </span>
-        <span className="translate-y-[calc((var(--head)-var(--slip))/2-var(--lift))] pr-4 pl-1">
-          <span className="sr-only">The time on the island is </span>
-          {formatClock(now)}
-          <span className="sr-only">
-            . The weather is {describeWeather(weather).toLowerCase()}.
-          </span>
-        </span>
-      </p>
-      {SHINING.has(weather) ? (
-        <svg
-          aria-hidden="true"
-          className="stroke-wheat pointer-events-none absolute top-0 left-0 size-11 overflow-visible fill-none sm:size-13"
-          strokeLinecap="round"
-          strokeWidth="3.8"
-          viewBox="0 0 52 52"
-        >
-          {RAYS.map(([fromX, fromY, toX, toY]) => (
-            <line key={fromX} x1={fromX} x2={toX} y1={fromY} y2={toY} />
-          ))}
-        </svg>
-      ) : null}
-      <Tip side="below">{describeWeather(weather)}</Tip>
-    </div>
+      </span>
+      <span
+        aria-hidden="true"
+        className="flex items-center gap-1.5 text-sm/5 opacity-85 max-sm:hidden"
+      >
+        <Icon className="stroke-foam size-4 shrink-0 stroke-2" />
+        {describeWeather(weather)}
+      </span>
+    </p>
   );
 };
 
@@ -123,29 +67,30 @@ interface DoingProps {
   activity: Activity;
 }
 
-/** What Pikku is doing right now, such as "Walking to the Shed". */
+/**
+ * What Kotako is doing right now, such as "Swimming to the Wreck". It is
+ * written under Kotako's name on the card, small and plain.
+ */
 export const Doing = ({ activity }: DoingProps) => (
-  <p
-    className={`paper-slip px-5 py-2 text-center text-xl/7 font-bold text-balance max-sm:text-lg/7 ${PAPER}`}
-  >
+  <p className="text-sm/5 font-medium text-pretty opacity-90 max-sm:text-[0.8125rem]/4.5">
     {describeDoing(activity)}
   </p>
 );
 
 interface AsleepProps {
   activity: Activity;
-  /** The moment on the island, in world time. */
+  /** The moment on the reef, in world time. */
   now: number;
-  /** How fast the island's clock runs: 1 unless it has been sped up. */
+  /** How fast the reef's clock runs: 1 unless it has been sped up. */
   clockScale: number;
-  /** Opens the diary over the island. Null while the diary is open. */
+  /** Opens the diary over the reef. Null while the diary is open. */
   onDiary: (() => void) | null;
 }
 
 /**
- * What goes under what Pikku is doing while Pikku is asleep, when there is
- * nothing to watch: how long until Pikku wakes, and the way to what Pikku
- * did with the day. It is nothing at all while Pikku is up.
+ * A line across the card while Kotako is asleep, when there is
+ * nothing to watch: how long until Kotako wakes, and the way to what Kotako
+ * did with the day. It is nothing at all while Kotako is up.
  */
 export const Asleep = ({ activity, now, clockScale, onDiary }: AsleepProps) => {
   const waking = describeWaking(activity, now, clockScale);
@@ -155,16 +100,14 @@ export const Asleep = ({ activity, now, clockScale, onDiary }: AsleepProps) => {
   }
 
   return (
-    <p
-      className={`paper-slip px-4 py-1.5 text-center text-base/6 font-semibold text-balance sm:text-sm/6 ${PAPER}`}
-    >
+    <p className="border-foam/20 border-t pt-2 text-sm/5 font-medium text-balance">
       {/* On a narrow screen each has a line of its own. */}
       {waking === null ? null : (
         <span className="max-sm:block">{waking}. </span>
       )}
       {onDiary === null ? null : (
         <a
-          className="decoration-ink/50 hover:decoration-ink focus-visible:outline-ink rounded-sm underline decoration-2 underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="decoration-foam/60 hover:decoration-foam focus-visible:outline-foam rounded-sm font-bold underline decoration-[1.5px] underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2"
           href={hrefFor("diary")}
           onClick={(event) => {
             if (isForBrowser(event)) {

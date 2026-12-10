@@ -1,8 +1,13 @@
 import { Color } from "three";
 
 /**
- * The colours of the island. Everything is matte and flat: a thing has one
+ * The colours of the reef. Everything is matte and flat: a thing has one
  * colour, give or take, and its shape is read from the light on its facets.
+ *
+ * Many of the names are the island's still, from before the reef was drawn
+ * (see `drawn.ts`). What was a tree is drawn as a coral, so `OLIVE` is a
+ * pink and `CYPRESS` a violet; what was grass is sea grass, and the cushion
+ * is a sponge.
  */
 
 /** A colour as the renderer works with it: red, green and blue, 0 to 1. */
@@ -44,20 +49,16 @@ export const ROCK_WET_FACE = hex("#7F705A");
 export const LIMPET = hex("#D9CBAE");
 export const SEAWEED = hex("#5E7D3C");
 export const SEAWEED_DARK = hex("#4C6A38");
-export const SEABED = hex("#EEE6C4");
-export const SEABED_DEEP = hex("#4E8F8C");
+export const SEABED = hex("#E6DDB8");
+export const SEABED_DEEP = hex("#B9C9A8");
 
 export const SEA_SHALLOW = hex("#58DACD");
 export const SEA = hex("#2FB6B4");
 export const SEA_DEEP = hex("#2FA2BE");
 export const POOL_WATER = hex("#3FBDB8");
 
-export const TIMBER = hex("#C08A4E");
-export const TIMBER_DARK = hex("#A06F3B");
-export const TIMBER_PALE = hex("#D9B27C");
+export const TIMBER = hex("#8A7758");
 export const TERRACOTTA = hex("#D8713F");
-export const TERRACOTTA_DARK = hex("#B85C33");
-export const PLASTER = hex("#F1E3C6");
 export const PLASTER_SHADE = hex("#DCC8A2");
 export const CANVAS = hex("#F4EBD6");
 
@@ -75,103 +76,111 @@ export const PUTTY_KEYS = hex("#F3EBD7");
 export const LAMP_GLASS = hex("#FFD98A");
 
 /** Ground with grass on it: sun-dried, and green where there is water. */
-export const MEADOW = hex("#BDB576");
-export const MEADOW_FRESH = hex("#A0B066");
-export const GRASS = hex("#A6B466");
-export const GRASS_DRY = hex("#DDCA86");
-export const GRASS_FRESH = hex("#8CB25E");
-export const MOSS = hex("#8AA24E");
+export const MEADOW = hex("#D8CE9C");
+export const MEADOW_FRESH = hex("#BFCF98");
+export const GRASS = hex("#57B383");
+export const GRASS_DRY = hex("#D2CC8C");
+export const GRASS_FRESH = hex("#2FA07C");
+export const MOSS = hex("#4FA98C");
 export const POPPY = hex("#E0523A");
 export const DAISY = hex("#FBF5E4");
 export const BROOM = hex("#F0C744");
 export const LAVENDER = hex("#9580D0");
 
-export const BOAT_BLUE = hex("#5B8FB0");
-
 export const CLOUD = hex("#FFFDF8");
 export const CLOUD_UNDER = hex("#DCE2EC");
 
-export const CYPRESS = hex("#5F7C48");
-export const CYPRESS_DARK = hex("#4A6840");
-export const SILVER_LEAF = hex("#A4B48C");
-export const SILVER_LEAF_DARK = hex("#80946A");
-export const OLIVE_BARK = hex("#8C7558");
-export const TEA_LEAF = hex("#74A05A");
-export const TEA_LEAF_PALE = hex("#93B76C");
-export const TEA_BARK = hex("#DBCBAC");
-export const ROSEMARY = hex("#84996A");
-export const ROSEMARY_BLOOM = hex("#A3B4E4");
+export const CYPRESS = hex("#8E5BD0");
+export const CYPRESS_DARK = hex("#6B41A8");
+export const SILVER_LEAF = hex("#B79BE8");
+export const SILVER_LEAF_DARK = hex("#8E73CC");
+export const OLIVE_BARK = hex("#D9C7B4");
+export const TEA_LEAF = hex("#EFD452");
+export const TEA_LEAF_PALE = hex("#F7E78C");
+export const TEA_BARK = hex("#EADCC6");
+export const ROSEMARY = hex("#5FA8E0");
+export const ROSEMARY_BLOOM = hex("#C9E4FF");
 export const OLEANDER = hex("#EE8FA8");
-export const MYRTLE = hex("#739552");
-export const FERN = hex("#5F9646");
-export const REED = hex("#A5B25C");
-export const REED_HEAD = hex("#7C5B38");
+export const MYRTLE = hex("#FF7F6A");
+export const FERN = hex("#3FB89A");
 
-export const OLIVE = hex("#7E9450");
-export const OLIVE_DARK = hex("#667B42");
-export const OLIVE_PALE = hex("#96A862");
-export const TRUNK = hex("#9B6B42");
-export const AGAVE = hex("#93A050");
-export const LEAF = hex("#7FB25A");
-export const LEAF_DARK = hex("#689A4A");
-export const STRAW = hex("#DDBF7C");
-export const CITRUS_LEAF = hex("#5F9448");
-export const CITRUS_LEAF_PALE = hex("#80AE58");
-export const ORANGE = hex("#F08B2E");
-export const ORANGE_UNRIPE = hex("#9CBF4E");
-export const GOURD_UNRIPE = hex("#8FB556");
-export const BEE = hex("#6E4712");
+export const OLIVE = hex("#FF7FA0");
+export const OLIVE_DARK = hex("#E05C84");
+export const OLIVE_PALE = hex("#FFA8B8");
+export const TRUNK = hex("#E6D5C0");
+export const AGAVE = hex("#2FAE9B");
+export const LEAF = hex("#FF9A4D");
 
-/** What grows to be eaten at the Leafy Patch, and what it is cooked in. */
-export const BERRY = hex("#D0405E");
-export const BERRY_DARK = hex("#6B4A9C");
-export const CABBAGE = hex("#C3DC8E");
-export const GOURD = hex("#EE9A3C");
-export const GOURD_PALE = hex("#F2CF6A");
 export const IRON = hex("#4D4A4A");
 export const STEEL = hex("#C4CCCB");
 export const CHARRED = hex("#3D332E");
-export const EMBER = hex("#FF8A3C");
-export const STEW = hex("#E3B45A");
 
-export const CUSHION = hex("#4F7F9E");
-export const CUSHION_SIDE = hex("#43708D");
-export const CUSHION_PIPING = hex("#7DAAC3");
-export const CUSHION_UNDER = hex("#33434E");
+export const CUSHION = hex("#F2A65A");
+export const CUSHION_SIDE = hex("#D98A44");
+export const CUSHION_PIPING = hex("#FFD08A");
+export const CUSHION_UNDER = hex("#8A5A30");
 
-export const COAT = hex("#C4703E");
-export const COAT_MUZZLE = hex("#CB7B45");
-export const COAT_LEG = hex("#AC5E34");
-export const COAT_FOOT = hex("#8E4A29");
-export const COAT_EAR = hex("#A65932");
+/**
+ * Kotako's skin: terracotta above, deeper towards the crown of the mantle,
+ * and pale along the underside of each arm, where the suckers are.
+ */
+export const SKIN = hex("#CC5E30");
+export const SKIN_DEEP = hex("#A8431F");
+export const SKIN_PALE = hex("#F0B58C");
+export const EYE_WHITE = hex("#F6EBD2");
 
-/** The coats rabbits come in, and the white of a tail and a belly. */
+/**
+ * The animals that get about the reef. The names are the island's, for the
+ * animals whose places they took: the hermit crabs' shells are the rabbits'
+ * coats, the garden eels' bands the frogs' backs, and the cleaner shrimp is
+ * coloured as the bird was (see `drawn.ts`).
+ */
 export const RABBIT_COATS: readonly Rgb[] = [
-  hex("#B79C7C"),
-  hex("#9A8672"),
-  hex("#C9B08D"),
-  hex("#8C7460"),
+  hex("#E8D8C0"),
+  hex("#D9A89A"),
+  hex("#B9A6CF"),
+  hex("#E2C383"),
 ];
 
+/** The pale of a shell's bands, and of its point. */
 export const SCUT = hex("#FBF6EA");
 
-/** The greens frogs come in, and the pale of a throat. */
+/** The bands a garden eel comes in, and the pale between them. */
 export const FROG_BACKS: readonly Rgb[] = [
-  hex("#6FAE4F"),
-  hex("#82BA58"),
-  hex("#5E9E48"),
+  hex("#E8973A"),
+  hex("#D9822F"),
+  hex("#F0AE4E"),
 ];
 
-export const FROG_THROAT = hex("#E3E9AE");
+export const FROG_THROAT = hex("#F7EFD9");
 
-/** A small bird: brown above, with a breast the colour of rust. */
-export const BIRD_BACK = hex("#8B6F52");
-export const BIRD_BREAST = hex("#E0733A");
-export const BEAK = hex("#3B2E26");
-export const BIRD_LEG = hex("#C98B4A");
+/** A cleaner shrimp: red above, pale under, with white feelers and legs. */
+export const BIRD_BACK = hex("#C9302C");
+export const BIRD_BREAST = hex("#F6E3B4");
+export const BEAK = hex("#FFF8EE");
+export const BIRD_LEG = hex("#F3D9C9");
+
+/** The turtle that comes through the Pass. */
+export const TURTLE_SHELL = hex("#5C7A4A");
+export const TURTLE_SKIN = hex("#93AE74");
+export const TURTLE_BELLY = hex("#EADFA6");
+
+/** A hermit crab, out of its shell, and the sand an eel throws up. */
+export const CRAB = hex("#B8324A");
+export const CRAB_PALE = hex("#E58C8C");
+export const BURROW = hex("#E9DDB4");
 
 export const EYE = hex("#1F1410");
 export const CATCHLIGHT = hex("#FFE7C2");
+
+/**
+ * Kotako's face: the skin of an eyelid, the line of the mouth, the tongue,
+ * and the pink of its cheeks.
+ */
+export const LID = hex("#CA5C2E");
+export const MOUTH = hex("#5E1E1A");
+export const TONGUE = hex("#FF8FA0");
+export const BLUSH = hex("#FF8C9C");
 
 /**
  * The fish, each kind by its back and its belly. They are drawn a little
@@ -187,6 +196,37 @@ export const FISH_GOLD = hex("#E0A812");
 export const FISH_GOLD_PALE = hex("#F3D36B");
 
 /**
+ * The fish that rove over the reef itself, which are seen close to and are
+ * drawn solid: stripy ones in yellow with dark bands, round puffy ones the
+ * pink of a shell, long slim ones in green, and tiny darters, violet with
+ * fins like embers. Their eyes are `EYE`.
+ */
+export const ROVER_YELLOW = hex("#FFD23F");
+export const ROVER_YELLOW_PALE = hex("#FFF0A8");
+export const ROVER_BAND = hex("#2A2F5C");
+export const ROVER_PINK = hex("#FF9BB0");
+export const ROVER_PINK_PALE = hex("#FFE3DA");
+export const ROVER_GREEN = hex("#2FB58A");
+export const ROVER_GREEN_PALE = hex("#C4F2CF");
+export const ROVER_VIOLET = hex("#8A5BFF");
+
+/** A bit of sea glass a visitor's fish leaves Kotako: a frosted green. */
+export const SEA_GLASS = hex("#9AD9BF");
+export const ROVER_VIOLET_PALE = hex("#D9C8FF");
+export const ROVER_EMBER = hex("#FF7A3C");
+
+/**
+ * The whale that goes by overhead: a soft blue back, a belly the cream of
+ * the inside of a shell with grooves a little darker down it, and pink in
+ * its cheeks.
+ */
+export const WHALE_BACK = hex("#5F8FD6");
+export const WHALE_BACK_DEEP = hex("#4674BC");
+export const WHALE_BELLY = hex("#F4EEDC");
+export const WHALE_GROOVE = hex("#D5CDB6");
+export const WHALE_BLUSH = hex("#FF9FB0");
+
+/**
  * The stars. Most are the white of a candle, and a few are cool, gold or
  * faintly rose, as the real ones are.
  */
@@ -197,3 +237,56 @@ export const STAR_ROSE = hex("#FFCDBB");
 
 /** The glow of the river of stars, where they are too many to tell apart. */
 export const STAR_RIVER = hex("#8793CC");
+
+/**
+ * What grows on the reef and lies on it. The trees the island had are
+ * drawn as corals now, in the colours above; these are the reef's own.
+ */
+export const CORAL_PINK = hex("#FF7FA0");
+export const CORAL_ORANGE = hex("#FF9440");
+export const CORAL_VIOLET = hex("#A77BF0");
+export const CORAL_YELLOW = hex("#F6D34A");
+export const CORAL_BONE = hex("#F2E6D2");
+export const SPONGE = hex("#8E5BD0");
+export const SPONGE_MOUTH = hex("#4A2A78");
+export const KELP = hex("#3F9A5C");
+export const KELP_DARK = hex("#2C7A52");
+export const CLAM_SHELL = hex("#E9DFC8");
+export const CLAM_LIP = hex("#2F7BE8");
+export const CLAM_LIP_DEEP = hex("#7A3FD0");
+export const CONCRETE = hex("#B9B7A8");
+export const CONCRETE_SHADE = hex("#96958A");
+export const RUST = hex("#B5562C");
+export const HULL = hex("#7C6A54");
+export const HULL_DARK = hex("#5A4C3E");
+export const BUOY = hex("#F2B632");
+
+/** Clams dug into the sand, what is inside one, and the shells left over. */
+export const CLAM_MEAT = hex("#FFC9A8");
+export const SHELL_EMPTY = hex("#F6EEDC");
+export const MUSSEL = hex("#39436E");
+export const MUSSEL_PALE = hex("#6C7FB8");
+
+/** Sea grass at the Clam Garden, with its flower and its seed. */
+export const SEA_GRASS_FLOWER = hex("#FFF3B8");
+export const SEA_GRASS_SEED = hex("#E8C88A");
+
+/** The anemones: their feet, their arms and the tips of them. */
+export const ANEMONE_FOOT = hex("#F28C6A");
+export const ANEMONE_ARM = hex("#FF9BB8");
+export const ANEMONE_ARM_DEEP = hex("#E8689A");
+export const ANEMONE_TIP = hex("#FFF0D8");
+export const ANEMONE_BUD = hex("#FFC2D4");
+
+/** The tube worms by the vent at the Warm Seep, and their plumes. */
+export const WORM_TUBE = hex("#F4EAD6");
+export const WORM_TUBE_SHADE = hex("#D9C8AA");
+export const WORM_PLUME = hex("#FF5E6E");
+export const WORM_PLUME_PALE = hex("#FF9C8A");
+
+/** The sea whips along the ledge at the Pass. */
+export const SEA_WHIP = hex("#FF8A5C");
+export const SEA_WHIP_PALE = hex("#FFC27A");
+
+/** The fry over the bubble vents. */
+export const FRY = hex("#E9F1F4");

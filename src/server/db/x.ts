@@ -3,15 +3,15 @@ import type { Dropped, Sent } from "../x.ts";
 import { spendColumns } from "./store.ts";
 
 /**
- * What has been written to Pikku on X, and what Pikku has written there.
+ * What has been written to Kotako on X, and what Kotako has written there.
  *
- * Something written to Pikku is taken in, looked at as a note in the
- * letterbox is, and then either waits for an answer or is let go. A post of
- * Pikku's is queued with the action that asked for it, sent once, and told
- * to Pikku and to anyone watching.
+ * Something written to Kotako is taken in, looked at as a note in the
+ * doorstep is, and then either waits for an answer or is let go. A post of
+ * Kotako's is queued with the action that asked for it, sent once, and told
+ * to Kotako and to anyone watching.
  */
 
-/** Something written to Pikku, as it is taken in. */
+/** Something written to Kotako, as it is taken in. */
 export interface Taken {
   /** What X calls the post. */
   id: string;
@@ -27,7 +27,7 @@ export interface Taken {
 }
 
 /**
- * Writes down a post that names Pikku: one to be looked at, or one that was
+ * Writes down a post that names Kotako: one to be looked at, or one that was
  * let go at the door, which is kept without its words so that it is counted
  * and never read twice.
  */
@@ -104,7 +104,7 @@ export const hush = (sql: SqlStorage, author: string, realAt: number): void => {
   );
 };
 
-/** Something written to Pikku that is to be looked at. */
+/** Something written to Kotako that is to be looked at. */
 // A type alias, not an interface, so it fits the row type SQLite expects.
 // oxlint-disable-next-line typescript/consistent-type-definitions
 export type Mention = {
@@ -148,7 +148,7 @@ export const abandonWeighing = (sql: SqlStorage): void => {
   sql.exec("UPDATE x_mentions SET status = 'new' WHERE status = 'judging'");
 };
 
-/** How looking at something written to Pikku ended. */
+/** How looking at something written to Kotako ended. */
 export interface Weighed {
   /** Why it is let go, or null if it is to wait for an answer. */
   why: Dropped | null;
@@ -222,7 +222,7 @@ export const endWeighing = (
   );
 };
 
-/** Something written to Pikku, as it is told and shown. */
+/** Something written to Kotako, as it is told and shown. */
 // oxlint-disable-next-line typescript/consistent-type-definitions
 export type Waiting = {
   id: string;
@@ -230,7 +230,7 @@ export type Waiting = {
   text: string;
 };
 
-/** What is waiting for an answer that Pikku has not been told of. */
+/** What is waiting for an answer that Kotako has not been told of. */
 export const untoldMentions = (sql: SqlStorage): Waiting[] =>
   sql
     .exec<Waiting>(
@@ -285,7 +285,7 @@ export const lapseMentions = (sql: SqlStorage, before: number): number =>
   ).rowsWritten;
 
 /**
- * Forgets what was written to Pikku before a real time and is done with:
+ * Forgets what was written to Kotako before a real time and is done with:
  * answered, let go or never taken in. One that was looked at is kept as what
  * looking at it cost and nothing more, under a name of the store's own in
  * place of the one X gave it, so that what has been spent never grows less.
@@ -311,7 +311,7 @@ export const forgetMentions = (sql: SqlStorage, before: number): number => {
   return emptied + gone;
 };
 
-/** Something Pikku got the phone out to write for X. */
+/** Something Kotako got the phone out to write for X. */
 export interface Drafted {
   /** The call that asked for it. One call is one post. */
   callId: string;
@@ -321,6 +321,11 @@ export interface Drafted {
   text: string;
   /** What it answers, if it is an answer. */
   answers: { id: string; handle: string } | null;
+  /**
+   * What a drawing to go with it shows, if it is to have one. It then waits
+   * to be sent until the drawing is done.
+   */
+  picture?: string | null;
 }
 
 /**
@@ -329,17 +334,20 @@ export interface Drafted {
  * once however the turn then goes.
  */
 export const queuePost = (sql: SqlStorage, drafted: Drafted): void => {
+  const wanted = drafted.picture ?? null;
   sql.exec(
     `INSERT OR IGNORE INTO x_posts
-       (call_id, day, at, real_at, text, mention, handle, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`,
+       (call_id, day, at, real_at, text, mention, handle, status, wanted)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     drafted.callId,
     drafted.day,
     drafted.at,
     drafted.realAt,
     drafted.text,
     drafted.answers?.id ?? null,
-    drafted.answers?.handle ?? null
+    drafted.answers?.handle ?? null,
+    wanted === null ? "pending" : "drawing",
+    wanted
   );
 
   if (drafted.answers !== null) {
@@ -357,13 +365,20 @@ export type Queued = {
   text: string;
   /** The post it answers, if it is an answer. */
   mention: string | null;
+  /** Where the drawing that goes with it is kept, if it has one. */
+  picture: string | null;
+  /** What that drawing shows. */
+  shows: string | null;
 };
 
-/** The post that has waited longest to be sent, if any is waiting. */
+/**
+ * The post that has waited longest to be sent, if any is waiting. One that
+ * is waiting for its drawing is not ready yet.
+ */
 export const nextPost = (sql: SqlStorage): Queued | null => {
   const [row] = sql
     .exec<Queued>(
-      `SELECT id, text, mention FROM x_posts
+      `SELECT id, text, mention, picture, shows FROM x_posts
        WHERE status = 'pending' ORDER BY id LIMIT 1`
     )
     .toArray();
@@ -375,17 +390,25 @@ export const beginPost = (sql: SqlStorage, id: number): void => {
   sql.exec("UPDATE x_posts SET status = 'sending' WHERE id = ?", id);
 };
 
-/** Writes down how sending a post ended: what X calls it, or why it did not go. */
+/**
+ * Writes down how sending a post ended: what X calls it, or why it did not
+ * go, and whether its drawing went with it. A drawing that did not go is no
+ * longer the post's, though it is still kept with the things drawn.
+ */
 export const endPost = (
   sql: SqlStorage,
   id: number,
-  end: { post: string | null; error: string | null }
+  end: { post: string | null; error: string | null; pictured?: boolean }
 ): void => {
   sql.exec(
-    "UPDATE x_posts SET status = ?, post = ?, error = ? WHERE id = ?",
+    `UPDATE x_posts
+     SET status = ?, post = ?, error = ?,
+         picture = CASE WHEN ? THEN picture END
+     WHERE id = ?`,
     end.post === null ? "failed" : "sent",
     end.post,
     end.error,
+    end.post !== null && end.pictured === true ? 1 : 0,
     id
   );
 };
@@ -407,11 +430,13 @@ export const abandonPosts = (sql: SqlStorage): void => {
 // oxlint-disable-next-line typescript/consistent-type-definitions
 type SentRow = Sent & { id: number };
 
-/** The posts that are over, sent or not, that Pikku has not been told about. */
+/** The posts that are over, sent or not, that Kotako has not been told about. */
 export const untoldPosts = (sql: SqlStorage): SentRow[] =>
   sql
     .exec<SentRow>(
-      `SELECT id, text, handle, post FROM x_posts
+      `SELECT id, text, handle, post, wanted,
+              CASE WHEN picture IS NULL THEN NULL ELSE title END AS drawn
+       FROM x_posts
        WHERE told_at IS NULL AND status IN ('sent', 'failed') ORDER BY id`
     )
     .toArray();
@@ -420,19 +445,19 @@ export const markPostTold = (sql: SqlStorage, id: number, at: number): void => {
   sql.exec("UPDATE x_posts SET told_at = ? WHERE id = ?", at, id);
 };
 
-/** How much Pikku has written for X on one day of its life. */
+/** How much Kotako has written for X on one day of its life. */
 // oxlint-disable-next-line typescript/consistent-type-definitions
 export type Written = {
   /** Posts of its own. */
   posts: number;
   /** Answers. */
   replies: number;
-  /** The island's time of the last post of its own, on any day. */
+  /** The reef's time of the last post of its own, on any day. */
   postedAt: number | null;
 };
 
 /**
- * What Pikku has got the phone out to write on a day. Every one counts,
+ * What Kotako has got the phone out to write on a day. Every one counts,
  * whether or not it went out: the day's share is of goes at writing one.
  */
 export const writtenOn = (sql: SqlStorage, day: number): Written =>

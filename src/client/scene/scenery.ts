@@ -1,22 +1,19 @@
 import type { BufferGeometry } from "three";
 
 import type { Year } from "../../world/year.ts";
-import { buildCafe } from "./cafe.ts";
-import { furnish } from "./furnishings.ts";
+import { growAnemones } from "./anemones.ts";
+import { tendGarden } from "./clam-garden.ts";
+import { buildBed, ringPool } from "./furnishings.ts";
 import type { Ground } from "./ground.ts";
 import { growingGeometry } from "./growth.ts";
-import { buildJetty } from "./jetty.ts";
 import { toGeometry } from "./kit.ts";
 import type { Vec } from "./kit.ts";
-import { tendPatch } from "./leafy-patch.ts";
-import { tendOrchard } from "./orchard.ts";
 import { fillIn, plant } from "./planting.ts";
+import { raiseReef } from "./reef.ts";
 import { layRockPools } from "./rock-pools.ts";
-import { raiseShelter } from "./shelter.ts";
 import { layStone } from "./shoreline.ts";
 import { createSite } from "./site.ts";
-import { setOut } from "./things.ts";
-import { buildWorkshop } from "./workshop.ts";
+import { buildSpur } from "./spur.ts";
 
 /** Everything that stands on the island, ready to draw. */
 export interface Scenery {
@@ -40,23 +37,22 @@ export interface Scenery {
 }
 
 /**
- * Builds everything that stands on the island, as it is at one time of the
- * year: what is in flower and in fruit is built in, so the scenery is built
- * again when the year moves on.
+ * Builds everything that stands on the reef, as it is at one time of the
+ * year: how the anemones are held, what the sea grass bears and this year's
+ * young clams are built in, so the scenery is built again when the year
+ * moves on.
  */
 export const buildScenery = (ground: Ground, year: Year): Scenery => {
   const site = createSite(ground, year);
   layStone(site);
   plant(site);
-  tendPatch(site);
-  buildJetty(site);
-  buildWorkshop(site);
-  buildCafe(site);
-  furnish(site);
-  raiseShelter(site);
-  setOut(site);
+  growAnemones(site);
+  tendGarden(site);
+  buildSpur(site);
+  buildBed(site);
+  ringPool(site);
+  raiseReef(site);
   layRockPools(site);
-  tendOrchard(site);
   const rooted = site.growing.sways.length;
   fillIn(site);
 

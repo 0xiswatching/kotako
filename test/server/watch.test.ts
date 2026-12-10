@@ -72,8 +72,8 @@ describe("what the watch says is wrong", () => {
       describeTrouble("mind", failing),
       describeTrouble("mind", { ...failing, error: null }),
     ]).toStrictEqual([
-      "Pikku's mind has failed 7 turns in a row, so Pikku is doing nothing. The last one said: 401 Incorrect API key provided. Check the key.",
-      "Pikku's mind has failed 7 turns in a row, so Pikku is doing nothing.",
+      "Kotako's mind has failed 7 turns in a row, so Kotako is doing nothing. The last one said: 401 Incorrect API key provided. Check the key.",
+      "Kotako's mind has failed 7 turns in a row, so Kotako is doing nothing.",
     ]);
   });
 
@@ -86,13 +86,13 @@ describe("what the watch says is wrong", () => {
     expect(said.length).toBeLessThan(300);
   });
 
-  it("is the money that was spent, and how long Pikku stays in bed", () => {
+  it("is the money that was spent, and how long Kotako stays in bed", () => {
     expect([
       describeTrouble("spent", vitals({ spent: true })),
       describeTrouble("spent", vitals({ budget: 2.5, spent: true })),
     ]).toStrictEqual([
-      "Pikku has spent the day's $10.00, and stays in bed until the first waking after the spending day ends, at midnight UTC.",
-      "Pikku has spent the day's $2.50, and stays in bed until the first waking after the spending day ends, at midnight UTC.",
+      "Kotako has spent the day's $10.00, and stays in bed until the first waking after the spending day ends, at midnight UTC.",
+      "Kotako has spent the day's $2.50, and stays in bed until the first waking after the spending day ends, at midnight UTC.",
     ]);
   });
 
@@ -101,8 +101,8 @@ describe("what the watch says is wrong", () => {
       describeTrouble("stalled", vitals({ overdueMs: 12 * MINUTE })),
       describeTrouble("stalled", vitals({ overdueMs: 150 * MINUTE })),
     ]).toStrictEqual([
-      "Pikku's heartbeat is 12 minutes overdue. Nothing on the island is moving.",
-      "Pikku's heartbeat is 2.5 hours overdue. Nothing on the island is moving.",
+      "Kotako's heartbeat is 12 minutes overdue. Nothing on the reef is moving.",
+      "Kotako's heartbeat is 2.5 hours overdue. Nothing on the reef is moving.",
     ]);
   });
 });
@@ -159,12 +159,12 @@ const TO = new URL("https://hooks.example/services/abc");
 describe("sending word", () => {
   it("posts the line as JSON, under the name a webhook takes it by", async () => {
     const { send, sent } = address(200);
-    const taken = await tell(TO, "Pikku is well again.", send);
+    const taken = await tell(TO, "Kotako is well again.", send);
 
     expect(taken).toBeTruthy();
     expect(sent).toStrictEqual([
       {
-        body: JSON.stringify({ text: "Pikku is well again." }),
+        body: JSON.stringify({ text: "Kotako is well again." }),
         method: "POST",
         type: "application/json",
         url: "https://hooks.example/services/abc",
@@ -255,7 +255,7 @@ describe("the cron's look", () => {
 
     expect(asked.times).toBe(4);
     expect(lines).toStrictEqual([
-      "Pikku's world did not answer when asked how it is, so nothing on the island is moving. It said: The world would not start.",
+      "Kotako's world did not answer when asked how it is, so nothing on the reef is moving. It said: The world would not start.",
     ]);
   });
 });

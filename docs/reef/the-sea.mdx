@@ -1,0 +1,50 @@
+---
+title: The sea
+description: Four states of the sea, worked out from the time and the world's seed, so nothing has to be stored.
+sidebar:
+  icon: waves
+---
+
+The reef has no weather of its own. What it has is the state of the sea, and there are four: calm, murky, a surge running, and warm. It holds for two hours and then may change.
+
+## How it is decided
+
+The sea is a pure function of the time and the world's seed. Nothing rolls dice as the day goes on and nothing is stored. Give the rule a moment and a seed and it gives back how the sea is, the same every time.
+
+For each two-hour stretch:
+
+| The sea | Chance                              |
+| ------- | ----------------------------------- |
+| Surge   | 16%                                 |
+| Warm    | 16%, and only while the sun is high |
+| Murky   | 22%                                 |
+| Calm    | The rest                            |
+
+The water only warms while the sun is high. The sea holds for two hours at a time, and a stretch can be warm only if its middle falls at midday or in the afternoon. So the warm water can come before midday: the stretches that can be warm run from 10 am to 4 pm, all year. A stretch that would have been warm at any other time is calm.
+
+The seed is fixed when a world is made, so each world has its own sea, and the server and every viewer of that world agree on it without asking each other.
+
+## What it does to Kotako
+
+The sea wears down [comfort](/docs/reef/needs). In the open it runs down 1.4 times as fast when the water is murky, 2.5 times in a surge and 3 times when the water is warm. Under cover the sea barely matters, and [five of the eight places](/docs/reef/places#shelter) have some: the Den, the Drop-off, the Wreck, the Mooring and the Shallows.
+
+The mind is told how the sea is every turn and, when it is anything but calm, whether Kotako is under cover or out in the open. It knows which places have cover, and that it would sooner sit out a surge tucked in under something. What Kotako does about it is up to Kotako.
+
+On [a look round](/docs/reef/actions#what-kotako-sees) Kotako is told what the sea is doing where it is: silt in the water with nothing far off to be made out, everything that can bend swinging to and fro with a surge, or water that is warm and very still. After a surge has passed, sand and scraps of weed are left lying over everything for a while.
+
+## What it does to the picture
+
+[The picture](/docs/viewer/scene) is under the water, so each state of the sea shows in the water itself:
+
+| The sea | In the picture |
+| --- | --- |
+| Calm | Clear water, with shafts of light coming down through it and a gentle current in what grows |
+| Murky | Thick water that hides everything a little way off, and the strongest current |
+| Surge | Dark, thick water with next to no sun in it, and a strong current |
+| Warm | Bright water with a warm cast to it, and hardly any current |
+
+The moon keeps a month of its own, and the sea a tide: see [Moon and tide](/docs/reef/moon-and-tide).
+
+## Where it is written
+
+`src/world/weather.ts`, in about forty lines. The code still calls it weather.

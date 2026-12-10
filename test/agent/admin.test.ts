@@ -19,7 +19,7 @@ import {
 } from "../../src/world/clock.ts";
 import { CREATURE_NAME } from "../../src/world/viewer.ts";
 
-const ORIGIN = "http://pikku.test";
+const ORIGIN = "http://kotako.test";
 
 /** The secret the tests' configuration sets. */
 const SECRET = "a-secret-only-the-tests-know";
@@ -41,7 +41,7 @@ const idler = (seen: Observation[]): Mind => ({
 
 /** A maker that only keeps a note of what it was asked to begin. */
 const noting = (begun: string[]): Maker => ({
-  begin: (what) => {
+  begin: ({ what }) => {
     begun.push(what);
 
     return Promise.resolve("sess_1");
@@ -63,7 +63,7 @@ const asAdmin = (path: string, init: RequestInit = {}): Promise<Response> =>
     })
   );
 
-describe("a paused Pikku", () => {
+describe("a paused Kotako", () => {
   it("goes to bed, takes no turns and starts nothing that costs", async () => {
     const seen: Observation[] = [];
     const begun: string[] = [];
@@ -135,10 +135,10 @@ describe("a paused Pikku", () => {
     );
 
     expect(result.page?.paused).toBeNull();
-    expect(result.woken).toMatchObject({ kind: "idle", placeId: "hollow" });
+    expect(result.woken).toMatchObject({ kind: "idle", placeId: "den" });
     expect(seen).toHaveLength(1);
     expect(seen[0]?.news.map((event) => event.text)).toContain(
-      "Pikku woke up."
+      "Kotako woke up."
     );
   });
 
@@ -213,7 +213,7 @@ describe("a paused Pikku", () => {
 });
 
 describe("something an admin makes happen", () => {
-  it("is shown to viewers and told to Pikku at the next turn", async () => {
+  it("is shown to viewers and told to Kotako at the next turn", async () => {
     const seen: Observation[] = [];
 
     const result = await runInDurableObject(
@@ -223,7 +223,7 @@ describe("something an admin makes happen", () => {
         agent.useMind(idler(seen));
 
         const answer = await agent.placeEvent(
-          "  A crate\nwashed up at the Cove. "
+          "  A crate\nwashed up at the Shallows. "
         );
 
         const shown = agent.state?.events.at(-1);
@@ -235,14 +235,14 @@ describe("something an admin makes happen", () => {
 
     expect(result.answer).toStrictEqual({
       ok: true,
-      text: "A crate washed up at the Cove.",
+      text: "A crate washed up at the Shallows.",
     });
     expect(result.shown).toMatchObject({
       kind: "happened",
-      text: "A crate washed up at the Cove.",
+      text: "A crate washed up at the Shallows.",
     });
     expect(seen[0]?.news.map((event) => event.text)).toContain(
-      "A crate washed up at the Cove."
+      "A crate washed up at the Shallows."
     );
   });
 
@@ -370,10 +370,10 @@ describe("the admin page", () => {
 
     expect(shown.headers.get("Cache-Control")).toBe("no-store");
     expect(page).toMatchObject({
-      island: { clockScale: 1, day: 1 },
+      reef: { clockScale: 1, day: 1 },
       loop: { failures: 0, lastTurn: { ok: true }, standIn: true },
       models: { mind: "none" },
-      money: { budget: 10, spent: false, spentToday: 0 },
+      money: { budget: 30, spent: false, spentToday: 0 },
       paused: null,
       sessions: { making: null, mind: null },
     });
@@ -381,7 +381,7 @@ describe("the admin page", () => {
     expect(page.money.dayEndsAt).toBeGreaterThan(page.now);
   });
 
-  it("can pause Pikku, resume Pikku and make something happen", async () => {
+  it("can pause Kotako, resume Kotako and make something happen", async () => {
     const paused = await asAdmin("/api/admin/pause", { method: "POST" });
     const resumed = await asAdmin("/api/admin/resume", { method: "POST" });
 

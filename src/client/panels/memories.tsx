@@ -2,7 +2,7 @@ import type { MemoriesPage, MemoryView } from "../../world/pages.ts";
 import { usePage } from "../live/use-page.ts";
 import { Note } from "../shell.tsx";
 import { Count, Heading, Intro, LINE, SMALL, Stamp } from "./page.tsx";
-import sleeping from "./stamps/sleeping-pikku.webp?url";
+import sleeping from "./stamps/sleeping-kotako.webp?url";
 
 const PERCENT = 100;
 
@@ -24,7 +24,7 @@ const TIERS = [
   },
 ] as const;
 
-/** How long ago a memory was kept, in the island's days. */
+/** How long ago a memory was kept, in the reef's days. */
 const keptText = (days: number): string => {
   if (days <= 0) {
     return "Kept today";
@@ -88,7 +88,7 @@ const Slots = ({ memories, room }: SlotsProps) => (
         />
       ) : (
         <div
-          className={`${SLOT} border-[#ad9c79] bg-[#f8e9c7]`}
+          className={`${SLOT} border-rule bg-paper-bright`}
           key={`empty-${slot}`}
         />
       );
@@ -98,7 +98,7 @@ const Slots = ({ memories, room }: SlotsProps) => (
 
 interface MemoryProps {
   memory: MemoryView;
-  /** The day it is on the island, which says how long ago it was kept. */
+  /** The day it is on the reef, which says how long ago it was kept. */
   today: number;
 }
 
@@ -146,7 +146,7 @@ const Held = ({ page }: HeldProps) => {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="bg-sage grid grid-cols-[5.5rem_1fr] items-center gap-3.5 rounded-[7px_15px_10px_13px] px-3.5 py-3">
+      <div className="bg-wash grid grid-cols-[5.5rem_1fr] items-center gap-3.5 rounded-[0.5rem_1.1rem_0.7rem_1rem] px-3.5 py-3">
         <Stamp className="h-20 w-21.5" src={sleeping} />
         {faintest ? (
           <p className={`${SMALL} text-ink/85`}>
@@ -157,7 +157,7 @@ const Held = ({ page }: HeldProps) => {
           </p>
         ) : (
           <p className={`${SMALL} text-ink/85`}>
-            Pikku has not kept anything yet. Memories are made while Pikku
+            Kotako has not kept anything yet. Memories are made while Kotako
             sleeps.
           </p>
         )}
@@ -203,20 +203,20 @@ const Held = ({ page }: HeldProps) => {
   );
 };
 
-/** What Pikku remembers, and how firmly. */
+/** What Kotako remembers, and how firmly. */
 export const Memories = () => {
   const loaded = usePage<MemoriesPage>("/api/memories", REFRESH_MS);
 
   return (
     <>
       <Intro stamp={null}>
-        Pikku has room for only so many memories. Each one fades unless it comes
-        to mind again, and the faintest are the first to go.
+        Kotako has room for only so many memories. Each one fades unless it
+        comes to mind again, and the faintest are the first to go.
       </Intro>
       {loaded.status === "loading" ? <Note>Remembering&hellip;</Note> : null}
       {loaded.status === "failed" || loaded.status === "missing" ? (
         <Note>
-          Pikku&rsquo;s memories could not be reached. Try again in a moment.
+          Kotako&rsquo;s memories could not be reached. Try again in a moment.
         </Note>
       ) : null}
       {loaded.status === "ready" ? <Held page={loaded.data} /> : null}

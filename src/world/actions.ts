@@ -15,6 +15,7 @@ import {
   WANDER_SECONDS,
   WATCH_COOLDOWN_SECONDS,
   WATCH_SECONDS,
+  FISH_PLAY_SECONDS,
   offeredAt,
   outAt,
 } from "./activities.ts";
@@ -47,7 +48,7 @@ import type { AdvancedWorld, World, WorldEvent } from "./world.ts";
 import { advanceWorld } from "./world.ts";
 
 /**
- * The things the mind can ask Pikku to do. The mind never changes the world
+ * The things the mind can ask Kotako to do. The mind never changes the world
  * itself: it asks, and `act` either does it or refuses with a reason.
  */
 export type Action =
@@ -59,8 +60,14 @@ export type Action =
   | { type: "watch" }
   | { type: "browse"; topic: string }
   | { type: "make"; what: string }
-  | { type: "post"; text: string }
+  | {
+      type: "post";
+      text: string;
+      /** What a drawing to go with it shows, if Kotako wants one. */
+      picture?: string;
+    }
   | { type: "reply"; to: string; text: string }
+  | { type: "play_with_fish" }
   | { type: "say"; text: string }
   | { type: "wait"; minutes: number };
 
@@ -74,15 +81,15 @@ interface Acted {
   events: WorldEvent[];
 }
 
-export const HOME: PlaceId = "hollow";
+export const HOME: PlaceId = "den";
 
 export const SAY_MAX_LENGTH = 140;
 export const TOPIC_MAX_LENGTH = 80;
 
-/** The key that using the old computer goes by in the cooldowns. */
+/** The key that using the panel goes by in the cooldowns. */
 export const BROWSE_KEY = "browse";
 
-/** The most Pikku may say about the thing to be made. */
+/** The most Kotako may say about the thing to be made. */
 export const WHAT_MAX_LENGTH = 80;
 
 /** The key that using the workbench goes by in the cooldowns. */
@@ -125,7 +132,9 @@ export const labelAction = (action: Action): string => {
     }
 
     case "post": {
-      return `post "${action.text}"`;
+      return action.picture === undefined
+        ? `post "${action.text}"`
+        : `post "${action.text}" with "${action.picture}"`;
     }
 
     case "reply": {
@@ -158,7 +167,7 @@ export const wanderKeyFor = (place: PlaceId): string => `wander:${place}`;
 /** The key that sitting with a place's animals goes by in the cooldowns. */
 export const watchKeyFor = (place: PlaceId): string => `watch:${place}`;
 
-/** Whether Pikku is in the middle of something that can't be dropped. */
+/** Whether Kotako is in the middle of something that can't be dropped. */
 const isBusy = (activity: Activity, at: number): boolean =>
   activity.kind !== "idle" &&
   activity.kind !== "waiting" &&
@@ -225,11 +234,11 @@ const refuseAway = (world: World, out: LandmarkId, at: number): Acted => {
     world,
     at,
     `You are out at ${name}. That can only be done back at ${here}.`,
-    `Pikku went to do at ${name} what can only be done at ${here}.`
+    `Kotako went to do at ${name} what can only be done at ${here}.`
   );
 };
 
-/** A walk between two places, from a landmark if Pikku is out at one. */
+/** A walk between two places, from a landmark if Kotako is out at one. */
 const walkFrom = (
   from: PlaceId,
   to: PlaceId,
@@ -257,7 +266,7 @@ const startWalk = (world: World, place: string, at: number): Acted => {
       world,
       at,
       `There is no place called "${place}".`,
-      "Pikku set off for somewhere that doesn't exist, then thought better of it."
+      "Kotako set off for somewhere that doesn't exist, then thought better of it."
     );
   }
 
@@ -266,7 +275,7 @@ const startWalk = (world: World, place: string, at: number): Acted => {
       world,
       at,
       `You are already at ${PLACES[place].name}.`,
-      `Pikku meant to head to ${PLACES[place].name}, but was already there.`
+      `Kotako meant to head to ${PLACES[place].name}, but was already there.`
     );
   }
 
@@ -277,7 +286,7 @@ const startWalk = (world: World, place: string, at: number): Acted => {
       world,
       at,
       `You keep going back to ${PLACES[place].name}. Try somewhere else.`,
-      `Pikku nearly went back to ${PLACES[place].name} again, then stopped.`
+      `Kotako nearly went back to ${PLACES[place].name} again, then stopped.`
     );
   }
 
@@ -302,7 +311,7 @@ const startUse = (world: World, at: number): Acted => {
       world,
       at,
       `You did that not long ago. Give it another ${describeSpan(readyAt - at)}.`,
-      `Pikku went to do the same thing again at ${PLACES[here].name}, too soon.`
+      `Kotako went to do the same thing again at ${PLACES[here].name}, too soon.`
     );
   }
 
@@ -311,7 +320,7 @@ const startUse = (world: World, at: number): Acted => {
       world,
       at,
       "You have been doing that a lot lately. Try something different.",
-      `Pikku has been at ${PLACES[here].name} a lot lately and lost interest.`
+      `Kotako has been at ${PLACES[here].name} a lot lately and lost interest.`
     );
   }
 
@@ -342,7 +351,7 @@ const startInspect = (world: World, at: number): Acted => {
       world,
       at,
       `You have just looked around ${name}. Nothing has changed.`,
-      `Pikku looked around ${name} again and found nothing new.`
+      `Kotako looked around ${name} again and found nothing new.`
     );
   }
 
@@ -382,13 +391,13 @@ const isReachable = (id: LandmarkId, at: number, seed: number): boolean =>
 /** Where a wander leads: to a landmark, and whether it is a new one. */
 export interface Lead {
   landmark: LandmarkId;
-  /** Whether Pikku comes across it for the first time. */
+  /** Whether Kotako comes across it for the first time. */
   finding: boolean;
 }
 
 /**
  * Where a wander off the track from a place would lead at a moment: out to
- * a landmark Pikku knows, or across one Pikku does not, though never more
+ * a landmark Kotako knows, or across one Kotako does not, though never more
  * than one in a day. Null is a turn about the ground near the place. One
  * that the sea covers is only led to while the tide has left it dry.
  */
@@ -411,8 +420,8 @@ export const wanderLeadsTo = (
 };
 
 /**
- * Takes Pikku off the track. From a place with a landmark Pikku knows, it
- * is the walk out to it. From one with a landmark Pikku does not know, it
+ * Takes Kotako off the track. From a place with a landmark Kotako knows, it
+ * is the walk out to it. From one with a landmark Kotako does not know, it
  * comes across it, though never more than one in a day. Otherwise it is a
  * turn about the ground near the place, and back.
  */
@@ -425,7 +434,7 @@ const startWander = (world: World, at: number): Acted => {
       world,
       at,
       `You are already off the track, out at ${LANDMARKS[out].name}. There is no further to go from here.`,
-      `Pikku looked for somewhere further to wander to from ${LANDMARKS[out].name}.`
+      `Kotako looked for somewhere further to wander to from ${LANDMARKS[out].name}.`
     );
   }
 
@@ -436,7 +445,7 @@ const startWander = (world: World, at: number): Acted => {
       world,
       at,
       `You have wandered off from ${PLACES[here].name} a lot lately. Try something different.`,
-      `Pikku has wandered off from ${PLACES[here].name} a lot lately and stayed put.`
+      `Kotako has wandered off from ${PLACES[here].name} a lot lately and stayed put.`
     );
   }
 
@@ -467,7 +476,7 @@ const startWander = (world: World, at: number): Acted => {
       world,
       at,
       `You have just had a wander round ${PLACES[here].name}. Give it another ${describeSpan(readyAt - at)}.`,
-      `Pikku set off for another wander round ${PLACES[here].name}, too soon.`
+      `Kotako set off for another wander round ${PLACES[here].name}, too soon.`
     );
   }
 
@@ -482,8 +491,8 @@ const startWander = (world: World, at: number): Acted => {
 };
 
 /**
- * Sits Pikku down with the animals that live beside a place. They are
- * always there, but they go shy if Pikku comes back too soon.
+ * Sits Kotako down with the animals that live beside a place. They are
+ * always there, but they go shy if Kotako comes back too soon.
  */
 const startWatch = (world: World, at: number): Acted => {
   const here = world.creature.activity.placeId;
@@ -500,7 +509,7 @@ const startWatch = (world: World, at: number): Acted => {
       world,
       at,
       `There are no animals to watch at ${PLACES[here].name}.`,
-      `Pikku looked about for someone to sit with at ${PLACES[here].name}, but nobody lives there.`
+      `Kotako looked about for someone to sit with at ${PLACES[here].name}, but nobody lives there.`
     );
   }
 
@@ -512,7 +521,7 @@ const startWatch = (world: World, at: number): Acted => {
       world,
       at,
       `The ${animals} have gone shy after last time. Give them another ${describeSpan(readyAt - at)}.`,
-      `Pikku went to sit with the ${animals} again, but they had gone shy.`
+      `Kotako went to sit with the ${animals} again, but they had gone shy.`
     );
   }
 
@@ -521,7 +530,7 @@ const startWatch = (world: World, at: number): Acted => {
       world,
       at,
       `You have spent a lot of time with the ${animals} lately. Try something different.`,
-      `Pikku has sat with the ${animals} a lot lately and left them to it.`
+      `Kotako has sat with the ${animals} a lot lately and left them to it.`
     );
   }
 
@@ -533,7 +542,7 @@ const startWatch = (world: World, at: number): Acted => {
       endsAt,
       kind: "watching",
       placeId: here,
-      rewarding: world.creature.needs.social < REWARD_BELOW,
+      rewarding: world.creature.needs.company < REWARD_BELOW,
       startedAt: at,
     },
     key,
@@ -542,19 +551,19 @@ const startWatch = (world: World, at: number): Acted => {
 };
 
 /**
- * Sits Pikku down at the old computer. The world knows nothing of the web:
- * it only says whether Pikku may look, and how long the looking takes.
+ * Settles Kotako at the instrument panel. The world knows nothing of the web:
+ * it only says whether Kotako may look, and how long the looking takes.
  */
 const startBrowse = (world: World, topic: string, at: number): Acted => {
   const here = world.creature.activity.placeId;
-  const computer = PLACES[BROWSE_PLACE].name;
+  const panel = PLACES[BROWSE_PLACE].name;
 
   if (here !== BROWSE_PLACE || world.creature.activity.landmark !== undefined) {
     return refuse(
       world,
       at,
-      `There is nothing to look things up on here. The old computer is at ${computer}.`,
-      `Pikku wanted to look something up, but the old computer is at ${computer}.`
+      `There is nothing to look things up on here. The panel is at ${panel}.`,
+      `Kotako wanted to look something up, but the panel is at ${panel}.`
     );
   }
 
@@ -565,9 +574,9 @@ const startBrowse = (world: World, topic: string, at: number): Acted => {
       world,
       at,
       wanted.length === 0
-        ? "You sat down at the old computer with nothing to look up."
+        ? "You went to the panel with nothing to look up."
         : `That is too much to look up at once. Keep it to ${TOPIC_MAX_LENGTH} characters or fewer.`,
-      "Pikku sat down at the old computer and forgot what for."
+      "Kotako went to the panel and forgot what for."
     );
   }
 
@@ -577,8 +586,8 @@ const startBrowse = (world: World, topic: string, at: number): Acted => {
     return refuse(
       world,
       at,
-      `The old computer is having a rest after last time. Give it another ${describeSpan(readyAt - at)}.`,
-      "Pikku tried the old computer again, but it needs a rest."
+      `The panel is having a rest after last time. Give it another ${describeSpan(readyAt - at)}.`,
+      "Kotako tried the panel again, but it needs a rest."
     );
   }
 
@@ -593,20 +602,20 @@ const startBrowse = (world: World, topic: string, at: number): Acted => {
 };
 
 /**
- * Sets Pikku to work at the workbench. The world knows nothing of how a
- * thing gets made: it only says whether Pikku may start, and how long the
+ * Sets Kotako to work at the workbench. The world knows nothing of how a
+ * thing gets made: it only says whether Kotako may start, and how long the
  * making takes.
  */
 const startMake = (world: World, what: string, at: number): Acted => {
   const here = world.creature.activity.placeId;
-  const shed = PLACES[MAKE_PLACE].name;
+  const wreck = PLACES[MAKE_PLACE].name;
 
   if (here !== MAKE_PLACE || world.creature.activity.landmark !== undefined) {
     return refuse(
       world,
       at,
-      `There is nothing to make things with here. The workbench is in ${shed}.`,
-      `Pikku wanted to make something, but the workbench is in ${shed}.`
+      `There is nothing to make things with here. The workbench is in ${wreck}.`,
+      `Kotako wanted to make something, but the workbench is in ${wreck}.`
     );
   }
 
@@ -617,9 +626,9 @@ const startMake = (world: World, what: string, at: number): Acted => {
       world,
       at,
       wanted.length === 0
-        ? "You stood at the workbench with nothing in mind to make."
+        ? "You settled at the workbench with nothing in mind to make."
         : `That is too much to make at once. Say it in ${WHAT_MAX_LENGTH} characters or fewer.`,
-      "Pikku stood at the workbench and forgot what for."
+      "Kotako settled at the workbench and forgot what for."
     );
   }
 
@@ -630,7 +639,7 @@ const startMake = (world: World, what: string, at: number): Acted => {
       world,
       at,
       "Today's making is done. This idea will keep until tomorrow.",
-      "Pikku came to the workbench with another idea, and kept it for tomorrow."
+      "Kotako came to the workbench with another idea, and kept it for tomorrow."
     );
   }
 
@@ -641,12 +650,12 @@ const startMake = (world: World, what: string, at: number): Acted => {
     // Making a thing is its own reward, however it comes out.
     { endsAt, kind: "making", placeId: here, rewarding: true, startedAt: at },
     MAKE_KEY,
-    // One thing a day: the bench is not Pikku's again until the next day.
+    // One thing a day: the bench is not Kotako's again until the next day.
     { key: MAKE_KEY, until: nextDayAt(at) }
   );
 };
 
-/** Why words cannot go out as a post, as Pikku is told it. */
+/** Why words cannot go out as a post, as Kotako is told it. */
 const UNWRITTEN: Readonly<
   Record<Exclude<Written, { ok: true }>["why"], string>
 > = {
@@ -659,7 +668,34 @@ const UNWRITTEN: Readonly<
 };
 
 /**
- * Has Pikku stop and get the phone out to write something for X: a post of
+ * Has Kotako play with the fish visitors swim as, wherever Kotako is, out at
+ * a landmark as much as at a place. The world knows nothing of visitors: it
+ * only says how long the playing takes. Whether there are any fish about to
+ * play with is for the server to say.
+ */
+const startFishPlay = (world: World, at: number): Acted => {
+  const { landmark, placeId } = world.creature.activity;
+  const endsAt = at + FISH_PLAY_SECONDS * SECOND;
+
+  return start(
+    world,
+    outAt(
+      {
+        endsAt,
+        kind: "with_fish",
+        placeId,
+        rewarding: world.creature.needs.company < REWARD_BELOW,
+        startedAt: at,
+      },
+      landmark
+    ),
+    "play_with_fish",
+    null
+  );
+};
+
+/**
+ * Has Kotako stop and get the phone out to write something for X: a post of
  * its own, or an answer to someone. It can be done anywhere, out at a
  * landmark as much as at a place. The world knows nothing of X: it only
  * says whether the words could go out, and how long the writing takes.
@@ -673,7 +709,7 @@ const startPost = (
   const { landmark, placeId } = world.creature.activity;
 
   const muddle =
-    "Pikku got the phone out to write something and got in a muddle.";
+    "Kotako got the phone out to write something and got in a muddle.";
 
   if (action.type === "reply" && tidyHandle(action.to) === null) {
     return refuse(
@@ -707,8 +743,8 @@ const say = (world: World, text: string, at: number): Acted => {
     return refuse(
       world,
       at,
-      "You opened your mouth but had nothing to say.",
-      "Pikku went to say something and forgot what."
+      "You drew up some ink but had nothing to write.",
+      "Kotako went to write something and forgot what."
     );
   }
 
@@ -716,14 +752,14 @@ const say = (world: World, text: string, at: number): Acted => {
     return refuse(
       world,
       at,
-      `That is too much to say at once. Keep it to ${SAY_MAX_LENGTH} characters or fewer.`,
-      "Pikku had too much to say and got in a muddle."
+      `That is too much to write at once. Keep it to ${SAY_MAX_LENGTH} characters or fewer.`,
+      "Kotako had too much to write and got in a muddle."
     );
   }
 
   return {
-    events: [{ at, kind: "said", text: `Pikku said: “${trimmed}”` }],
-    result: { ok: true, summary: "You said it out loud." },
+    events: [{ at, kind: "said", text: `Kotako wrote in ink: “${trimmed}”` }],
+    result: { ok: true, summary: "You wrote it in ink." },
     world: { ...world, said: { at, text: trimmed } },
   };
 };
@@ -753,7 +789,7 @@ const startWait = (world: World, minutes: number, at: number): Acted => {
 };
 
 /**
- * Sits Pikku down to think something through, wherever Pikku is. What is
+ * Sits Kotako down to think something through, wherever Kotako is. What is
  * thought is the mind's own: the world only gives it the time.
  */
 const startThink = (world: World, at: number): Acted => {
@@ -764,7 +800,7 @@ const startThink = (world: World, at: number): Acted => {
       world,
       at,
       `You had a long think not long ago. Give it another ${describeSpan(readyAt - at)}.`,
-      "Pikku sat down to think again, too soon after the last time."
+      "Kotako sat down to think again, too soon after the last time."
     );
   }
 
@@ -781,7 +817,7 @@ const startThink = (world: World, at: number): Acted => {
 
 /**
  * Carries out one action at the given moment, or refuses it. A refusal
- * changes nothing except Pikku's mood, which takes a knock.
+ * changes nothing except Kotako's mood, which takes a knock.
  */
 export const act = (world: World, action: Action, at: number): Acted => {
   const advanced = advanceWorld(world, at);
@@ -798,7 +834,7 @@ export const act = (world: World, action: Action, at: number): Acted => {
       current,
       at,
       `You are busy: ${doing}. Wait until that is done.`,
-      "Pikku tried to do two things at once."
+      "Kotako tried to do two things at once."
     );
   } else if (action.type === "go_to") {
     acted = startWalk(current, action.place, at);
@@ -818,6 +854,8 @@ export const act = (world: World, action: Action, at: number): Acted => {
     acted = startMake(current, action.what, at);
   } else if (action.type === "post" || action.type === "reply") {
     acted = startPost(current, action, at);
+  } else if (action.type === "play_with_fish") {
+    acted = startFishPlay(current, at);
   } else {
     acted = startWait(current, action.minutes, at);
   }
@@ -826,10 +864,10 @@ export const act = (world: World, action: Action, at: number): Acted => {
 };
 
 /**
- * Sends Pikku to bed. Safe to call again and again: it lets whatever Pikku is
+ * Sends Kotako to bed. Safe to call again and again: it lets whatever Kotako is
  * doing finish, then walks home, then sleeps until the next waking.
  *
- * Pikku can be kept in bed for longer by giving a later moment as `until`:
+ * Kotako can be kept in bed for longer by giving a later moment as `until`:
  * the sleep then lasts to the first waking after it.
  */
 export const putToBed = (
@@ -862,8 +900,8 @@ export const putToBed = (
   };
 
   const text = isSleepTime(at)
-    ? `Pikku curled up in ${PLACES[HOME].name}.`
-    : "Pikku was worn out and turned in early.";
+    ? `Kotako curled up in ${PLACES[HOME].name}.`
+    : "Kotako was worn out and turned in early.";
 
   return {
     events: [...advanced.events, { at, kind: "slept", text }],
@@ -872,8 +910,8 @@ export const putToBed = (
 };
 
 /**
- * Walks Pikku back to the track when the sea has come in over where Pikku
- * is. It lets whatever Pikku is doing finish first: the tide is slow. Null
+ * Walks Kotako back to the track when the sea has come in over where Kotako
+ * is. It lets whatever Kotako is doing finish first: the tide is slow. Null
  * means there is nothing to do, which is nearly always.
  */
 export const turnBack = (world: World, at: number): AdvancedWorld | null => {
@@ -896,7 +934,7 @@ export const turnBack = (world: World, at: number): AdvancedWorld | null => {
       {
         at,
         kind: "happened",
-        text: `The tide came in over ${LANDMARKS[out].name}, and Pikku went back up to ${PLACES[back].name}.`,
+        text: `The tide came in over ${LANDMARKS[out].name}, and Kotako went back down to ${PLACES[back].name}.`,
       },
     ],
     world: {
@@ -910,12 +948,12 @@ export const turnBack = (world: World, at: number): AdvancedWorld | null => {
 };
 
 /**
- * Lets Pikku up from a sleep that was to last longer than the half hour,
- * such as one Pikku was kept in. Pikku wakes at once, unless it is one of
- * the day's four times for sleep, when Pikku sleeps on to the end of it as
- * at any other. It changes nothing if Pikku is not asleep.
+ * Lets Kotako up from a sleep that was to last longer than the half hour,
+ * such as one Kotako was kept in. Kotako wakes at once, unless it is one of
+ * the day's four times for sleep, when Kotako sleeps on to the end of it as
+ * at any other. It changes nothing if Kotako is not asleep.
  *
- * Pikku can be kept in bed a while yet by giving a later moment as `until`:
+ * Kotako can be kept in bed a while yet by giving a later moment as `until`:
  * the sleep then ends at the first waking after it, as one begun by
  * `putToBed` would.
  */

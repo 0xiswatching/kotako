@@ -1,10 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
-import type { SessionCreateParams } from "openai/resources/beta/agents/sessions/sessions";
-
 import {
-  CONTAINER_DOLLARS,
   MAKER_INSTRUCTIONS,
+  POST_DRAWER_INSTRUCTIONS,
+  PICTURE_NAME,
   PICTURE_PATH,
   createMaker,
   fitMade,
@@ -12,22 +11,16 @@ import {
   tidyWhat,
 } from "../../src/server/jobs/maker.ts";
 import type { Moderate } from "../../src/server/mind/moderation.ts";
+import type { Fixtures } from "../../src/server/mind/sessions.ts";
+import { createFixtures } from "../../src/server/mind/sessions.ts";
 import { MADE_MAX_BYTES } from "../../src/world/made.ts";
-import { clientWith } from "../fake-agents-api.ts";
+import type { Answer, FakeOptions } from "../fake-claude-api.ts";
+import { apiError, createFakeApi } from "../fake-claude-api.ts";
 import { tinyPng } from "./fixtures/tiny-png.ts";
 
-/** A pretend session that is making something, as the API would report it. */
-interface Pretend {
-  status: "in_progress" | "idle" | "failed" | "budget_reached";
-  error: string | null;
-  /** Each turn's status, and the tokens it read and wrote if it has said. */
-  turns: { status: string; tokens: [number, number] | null }[];
-  /** Whether asking for its turns fails, as it would with no network. */
-  turnsLost?: boolean;
-  /** What it said last. Null if it never said a word. */
-  answer: string | null;
-  artifacts: { path: string; size: number; bytes: Uint8Array<ArrayBuffer> }[];
-}
+const MODEL = "claude-haiku-5-5";
+const PRICE = { cached: 0.01, input: 0.1, output: 0.5, written: 0.125 };
+const WORLD = "7";
 
 const ANSWER = JSON.stringify({
   made: true,
@@ -35,121 +28,50 @@ const ANSWER = JSON.stringify({
   title: "Tins and Shells",
 });
 
-const finished = (over: Partial<Pretend> = {}): Pretend => ({
-  answer: ANSWER,
-  artifacts: [{ bytes: tinyPng(), path: PICTURE_PATH, size: 456 }],
-  error: null,
-  status: "idle",
-  turns: [{ status: "completed", tokens: [50_000, 2000] }],
+/** A pretend session that makes the wind chime and saves its picture. */
+const finished = (over: Partial<Answer> = {}): Answer => ({
+  saves: [{ bytes: tinyPng(), name: PICTURE_NAME }],
+  text: ANSWER,
   ...over,
 });
 
-const listed = <T>(items: readonly T[]): AsyncIterable<T> => ({
-  async *[Symbol.asyncIterator]() {
-    yield* items;
-  },
-});
-
-/** A list that cannot be had: asking for it fails as a request would. */
-const unlistable = (): AsyncIterable<never> => ({
-  [Symbol.asyncIterator]: () => ({
-    next: () => Promise.reject(new Error("No route.")),
-  }),
-});
-
-/** What a pretend Agents API was asked to do, by the session's ID. */
-interface Asked {
-  cancelled: string[];
-  created: SessionCreateParams[];
-  deleted: string[];
-}
-
-/** A pretend Agents API with one session, and a note of what it was asked. */
-const pretend = (session: Pretend) => {
-  const asked: Asked = { cancelled: [], created: [], deleted: [] };
-
-  const sessions = {
-    artifacts: {
-      content: (id: string) =>
-        Promise.resolve(new Response(session.artifacts[Number(id)]?.bytes)),
-      list: () =>
-        listed(
-          session.artifacts.map((artifact, index) => ({
-            id: String(index),
-            path: artifact.path,
-            size_bytes: artifact.size,
-          }))
-        ),
-    },
-    create: (params: SessionCreateParams) => {
-      asked.created.push(params);
-
-      return Promise.resolve({ id: "sess_1", status: "in_progress" });
-    },
-    delete: (id: string) => {
-      asked.deleted.push(id);
-
-      return Promise.resolve({ deleted: true, id });
-    },
-    events: {
-      create: (id: string) => {
-        asked.cancelled.push(id);
-
-        return Promise.resolve({});
-      },
-    },
-    items: {
-      list: () =>
-        listed([
-          ...(session.answer === null
-            ? []
-            : [
-                {
-                  content: [{ text: session.answer, type: "output_text" }],
-                  role: "assistant",
-                  type: "message",
-                },
-              ]),
-          { type: "command_execution" },
-        ]),
-    },
-    list: () => listed([]),
-    retrieve: (id: string) =>
-      Promise.resolve({ error: session.error, id, status: session.status }),
-    turns: {
-      list: () =>
-        session.turnsLost
-          ? unlistable()
-          : listed(
-              session.turns.map((turn) => ({
-                status: turn.status,
-                usage:
-                  turn.tokens === null
-                    ? null
-                    : {
-                        input_tokens: turn.tokens[0],
-                        input_tokens_details: { cached_tokens: 0 },
-                        output_tokens: turn.tokens[1],
-                        output_tokens_details: { reasoning_tokens: 0 },
-                      },
-              }))
-            ),
-    },
-  };
+/** A maker on a pretend API, whose one kind of session does as it is told. */
+const pretend = (answer: Answer, fake: Partial<FakeOptions> = {}) => {
+  const api = createFakeApi({ respond: () => answer, ...fake });
+  let fixtures: Fixtures | null = null;
+  const lines: string[] = [];
 
   const maker = createMaker({
-    client: clientWith(sessions),
+    client: api.client,
     effort: "low",
-    log: () => {
-      // Nothing in these tests goes wrong in a way worth a line.
+    fixed: createFixtures({
+      client: api.client,
+      memory: {
+        load: () => fixtures,
+        save: (next) => {
+          fixtures = next;
+        },
+      },
+      model: MODEL,
+      world: WORLD,
+    }),
+    log: (line) => {
+      lines.push(line);
     },
-    model: "gpt-6-luna",
-    price: { cached: 0.01, input: 0.1, output: 0.5 },
-    usageWait: { everyMs: 1, forMs: 5 },
-    world: "7",
+    model: MODEL,
+    pictureWaitMs: 1,
+    price: PRICE,
+    world: WORLD,
   });
 
-  return { asked, maker };
+  /** Sets a thing going and looks in on it. */
+  const make = async () => {
+    const id = await maker.begin({ forPost: false, what: "a wind chime" });
+
+    return await maker.check(id);
+  };
+
+  return { api, lines, make, maker };
 };
 
 const fit: Moderate = () => Promise.resolve(true);
@@ -239,64 +161,98 @@ describe("what the maker says of what it made", () => {
 });
 
 describe("starting to make something", () => {
-  it("opens a session with a small computer that can reach nothing", async () => {
-    const { asked, maker } = pretend(finished());
-    const id = await maker.begin("a wind chime\nfrom old tins");
-    const [created] = asked.created;
+  it("opens a session with a small computer, a spending limit and the thing to make", async () => {
+    const { api, maker } = pretend(finished());
 
-    expect(id).toBe("sess_1");
-    expect(created?.environment).toStrictEqual({
-      container_size: "small",
-      network: { access: "disabled" },
-      type: "openai_hosted",
+    const id = await maker.begin({
+      forPost: false,
+      what: "a wind chime\nfrom old tins",
     });
-    expect(created?.input).toBe(
-      "Pikku wants to make: a wind chime from old tins"
-    );
-    expect(created?.spend_control).toStrictEqual({ limit: 25 });
-    expect(created?.metadata).toStrictEqual({
-      purpose: "pikku-maker",
-      world: "7",
+
+    const created = api.created.get(id);
+
+    expect(id).toBe("session_1");
+    expect(created).toMatchObject({
+      agent: {
+        id: "agent_1",
+        model: { effort: "low", id: MODEL },
+        system: MAKER_INSTRUCTIONS,
+        tools: [{ type: "agent_toolset_20260401" }],
+      },
+      budget: {
+        max_list_cost: { amount: "25", currency: "USD" },
+        type: "limit",
+      },
+      environment_id: "env_1",
+      metadata: { purpose: "kotako-maker", world: WORLD },
     });
+    expect(api.messages).toStrictEqual([
+      "Kotako wants to make: a wind chime from old tins",
+    ]);
   });
 
-  it("gives it the maker's instructions, and no tools of ours", async () => {
-    const { asked, maker } = pretend(finished());
-    await maker.begin("a kite");
-    const agent = asked.created[0]?.agent;
+  it("is told to draw for a post, not to make a thing in the hold, when the drawing goes with one", async () => {
+    const { api, maker } = pretend(finished());
 
-    expect(agent?.instructions).toBe(MAKER_INSTRUCTIONS);
-    expect(agent?.tools).toBeUndefined();
-    expect(agent?.model).toBe("gpt-6-luna");
+    const id = await maker.begin({
+      forPost: true,
+      what: "a crab in an anemone",
+    });
+
+    expect(api.created.get(id)).toMatchObject({
+      agent: { system: POST_DRAWER_INSTRUCTIONS },
+      metadata: { purpose: "kotako-maker", world: WORLD },
+    });
+    expect(api.messages).toStrictEqual([
+      "Kotako wants a drawing of: a crab in an anemone",
+    ]);
+    expect(POST_DRAWER_INSTRUCTIONS).toContain(PICTURE_PATH);
+    expect(POST_DRAWER_INSTRUCTIONS).toContain(
+      "Put no words, letters or numbers"
+    );
+    expect(POST_DRAWER_INSTRUCTIONS).not.toContain("hold of a sunken boat");
+  });
+
+  it("tells it where to save the picture, and keeps what is asked for short", () => {
+    expect(PICTURE_PATH).toBe("/mnt/session/outputs/picture.png");
     expect(MAKER_INSTRUCTIONS).toContain(PICTURE_PATH);
+    expect(MAKER_INSTRUCTIONS).toContain("one JSON object and nothing else");
     expect(tidyWhat("a kite ".repeat(30)).length).toBeLessThanOrEqual(80);
+  });
+
+  it("clears away a session that an earlier thing left behind", async () => {
+    let longAgo = true;
+
+    const { api, maker } = pretend(finished(), {
+      createdAt: () => (longAgo ? 0 : Date.now()),
+    });
+
+    const left = await maker.begin({ forPost: false, what: "a kite" });
+    longAgo = false;
+    const next = await maker.begin({ forPost: false, what: "a wind chime" });
+
+    expect(api.deleted).toStrictEqual([left]);
+    expect(api.open()).toStrictEqual([next]);
   });
 });
 
 describe("looking in on what is being made", () => {
   it("says it is still going while the session is at work", async () => {
-    const working = pretend(finished({ status: "in_progress" }));
-    const starting = pretend(finished({ turns: [] }));
+    const working = pretend(finished({ hangs: true }));
+    const waiting = pretend(finished());
+    const id = await waiting.maker.begin({ forPost: false, what: "a kite" });
+    waiting.api.session(id).status = "rescheduling";
 
-    const queued = pretend(
-      finished({ turns: [{ status: "queued", tokens: null }] })
-    );
-
-    await expect(working.maker.check("sess_1")).resolves.toStrictEqual({
+    await expect(working.make()).resolves.toStrictEqual({ state: "going" });
+    await expect(waiting.maker.check(id)).resolves.toStrictEqual({
       state: "going",
     });
-    await expect(starting.maker.check("sess_1")).resolves.toStrictEqual({
-      state: "going",
-    });
-    await expect(queued.maker.check("sess_1")).resolves.toStrictEqual({
-      state: "going",
-    });
-    expect(working.asked.deleted).toStrictEqual([]);
+    expect(working.api.deleted).toStrictEqual([]);
   });
 
   it("collects the picture and its words, and removes the session", async () => {
-    const { asked, maker } = pretend(finished());
-    const checked = await maker.check("sess_1");
+    const { api, make } = pretend(finished());
+    const checked = await make();
 
     expect(checked).toMatchObject({
       made: { title: "Tins and Shells" },
@@ -306,137 +262,170 @@ describe("looking in on what is being made", () => {
     expect(checked.state === "over" && checked.picture).toStrictEqual(
       tinyPng()
     );
-    expect(asked.deleted).toStrictEqual(["sess_1"]);
+    expect(api.deleted).toStrictEqual(["session_1"]);
   });
 
-  it("counts the tokens and the computer in what it cost", async () => {
-    const { maker } = pretend(finished());
-    const checked = await maker.check("sess_1");
+  it("counts the tokens and the time at work in what it cost", async () => {
+    const { make } = pretend(finished(), { baseTokens: 50_000 });
+    const checked = await make();
     const spend = checked.state === "over" ? checked.spend : null;
 
-    // 50,000 tokens read and 2,000 written, at the price given above.
-    expect(spend?.dollars).toBeCloseTo(0.005 + 0.001 + CONTAINER_DOLLARS);
+    // A hundred tokens read, 49,900 written to the cache and forty written
+    // out, at the price given above, and two seconds of a session at work.
+    expect(spend?.dollars).toBeCloseTo(0.0062675 + 0.08 / 1800, 10);
     expect(spend?.usage).toStrictEqual({
       cached: 0,
       input: 50_000,
-      output: 2000,
+      output: 40,
       reasoning: 0,
+      written: 49_900,
     });
-    expect(spend?.model).toBe("gpt-6-luna");
+    expect(spend?.model).toBe(MODEL);
   });
 
-  it("still counts the computer when the tokens are never told", async () => {
-    const { maker } = pretend(
-      finished({ turns: [{ status: "completed", tokens: null }] })
-    );
+  it("asks once more for a picture that is a moment in turning up", async () => {
+    const late = pretend(finished(), { filesAfterLists: 1 });
+    const never = pretend(finished(), { filesAfterLists: 5 });
+    const found = await late.make();
 
-    const checked = await maker.check("sess_1");
-
-    expect(checked.state === "over" && checked.spend.dollars).toBeCloseTo(
-      CONTAINER_DOLLARS
-    );
+    expect(found.state === "over" && found.picture).toStrictEqual(tinyPng());
+    await expect(never.make()).resolves.toMatchObject({
+      picture: null,
+      why: "No picture was saved, or it was too big.",
+    });
+    expect(never.api.calls.get("files.list")).toBe(2);
   });
 
   it("says why when nothing came of it", async () => {
     const failed = pretend(
-      finished({ error: "It fell over.", status: "failed" })
+      finished({ error: "It fell over.", stop: "terminated" })
     );
 
-    const spent = pretend(finished({ status: "budget_reached" }));
-    const unsaved = pretend(finished({ artifacts: [] }));
+    const spent = pretend(finished({ stop: "budget_reached" }));
+    const unsaved = pretend(finished({ saves: [] }));
 
     const refused = pretend(
-      finished({
-        answer: JSON.stringify({ made: false, shows: "", title: "" }),
-      })
+      finished({ text: JSON.stringify({ made: false, shows: "", title: "" }) })
     );
 
-    await expect(failed.maker.check("sess_1")).resolves.toMatchObject({
+    await expect(failed.make()).resolves.toMatchObject({
       made: null,
       picture: null,
-      why: "It fell over.",
+      why: "model_overloaded_error: It fell over.",
     });
-    await expect(spent.maker.check("sess_1")).resolves.toMatchObject({
-      why: "The session was budget_reached.",
+    await expect(spent.make()).resolves.toMatchObject({
+      why: "The session reached its spending limit.",
     });
-    await expect(unsaved.maker.check("sess_1")).resolves.toMatchObject({
+    await expect(unsaved.make()).resolves.toMatchObject({
       picture: null,
       why: "No picture was saved, or it was too big.",
     });
-    await expect(refused.maker.check("sess_1")).resolves.toMatchObject({
+    await expect(refused.make()).resolves.toMatchObject({
       why: "Nothing was made.",
     });
-    expect(failed.asked.deleted).toStrictEqual(["sess_1"]);
+    expect(failed.api.deleted).toStrictEqual(["session_1"]);
+    // Nothing is asked for from a session that made nothing.
+    expect(refused.api.calls.get("files.list")).toBeUndefined();
   });
 
   it("says why when what the session said cannot be read, or it said nothing", async () => {
-    const rambling = pretend(finished({ answer: "Here is your wind chime!" }));
-    const silent = pretend(finished({ answer: null }));
+    const rambling = pretend(finished({ text: "Here is your wind chime!" }));
+    const silent = pretend(finished({ text: "" }));
 
-    await expect(rambling.maker.check("sess_1")).resolves.toMatchObject({
+    await expect(rambling.make()).resolves.toMatchObject({
       made: null,
       picture: null,
       state: "over",
       why: "The answer was not a JSON object.",
     });
-    await expect(silent.maker.check("sess_1")).resolves.toMatchObject({
+    await expect(silent.make()).resolves.toMatchObject({
       made: null,
       why: "The answer was not a JSON object.",
     });
-    expect(silent.asked.deleted).toStrictEqual(["sess_1"]);
+    expect(silent.api.deleted).toStrictEqual(["session_1"]);
   });
 
   it("takes only the one picture it asked for, and not a huge one", async () => {
     const other = pretend(
-      finished({
-        artifacts: [
-          { bytes: tinyPng(), path: "/workspace/outputs/notes.txt", size: 9 },
-        ],
-      })
+      finished({ saves: [{ bytes: tinyPng(), name: "notes.txt" }] })
     );
 
     const huge = pretend(
       finished({
-        artifacts: [
-          { bytes: tinyPng(), path: PICTURE_PATH, size: MADE_MAX_BYTES + 1 },
+        saves: [
+          { bytes: new Uint8Array(MADE_MAX_BYTES + 1), name: PICTURE_NAME },
         ],
       })
     );
 
-    await expect(other.maker.check("sess_1")).resolves.toMatchObject({
+    await expect(other.make()).resolves.toMatchObject({ picture: null });
+    await expect(huge.make()).resolves.toMatchObject({ picture: null });
+    expect(huge.api.calls.get("files.download")).toBeUndefined();
+  });
+
+  it("counts a session that stopped without saying how as one that failed", async () => {
+    const { api, maker } = pretend(finished({ hangs: true }));
+    const id = await maker.begin({ forPost: false, what: "a kite" });
+    // It is no longer at work, and never said that its turn was over.
+    api.session(id).status = "idle";
+    const checked = await maker.check(id);
+
+    expect(checked).toMatchObject({
+      made: null,
       picture: null,
+      state: "over",
+      why: "The session stopped without saying why.",
     });
-    await expect(huge.maker.check("sess_1")).resolves.toMatchObject({
-      picture: null,
-    });
+    expect(checked.state === "over" && checked.spend.usage.input).toBe(3000);
+    expect(api.deleted).toStrictEqual([id]);
+  });
+
+  it("throws, and leaves the session, when what it did cannot be read back", async () => {
+    const { api, maker } = pretend(finished());
+    const id = await maker.begin({ forPost: false, what: "a kite" });
+    api.fail("events.list", new Error("No route."));
+
+    await expect(maker.check(id)).rejects.toThrow("No route.");
+    expect(api.deleted).toStrictEqual([]);
   });
 });
 
 describe("giving up on what is being made", () => {
   it("stops the session, removes it and says what it had cost", async () => {
-    const { asked, maker } = pretend(finished({ status: "in_progress" }));
-    const spend = await maker.stop("sess_1");
+    const { api, maker } = pretend(finished({ hangs: true }));
+    const id = await maker.begin({ forPost: false, what: "a kite" });
+    const spend = await maker.stop(id);
 
-    expect(asked.cancelled).toStrictEqual(["sess_1"]);
-    expect(asked.deleted).toStrictEqual(["sess_1"]);
-    expect(spend.dollars).toBeGreaterThanOrEqual(CONTAINER_DOLLARS);
-    expect(spend.model).toBe("gpt-6-luna");
+    expect(api.interrupted).toStrictEqual([id]);
+    expect(api.deleted).toStrictEqual([id]);
+    expect(spend.usage).toMatchObject({ input: 3000, output: 40 });
+    expect(spend.dollars).toBeGreaterThan(0);
+    expect(spend.model).toBe(MODEL);
   });
 
-  it("counts the computer alone when what the session used cannot be found out", async () => {
-    const { asked, maker } = pretend(
-      finished({ status: "in_progress", turnsLost: true })
-    );
+  it("counts nothing when what the session used cannot be found out", async () => {
+    const { api, lines, maker } = pretend(finished({ hangs: true }));
+    const id = await maker.begin({ forPost: false, what: "a kite" });
+    api.fail("sessions.retrieve", apiError(500, "It broke."));
+    const spend = await maker.stop(id);
 
-    const spend = await maker.stop("sess_1");
-
-    expect(spend.dollars).toBe(CONTAINER_DOLLARS);
+    expect(spend.dollars).toBe(0);
     expect(spend.usage).toStrictEqual({
       cached: 0,
       input: 0,
       output: 0,
       reasoning: 0,
     });
-    expect(asked.deleted).toStrictEqual(["sess_1"]);
+    expect(lines).toStrictEqual([
+      `Could not remove session ${id}: 500 It broke. (type: api_error)`,
+    ]);
+  });
+
+  it("is no trouble if the session has already gone", async () => {
+    const { lines, maker } = pretend(finished());
+    const spend = await maker.stop("session_gone");
+
+    expect(spend.dollars).toBe(0);
+    expect(lines).toStrictEqual([]);
   });
 });

@@ -11,44 +11,56 @@ const refuse = (request: { url: string }): Response =>
   });
 
 // The clock is pinned to real time, whatever a local .dev.vars has set, and
-// the admin secret is one made up for the tests. So is the name Pikku is to
+// the admin secret is one made up for the tests. So is the name Kotako is to
 // have on X.
 const BINDINGS = {
   ADMIN_SECRET: "a-secret-only-the-tests-know",
   CLOCK_SCALE: "1",
-  X_HANDLE: "pikku_world",
+  // No coin, whatever `wrangler.jsonc` names: a reef with one asks Solana
+  // about it, and no test's Worker may reach the network.
+  COIN_MINT: "",
+  // And no wallet to send a shell from, whatever a local .dev.vars has set:
+  // a test that sends one gives its world a wallet only the tests have.
+  SHELL_WALLET_SECRET_KEY: "",
+  X_HANDLE: "kotako_world",
 };
 
 // The mind is pinned to the stand-in and there is no key, whatever a local
 // .dev.vars has set, so that no test can spend money.
 //
 // This is the lot that takes itself to have an app at X, so that signing in,
-// posting and reading what is written to Pikku are tested. The app is made
+// posting and reading what is written to Kotako are tested. The app is made
 // up, and what it shows X for a secret is not one. A world that signs in is
 // given a pretend X to talk to (`test/fake-x-api.ts`), and one that is given
 // none is refused the network like anything else.
 const STAND_IN = {
   MIND_MODEL: "none",
-  OPENAI_API_KEY: "",
-  X_CLIENT_ID: "pikkus-app",
+  ANTHROPIC_API_KEY: "",
+  X_CLIENT_ID: "kotakos-app",
   X_CLIENT_SECRET: "not-a-secret-the-tests-made-it-up",
 };
 
 // A world that takes itself to have a key, so that what it builds to talk to
-// OpenAI is built and tested. The key is not one. Each test gives its world
+// Claude is built and tested. The key is not one. Each test gives its world
 // a pretend API in place of the real one, and a world that is given none is
 // refused like anything else that asks for the network. The mind and each
-// job beside it are on a model of their own, each one a price is known for,
-// so that a test can tell which was asked.
+// job beside it are on a model a price is known for, and on one of their own
+// as far as the models go round, so that a test can tell which was asked.
 const KEYED = {
-  JUDGE_MODEL: "gpt-6.2-sol",
-  MAKER_MODEL: "gpt-6-sol",
-  MIND_MODEL: "gpt-6-luna",
-  OPENAI_API_KEY: "not-a-key-the-tests-made-it-up",
-  READER_MODEL: "gpt-6.2-astra",
-  SLEEP_MODEL: "gpt-6.1-terra",
+  ANTHROPIC_API_KEY: "not-a-key-the-tests-made-it-up",
+  JUDGE_MODEL: "claude-fable-5-2",
+  MAKER_MODEL: "claude-sonnet-5-5",
+  MIND_MODEL: "claude-haiku-5-5",
+  READER_MODEL: "claude-opus-5-5",
+  SLEEP_MODEL: "claude-sonnet-5-5",
+  // This lot has a coin, so that reading it is tested. Each test that reads
+  // it gives its world a pretend Solana to ask (`test/fake-solana-rpc.ts`),
+  // at an address that is nowhere.
+  COIN_MINT: "82sxdXNCc8dN7xeUNLxbbeNMnAg2NRi57oVxPEjspump",
+  COIN_TREASURY: "Amd35u2od7rTkDELabxAZY6uiXHV2BmffPG2WVyhtako",
+  SOLANA_RPC_URL: "https://solana.test/",
   // This lot has no app at X, whatever a local .dev.vars has set: it is the
-  // Pikku most people run, which knows nothing of X.
+  // Kotako most people run, which knows nothing of X.
   X_CLIENT_ID: "",
   X_CLIENT_SECRET: "",
 };

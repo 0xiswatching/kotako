@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 
-import { CloudRain, Sun, ThermometerSun, Wind } from "lucide-react";
+import { Haze, Moon, Sun, ThermometerSun, Wind } from "lucide-react";
 
 import { Asleep, Doing, Time } from "../../../src/client/hud/status.tsx";
 import type { Activity } from "../../../src/world/activities.ts";
@@ -8,122 +8,99 @@ import { HOUR, MINUTE } from "../../../src/world/clock.ts";
 import type { DayPhase } from "../../../src/world/clock.ts";
 import type { Weather } from "../../../src/world/weather.ts";
 import { draw, withPage } from "../page.ts";
-import { click, found, strokesOf, wordsOf } from "./on-the-page.ts";
+import { click, found, strokesOf } from "./on-the-page.ts";
 
 withPage();
 
-/** Five past six on a winter morning by the island's clock: California's. */
-const NOW = Date.UTC(2026, 0, 15, 14, 5);
+/** Five past six in the morning by the reef's clock, which is UTC. */
+const NOW = Date.UTC(2026, 0, 15, 6, 5);
 
 /** A sleep with twenty minutes of it left. */
 const ASLEEP: Activity = {
   endsAt: NOW + 20 * MINUTE,
   kind: "sleeping",
-  placeId: "hollow",
+  placeId: "den",
   startedAt: NOW - 10 * MINUTE,
 };
 
-/** A Pikku kept in bed until someone lets it up, with no morning set. */
+/** A Kotako kept in bed until someone lets it up, with no morning set. */
 const KEPT_IN_BED: Activity = { ...ASLEEP, endsAt: null };
 
 const WALKING: Activity = {
   endsAt: NOW + MINUTE,
   kind: "walking",
-  placeId: "hollow",
-  route: ["hollow", "shed"],
+  placeId: "den",
+  route: ["den", "wreck"],
   startedAt: NOW,
 };
 
-/** How many times the slip has asked for the diary to be opened. */
+/** How many times that line has asked for the diary to be opened. */
 const diary = { opened: 0 };
 
 const onDiary = (): void => {
   diary.opened += 1;
 };
 
-/** The clock under a sky, and the picture in its round head. */
-const headUnder = async (
-  weather: Weather,
-  phase: DayPhase
-): Promise<SVGElement> => {
+/** The picture of the sea beside the time, in a sea at a time of day. */
+const seaIn = async (weather: Weather, phase: DayPhase): Promise<string> => {
   const within = await draw(<Time now={NOW} phase={phase} weather={weather} />);
 
-  return found(within.querySelector<SVGElement>("[aria-hidden] svg"));
+  return found(within.querySelector<SVGElement>("[aria-hidden] svg")).innerHTML;
 };
 
-/** How many rays are drawn beside the clock under a sky. */
-const raysUnder = async (weather: Weather): Promise<number> => {
-  const within = await draw(
-    <Time now={NOW} phase="morning" weather={weather} />
-  );
-
-  return within.querySelectorAll("line").length;
-};
-
-describe("the clock", () => {
-  it("gives the island's time and the weather, and names the weather when pointed at", async () => {
+describe("the first line of the caption", () => {
+  it("gives the reef's time and the sea to a screen reader in a sentence", async () => {
     const within = await draw(
-      <Time now={NOW} phase="morning" weather="breezy" />
+      <Time now={NOW} phase="morning" weather="murky" />
     );
 
-    expect(wordsOf(within, "p")).toStrictEqual([
-      "The time on the island is 6:05 am. The weather is breezy.",
-      "Breezy",
-    ]);
+    const [time] = within.querySelectorAll("p > span");
+
+    expect(time?.textContent).toBe(
+      "The time on the reef is 6:05 am. The sea is murky."
+    );
   });
 
-  it("has the weather as the picture in its head", async () => {
-    const clear = await headUnder("clear", "morning");
-    const breezy = await headUnder("breezy", "morning");
-    const hot = await headUnder("hot", "morning");
-    const rain = await headUnder("rain", "morning");
+  it("names the sea in a word beside the time, for whoever can see it", async () => {
+    const within = await draw(
+      <Time now={NOW} phase="morning" weather="surge" />
+    );
 
-    expect(clear.innerHTML).toBe(await strokesOf(Sun));
-    expect(breezy.innerHTML).toBe(await strokesOf(Wind));
-    expect(hot.innerHTML).toBe(await strokesOf(ThermometerSun));
-    expect(rain.innerHTML).toBe(await strokesOf(CloudRain));
+    const word = found(within.querySelector("[aria-hidden]"));
+
+    expect(word.textContent).toBe("Surging");
   });
 
-  it("has the moon there on a clear night, and the weather on any other", async () => {
-    const day = await headUnder("clear", "afternoon");
-    const night = await headUnder("clear", "night");
-    const wet = await headUnder("rain", "night");
-
-    expect(night.innerHTML).not.toBe(day.innerHTML);
-    expect(night.querySelectorAll("path")).toHaveLength(1);
-    expect(wet.innerHTML).toBe(await strokesOf(CloudRain));
+  it("has a picture for each state of the sea", async () => {
+    expect(await seaIn("calm", "morning")).toBe(await strokesOf(Sun));
+    expect(await seaIn("murky", "morning")).toBe(await strokesOf(Haze));
+    expect(await seaIn("warm", "morning")).toBe(
+      await strokesOf(ThermometerSun)
+    );
+    expect(await seaIn("surge", "morning")).toBe(await strokesOf(Wind));
   });
 
-  it("prints the sun solid, and the rest of the weather in outline", async () => {
-    const clear = await headUnder("clear", "morning");
-    const hot = await headUnder("hot", "morning");
-
-    expect(clear.dataset.solid).toBe("");
-    expect(hot.dataset.solid).toBeUndefined();
-  });
-
-  it("has three rays beside it when something is shining, and none when not", async () => {
-    expect(await raysUnder("clear")).toBe(3);
-    expect(await raysUnder("hot")).toBe(3);
-    expect(await raysUnder("breezy")).toBe(0);
-    expect(await raysUnder("rain")).toBe(0);
+  it("has the moon there on a calm night, and the sea on any other", async () => {
+    expect(await seaIn("calm", "night")).toBe(await strokesOf(Moon));
+    expect(await seaIn("calm", "afternoon")).toBe(await strokesOf(Sun));
+    expect(await seaIn("surge", "night")).toBe(await strokesOf(Wind));
   });
 });
 
-describe("what Pikku is doing", () => {
+describe("what Kotako is doing", () => {
   it("is said in plain words", async () => {
     const within = await draw(<Doing activity={WALKING} />);
 
-    expect(within.textContent).toBe("Walking to the Shed");
+    expect(within.textContent).toBe("Swimming to the Wreck");
   });
 });
 
-describe("the slip under it while Pikku is asleep", () => {
+describe("its last line while Kotako is asleep", () => {
   afterEach(() => {
     diary.opened = 0;
   });
 
-  it("is not there while Pikku is up", async () => {
+  it("is not there while Kotako is up", async () => {
     const within = await draw(
       <Asleep activity={WALKING} clockScale={1} now={NOW} onDiary={onDiary} />
     );
@@ -131,7 +108,7 @@ describe("the slip under it while Pikku is asleep", () => {
     expect(within.textContent).toBe("");
   });
 
-  it("says how long until Pikku wakes, and links to the day's diary", async () => {
+  it("says how long until Kotako wakes, and links to the day's diary", async () => {
     const within = await draw(
       <Asleep activity={ASLEEP} clockScale={1} now={NOW} onDiary={onDiary} />
     );
@@ -143,7 +120,7 @@ describe("the slip under it while Pikku is asleep", () => {
     expect(link.getAttribute("href")).toBe("/diary");
   });
 
-  it("gives the wait in the visitor's own time where the island's clock runs fast", async () => {
+  it("gives the wait in the visitor's own time where the reef's clock runs fast", async () => {
     const long: Activity = { ...ASLEEP, endsAt: NOW + 8 * HOUR };
 
     const within = await draw(
@@ -153,7 +130,7 @@ describe("the slip under it while Pikku is asleep", () => {
     expect(within.textContent?.trim()).toBe("Wakes in 20 minutes.");
   });
 
-  it("opens the diary over the island when its link is pressed, and goes nowhere", async () => {
+  it("opens the diary over the reef when its link is pressed, and goes nowhere", async () => {
     const within = await draw(
       <Asleep activity={ASLEEP} clockScale={1} now={NOW} onDiary={onDiary} />
     );
@@ -177,7 +154,7 @@ describe("the slip under it while Pikku is asleep", () => {
     expect(pressed.defaultPrevented).toBeFalsy();
   });
 
-  it("has the link alone for a Pikku with no waking to name", async () => {
+  it("has the link alone for a Kotako with no waking to name", async () => {
     const within = await draw(
       <Asleep
         activity={KEPT_IN_BED}

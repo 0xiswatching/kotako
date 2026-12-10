@@ -16,17 +16,31 @@ import {
   offStands,
 } from "../../../src/client/scene/layout.ts";
 import {
+  CORAL_ORANGE,
+  CORAL_PINK,
+  CORAL_YELLOW,
   LIMPET,
   POOL_WATER,
   ROCK_WET,
+  ROCK_WET_FACE,
   SEAWEED,
   SEAWEED_DARK,
+  STONE_FACE,
+  STONE_PALE,
   TERRACOTTA,
 } from "../../../src/client/scene/palette.ts";
 import type { Rgb } from "../../../src/client/scene/palette.ts";
 import { ledge } from "../../../src/client/scene/props.ts";
-import { ROCKS, layRockPools } from "../../../src/client/scene/rock-pools.ts";
+import {
+  ROCKS,
+  layRockPools,
+  topOf,
+} from "../../../src/client/scene/rock-pools.ts";
 import { createSite } from "../../../src/client/scene/site.ts";
+import {
+  SURFACE_MIDDLE,
+  surfaceAt,
+} from "../../../src/client/scene/surface.ts";
 import { LANDMARKS } from "../../../src/world/landmarks.ts";
 import type { Point } from "../../../src/world/map.ts";
 import { yearOf } from "../../../src/world/year.ts";
@@ -34,7 +48,7 @@ import { yearOf } from "../../../src/world/year.ts";
 const apart = (one: Point, other: Point): number =>
   Math.hypot(one.x - other.x, one.y - other.y);
 
-/** How high the sea stands when the pools are only just out of it. */
+/** How far below its middle height the sea stands when the pools are only just out of it. */
 const UNCOVERED_AT = (LANDMARKS.pools.uncoveredBelow ?? 0) * TIDE_REACH;
 
 /** One facet of what is laid on the sand: its first corner and its colour. */
@@ -76,8 +90,7 @@ const fromMiddle = ({ at }: Facet, rock: (typeof ROCKS)[number]): number => {
 };
 
 /**
- * The rocks laid out on the sand, as the facets they are drawn with. Every
- * one of them stands far enough out of the sand to be laid.
+ * The rocks stood on the sand, as the facets they are drawn with.
  */
 const laid = (): Facet[] => {
   const site = createSite(createGround(), yearOf(0));
@@ -100,7 +113,7 @@ describe("what the sea leaves on the rocks", () => {
       water.some(
         (facet) =>
           fromMiddle(facet, rock) < rock.radius / 2 &&
-          Math.abs(facet.at[1] - rock.top) < 0.02
+          Math.abs(facet.at[1] - topOf(rock)) < 0.02
       )
     );
 
@@ -146,7 +159,7 @@ describe("what the sea leaves on the rocks", () => {
     const afloat = weed.filter((blade, index) => {
       const rock = ROCKS[Math.floor(index / 4)];
 
-      return !rock || Math.abs(blade.at[1] - rock.top) > 0.01;
+      return !rock || Math.abs(blade.at[1] - topOf(rock)) > 0.01;
     });
 
     expect(weed).toHaveLength(ROCKS.length * 4);
@@ -154,24 +167,87 @@ describe("what the sea leaves on the rocks", () => {
   });
 });
 
-describe("the rock pools", () => {
-  it("are under the sea at the middle of the tide, every one of them", () => {
+describe("the tide pools", () => {
+  it("are under the top of the water at the middle of the tide, every one of them", () => {
     for (const rock of ROCKS) {
       expect(rock.top).toBeLessThan(-0.1);
-      expect(heightAt(rock.at)).toBeLessThan(rock.top + 0.001);
+      expect(topOf(rock)).toBeLessThan(surfaceAt(0) - 0.1);
+      expect(topOf(rock)).toBeLessThan(surfaceAt(1));
     }
   });
 
-  it("stand out of the sea by the time Pikku can walk down to them", () => {
+  it("come through the top of the water by the time Kotako can go out to them", () => {
     const [biggest] = ROCKS;
-    const showing = ROCKS.filter((rock) => rock.top > UNCOVERED_AT);
+    const level = LANDMARKS.pools.uncoveredBelow ?? 0;
+    const showing = ROCKS.filter((rock) => topOf(rock) > surfaceAt(level));
 
-    expect(biggest?.top).toBeGreaterThan(UNCOVERED_AT + 0.05);
+    expect(surfaceAt(level)).toBeCloseTo(SURFACE_MIDDLE + UNCOVERED_AT, 9);
+    expect(SURFACE_MIDDLE + (biggest?.top ?? -1)).toBeGreaterThan(
+      surfaceAt(level) + 0.05
+    );
     expect(showing.length).toBeGreaterThanOrEqual(3);
-    expect(ROCKS.every((rock) => rock.top > -TIDE_REACH)).toBeTruthy();
+    // At the lowest tide there is, every one of them is out.
+    expect(ROCKS.every((rock) => topOf(rock) > surfaceAt(-1))).toBeTruthy();
   });
 
-  it("lie a step or two from where Pikku stands, and not under Pikku", () => {
+  it("stand up off the sand as a stack of steps, pale below and wet only on top", () => {
+    const wet = LAID.filter(
+      ({ colour }) =>
+        isShadeOf(colour, ROCK_WET) || isShadeOf(colour, ROCK_WET_FACE)
+    );
+
+    const pale = LAID.filter(
+      ({ colour }) =>
+        isShadeOf(colour, STONE_PALE) || isShadeOf(colour, STONE_FACE)
+    );
+
+    for (const rock of ROCKS) {
+      const top = topOf(rock);
+      const sand = heightAt(rock.at);
+
+      const steps = pale.filter(
+        (facet) => fromMiddle(facet, rock) < rock.radius * 3.2
+      );
+
+      const tops = wet.filter(
+        (facet) => fromMiddle(facet, rock) < rock.radius * 1.2
+      );
+
+      expect(top - sand).toBeGreaterThan(2.5);
+      // The steps go down into the sand, and stop short of the top.
+      expect(Math.min(...steps.map(({ at }) => at[1]))).toBeLessThan(
+        sand - 0.2
+      );
+      // The wet stone is the top step alone.
+      expect(Math.min(...tops.map(({ at }) => at[1]))).toBeGreaterThan(
+        sand + (top - sand) * 0.5
+      );
+    }
+
+    expect(Math.max(...wet.map(({ at }) => at[1]))).toBeLessThan(
+      SURFACE_MIDDLE + Math.max(...ROCKS.map((rock) => rock.top)) + 0.01
+    );
+    expect(Math.max(...pale.map(({ at }) => at[1]))).toBeLessThan(
+      SURFACE_MIDDLE + Math.max(...ROCKS.map((rock) => rock.top)) - 0.5
+    );
+  });
+
+  it("has something of the reef grown on the lowest step of each", () => {
+    const grown = LAID.filter(
+      ({ colour }) =>
+        isShadeOf(colour, CORAL_YELLOW) ||
+        isShadeOf(colour, CORAL_ORANGE) ||
+        isShadeOf(colour, CORAL_PINK)
+    );
+
+    expect(grown.length).toBeGreaterThan(ROCKS.length);
+
+    for (const { at } of grown) {
+      expect(at[1]).toBeLessThan(surfaceAt(-1) - 0.5);
+    }
+  });
+
+  it("lie a step or two from where Kotako stands, and not under Kotako", () => {
     const stand = LANDMARK_STANDS.pools.at;
 
     expect(apart(ROCKS[0]?.at ?? stand, ROCK_POOLS_AT)).toBeLessThan(0.001);
@@ -184,12 +260,12 @@ describe("the rock pools", () => {
     }
   });
 
-  it("keep clear of where Pikku paddles and watches the fish at any tide", () => {
+  it("keep clear of where Kotako paddles and watches the fish at any tide", () => {
     for (const tide of [-1, -0.6, 0, 1]) {
-      const haunt = hauntAt("cove", tide);
+      const haunt = hauntAt("shallows", tide);
 
       for (const rock of ROCKS) {
-        expect(apart(rock.at, SPOTS.paddle?.at ?? rock.at)).toBeGreaterThan(14);
+        expect(apart(rock.at, SPOTS.play?.at ?? rock.at)).toBeGreaterThan(14);
         expect(apart(rock.at, haunt?.from ?? rock.at)).toBeGreaterThan(14);
       }
     }

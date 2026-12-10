@@ -1,21 +1,18 @@
 import { describe, expect, it } from "bun:test";
 
+import { ANEMONES_AT } from "../../../src/client/scene/anemones.ts";
 import {
   createGround,
   inlandOf,
   nearestOnTracks,
 } from "../../../src/client/scene/ground.ts";
-import { ORCHARD, reachIn } from "../../../src/client/scene/island.ts";
+import { ANEMONE_FIELD, reachIn } from "../../../src/client/scene/island.ts";
 import {
   LANDMARK_STANDS,
   SHED,
   CAFE,
 } from "../../../src/client/scene/layout.ts";
 import { lushAt } from "../../../src/client/scene/meadow.ts";
-import {
-  ORCHARD_THINGS,
-  ORCHARD_TREES,
-} from "../../../src/client/scene/orchard.ts";
 import { TREES, WILD_TREES } from "../../../src/client/scene/planting.ts";
 import { buildScenery } from "../../../src/client/scene/scenery.ts";
 import {
@@ -69,21 +66,17 @@ describe("what grows on the island", () => {
     expect(inTheWay).toStrictEqual([]);
   });
 
-  it("leaves the camera a clear sight of Pikku wherever Pikku stops", () => {
-    // The orange trees are what Pikku looks at from the edge of the orchard,
-    // so they are in that picture. They are checked by themselves below.
-    const blocked = TREES.filter(
-      (tree) => tree.kind !== "orange" && offSight(tree) < CLEAR_OF_SIGHT
-    );
+  it("leaves the camera a clear sight of Kotako wherever Kotako stops", () => {
+    const blocked = TREES.filter((tree) => offSight(tree) < CLEAR_OF_SIGHT);
 
     expect(blocked).toStrictEqual([]);
   });
 
-  it("has no orange tree between the camera and Pikku at the orchard", () => {
-    const stand = LANDMARK_STANDS.orchard;
+  it("has no anemone between the camera and Kotako at the anemone field", () => {
+    const stand = LANDMARK_STANDS.anemones;
     const camera = cameraFor(stand);
 
-    const between = ORCHARD_TREES.filter(
+    const between = ANEMONES_AT.filter(
       (tree) => offLine(tree, camera, stand.at) < CLEAR_OF_SIGHT * 2
     );
 
@@ -103,7 +96,6 @@ describe("what grows on the island", () => {
     expect([...kinds].toSorted()).toStrictEqual([
       "cypress",
       "olive",
-      "orange",
       "pine",
       "tea-tree",
     ]);
@@ -111,7 +103,7 @@ describe("what grows on the island", () => {
 });
 
 describe("where the camera looks", () => {
-  it("looks a little ahead of Pikku, from off to one side", () => {
+  it("looks a little ahead of Kotako, from off to one side", () => {
     const [stop] = STOPS;
     const focus = stop && focusFor(stop);
     const camera = stop && cameraFor(stop);
@@ -126,7 +118,7 @@ describe("where the camera looks", () => {
     expect(back).toBeGreaterThan(30);
   });
 
-  it("counts what stands between it and Pikku as in the way", () => {
+  it("counts what stands between it and Kotako as in the way", () => {
     const [stop] = STOPS;
     const camera = stop && cameraFor(stop);
     const focus = stop && focusFor(stop);
@@ -140,7 +132,7 @@ describe("where the camera looks", () => {
 });
 
 describe("what is built on the island", () => {
-  it("leaves the camera outside, wherever Pikku stops", () => {
+  it("leaves the camera outside, wherever Kotako stops", () => {
     const indoors = STOPS.map((stop) => cameraFor(stop)).filter(
       (camera) => isInside(SHED, camera) || isInside(CAFE, camera)
     );
@@ -171,7 +163,7 @@ describe("what is built on the island", () => {
   // Building the whole island is the slowest thing the tests do: a second or
   // two alone, and more than the usual five when the machine is busy.
   it(
-    "builds the scenery, with a lamp at each place that has one and the fire",
+    "builds the scenery, with the one lamp, on the buoy's panel",
     { timeout: 30_000 },
     () => {
       const scenery = buildScenery(createGround(), yearOf(0));
@@ -180,7 +172,7 @@ describe("what is built on the island", () => {
       expect(corners % 3).toBe(0);
       expect(corners).toBeGreaterThan(20_000);
       expect(scenery.glass.getAttribute("position").count).toBeGreaterThan(0);
-      expect(scenery.lamps).toHaveLength(5);
+      expect(scenery.lamps).toHaveLength(1);
     }
   );
 
@@ -195,33 +187,37 @@ describe("what is built on the island", () => {
   });
 });
 
-describe("the orchard", () => {
-  const oranges = TREES.filter((tree) => tree.kind === "orange");
+describe("the anemone field", () => {
+  it("is a dozen anemones, each with room about it", () => {
+    const others = [...TREES, ...ANEMONES_AT];
 
-  it("is a dozen orange trees, each with room about it", () => {
-    const nearest = oranges.map((tree) =>
+    const nearest = ANEMONES_AT.map((anemone) =>
       Math.min(
-        ...TREES.filter((other) => other !== tree).map((other) =>
-          Math.hypot(other.x - tree.x, other.y - tree.y)
+        ...others.flatMap((other) =>
+          other === anemone
+            ? []
+            : [Math.hypot(other.x - anemone.x, other.y - anemone.y)]
         )
       )
     );
 
-    expect(oranges).toHaveLength(ORCHARD_TREES.length);
-    expect(oranges).toHaveLength(12);
+    expect(ANEMONES_AT).toHaveLength(12);
     expect(Math.min(...nearest)).toBeGreaterThan(15);
   });
 
-  it("stands in thick grass, with no wild tree among its rows", () => {
-    const thin = oranges.filter((tree) => lushAt(tree) < 0.9);
-    const among = WILD_TREES.filter((tree) => reachIn(ORCHARD, tree) < 1.2);
+  it("stands in thick sea grass, with no wild coral among its rows", () => {
+    const thin = ANEMONES_AT.filter((anemone) => lushAt(anemone) < 0.9);
+
+    const among = WILD_TREES.filter(
+      (tree) => reachIn(ANEMONE_FIELD, tree) < 1.2
+    );
 
     expect(thin).toStrictEqual([]);
     expect(among).toStrictEqual([]);
   });
 
   it("is out of the way of every track", () => {
-    const near = [...oranges, ...ORCHARD_THINGS].filter(
+    const near = ANEMONES_AT.filter(
       (thing) => nearestOnTracks(thing).distance < 40
     );
 

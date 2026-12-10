@@ -47,7 +47,7 @@ const keepIn = (storage: Storage): void => {
   });
 };
 
-describe("what the browser keeps for the island", () => {
+describe("what the browser keeps for the reef", () => {
   afterEach(() => {
     if (OWN) {
       Object.defineProperty(globalThis, "localStorage", OWN);
@@ -58,27 +58,27 @@ describe("what the browser keeps for the island", () => {
 
   it("is given back under the name it was kept under", () => {
     keepIn(shelf());
-    keep("pikku-sound", "on");
+    keep("kotako-sound", "on");
 
-    expect(kept("pikku-sound")).toBe("on");
-    expect(kept("pikku-met")).toBeNull();
+    expect(kept("kotako-sound")).toBe("on");
+    expect(kept("kotako-met")).toBeNull();
   });
 
   it("is let go of when nothing is kept in its place", () => {
     keepIn(shelf());
-    keep("pikku-sound", "on");
-    keep("pikku-sound", null);
+    keep("kotako-sound", "on");
+    keep("kotako-sound", null);
 
-    expect(kept("pikku-sound")).toBeNull();
+    expect(kept("kotako-sound")).toBeNull();
   });
 
   it("is nothing, and no trouble, where the browser will keep nothing", () => {
     keepIn(refusing());
 
     expect(() => {
-      keep("pikku-met", "yes");
-      keep("pikku-met", null);
+      keep("kotako-met", "yes");
+      keep("kotako-met", null);
     }).not.toThrow();
-    expect(kept("pikku-met")).toBeNull();
+    expect(kept("kotako-met")).toBeNull();
   });
 });

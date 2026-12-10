@@ -42,8 +42,10 @@ describe("who may use the admin page", () => {
 
 describe("what an admin makes happen", () => {
   it("is told as one line", () => {
-    expect(tidyHappening("  A crate\nwashed up\tat the Cove. ")).toStrictEqual({
-      line: "A crate washed up at the Cove.",
+    expect(
+      tidyHappening("  A crate\nwashed up\tat the Shallows. ")
+    ).toStrictEqual({
+      line: "A crate washed up at the Shallows.",
       ok: true,
     });
   });
@@ -63,10 +65,10 @@ describe("what an admin makes happen", () => {
   });
 
   it("is news like any other", () => {
-    expect(happening("A crate washed up at the Cove.", 5)).toStrictEqual({
+    expect(happening("A crate washed up at the Shallows.", 5)).toStrictEqual({
       at: 5,
       kind: "happened",
-      text: "A crate washed up at the Cove.",
+      text: "A crate washed up at the Shallows.",
     });
   });
 });

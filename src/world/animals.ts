@@ -3,28 +3,31 @@ import type { PlaceId } from "./map.ts";
 import { PLACE_IDS } from "./map.ts";
 
 /**
- * The other animals on the island. They have no minds of their own and the
+ * The other animals on the reef. They have no minds of their own and the
  * world never moves them: each lot keeps to its own corner, beside one of
- * the places, and Pikku can go and sit with them for the company. What they
+ * the places, and Kotako can go and sit with them for the company. What they
  * are seen getting up to is in `sights.ts`.
  */
 
-export const ANIMAL_KINDS = ["rabbits", "frogs", "birds", "fish"] as const;
+export const ANIMAL_KINDS = ["eels", "crabs", "shrimp", "fish"] as const;
 
 export type AnimalKind = (typeof ANIMAL_KINDS)[number];
 
 /**
- * Which animals live beside each place. Some places have none. The fish
- * are in the shallows off the Cove, and are sat with from the water's edge.
+ * Which animals live beside each place. Some places have none. The garden
+ * eels stand in the sand at the Clam Garden, the hermit crabs keep to the
+ * Wreck and the Den, the cleaner shrimp to the Warm Seep and the Mooring,
+ * and the small silver fish school over the Shallows and off the Drop-off.
+ * Nobody lives at the Pass: too much comes through it.
  */
 const LIVING_AT: Readonly<Partial<Record<PlaceId, AnimalKind>>> = {
-  cafe: "birds",
-  cove: "fish",
-  hollow: "frogs",
-  lookout: "birds",
-  patch: "rabbits",
-  shed: "rabbits",
-  soak: "frogs",
+  clams: "eels",
+  den: "crabs",
+  dropoff: "fish",
+  mooring: "shrimp",
+  seep: "shrimp",
+  shallows: "fish",
+  wreck: "crabs",
 };
 
 /** The animals that live beside a place, or null if none do. */
@@ -36,12 +39,16 @@ export const ANIMAL_PLACES: readonly PlaceId[] = PLACE_IDS.filter(
   (place) => animalsAt(place) !== null
 );
 
-/** The animals that go to ground when the light goes. The rest stay up. */
-const SLEEPERS: ReadonlySet<AnimalKind> = new Set(["birds", "rabbits"]);
+/**
+ * The animals that settle when the light goes: the eels draw down into
+ * their burrows and the fish tuck in among the coral. The crabs and the
+ * shrimp are up all night.
+ */
+const SLEEPERS: ReadonlySet<AnimalKind> = new Set(["eels", "fish"]);
 
 /** Whether a kind of animal is one that sleeps the night through. */
 export const isSleeper = (kind: AnimalKind): boolean => SLEEPERS.has(kind);
 
-/** Whether a kind of animal has gone to ground for the night at a moment. */
+/** Whether a kind of animal has settled for the night at a moment. */
 export const isAsleep = (kind: AnimalKind, at: number): boolean =>
   isSleeper(kind) && areSettled(at);

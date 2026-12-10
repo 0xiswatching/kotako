@@ -30,13 +30,13 @@ const memory = (id: string, text: string, tier: Memory["tier"]): Memory => ({
 const held: MemoryState = {
   ...emptyMemory(),
   memories: [
-    memory("m1", "A nap in the Hollow is best when it rains.", "long"),
+    memory("m1", "A nap in the Den is best when it rains.", "long"),
     memory("m2", "The ferry was late.", "short"),
     memory("m3", "Moss grows on the shed roof.", "long"),
   ],
 };
 
-/** Pikku at home on the first morning, having just heard some news. */
+/** Kotako at home on the first morning, having just heard some news. */
 const atHome = (news: string[] = []) =>
   observe(
     createWorld(1, START),
@@ -50,7 +50,7 @@ describe("what is going on, as a memory might share it", () => {
     const observation = atHome(["The ferry came in."]);
 
     expect(cueOf(observation)).toBe(
-      `the Hollow. nap. ${observation.weather}. The ferry came in.`
+      `the Den. nap. ${observation.weather}. The ferry came in.`
     );
   });
 
@@ -62,7 +62,7 @@ describe("what is going on, as a memory might share it", () => {
         ...world,
         creature: {
           ...world.creature,
-          activity: { ...world.creature.activity, landmark: "wall" },
+          activity: { ...world.creature.activity, landmark: "coral" },
         },
       },
       START,
@@ -70,7 +70,7 @@ describe("what is going on, as a memory might share it", () => {
       []
     );
 
-    expect(cueOf(observation)).toBe(`the old wall. ${observation.weather}`);
+    expect(cueOf(observation)).toBe(`the brain coral. ${observation.weather}`);
   });
 
   it("has the tide in it, where the sea can be seen", () => {
@@ -81,7 +81,7 @@ describe("what is going on, as a memory might share it", () => {
         ...world,
         creature: {
           ...world.creature,
-          activity: { ...world.creature.activity, placeId: "cove" },
+          activity: { ...world.creature.activity, placeId: "shallows" },
         },
       },
       START,
@@ -91,23 +91,23 @@ describe("what is going on, as a memory might share it", () => {
 
     expect(observation.tide).not.toBeNull();
     expect(cueOf(observation)).toBe(
-      `the Cove. paddle. ${observation.weather}. ${observation.tide} tide`
+      `the Shallows. play. ${observation.weather}. ${observation.tide} tide`
     );
     expect(atHome().tide).toBeNull();
   });
 
-  it("has in it what only Pikku was there to see", () => {
+  it("has in it what only Kotako was there to see", () => {
     const observation = observe(createWorld(1, START), START, 1, [
       {
         aside: "One croaked and the rest answered.",
         at: START,
         kind: "finished",
-        text: "Pikku sat with the frogs.",
+        text: "Kotako sat with the frogs.",
       },
     ]);
 
     expect(cueOf(observation)).toContain(
-      "Pikku sat with the frogs. One croaked and the rest answered."
+      "Kotako sat with the frogs. One croaked and the rest answered."
     );
   });
 });
@@ -117,7 +117,7 @@ describe("what an observation brings to mind", () => {
     const { remembered, state } = remember(held, atHome());
 
     expect(remembered.recalled).toStrictEqual([
-      "A nap in the Hollow is best when it rains.",
+      "A nap in the Den is best when it rains.",
     ]);
     expect(state.memories[0]?.recalls).toBe(1);
   });
@@ -132,12 +132,12 @@ describe("what an observation brings to mind", () => {
     const { remembered } = remember(held, atHome());
 
     expect(remembered.known).toStrictEqual([
-      "A nap in the Hollow is best when it rains.",
+      "A nap in the Den is best when it rains.",
       "Moss grows on the shed roof.",
     ]);
   });
 
-  it("is nothing when Pikku remembers nothing", () => {
+  it("is nothing when Kotako remembers nothing", () => {
     const empty = emptyMemory();
     const { remembered, state } = remember(empty, atHome());
 
@@ -166,7 +166,7 @@ const carrying: QuestionState = {
 };
 
 describe("a quiet moment", () => {
-  it("is one with no need low and nothing new but what Pikku did", () => {
+  it("is one with no need low and nothing new but what Kotako did", () => {
     const calm = atHome();
     const hungry = { ...calm, needs: { ...calm.needs, belly: 0.3 } };
 
@@ -176,12 +176,12 @@ describe("a quiet moment", () => {
     };
 
     expect(isQuiet(calm)).toBeTruthy();
-    expect(isQuiet(atHome(["Pikku reached the Hollow."]))).toBeTruthy();
+    expect(isQuiet(atHome(["Kotako reached the Den."]))).toBeTruthy();
     expect(isQuiet(hungry)).toBeFalsy();
     expect(isQuiet(startled)).toBeFalsy();
   });
 
-  it("is when a question Pikku carries comes back, once", () => {
+  it("is when a question Kotako carries comes back, once", () => {
     const first = wonder(carrying, atHome());
     const second = wonder(first.state, atHome());
 
@@ -196,7 +196,7 @@ describe("a quiet moment", () => {
     expect(second.state).toBe(first.state);
   });
 
-  it("brings nothing back when Pikku is carrying nothing", () => {
+  it("brings nothing back when Kotako is carrying nothing", () => {
     const none = wonder(emptyQuestions(), atHome());
 
     expect(none.remembered).toStrictEqual({ wondering: null, wonders: [] });

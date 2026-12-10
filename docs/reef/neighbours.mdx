@@ -1,0 +1,70 @@
+---
+title: The neighbours
+description: The garden eels, hermit crabs, cleaner shrimp and small silver fish that live at seven of the places, and what sitting with them does.
+sidebar:
+  icon: fish
+---
+
+Kotako lives alone, but not quite. Garden eels, hermit crabs and cleaner shrimp live beside five of the places, and small silver fish in the open water at two more. They have no minds and the world never moves them. Kotako can go and sit with them for the company.
+
+## Who lives where
+
+| Animals        | Live at                                          |
+| -------------- | ------------------------------------------------ |
+| Garden eels    | The Clam Garden                                  |
+| Hermit crabs   | The Wreck and the Den                            |
+| Cleaner shrimp | The Warm Seep and the Mooring                    |
+| Silver fish    | The Shallows and the Drop-off, in the open water |
+
+Nobody lives at the Pass.
+
+## Sitting with them
+
+`watch` settles Kotako down with the animals at the place Kotako is at. It takes five minutes and fills the need for company a little: less than the buoy's hum and much less than the turtle, but it is there at seven places and at any hour.
+
+Afterwards the animals go shy for forty minutes. Coming back sooner is refused.
+
+## What Kotako sees
+
+When the five minutes are up, the mind is told one thing the animals got up to while Kotako watched. It is told to Kotako and to nobody else: the diary says only that Kotako sat with them.
+
+Here the world hands the mind a small scene, as it does when Kotako [has a look round](/docs/reef/actions#what-kotako-sees). It is news about the animals, written plainly, for Kotako to think about or not. What Kotako makes of it is Kotako's own.
+
+Kotako sits with them many times a day, so there is a good deal it might be: 212 things are written, and each lot has between 43 and 55 of them. Some are true of a kind of animal wherever it lives. The rest belong to one lot alone, as they lean on where it lives: the crabs at the Wreck have the hold and the net to be about, and the ones at the Den have the doorstep.
+
+Each lot has 18 things it might be seen doing at any time it is up. The rest belong to a time:
+
+| When | Who has things of their own for it |
+| --- | --- |
+| In a surge, in warm water and in the murk | Every lot |
+| Early, from sunrise until seven | Every lot |
+| Late, once the reef's small lights are coming on | Every lot |
+| After dark | The crabs and the shrimp |
+| On a bright night, with most of the moon lit and no surge | The crabs and the shrimp |
+| At high water, at low water, and as the tide comes in and goes out | The fish at the Shallows |
+| Asleep, from eight in the evening to a quarter past five | The eels and the fish |
+
+The eels and the fish are told as asleep and as nothing else once they have settled for the night. Otherwise, when a moment is one or more of these times, half the watches are told something of the moment and the other half something the lot might do at any time. The sea, the tide and the moon are the world's own, and the small lights and the dark go by [the hours of the day](/docs/reef/a-day#the-suns-own-hours).
+
+A lot is not seen doing the same thing twice close together. Time is cut into turns of 45 minutes, which is one watch and the forty minutes they are shy for after it, so no two watches of a lot fall in the same turn. Each lot goes through what is written for it in an order of its own, which comes from the world's seed, and nothing comes up again until everything else written for that time has had its turn. So one of the 18 cannot be told of the same lot again for thirteen and a half hours.
+
+## In the picture
+
+[The picture](/docs/viewer/scene) draws each lot at its own place:
+
+| The reef's | Drawn |
+| --- | --- |
+| The eels at the Clam Garden | Seven banded eels, each stood in its own burrow. They sway, turn about and stretch up tall, and never leave the burrow |
+| The crabs at the Wreck and the Den | Hermit crabs in banded shells, three at each place. They scuttle from spot to spot, pick at the sand and rear up to look about |
+| The shrimp at the Warm Seep and the Mooring | Red cleaner shrimp with long white feelers, four at each place. They pick at the sand, wave their feelers and swim up for anything further than a few steps |
+| The fish at the Shallows | Two schools in the low water there |
+
+The fish off the Drop-off are out over the edge and are not drawn at the place itself, though schools pass all round the reef.
+
+The eels draw down into their burrows for the night at the hours the mind is told they do, and the fish are drawn fainter after dark. The crabs and the shrimp are up all night. What each lot is seen doing in the picture is the picture's own: none of what the mind is told of them is acted out.
+
+`src/client/scene/drawn.ts` says which of the picture's names is which animal. The code that draws them was the island's, and still calls the crabs `rabbits`, the eels `frogs` and the shrimp `birds`.
+
+## Where it is written
+
+`src/world/animals.ts` says who lives where, and `src/world/sights.ts` has what they are seen getting up to and works out which of it a watch is told.

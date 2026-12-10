@@ -20,30 +20,26 @@ import {
   nextDayAt,
   nextWakeAt,
   toWorldTime,
-  utcOffsetAt,
 } from "../../src/world/clock.ts";
 
-/** Six on a winter morning on the island, when it is eight hours behind UTC. */
-const MORNING = Date.UTC(2026, 11, 3, 14);
+/** Six in the morning on the reef, whose clock is UTC. */
+const MORNING = Date.UTC(2026, 11, 3, 6);
 
-/** Six on a summer morning, when it is seven behind. */
-const SUMMER_MORNING = Date.UTC(2027, 6, 1, 13);
+/** Six on a morning in summer. */
+const SUMMER_MORNING = Date.UTC(2027, 6, 1, 6);
 
-/** Two in the morning on 14 March 2027, the second Sunday of the month. */
-const FORWARD = Date.UTC(2027, 2, 14, 10);
-
-/** Two in the morning on 7 November 2027, the first Sunday of the month. */
-const BACK = Date.UTC(2027, 10, 7, 9);
+/** Two in the morning on a day the clocks go forward in much of the world. */
+const FORWARD = Date.UTC(2027, 2, 14, 2);
 
 describe("clock", () => {
-  it("starts each day at six in the morning, island time", () => {
+  it("starts each day at six in the morning, reef time", () => {
     expect(dayStartAt(MORNING + 5 * HOUR)).toBe(MORNING);
     expect(hourOfDay(MORNING)).toBe(6);
     expect(formatClock(MORNING)).toBe("6:00 am");
     expect(dayPhase(MORNING)).toBe("dawn");
   });
 
-  it("makes a day for Pikku last a real day", () => {
+  it("makes a day for Kotako last a real day", () => {
     expect(dayIndex(MORNING + DAY_MS - 1)).toBe(dayIndex(MORNING));
     expect(dayIndex(MORNING + DAY_MS)).toBe(dayIndex(MORNING) + 1);
     expect(dayIndex(MORNING - 1)).toBe(dayIndex(MORNING) - 1);
@@ -122,57 +118,24 @@ describe("clock", () => {
   });
 });
 
-describe("the island's clock, which is California's", () => {
-  it("is eight hours behind UTC in winter and seven in summer", () => {
-    expect(utcOffsetAt(MORNING)).toBe(-8 * HOUR);
-    expect(utcOffsetAt(SUMMER_MORNING)).toBe(-7 * HOUR);
+describe("the reef's clock, which is UTC", () => {
+  it("is the same all year, with no summer time", () => {
     expect(formatClock(SUMMER_MORNING)).toBe("6:00 am");
     expect(dayStartAt(SUMMER_MORNING + 5 * HOUR)).toBe(SUMMER_MORNING);
     expect(bedtimeAt(SUMMER_MORNING)).toBe(SUMMER_MORNING + AWAKE_MS);
   });
 
-  it("goes forward an hour in March, with an hour less up before six", () => {
+  it("does not move when clocks elsewhere do", () => {
     const midnight = nextWakeAt(FORWARD - 6 * HOUR);
-    const bedtime = bedtimeAt(midnight);
 
     expect(formatClock(FORWARD - MINUTE)).toBe("1:59 am");
-    expect(formatClock(FORWARD)).toBe("3:00 am");
+    expect(formatClock(FORWARD)).toBe("2:00 am");
     expect(formatClock(midnight)).toBe("12:00 am");
-    expect(bedtime).toBe(midnight + AWAKE_MS - HOUR);
-    expect(formatClock(bedtime)).toBe("5:30 am");
-  });
-
-  it("goes back an hour in November, with an hour more up before six", () => {
-    const midnight = nextWakeAt(BACK - 6 * HOUR);
-    const bedtime = bedtimeAt(midnight);
-
-    expect(formatClock(BACK - MINUTE)).toBe("1:59 am");
-    expect(formatClock(BACK)).toBe("1:00 am");
-    expect(formatClock(midnight)).toBe("12:00 am");
-    expect(bedtime).toBe(midnight + AWAKE_MS + HOUR);
-    expect(formatClock(bedtime)).toBe("5:30 am");
-  });
-
-  it("keeps a night whole, whichever way the clocks went in it", () => {
-    const nights = [FORWARD, BACK].map((change) => {
-      const before = dayIndex(change - HOUR);
-
-      return [
-        dayIndex(change) - before,
-        dayIndex(change + 2 * HOUR) - before,
-        isSleepTime(change),
-        formatClock(nextWakeAt(change)),
-      ];
-    });
-
-    expect(nights).toStrictEqual([
-      [0, 0, false, "6:00 am"],
-      [0, 0, false, "6:00 am"],
-    ]);
+    expect(bedtimeAt(midnight)).toBe(midnight + AWAKE_MS);
   });
 
   it("starts every day of a year at six, and counts each of them once", () => {
-    const newYear = Date.UTC(2027, 0, 1, 14);
+    const newYear = Date.UTC(2027, 0, 1, 6);
     const wrong: number[] = [];
     let at = newYear;
 
@@ -191,18 +154,18 @@ describe("the island's clock, which is California's", () => {
     }
 
     expect(wrong).toStrictEqual([]);
-    expect(at).toBe(Date.UTC(2028, 0, 1, 14));
+    expect(at).toBe(Date.UTC(2028, 0, 1, 6));
     expect(dayStartAt(at + 9 * HOUR)).toBe(at);
   });
 });
 
 describe("waking through a year", () => {
-  it("wakes Pikku at six and at twelve, four times every day", () => {
-    const newYear = Date.UTC(2027, 0, 1, 14);
+  it("wakes Kotako at six and at twelve, four times every day", () => {
+    const newYear = Date.UTC(2027, 0, 1, 6);
     const hours = new Set<string>();
     let wakings = 0;
 
-    for (let at = newYear; at < Date.UTC(2028, 0, 1, 14); wakings += 1) {
+    for (let at = newYear; at < Date.UTC(2028, 0, 1, 6); wakings += 1) {
       at = nextWakeAt(at);
       hours.add(formatClock(at));
     }

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /**
- * What a page of the almanac is set in. The name at its top is in the
+ * What a page beside the reef is set in. The name at its top is in the
  * panel that holds it. Everything here goes down the page under that.
  */
 
@@ -19,8 +19,8 @@ interface StampProps {
 }
 
 /**
- * A picture printed on the page with a rubber stamp. Each is drawn on white,
- * and the white is let go of, so that the page shows between the inks.
+ * A print set on the page. Each is printed on white, which the paper of
+ * the page takes up, so that only its inks are left on it.
  */
 export const Stamp = ({ src, className }: StampProps) => (
   <img
@@ -36,14 +36,22 @@ interface IntroProps {
   children: ReactNode;
 }
 
-/** A sentence or two at the top of a page on what it shows. */
+/**
+ * A sentence or two at the top of a page on what it shows, set like a note
+ * in a margin: its stamp in a column of its own, and the words beside it
+ * with a line of Kotako's terracotta down their near side.
+ */
 export const Intro = ({ stamp, children }: IntroProps) => (
-  <p className={`${LINE} text-ink/80`}>
+  <div className="flex items-start gap-3.5">
     {stamp === null ? null : (
-      <Stamp className="float-right mb-1 ml-2.5 h-18 w-20" src={stamp} />
+      <Stamp className="h-16 w-18 shrink-0" src={stamp} />
     )}
-    {children}
-  </p>
+    <p
+      className={`${LINE} text-ink/80 border-terracotta min-w-0 border-l-[3px] pl-3.5`}
+    >
+      {children}
+    </p>
+  </div>
 );
 
 interface HeadingProps {
@@ -51,10 +59,10 @@ interface HeadingProps {
   children: ReactNode;
 }
 
-/** The name of a part of a page, printed by hand in green. */
+/** The name of a part of a page, in the same letters as the page's own. */
 export const Heading = ({ id, children }: HeadingProps) => (
   <h3
-    className="font-hand text-forest text-lg/[1.2] font-bold text-balance"
+    className="font-display text-ink text-[1.1875rem]/[1.25] font-bold text-balance"
     id={id}
   >
     {children}
@@ -67,10 +75,12 @@ interface CountProps {
 
 /** A number that goes with a heading, at the far end of its line. */
 export const Count = ({ children }: CountProps) => (
-  <span className="text-forest shrink-0 text-sm/5 font-semibold tabular-nums sm:text-[0.8125rem]/5">
+  <span className="text-terracotta shrink-0 text-sm/5 font-bold tabular-nums sm:text-[0.8125rem]/5">
     {children}
   </span>
 );
 
-/** A fine line ruled across the page. */
-export const Rule = () => <hr className="border-rule border-t-[1.5px]" />;
+/** A line of dots across the page, as drops of ink are let fall. */
+export const Rule = () => (
+  <hr className="border-ink/30 border-t-[2.5px] border-dotted" />
+);

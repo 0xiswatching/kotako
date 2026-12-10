@@ -16,7 +16,7 @@ Closes #<issue_number>
 
 ## Screenshots (if applicable)
 
-<!-- Add screenshots to help explain your changes, especially if the island or the interface looks different. -->
+<!-- Add screenshots to help explain your changes, especially if the reef or the interface looks different. -->
 
 ## Additional Notes
 

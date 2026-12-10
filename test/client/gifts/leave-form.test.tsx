@@ -20,7 +20,7 @@ withPage();
 
 const SITE_KEY = "a-site-key-of-the-tests";
 
-const UNREACHED = "The island could not be reached. Try again in a moment.";
+const UNREACHED = "The reef could not be reached. Try again in a moment.";
 
 /** How many times the form has said that something was left. */
 let left = 0;
@@ -131,7 +131,7 @@ const pictureIn = (sent: Record<string, FormDataEntryValue>): File | null =>
 const chosen = (name: string): File =>
   new File([`${name}, as it was taken`], name, { type: "image/png" });
 
-/** Each reason the island gives for not taking something, and its status. */
+/** Each reason the reef gives for not taking something, and its status. */
 const REASONS: readonly (readonly [GiftRefusal, number])[] = [
   ["closed", 503],
   ["person", 403],
@@ -140,18 +140,19 @@ const REASONS: readonly (readonly [GiftRefusal, number])[] = [
   ["unfit", 422],
   ["limit", 429],
   ["full", 429],
+  ["wallet", 400],
 ];
 
 const STATUS: ReadonlyMap<GiftRefusal, number> = new Map(REASONS);
 
-/** The island's answer to something it took. */
+/** The reef's answer to something it took. */
 const taken = (kind: GiftKind): Response =>
   Response.json({
-    gift: { fate: null, id: "gift-1", kind, leftAt: 1, place: "hollow" },
+    gift: { fate: null, id: "gift-1", kind, leftAt: 1, place: "den" },
     ok: true,
   } satisfies GiftAnswer);
 
-/** The island's answer to something it would not take. */
+/** The reef's answer to something it would not take. */
 const refused = (why: GiftRefusal): Response =>
   Response.json({ ok: false, why } satisfies GiftAnswer, {
     status: STATUS.get(why),
@@ -307,12 +308,17 @@ const readNothing = (): void => {
   });
 };
 
+/** The form as it is on a reef that sends no shells back. */
+const PlainForm = () => (
+  <LeaveForm onLeft={onLeft} shell={null} siteKey={SITE_KEY} />
+);
+
 /** A form with a note written on it and a person proved, ready to send. */
 const formWithNote = async (
   checks: Checks,
   note: string
 ): Promise<HTMLElement> => {
-  const within = await draw(<LeaveForm onLeft={onLeft} siteKey={SITE_KEY} />);
+  const within = await draw(<PlainForm />);
   await type(wordsField(within, "Your note"), note);
   await pass(checks, "proof-of-a-person");
 
@@ -322,7 +328,7 @@ const formWithNote = async (
 /** A form with a picture chosen and a person proved, ready to send. */
 const formWithPicture = async (checks: Checks): Promise<HTMLElement> => {
   redrawAs("the picture, redrawn small");
-  const within = await draw(<LeaveForm onLeft={onLeft} siteKey={SITE_KEY} />);
+  const within = await draw(<PlainForm />);
   await press(labelled(within, "A picture"));
   await chooseFiles(within, [chosen("holiday.png")]);
   await pass(checks, "proof-of-a-person");
@@ -330,7 +336,7 @@ const formWithPicture = async (checks: Checks): Promise<HTMLElement> => {
   return within;
 };
 
-/** What a visitor is told when the island refuses a note for a reason. */
+/** What a visitor is told when the reef refuses a note for a reason. */
 const toldWhenRefused = async (
   checks: Checks,
   why: GiftRefusal
@@ -371,22 +377,22 @@ afterEach(() => {
 describe("the form a visitor leaves a note with", () => {
   it("begins as a note with nothing written, which cannot be sent", async () => {
     loadCheck();
-    const within = await draw(<LeaveForm onLeft={onLeft} siteKey={SITE_KEY} />);
+    const within = await draw(<PlainForm />);
 
     expect(isChosen(within, "A note")).toBeTruthy();
     expect(wordsField(within, "Your note").value).toBe("");
     expect(within.textContent).toContain("140 characters left");
-    expect(sendButton(within).textContent).toBe("Leave it on the island");
+    expect(sendButton(within).textContent).toBe("Leave it on the reef");
     expect(sendButton(within).disabled).toBeTruthy();
   });
 
   it("says who checks what is left, and what the site keeps", async () => {
     loadCheck();
-    const within = await draw(<LeaveForm onLeft={onLeft} siteKey={SITE_KEY} />);
+    const within = await draw(<PlainForm />);
     const name = wordsField(within, "Your name");
 
     expect(within.textContent).toContain(
-      "Notes and pictures are sent to OpenAI to be checked before Pikku sees them."
+      "Notes and pictures are sent to Anthropic to be checked before Kotako sees them."
     );
     expect(within.textContent).toContain("This site keeps one cookie");
     expect(within.textContent).toContain("Leave it empty to be “a visitor”.");
@@ -395,7 +401,7 @@ describe("the form a visitor leaves a note with", () => {
 
   it("counts down the room left as a note is written", async () => {
     loadCheck();
-    const within = await draw(<LeaveForm onLeft={onLeft} siteKey={SITE_KEY} />);
+    const within = await draw(<PlainForm />);
     await type(wordsField(within, "Your note"), "Hello");
 
     expect(within.textContent).toContain("135 characters left");
@@ -405,7 +411,7 @@ describe("the form a visitor leaves a note with", () => {
 
   it("says there is room for one character more, not for one characters", async () => {
     loadCheck();
-    const within = await draw(<LeaveForm onLeft={onLeft} siteKey={SITE_KEY} />);
+    const within = await draw(<PlainForm />);
     await type(wordsField(within, "Your note"), "a".repeat(139));
 
     expect(within.textContent).toContain("1 character left");
@@ -414,7 +420,7 @@ describe("the form a visitor leaves a note with", () => {
 
   it("can be sent once there is a note and proof of a person", async () => {
     const checks = loadCheck();
-    const within = await draw(<LeaveForm onLeft={onLeft} siteKey={SITE_KEY} />);
+    const within = await draw(<PlainForm />);
     await type(wordsField(within, "Your note"), "Hello");
     const unproved = sendButton(within).disabled;
     await pass(checks, "proof-of-a-person");
@@ -427,7 +433,7 @@ describe("the form a visitor leaves a note with", () => {
     expect(sendButton(within).disabled).toBeTruthy();
   });
 
-  it("is sent to the island with the name given and the proof of a person", async () => {
+  it("is sent to the reef with the name given and the proof of a person", async () => {
     const checks = loadCheck();
     serve(() => taken("note"));
     const within = await formWithNote(checks, "A note from the tests.");
@@ -446,31 +452,65 @@ describe("the form a visitor leaves a note with", () => {
     });
   });
 
-  it("says where the note went once the island has taken it", async () => {
+  it("asks for no address on a reef that sends no shells back", async () => {
+    loadCheck();
+
+    const within = await draw(<PlainForm />);
+
+    expect(within.querySelector('input[name="wallet"]')).toBeNull();
+    expect(within.textContent).not.toContain("Solana");
+  });
+
+  it("asks for an address where shells are sent back, and says what a shell is", async () => {
+    const checks = loadCheck();
+    serve(() => taken("note"));
+
+    const within = await draw(
+      <LeaveForm onLeft={onLeft} shell={0.005} siteKey={SITE_KEY} />
+    );
+
+    await type(wordsField(within, "Your note"), "A note from the tests.");
+    await type(
+      wordsField(within, "A Solana address, if you have one"),
+      "ah2QheH5B2hWPmcdXiJABhkpzDdY8kHwtqnZXfUtYsy"
+    );
+    await pass(checks, "proof-of-a-person");
+    await leaveIt(within);
+
+    expect(within.textContent).toContain(
+      "If Kotako keeps what you leave, a shell of 0.005 SOL is sent to it, while the day’s shells last."
+    );
+    expect(await sentIn(asked[0])).toMatchObject({
+      note: "A note from the tests.",
+      wallet: "ah2QheH5B2hWPmcdXiJABhkpzDdY8kHwtqnZXfUtYsy",
+    });
+  });
+
+  it("says where the note went once the reef has taken it", async () => {
     const checks = loadCheck();
     serve(() => taken("note"));
     const within = await formWithNote(checks, "A note from the tests.");
     await leaveIt(within);
 
     expect(told(within)).toBe(
-      "Your note is in the letterbox at the Hollow. Pikku looks in when Pikku is next home and awake."
+      "Your note is on the doorstep at the Den. Kotako looks in when Kotako is next home and awake."
     );
     expect(wordsField(within, "Your note").value).toBe("");
     expect(left).toBe(1);
   });
 
-  it("hands on what was left, as the island gave it back", async () => {
+  it("hands on what was left, as the reef gave it back", async () => {
     const checks = loadCheck();
     serve(() => taken("note"));
     const within = await formWithNote(checks, "A note from the tests.");
     await leaveIt(within);
 
     expect(handed.map(({ kind, place }) => [kind, place])).toStrictEqual([
-      ["note", "hollow"],
+      ["note", "den"],
     ]);
   });
 
-  it("says it is being left while the island has yet to answer", async () => {
+  it("says it is being left while the reef has yet to answer", async () => {
     const checks = loadCheck();
     const held = hold();
     serve(held.answer);
@@ -483,8 +523,8 @@ describe("the form a visitor leaves a note with", () => {
 
     expect(waiting).toBe("Leaving it…");
     expect(stopped).toBeTruthy();
-    expect(told(within)).toContain("Your note is in the letterbox");
-    expect(sendButton(within).textContent).toBe("Leave it on the island");
+    expect(told(within)).toContain("Your note is on the doorstep");
+    expect(sendButton(within).textContent).toBe("Leave it on the reef");
   });
 
   it("asks for proof of a person afresh after each try, as it can be used once", async () => {
@@ -504,7 +544,7 @@ describe("the form a visitor leaves a note with", () => {
   });
 });
 
-describe("a note the island will not take", () => {
+describe("a note the reef will not take", () => {
   it("is answered with the reason, in a sentence, whatever the reason", async () => {
     const checks = loadCheck();
     const said: [GiftRefusal, string][] = [];
@@ -532,10 +572,10 @@ describe("a note the island will not take", () => {
     expect(left).toBe(0);
   });
 
-  it("is told so when the island cannot be reached", async () => {
+  it("is told so when the reef cannot be reached", async () => {
     const checks = loadCheck();
     serve(() => {
-      throw new Error("The island is away.");
+      throw new Error("The reef is away.");
     });
     const within = await formWithNote(checks, "A note from the tests.");
     await leaveIt(within);
@@ -547,21 +587,21 @@ describe("a note the island will not take", () => {
     expect(left).toBe(0);
   });
 
-  it("is told the same when what comes back is not the island's answer", async () => {
+  it("is told the same when what comes back is not the reef's answer", async () => {
     const checks = loadCheck();
     serve(() => new Response("<h1>Bad gateway</h1>", { status: 502 }));
     const within = await formWithNote(checks, "A note from the tests.");
     await leaveIt(within);
 
     expect(told(within)).toBe(UNREACHED);
-    expect(sendButton(within).textContent).toBe("Leave it on the island");
+    expect(sendButton(within).textContent).toBe("Leave it on the reef");
   });
 });
 
 describe("the form a visitor leaves a picture with", () => {
   it("asks for a picture in place of a note, and for a note again", async () => {
     loadCheck();
-    const within = await draw(<LeaveForm onLeft={onLeft} siteKey={SITE_KEY} />);
+    const within = await draw(<PlainForm />);
     await press(labelled(within, "A picture"));
     const picture = labelled(within, "Your picture");
     const hint = within.textContent;
@@ -579,7 +619,7 @@ describe("the form a visitor leaves a picture with", () => {
     const checks = loadCheck();
     const { made } = watchAddresses();
     redrawAs("the picture, redrawn small");
-    const within = await draw(<LeaveForm onLeft={onLeft} siteKey={SITE_KEY} />);
+    const within = await draw(<PlainForm />);
     await press(labelled(within, "A picture"));
     await pass(checks, "proof-of-a-person");
     const empty = sendButton(within).disabled;
@@ -623,7 +663,7 @@ describe("the form a visitor leaves a picture with", () => {
     await leaveIt(within);
 
     expect(told(within)).toBe(
-      "Your picture is in the letterbox at the Hollow. Pikku looks in when Pikku is next home and awake."
+      "Your picture is on the doorstep at the Den. Kotako looks in when Kotako is next home and awake."
     );
     expect(preview(within)).toBeNull();
     expect(letGo.mock.calls).toStrictEqual([[shown ?? ""]]);
@@ -634,7 +674,7 @@ describe("the form a visitor leaves a picture with", () => {
   it("says so when the picture cannot be read, and cannot be sent", async () => {
     const checks = loadCheck();
     readNothing();
-    const within = await draw(<LeaveForm onLeft={onLeft} siteKey={SITE_KEY} />);
+    const within = await draw(<PlainForm />);
     await press(labelled(within, "A picture"));
     await pass(checks, "proof-of-a-person");
     await chooseFiles(within, [chosen("notes.txt")]);
@@ -649,7 +689,7 @@ describe("the form a visitor leaves a picture with", () => {
   it("takes another picture after one that could not be read", async () => {
     const checks = loadCheck();
     readNothing();
-    const within = await draw(<LeaveForm onLeft={onLeft} siteKey={SITE_KEY} />);
+    const within = await draw(<PlainForm />);
     await press(labelled(within, "A picture"));
     await pass(checks, "proof-of-a-person");
     await chooseFiles(within, [chosen("notes.txt")]);
@@ -680,7 +720,7 @@ describe("the form a visitor leaves a picture with", () => {
     loadCheck();
     const { made } = watchAddresses();
     const finish = redrawSlowly("big.png");
-    const within = await draw(<LeaveForm onLeft={onLeft} siteKey={SITE_KEY} />);
+    const within = await draw(<PlainForm />);
     await press(labelled(within, "A picture"));
     await chooseFiles(within, [chosen("big.png")]);
     await chooseFiles(within, [chosen("small.png")]);

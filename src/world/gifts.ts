@@ -2,9 +2,9 @@ import type { Activity } from "./activities.ts";
 import type { PlaceId } from "./map.ts";
 
 /**
- * What a visitor can leave on the island for Pikku: a short note or a
- * picture. A gift goes into the letterbox and waits there until Pikku looks
- * in. The house rule is notes and pictures only, never food.
+ * What a visitor can send down to the reef for Kotako: a short note or a
+ * picture. A gift sinks to the doorstep of the den, a ledge of stacked
+ * shells, and waits there until Kotako looks in. The house rule is notes and pictures only, never food.
  */
 
 export type GiftKind = "note" | "picture";
@@ -48,22 +48,22 @@ export const GIFTS_PER_ADDRESS = 3;
 /** How many times anyone at one address may try in a day. */
 export const TRIES_PER_ADDRESS = 9;
 
-/** How many gifts the letterbox holds: no more than this may be waiting. */
+/** How many gifts the doorstep holds: no more than this may be waiting. */
 export const GIFTS_WAITING = 12;
 
 /**
- * The place the letterbox stands at, which is where everything a visitor
- * leaves goes. It is where Pikku sleeps, so Pikku is never away from it for
+ * The place the doorstep is at, which is where everything a visitor sends
+ * down comes to rest. It is where Kotako sleeps, so Kotako is never away from it for
  * long.
  */
-export const LETTERBOX_PLACE: PlaceId = "hollow";
+export const DOORSTEP_PLACE: PlaceId = "den";
 
-/** How many gifts Pikku kept are still shown where they were found. */
+/** How many gifts Kotako kept are still shown where they were found. */
 export const GIFTS_SHOWN = 6;
 
 /**
- * What became of a gift: Pikku kept it, Pikku let it go, it was food, it was
- * not fit to be left, or it was lost before Pikku could look at it.
+ * What became of a gift: Kotako kept it, Kotako let it go, it was food, it was
+ * not fit to be left, or it was lost before Kotako could look at it.
  */
 export type GiftFate = "kept" | "gone" | "food" | "unfit" | "lost";
 
@@ -72,11 +72,11 @@ export interface GiftOnMap {
   id: string;
   place: PlaceId;
   kind: GiftKind;
-  /** Still waiting in the letterbox, or found and kept. */
+  /** Still waiting on the doorstep, or found and kept. */
   state: "waiting" | "kept";
 }
 
-/** How many of the gifts on the map are still in the letterbox. */
+/** How many of the gifts on the map are still on the doorstep. */
 export const waitingIn = (gifts: readonly GiftOnMap[]): number =>
   gifts.filter((gift) => gift.state === "waiting").length;
 
@@ -101,7 +101,7 @@ const UNSEEN =
  * marks, whichever way they lean and however wide they are, and what is
  * drawn like one, which is the double primes, the ditto mark, the mark
  * Hebrew writes an acronym with and the printers' ornaments. A visitor's
- * words are told to Pikku inside such marks, so none may come in them: each
+ * words are told to Kotako inside such marks, so none may come in them: each
  * becomes a mark that ends nothing.
  */
 const CLOSING =
@@ -117,7 +117,7 @@ const SINGLES = /['‘’‚‛＇`´\u02B9\u02BC\u02C8\u2032\u2035]{2,}/gu;
 
 /**
  * What ends a sentence, in any writing, and what else breaks one off. A
- * name is told to Pikku in the middle of a sentence, outside any marks, so
+ * name is told to Kotako in the middle of a sentence, outside any marks, so
  * it has none of these: with one, a name could end the sentence it is told
  * in and begin another of its own.
  */
@@ -127,7 +127,7 @@ const BREAKS = /[\p{Sentence_Terminal}:;\u2026]/gu;
  * A stranger's words on one line, with nothing in them that cannot be seen
  * and no mark that could end the ones they are quoted in. It is how anything
  * written from outside is tidied before a model reads it, a note in the
- * letterbox or not.
+ * doorstep or not.
  */
 export const tidyWords = (raw: string): string =>
   raw
@@ -158,20 +158,20 @@ export const tidyNote = (raw: string): string | null => {
   return note === "" || [...note].length > NOTE_MAX_LENGTH ? null : note;
 };
 
-/** What Pikku does lying down with its eyes shut. */
+/** What Kotako does lying down with its eyes shut. */
 const ASLEEP: ReadonlySet<string> = new Set(["nap", "sleeping"]);
 
-/** Whether Pikku is awake, and so could look at something it has in hand. */
+/** Whether Kotako is awake, and so could look at something it has in hand. */
 export const isAwake = (activity: Activity): boolean =>
   !ASLEEP.has(activity.kind);
 
 /**
- * Whether Pikku could take what is in the letterbox out of it at this
- * moment: Pikku is at the place it stands at, awake, and neither passing
+ * Whether Kotako could take what is on the doorstep out of it at this
+ * moment: Kotako is at the place it stands at, awake, and neither passing
  * through nor off the track at a landmark.
  */
-export const atLetterbox = (activity: Activity): boolean =>
-  activity.placeId === LETTERBOX_PLACE &&
+export const atDoorstep = (activity: Activity): boolean =>
+  activity.placeId === DOORSTEP_PLACE &&
   activity.kind !== "walking" &&
   activity.landmark === undefined &&
   isAwake(activity);

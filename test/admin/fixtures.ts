@@ -6,13 +6,13 @@ export const NOW = 1_700_000_000_000;
 
 const MINUTE = 60_000;
 
-/** A page as a Pikku that is up and running answers it. */
+/** A page as a Kotako that is up and running answers it. */
 export const A_PAGE: AdminPage = {
-  island: {
+  reef: {
     at: dayStartAt(NOW) + 485 * MINUTE,
     clockScale: 1,
     day: 2,
-    doing: "Watching the frogs at the Hollow",
+    doing: "Watching the frogs at the Den",
   },
   loop: {
     busy: ["gift"],
@@ -33,11 +33,11 @@ export const A_PAGE: AdminPage = {
     turns: 76,
   },
   models: {
-    judge: "gpt-6-luna",
-    maker: "gpt-6-luna",
-    mind: "gpt-6-luna",
-    reader: "gpt-6-luna",
-    sleep: "gpt-6.1-terra",
+    judge: "claude-haiku-5-5",
+    maker: "claude-haiku-5-5",
+    mind: "claude-haiku-5-5",
+    reader: "claude-haiku-5-5",
+    sleep: "claude-sonnet-5-5",
   },
   money: {
     budget: 10,
@@ -53,7 +53,7 @@ export const A_PAGE: AdminPage = {
   watch: { tells: true, trouble: null },
 };
 
-/** A note Pikku kept, which anyone can see. */
+/** A note Kotako kept, which anyone can see. */
 export const A_NOTE: AdminGift = {
   caption: null,
   from: "Sam",
@@ -62,12 +62,12 @@ export const A_NOTE: AdminGift = {
   leftAt: NOW,
   note: "Hello from the mainland!",
   pictured: false,
-  place: "jetty",
+  place: "pass",
   shown: true,
   state: "kept",
 };
 
-/** A picture Pikku kept. */
+/** A picture Kotako kept. */
 export const A_PICTURE: AdminGift = {
   caption: "A capybara asleep in the sun.",
   from: "Kim",
@@ -76,7 +76,7 @@ export const A_PICTURE: AdminGift = {
   leftAt: NOW - 60 * MINUTE,
   note: null,
   pictured: true,
-  place: "cove",
+  place: "shallows",
   shown: true,
   state: "kept",
 };

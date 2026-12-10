@@ -11,14 +11,14 @@ import type { KeptGift, OwnGift } from "../world/pages.ts";
 import type { WorldEvent } from "../world/world.ts";
 
 /**
- * How what visitors leave is told: to Pikku and anyone watching once Pikku
- * has come across it, and on the page that shows what Pikku has kept.
+ * How what visitors leave is told: to Kotako and anyone watching once Kotako
+ * has come across it, and on the page that shows what Kotako has kept.
  */
 
 // The rows below are type aliases, not interfaces, so that they fit the row
 // type SQLite expects.
 
-/** A gift Pikku has come across, with what the judge needs to see. */
+/** A gift Kotako has come across, with what the judge needs to see. */
 // oxlint-disable-next-line typescript/consistent-type-definitions
 export type Found = {
   id: string;
@@ -41,7 +41,7 @@ export type Opened = {
   caption: string | null;
 };
 
-/** A gift Pikku has already been told of, by the name that was on it. */
+/** A gift Kotako has already been told of, by the name that was on it. */
 // oxlint-disable-next-line typescript/consistent-type-definitions
 export type Earlier = {
   name: string;
@@ -50,7 +50,7 @@ export type Earlier = {
   told_at: number;
 };
 
-/** Something Pikku kept, as it is shown to anyone. */
+/** Something Kotako kept, as it is shown to anyone. */
 // oxlint-disable-next-line typescript/consistent-type-definitions
 export type KeptRow = {
   id: string;
@@ -62,6 +62,16 @@ export type KeptRow = {
   told_at: number;
 };
 
+/** How many lamports there are to one SOL. */
+const LAMPORTS_A_SOL = 1_000_000_000;
+
+/**
+ * Where a shell has got to. It is owed until it is sent, and sent until
+ * Solana says it has landed or failed. One that could not be sent in time
+ * has lapsed.
+ */
+export type ShellStatus = "owed" | "sent" | "landed" | "failed" | "lapsed";
+
 /** One visitor's own gifts, as that visitor is shown them. */
 // oxlint-disable-next-line typescript/consistent-type-definitions
 export type OwnRow = {
@@ -71,6 +81,10 @@ export type OwnRow = {
   real_at: number;
   outcome: GiftFate | null;
   told_at: number | null;
+  /** Where the shell sent back for it has got to, if one is owed. */
+  shell: ShellStatus | null;
+  lamports: number | null;
+  signature: string | null;
 };
 
 /** A gift as an admin is shown it, whatever became of it. */
@@ -113,35 +127,35 @@ const told = (opened: Opened): string => {
   switch (outcome) {
     case "kept": {
       return kind === "note"
-        ? `Pikku found a note from ${name} in the letterbox and kept it. It says: “${tidyNote(opened.note ?? "") ?? ""}”`
-        : `Pikku found a picture from ${name} in the letterbox and kept it. It shows: ${opened.caption ?? ""}`;
+        ? `Kotako found a note from ${name} on the doorstep and kept it. It says: “${tidyNote(opened.note ?? "") ?? ""}”`
+        : `Kotako found a picture from ${name} on the doorstep and kept it. It shows: ${opened.caption ?? ""}`;
     }
 
     case "gone": {
-      return `Pikku found a ${kind} from ${name} in the letterbox, had a look and let the wind take it.`;
+      return `Kotako found a ${kind} from ${name} on the doorstep, had a look and let the current take it.`;
     }
 
     case "food": {
-      return `Pikku found food from ${name} in the letterbox. The island's rule is notes and pictures only, never food, so it went back on the ferry.`;
+      return `Kotako found food from ${name} on the doorstep. The reef's rule is notes and pictures only, never food, so it went back up to the surface.`;
     }
 
     case "unfit": {
-      return "Something was left in the letterbox for Pikku that was not fit to keep. It went back on the ferry.";
+      return "Something was left on the doorstep for Kotako that was not fit to keep. It went back up to the surface.";
     }
 
     default: {
-      return "Something was left in the letterbox for Pikku, but the wind took it before Pikku could look.";
+      return "Something was left on the doorstep for Kotako, but the current took it before Kotako could look.";
     }
   }
 };
 
-/** What became of the things Pikku is told the name on. */
+/** What became of the things Kotako is told the name on. */
 const NAMED: ReadonlySet<GiftFate> = new Set(["kept", "gone", "food"]);
 
 /**
- * Who a gift is from, as far as Pikku can tell: the name on it, whatever its
+ * Who a gift is from, as far as Kotako can tell: the name on it, whatever its
  * capitals. Null for one with no name on it, which could be from anybody.
- * There are no accounts, so two visitors who go by one name are one to Pikku.
+ * There are no accounts, so two visitors who go by one name are one to Kotako.
  */
 const giverOf = (name: string): string | null => {
   const giver = name.normalize("NFKC").toLowerCase();
@@ -155,7 +169,7 @@ export interface Before {
   last: Earlier;
 }
 
-/** Adds a gift Pikku has been told of to what its name has left. */
+/** Adds a gift Kotako has been told of to what its name has left. */
 const noted = (known: Map<string, Before>, gift: Earlier): void => {
   const giver = giverOf(gift.name);
 
@@ -170,13 +184,15 @@ const noted = (known: Map<string, Before>, gift: Earlier): void => {
 /** What a gift from before was, and what became of it, in a few words. */
 const whatOf = ({ kind, outcome }: Earlier): string => {
   if (outcome === "food") {
-    return "food, which went back on the ferry";
+    return "food, which went back up to the surface";
   }
 
-  return outcome === "kept" ? `a ${kind} Pikku kept` : `a ${kind} Pikku let go`;
+  return outcome === "kept"
+    ? `a ${kind} Kotako kept`
+    : `a ${kind} Kotako let go`;
 };
 
-/** How long ago something was, in days as Pikku counts them. */
+/** How long ago something was, in days as Kotako counts them. */
 const whenOf = (then: number, at: number): string => {
   const days = dayIndex(at) - dayIndex(then);
 
@@ -188,22 +204,22 @@ const whenOf = (then: number, at: number): string => {
 };
 
 /**
- * What Pikku alone is told when the name on a gift is one Pikku has seen on
- * a gift before. It is what happened and no more: what Pikku makes of it is
- * Pikku's own.
+ * What Kotako alone is told when the name on a gift is one Kotako has seen on
+ * a gift before. It is what happened and no more: what Kotako makes of it is
+ * Kotako's own.
  */
 const again = (name: string, { count, last }: Before, at: number): string => {
   const then = `${whatOf(last)}, ${whenOf(last.told_at, at)}`;
 
   return count === 1
-    ? `${name} has left Pikku one thing before this: ${then}.`
-    : `${name} has left Pikku ${count} things before this. The last was ${then}.`;
+    ? `${name} has left Kotako one thing before this: ${then}.`
+    : `${name} has left Kotako ${count} things before this. The last was ${then}.`;
 };
 
 /**
- * What Pikku is told, and viewers are shown, once a gift has been looked at.
- * Only something Pikku kept is told in its own words, or in the judge's.
- * What its name has left before is told to Pikku and to nobody else.
+ * What Kotako is told, and viewers are shown, once a gift has been looked at.
+ * Only something Kotako kept is told in its own words, or in the judge's.
+ * What its name has left before is told to Kotako and to nobody else.
  */
 export const newsOfGift = (
   opened: Opened,
@@ -221,7 +237,7 @@ export const newsOfGift = (
 
 /**
  * The news of every gift that has been looked at and not yet told, in the
- * order given. `earlier` is everything Pikku has been told of before, oldest
+ * order given. `earlier` is everything Kotako has been told of before, oldest
  * first. Two things from one name in the same lot count one after the other.
  */
 export const newsOfGifts = (
@@ -304,11 +320,33 @@ export const withoutNews = (
       )
   );
 
-/** What became of it is kept back until Pikku and the viewers have been told. */
-export const ownView = (row: OwnRow): OwnGift => ({
-  fate: row.told_at === null ? null : row.outcome,
-  id: row.id,
-  kind: row.kind,
-  leftAt: row.real_at,
-  place: row.place,
-});
+/** What became of it is kept back until Kotako and the viewers have been told. */
+export const ownView = (row: OwnRow): OwnGift => {
+  const gift: OwnGift = {
+    fate: row.told_at === null ? null : row.outcome,
+    id: row.id,
+    kind: row.kind,
+    leftAt: row.real_at,
+    place: row.place,
+  };
+
+  // A shell says the gift was kept, so it waits for the same telling. One
+  // that lapsed before it could be sent is as good as none.
+  if (
+    row.told_at === null ||
+    row.shell === null ||
+    row.shell === "lapsed" ||
+    row.lamports === null
+  ) {
+    return gift;
+  }
+
+  return {
+    ...gift,
+    shell: {
+      signature: row.signature,
+      sol: row.lamports / LAMPORTS_A_SOL,
+      state: row.shell,
+    },
+  };
+};

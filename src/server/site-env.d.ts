@@ -9,7 +9,7 @@ interface ImportMetaEnv {
    * Where the world is running in development, such as
    * `http://localhost:8787`. Set in blume.config.ts, and not set in a build.
    */
-  readonly PIKKU_WORLD?: string;
+  readonly KOTAKO_WORLD?: string;
 }
 
 interface ImportMeta {

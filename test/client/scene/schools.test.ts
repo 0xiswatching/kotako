@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { TIDE_REACH, heightAt } from "../../../src/client/scene/ground.ts";
-import { onJetty } from "../../../src/client/scene/island.ts";
+import { onSpur } from "../../../src/client/scene/island.ts";
 import {
   FERRY_BERTH,
   HAUNTS,
@@ -22,8 +22,8 @@ import type { Point } from "../../../src/world/map.ts";
 const between = (one: Point, other: Point): number =>
   Math.hypot(one.x - other.x, one.y - other.y);
 
-/** The jetty's planks, end to end, four map units apart. */
-const PLANKS = Array.from({ length: 25 }, (_, plank) => onJetty(plank * 4, 0));
+/** The top of the spur, end to end, four map units apart. */
+const PLANKS = Array.from({ length: 25 }, (_, plank) => onSpur(plank * 4, 0));
 
 /** How long the fish are watched for, and how often, in seconds. */
 const WATCHED = 300;
@@ -38,8 +38,8 @@ interface Seen {
   scraping: number;
   /** The least it had between it and the stone of the shore, in metres. */
   grazing: number;
-  /** How near any fish came to the jetty, its berth and the islets. */
-  jetty: number;
+  /** How near any fish came to the spur, its berth and the islets. */
+  pass: number;
   berth: number;
   islets: number;
   /** How high the highest leap went, and how steep the steepest was. */
@@ -57,7 +57,7 @@ const watch = (): Seen => {
     grazing: Number.POSITIVE_INFINITY,
     highest: Number.NEGATIVE_INFINITY,
     islets: Number.POSITIVE_INFINITY,
-    jetty: Number.POSITIVE_INFINITY,
+    pass: Number.POSITIVE_INFINITY,
     leaping: 0,
     scraping: Number.POSITIVE_INFINITY,
     shallowest: Number.POSITIVE_INFINITY,
@@ -77,7 +77,7 @@ const watch = (): Seen => {
       seen.steepest = Math.max(seen.steepest, Math.abs(fish.pitch));
 
       for (const plank of PLANKS) {
-        seen.jetty = Math.min(seen.jetty, between(fish.at, plank));
+        seen.pass = Math.min(seen.pass, between(fish.at, plank));
       }
 
       if (fish.lift > 0) {
@@ -103,8 +103,8 @@ interface Room {
   /** The least water any had under it, and over the stone, in metres. */
   scraping: number;
   grazing: number;
-  /** How near any came to the jetty, its berth and the islets. */
-  jetty: number;
+  /** How near any came to the spur, its berth and the islets. */
+  pass: number;
   berth: number;
   islets: number;
 }
@@ -114,7 +114,7 @@ const watchTheTides = (): Room => {
     berth: Number.POSITIVE_INFINITY,
     grazing: Number.POSITIVE_INFINITY,
     islets: Number.POSITIVE_INFINITY,
-    jetty: Number.POSITIVE_INFINITY,
+    pass: Number.POSITIVE_INFINITY,
     scraping: Number.POSITIVE_INFINITY,
   };
 
@@ -130,7 +130,7 @@ const watchTheTides = (): Room => {
         room.islets = Math.min(room.islets, offIslets(fish.at));
 
         for (const plank of PLANKS) {
-          room.jetty = Math.min(room.jetty, between(fish.at, plank));
+          room.pass = Math.min(room.pass, between(fish.at, plank));
         }
       }
     }
@@ -181,14 +181,14 @@ describe("the schools of fish", () => {
     expect(SEEN.deepest).toBeLessThan(1.8);
   });
 
-  it("keep clear of the jetty, the ferry's berth and the islets", () => {
-    expect(SEEN.jetty).toBeGreaterThan(20);
+  it("keep clear of the spur, the ferry's berth and the islets", () => {
+    expect(SEEN.pass).toBeGreaterThan(20);
     expect(SEEN.berth).toBeGreaterThan(40);
     expect(SEEN.islets).toBeGreaterThan(40);
   });
 
-  it("are the Cove's own where Pikku sits with them", () => {
-    const haunt = HAUNTS.cove ?? { at: { x: 0, y: 0 }, reach: 0 };
+  it("are the Shallows's own where Kotako sits with them", () => {
+    const haunt = HAUNTS.shallows ?? { at: { x: 0, y: 0 }, reach: 0 };
     let furthest = 0;
 
     for (let seconds = 0; seconds < WATCHED; seconds += EVERY) {
@@ -214,13 +214,13 @@ describe("the fish as the tide comes and goes", () => {
     expect(room.grazing).toBeGreaterThan(0.15);
   });
 
-  it("keep clear of the jetty, its berth and the islets at every tide", () => {
-    expect(room.jetty).toBeGreaterThan(20);
+  it("keep clear of the spur, its berth and the islets at every tide", () => {
+    expect(room.pass).toBeGreaterThan(20);
     expect(room.berth).toBeGreaterThan(40);
     expect(room.islets).toBeGreaterThan(40);
   });
 
-  it("go up and down the Cove's sand with the water", () => {
+  it("go up and down the Shallows's sand with the water", () => {
     const [school] = COVE_SCHOOLS;
     const high = school ? swimmerAt(school, 0, 12, 1).at : null;
     const low = school ? swimmerAt(school, 0, 12, -1).at : null;
@@ -229,11 +229,14 @@ describe("the fish as the tide comes and goes", () => {
     expect(high?.x).toBeCloseTo(low?.x ?? 0);
   });
 
-  it("stay in the Cove's haunt wherever the tide has it", () => {
+  it("stay in the Shallows's haunt wherever the tide has it", () => {
     let furthest = 0;
 
     for (const tide of [-1, 1]) {
-      const haunt = hauntAt("cove", tide) ?? { at: { x: 0, y: 0 }, reach: 0 };
+      const haunt = hauntAt("shallows", tide) ?? {
+        at: { x: 0, y: 0 },
+        reach: 0,
+      };
 
       for (const school of COVE_SCHOOLS) {
         for (let seconds = 0; seconds < WATCHED; seconds += TIDE_EVERY) {

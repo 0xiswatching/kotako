@@ -49,7 +49,7 @@ describe("what is typed after the admin command", () => {
   });
 
   it("takes a sentence that begins with a dash once it is put after two", () => {
-    const sentence = "-5 degrees at the Cove";
+    const sentence = "-5 degrees at the Shallows";
     const read = readArgs(["happen", "--", sentence]);
 
     expect(whyNot("happen", sentence)).toEndWith(HELP);

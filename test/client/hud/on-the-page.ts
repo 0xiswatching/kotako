@@ -4,7 +4,7 @@ import { act, createElement } from "react";
 import { draw } from "../page.ts";
 
 /**
- * Ways of finding what is laid over the island as a visitor would: by what
+ * Ways of finding what is laid over the reef as a visitor would: by what
  * a thing is called and by what is printed on it.
  */
 

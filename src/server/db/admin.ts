@@ -5,11 +5,11 @@ import type { Trouble } from "../watch.ts";
 import { isTrouble } from "../watch.ts";
 
 /**
- * What the admin page reads and changes: whether Pikku is paused, what has
+ * What the admin page reads and changes: whether Kotako is paused, what has
  * been spent, how the loop is doing, and the turn log's upkeep.
  */
 
-/** The real time Pikku was paused, or null if Pikku is not. */
+/** The real time Kotako was paused, or null if Kotako is not. */
 export const pausedSince = (sql: SqlStorage): number | null => {
   const [row] = sql
     .exec<{ real_at: number }>("SELECT real_at FROM pause WHERE id = 1")
@@ -18,7 +18,7 @@ export const pausedSince = (sql: SqlStorage): number | null => {
   return row?.real_at ?? null;
 };
 
-/** Pauses Pikku. A Pikku who is paused already stays paused since then. */
+/** Pauses Kotako. A Kotako who is paused already stays paused since then. */
 export const setPaused = (sql: SqlStorage, realAt: number): void => {
   sql.exec("INSERT OR IGNORE INTO pause (id, real_at) VALUES (1, ?)", realAt);
 };
@@ -109,7 +109,9 @@ const byDay = (sql: SqlStorage, rows: string, since: number): SpendRow[] =>
 
 /**
  * What was spent on each real day from a moment on, by what it went on.
- * Turns that have been pruned are counted from their day's line. It is asked
+ * Turns that have been pruned are counted from their day's line, and the
+ * checks on what is shown are counted with the mind, as spending of its own
+ * and no turns. It is asked
  * in two parts, because SQLite here joins no more than five lists into one.
  */
 export const spendSince = (sql: SqlStorage, since: number): SpendRow[] => [
@@ -122,7 +124,9 @@ export const spendSince = (sql: SqlStorage, since: number): SpendRow[] => [
      SELECT day_start, 'mind', dollars, turns FROM turn_days
      UNION ALL
      SELECT ${dayOf("judged_real_at")}, 'gifts', dollars, 1 FROM x_mentions
-     WHERE judged_real_at IS NOT NULL`,
+     WHERE judged_real_at IS NOT NULL
+     UNION ALL
+     SELECT ${dayOf("real_at")}, 'mind', dollars, 0 FROM checks`,
     since
   ),
   ...byDay(
@@ -152,7 +156,8 @@ export const spentEver = (sql: SqlStorage): number =>
          COALESCE((SELECT SUM(dollars) FROM reads), 0) +
          COALESCE((SELECT SUM(dollars) FROM gifts), 0) +
          COALESCE((SELECT SUM(dollars) FROM makes), 0) +
-         COALESCE((SELECT SUM(dollars) FROM x_mentions), 0) AS dollars`
+         COALESCE((SELECT SUM(dollars) FROM x_mentions), 0) +
+         COALESCE((SELECT SUM(dollars) FROM checks), 0) AS dollars`
     )
     .one().dollars;
 

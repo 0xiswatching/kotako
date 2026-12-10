@@ -11,13 +11,13 @@ import { BED_AT, bedLiftAt } from "./bed.ts";
 import {
   COVE,
   HILL,
-  JETTY,
+  SPUR,
   METRES_PER_UNIT,
   BED,
   PATCH,
   POOL,
   SHORE,
-  isOnJetty,
+  isOnSpur,
   reachIn,
   toGround,
   toMap,
@@ -36,7 +36,7 @@ import { distanceToLine, isInside } from "./shapes.ts";
 /**
  * How high the ground is. The island is a low limestone shelf: a lip at the
  * water's edge, a beach shelf, a bank up to the flat middle, and one hill
- * that climbs in ledges to the Lookout. The sea is at height zero, and every
+ * that climbs in ledges to the Drop-off. The sea is at height zero, and every
  * height is in metres. Points are on the world's flat map.
  */
 
@@ -68,14 +68,14 @@ const shelf = (inland: number): number =>
   0.75 * smoothstep((inland - 26) / 14) +
   0.5 * smoothstep((inland - 40) / 160);
 
-/** The Cove's sand reaches further than the sand that shows, under the sea. */
+/** The Shallows's sand reaches further than the sand that shows, under the sea. */
 const COVE_REACH = { radiusX: 96, radiusY: 74, x: COVE.x, y: COVE.y + 16 };
 
-/** How much a point belongs to the Cove, from 0 to 1. */
+/** How much a point belongs to the Shallows, from 0 to 1. */
 export const coveShare = (point: Point): number =>
   1 - smoothstep((reachIn(COVE_REACH, point) - 0.6) / 0.5);
 
-/** In the Cove the sand slopes into the water with no step at all. */
+/** In the Shallows the sand slopes into the water with no step at all. */
 const coveSand = (inland: number): number =>
   Math.max(-SEA_DEPTH, inland * 0.022 - 0.02);
 
@@ -182,7 +182,7 @@ const PADS: readonly Pad[] = [
   { ease: 12, radius: 24, x: BED.x, y: BED.y },
   { ease: 12, radius: 38, x: PATCH.x, y: PATCH.y },
   { ease: 9, radius: 8, x: SHELTER.at.x, y: SHELTER.at.y },
-  // The Cove's sand slopes to the sea, and a towel lies flat. The sand is
+  // The Shallows's sand slopes to the sea, and a towel lies flat. The sand is
   // level for as far as the towel and the parasol's pole reach.
   { ease: 14, radius: 16, x: TOWEL_AT.x, y: TOWEL_AT.y },
 ];
@@ -200,7 +200,7 @@ const PAD_HEIGHTS: readonly number[] = PADS.map((pad) => rolling(pad));
 const POOL_DEPTH = 0.7;
 const POOL_FREEBOARD = 0.14;
 
-/** How high the water stands in the pool at the Soak. */
+/** How high the water stands in the pool at the Warm Seep. */
 export const POOL_LEVEL = rolling(POOL) - POOL_FREEBOARD;
 
 const poolDip = (point: Point): number =>
@@ -239,7 +239,7 @@ export const heightAt = (point: Point): number => {
 /** How finely the ground under the shelter's floor is looked over. */
 const FLOOR_SAMPLES = 3;
 
-/** How far out from the shelter's floor Pikku begins to step up onto it. */
+/** How far out from the shelter's floor Kotako begins to step up onto it. */
 const FLOOR_STEP = 2.5;
 
 /** How wide each square of the ground is before it is jostled, in metres. */
@@ -270,7 +270,7 @@ export interface Ground {
   triangles: readonly Triangle[];
   /** How high the ground is at a spot, in metres, on the mesh itself. */
   heightAt: (x: number, z: number) => number;
-  /** How high Pikku stands at a spot: on the ground, the jetty or the bed. */
+  /** How high Kotako stands at a spot: on the ground, the spur or the bed. */
   standingAt: (x: number, z: number) => number;
 }
 
@@ -407,8 +407,8 @@ export const createGround = (): Ground => {
       const height = meshHeightAt(x, z);
       const point = toMap(x, z);
 
-      if (isOnJetty(point)) {
-        return Math.max(height, JETTY.deck);
+      if (isOnSpur(point)) {
+        return Math.max(height, SPUR.top);
       }
 
       const off = clearOf(SHELTER, point);

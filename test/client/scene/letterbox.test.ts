@@ -11,7 +11,7 @@ import {
   LETTERS_SHOWN,
   letterboxForm,
 } from "../../../src/client/scene/letterbox.ts";
-import { LETTERBOX_PLACE } from "../../../src/world/gifts.ts";
+import { DOORSTEP_PLACE } from "../../../src/world/gifts.ts";
 import { PLACES } from "../../../src/world/map.ts";
 import type { Point } from "../../../src/world/map.ts";
 
@@ -40,15 +40,15 @@ const frontOf = (positions: readonly number[]): number => {
   return front;
 };
 
-describe("the letterbox", () => {
-  it("has its flag down and its door shut with nothing in it", () => {
+describe("the doorstep", () => {
+  it("is only its stack of shells with nothing on it", () => {
     const empty = letterboxForm(0);
 
-    // Nothing stands higher than the top of the box.
+    // Nothing stands higher than the top shell.
     expect(topOf(empty.positions)).toBeCloseTo(LETTERBOX_TOP, 6);
   });
 
-  it("has its flag up and its door open with something in it", () => {
+  it("has a float up over it, and something lying over its front edge, with something on it", () => {
     const empty = letterboxForm(0);
     const full = letterboxForm(1);
 
@@ -58,7 +58,7 @@ describe("the letterbox", () => {
     );
   });
 
-  it("shows a letter for each thing in it, up to a few", () => {
+  it("shows one thing for each thing waiting on it, up to a few", () => {
     const sizes = [1, 2, LETTERS_SHOWN, LETTERS_SHOWN + 6].map(
       (waiting) => letterboxForm(waiting).positions.length
     );
@@ -76,16 +76,16 @@ describe("the letterbox", () => {
   });
 });
 
-describe("where the letterbox stands", () => {
-  it("is at the Hollow, a few steps from where Pikku stands there", () => {
+describe("where the doorstep is", () => {
+  it("is at the Den, a few steps from where Kotako stands there", () => {
     const steps =
-      apart(LETTERBOX_AT.at, PLACES[LETTERBOX_PLACE]) * METRES_PER_UNIT;
+      apart(LETTERBOX_AT.at, PLACES[DOORSTEP_PLACE]) * METRES_PER_UNIT;
 
     expect(steps).toBeGreaterThan(2);
     expect(steps).toBeLessThan(5);
   });
 
-  it("is clear of the bed, of what Pikku kept and of where Pikku steps", () => {
+  it("is clear of the bed, of what Kotako kept and of where Kotako steps", () => {
     const fromBed = Math.hypot(
       (LETTERBOX_AT.at.x - BED.x) / BED.radiusX,
       (LETTERBOX_AT.at.y - BED.y) / BED.radiusY
@@ -93,14 +93,14 @@ describe("where the letterbox stands", () => {
 
     expect(fromBed).toBeGreaterThan(1.2);
     expect(
-      apart(LETTERBOX_AT.at, GIFTS_AT[LETTERBOX_PLACE]) * METRES_PER_UNIT
+      apart(LETTERBOX_AT.at, GIFTS_AT[DOORSTEP_PLACE]) * METRES_PER_UNIT
     ).toBeGreaterThan(0.8);
     expect(offStands(LETTERBOX_AT.at) * METRES_PER_UNIT).toBeGreaterThan(0.8);
   });
 
-  it("has its mouth towards the camp", () => {
-    expect(apart(LETTERBOX_AT.facing, PLACES[LETTERBOX_PLACE])).toBeLessThan(
-      apart(LETTERBOX_AT.at, PLACES[LETTERBOX_PLACE])
+  it("has its front towards the Den", () => {
+    expect(apart(LETTERBOX_AT.facing, PLACES[DOORSTEP_PLACE])).toBeLessThan(
+      apart(LETTERBOX_AT.at, PLACES[DOORSTEP_PLACE])
     );
   });
 });

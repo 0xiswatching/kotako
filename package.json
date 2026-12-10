@@ -1,8 +1,8 @@
 {
-  "name": "pikku",
+  "name": "kotako",
   "version": "1.0.6",
   "private": true,
-  "description": "Pikku is an autonomous capybara: an always-on AI creature living in a small simulated world.",
+  "description": "Kotako is an autonomous octopus: an always-on AI creature living on a small simulated reef.",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -16,26 +16,26 @@
     "check": "ultracite check",
     "fix": "ultracite fix",
     "admin": "node scripts/admin.ts",
+    "shell-wallet": "node scripts/shell-wallet.ts",
     "changeset": "changeset",
     "changeset:version": "changeset version",
     "changeset:publish": "changeset publish",
     "prepare": "husky && wrangler types --config wrangler.jsonc",
-    "spike": "node --env-file-if-exists=.dev.vars scripts/spike-agents-api.ts",
-    "spike:worker": "wrangler dev --config wrangler.spike.jsonc"
+    "spike": "node --env-file-if-exists=.dev.vars scripts/spike.ts"
   },
   "dependencies": {
-    "@fontsource/mali": "^5.3.0",
-    "@fontsource/yellowtail": "^5.3.0",
+    "@ai-sdk/anthropic": "^4",
+    "@anthropic-ai/sdk": "^1.18.0",
+    "@fontsource/kaisei-decol": "^5.3.2",
+    "@fontsource/yusei-magic": "^5.3.1",
+    "@fontsource/zen-maru-gothic": "^5.3.2",
     "agents": "^0.34.1",
-    "allo-font": "^1.2.3",
     "lucide-react": "^1.88.0",
-    "openai": "^7.69.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "0.187.0"
   },
   "devDependencies": {
-    "@ai-sdk/openai": "^4.0.130",
     "@astrojs/cloudflare": "^14.4.10",
     "@changesets/cli": "^3.1.0",
     "@cloudflare/vitest-plugin": "^1.10.3",

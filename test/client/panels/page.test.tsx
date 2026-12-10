@@ -35,12 +35,12 @@ describe("what a page of the almanac is set in", () => {
     expect(within.querySelector("img")).toBeNull();
   });
 
-  it("runs that sentence round a stamp when the page has one", async () => {
+  it("sets a stamp beside that sentence when the page has one", async () => {
     const within = await draw(
       <Intro stamp={envelope}>A test of an intro.</Intro>
     );
 
-    const stamp = within.querySelector("p img");
+    const stamp = within.querySelector("img + p")?.previousElementSibling;
 
     expect(stamp?.getAttribute("src")).toBe(envelope);
     expect(said(within, "p")).toStrictEqual(["A test of an intro."]);

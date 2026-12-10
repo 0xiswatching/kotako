@@ -51,10 +51,10 @@ const Curious = ({ curious }: CuriousProps) => {
 
   return (
     <section aria-labelledby="curious" className="flex flex-col gap-1.5">
-      <Heading id="curious">What Pikku is curious about</Heading>
+      <Heading id="curious">What Kotako is curious about</Heading>
       {curious.length === 0 ? (
         <p className={`${SMALL} text-ink/85`}>
-          Nothing has taken Pikku&rsquo;s interest yet.
+          Nothing has taken Kotako&rsquo;s interest yet.
         </p>
       ) : null}
       {lasting.length > 0 ? (
@@ -86,10 +86,10 @@ interface WondersProps {
 
 const Wonders = ({ wonders }: WondersProps) => (
   <section aria-labelledby="wonders" className="flex flex-col gap-1.5">
-    <Heading id="wonders">What Pikku wonders about</Heading>
+    <Heading id="wonders">What Kotako wonders about</Heading>
     {wonders.length === 0 ? (
       <p className={`${SMALL} text-ink/85`}>
-        Pikku has not been left wondering about anything yet.
+        Kotako has not been left wondering about anything yet.
       </p>
     ) : (
       <ul className="flex flex-col gap-2">
@@ -116,7 +116,7 @@ interface ViewsProps {
 
 const Views = ({ views }: ViewsProps) => (
   <section aria-labelledby="views" className="flex flex-col gap-1.5">
-    <Heading id="views">What Pikku has come to think</Heading>
+    <Heading id="views">What Kotako has come to think</Heading>
     {views.length === 0 ? (
       <p className={`${SMALL} text-ink/85`}>
         Nothing has settled yet. A view has to stand for some days first.
@@ -145,15 +145,15 @@ const Mind = ({ page }: MindProps) => (
   <div className="flex flex-col gap-5">
     <Added
       id="traits"
-      none="Pikku has not changed yet. It happens slowly, a little at a time."
+      none="Kotako has not changed yet. It happens slowly, a little at a time."
       notes={page.traits}
-      title="What Pikku has become"
+      title="What Kotako has become"
     />
     <Added
       id="skills"
-      none="Pikku has not worked anything out yet."
+      none="Kotako has not worked anything out yet."
       notes={page.skills}
-      title="What Pikku has worked out"
+      title="What Kotako has worked out"
     />
     <Curious curious={page.curious} />
     <Wonders wonders={page.wonders} />
@@ -162,7 +162,7 @@ const Mind = ({ page }: MindProps) => (
 );
 
 /**
- * Who Pikku is, as far as Pikku has made it so: what Pikku has added to the
+ * Who Kotako is, as far as Kotako has made it so: what Kotako has added to the
  * persona it began with. The persona itself is not shown here.
  */
 export const Brain = () => {
@@ -171,12 +171,12 @@ export const Brain = () => {
   return (
     <>
       <Intro stamp={null}>
-        Nobody wrote any of this for Pikku. Pikku added it to who it began as, a
-        little at a time, from what the days were like.
+        Nobody wrote any of this for Kotako. Kotako added it to who it began as,
+        a little at a time, from what the days were like.
       </Intro>
       {loaded.status === "loading" ? <Note>Thinking&hellip;</Note> : null}
       {loaded.status === "failed" || loaded.status === "missing" ? (
-        <Note>Pikku could not be reached. Try again in a moment.</Note>
+        <Note>Kotako could not be reached. Try again in a moment.</Note>
       ) : null}
       {loaded.status === "ready" ? <Mind page={loaded.data} /> : null}
     </>

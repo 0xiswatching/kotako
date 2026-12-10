@@ -20,14 +20,14 @@ export interface World {
   /** Keys of the last few actions, newest last, to spot repetition. */
   recentActions: string[];
   /**
-   * What Pikku said out loud on its latest turn, if it said anything. Like
+   * What Kotako said out loud on its latest turn, if it said anything. Like
    * the thought of that turn, it goes when the next turn begins or the world
-   * moves Pikku on.
+   * moves Kotako on.
    */
   said: Said | null;
-  /** The landmarks Pikku has come across, in the order they were found. */
+  /** The landmarks Kotako has come across, in the order they were found. */
   found: LandmarkId[];
-  /** The day, by the clock, that Pikku last came across one. Null before the first. */
+  /** The day, by the clock, that Kotako last came across one. Null before the first. */
   foundOn: number | null;
 }
 
@@ -45,6 +45,7 @@ export interface Said {
 export type WorldEventKind =
   | "arrived"
   | "finished"
+  | "fish"
   | "gift"
   | "happened"
   | "made"
@@ -62,37 +63,37 @@ export interface WorldEvent {
   kind: WorldEventKind;
   text: string;
   /**
-   * The page it is about, for something Pikku read on the web, the page of
-   * this site that shows it, for something Pikku made, or the post itself,
-   * for something Pikku wrote on X.
+   * The page it is about, for something Kotako read on the web, the page of
+   * this site that shows it, for something Kotako made, or the post itself,
+   * for something Kotako wrote on X.
    */
   link?: string;
   /**
-   * More of it that only Pikku was there for, such as what the animals were
-   * up to. Pikku is told it after the text. It is not kept with the event,
+   * More of it that only Kotako was there for, such as what the animals were
+   * up to. Kotako is told it after the text. It is not kept with the event,
    * so nobody watching ever reads it.
    */
   aside?: string;
 }
 
-/** A thing that happened as Pikku is told it, with what only Pikku saw. */
-export const tellPikku = (event: WorldEvent): string =>
+/** A thing that happened as Kotako is told it, with what only Kotako saw. */
+export const tellKotako = (event: WorldEvent): string =>
   event.aside === undefined ? event.text : `${event.text} ${event.aside}`;
 
-/** How content Pikku starts out on each need. */
+/** How content Kotako starts out on each need. */
 const STARTING_NEED = 0.8;
 
 export const createWorld = (seed: number, at: number): World => ({
   cooldowns: {},
   creature: {
-    activity: { endsAt: null, kind: "idle", placeId: "hollow", startedAt: at },
+    activity: { endsAt: null, kind: "idle", placeId: "den", startedAt: at },
     at,
     bornAt: at,
     moodBump: 0,
     needs: {
       belly: STARTING_NEED,
       comfort: STARTING_NEED,
-      social: STARTING_NEED,
+      company: STARTING_NEED,
       curiosity: STARTING_NEED,
       rest: STARTING_NEED,
     },

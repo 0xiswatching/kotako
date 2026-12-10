@@ -77,14 +77,14 @@ describe("passing a request on to the world", () => {
     const { send, sent } = worldAnswering(new Response("ok"));
 
     const request = new Request(
-      "http://localhost:4321/agents/creature-agent/pikku",
+      "http://localhost:4321/agents/creature-agent/kotako",
       { headers: { upgrade: "websocket" } }
     );
 
     await passOn(request, WORLD, send);
 
     expect(sent[0]?.request.url).toBe(
-      "http://localhost:8787/agents/creature-agent/pikku"
+      "http://localhost:8787/agents/creature-agent/kotako"
     );
     expect(sent[0]?.request.headers.get("upgrade")).toBe("websocket");
   });

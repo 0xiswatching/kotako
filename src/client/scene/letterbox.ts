@@ -1,129 +1,95 @@
-import { add, beam, box, createForm, facingOut, loft } from "./kit.ts";
-import type { Form, Vec } from "./kit.ts";
+import { beam, blob, box, createForm, disc } from "./kit.ts";
+import type { Form } from "./kit.ts";
 import {
-  BOAT_BLUE,
-  INDOORS,
+  BUOY,
+  CLAM_SHELL,
+  CORAL_BONE,
   PAPER,
-  POPPY,
+  SKIN_PALE,
   TERRACOTTA,
-  TIMBER,
-  TIMBER_DARK,
   shade,
+  vary,
 } from "./palette.ts";
 
 /**
- * The letterbox at the Hollow, where everything a visitor leaves for Pikku
- * goes: a tin box with a round top, on a post. With something in it the flag
- * is up, the door hangs open and letters show at its mouth. Empty, the flag
- * is down and the door is shut.
+ * The doorstep at the Den, where everything a visitor sends down for Kotako
+ * comes to rest: a few flat shells stacked one on another. With something on
+ * it a small float stands up over it on its line, and what was sent lies on
+ * the top shell with an end over the edge. Empty, it is only the shells.
  *
- * It is built standing on the ground at nothing, with its mouth towards +z.
+ * It is built standing on the sand at nothing, with its front towards +z.
+ * The file and what it gives out are still named for the letterbox that
+ * stood here on the island (see `drawn.ts`).
  */
 
-/** How high the floor of the box is off the ground, in metres. */
-const FLOOR = 0.6;
+/** How far out each shell of the stack reaches, from the bottom up. */
+const SHELLS = [0.34, 0.29, 0.25, 0.2] as const;
 
-/** Half how wide the box is, how high its sides stand, and half its length. */
-const HALF_WIDE = 0.17;
-const SIDE = 0.15;
-const HALF_LONG = 0.29;
+/** How thick one shell is, in metres. */
+const SHELL_THICK = 0.085;
 
-/** How high the top of the box is off the ground. */
-export const LETTERBOX_TOP = FLOOR + SIDE + HALF_WIDE;
+/** How high the top of the stack is off the sand. */
+export const LETTERBOX_TOP = SHELLS.length * SHELL_THICK;
 
-/** How many letters show at the mouth, however many there are inside. */
+/** How many things show on the doorstep, however many there are waiting. */
 export const LETTERS_SHOWN = 3;
 
-/** The turns round the top of the box at which it has a corner. */
-const ARCH = [0.75, 0.5, 0.25];
+/** How far over the top of the stack the float rides on its line. */
+const FLOAT_RIDES = 0.42;
 
-/** The box from one end: up one side, over the round top, down the other. */
-const outline = (z: number): Vec[] => [
-  [-HALF_WIDE, FLOOR, z],
-  [-HALF_WIDE, FLOOR + SIDE, z],
-  ...ARCH.map((turn): Vec => [
-    HALF_WIDE * Math.cos(turn * Math.PI),
-    FLOOR + SIDE + HALF_WIDE * Math.sin(turn * Math.PI),
-    z,
-  ]),
-  [HALF_WIDE, FLOOR + SIDE, z],
-  [HALF_WIDE, FLOOR, z],
-];
+/** The shells, the biggest at the bottom, each a little off the one under it. */
+const stack = (into: Form): void => {
+  for (const [step, reach] of SHELLS.entries()) {
+    disc(
+      into,
+      [(step % 2) * 0.03, step * SHELL_THICK, step * -0.015],
+      [reach, SHELL_THICK],
+      {
+        side: step % 2 === 0 ? CORAL_BONE : shade(SKIN_PALE, 0.94),
+        top: vary(CLAM_SHELL, step / SHELLS.length, 0.08),
+      }
+    );
+  }
+};
 
-/** Which of the box's faces is its floor: the last, which closes the outline. */
-const UNDERSIDE = 6;
-
-const DOOR = shade(BOAT_BLUE, 0.84);
-
-/** The post, the board the box sits on, and the box. */
-const stand = (into: Form, open: boolean): void => {
-  box(into, [0, 0, 0], [0.09, FLOOR, 0.09], TIMBER);
-  box(into, [0, FLOOR - 0.035, 0], [0.22, 0.035, 0.44], TIMBER_DARK);
-
-  const tin = createForm();
-  loft(tin, [outline(-HALF_LONG), outline(HALF_LONG)], {
-    // With the door open, it is the dark inside that shows at the mouth.
-    end: open ? INDOORS : DOOR,
-    side: (_ring, side) =>
-      side === UNDERSIDE
-        ? shade(BOAT_BLUE, 0.62)
-        : shade(BOAT_BLUE, 1 - Math.abs(side - 2.5) * 0.045),
-    start: shade(BOAT_BLUE, 0.78),
+/** A float on a line, which says from far off that something is waiting. */
+const float = (into: Form): void => {
+  const top = LETTERBOX_TOP + FLOAT_RIDES;
+  beam(into, [-0.1, LETTERBOX_TOP, -0.08], [-0.1, top, -0.08], 0.012, PAPER);
+  blob(into, [-0.1, top, -0.08], {
+    colour: (roll) => vary(BUOY, roll, 0.05),
+    radius: [0.07, 0.085, 0.07],
+    roughness: 0.02,
+    seed: 5,
   });
-  add(into, facingOut(tin));
-
-  if (open) {
-    // The door is hinged along the floor, and hangs out flat in front.
-    box(into, [0, FLOOR - 0.02, HALF_LONG + 0.12], [0.3, 0.02, 0.24], DOOR);
-
-    return;
-  }
-
-  box(into, [0, FLOOR + SIDE + 0.03, HALF_LONG], [0.05, 0.05, 0.03], PAPER);
 };
 
-/** The flag on the side of the box: up, or lying along it. */
-const flag = (into: Form, up: boolean): void => {
-  const pivot: Vec = [HALF_WIDE + 0.016, FLOOR + SIDE * 0.6, 0.02];
-  const [x, y, z] = pivot;
-  const arm = shade(POPPY, 0.78);
-
-  if (up) {
-    beam(into, pivot, [x, y + 0.34, z], 0.024, arm);
-    box(into, [x, y + 0.22, z + 0.075], [0.018, 0.12, 0.15], POPPY);
-
-    return;
-  }
-
-  beam(into, pivot, [x, y, z + 0.26], 0.024, arm);
-  box(into, [x, y - 0.05, z + 0.2], [0.018, 0.1, 0.12], POPPY);
-};
-
-/** Letters in their envelopes, lying in the mouth and sticking out of it. */
+/** What was sent down, each in its wrapping, lying over the front edge. */
 const letters = (into: Form, count: number): void => {
   for (let letter = 0; letter < count; letter += 1) {
-    const x = (letter - 1) * 0.045;
-    const y = FLOOR + 0.012 + letter * 0.038;
-    const turn = (letter - 1) * 0.24;
-
-    box(into, [x, y, HALF_LONG + 0.03], [0.2, 0.014, 0.34], PAPER, turn);
+    const x = (letter - 1) * 0.05;
+    const y = LETTERBOX_TOP + letter * 0.03;
+    const turn = (letter - 1) * 0.3;
+    box(into, [x, y, 0.3], [0.2, 0.022, 0.36], PAPER, turn);
     box(
       into,
-      [x + Math.sin(turn) * 0.1, y + 0.014, HALF_LONG + 0.03 + 0.1],
-      [0.05, 0.008, 0.05],
+      [x + Math.sin(turn) * 0.1, y + 0.022, 0.4],
+      [0.05, 0.01, 0.05],
       TERRACOTTA,
       turn
     );
   }
 };
 
-/** The letterbox, with so many things waiting in it. */
+/** The doorstep, with so many things waiting on it. */
 export const letterboxForm = (waiting: number): Form => {
   const form = createForm();
-  const full = waiting > 0;
+  stack(form);
 
-  stand(form, full);
-  flag(form, full);
+  if (waiting > 0) {
+    float(form);
+  }
+
   letters(form, Math.min(waiting, LETTERS_SHOWN));
 
   return form;

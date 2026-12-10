@@ -22,7 +22,7 @@ import {
 import type { Target } from "./target.ts";
 
 /**
- * The admin commands: what each asks a Pikku for, and what it makes of the
+ * The admin commands: what each asks a Kotako for, and what it makes of the
  * answer. Each is one of the admin requests, carrying the secret.
  */
 
@@ -58,11 +58,11 @@ export interface Outcome {
   ok: boolean;
   /** What to tell whoever asked, in lines. */
   said: string;
-  /** What the Pikku answered, as it came, if it answered in JSON. */
+  /** What the Kotako answered, as it came, if it answered in JSON. */
   answer?: Json;
 }
 
-/** How long a Pikku is given to answer. A removal may wait for a turn to end. */
+/** How long a Kotako is given to answer. A removal may wait for a turn to end. */
 const ANSWER_LIMIT_MS = 120_000;
 
 interface Asking {
@@ -106,16 +106,16 @@ const ask = async (context: Context, asking: Asking): Promise<Reply> => {
 const UNAUTHORIZED = 401;
 const NOT_FOUND = 404;
 
-/** Why a Pikku would not answer, for the reasons any request can meet. */
+/** Why a Kotako would not answer, for the reasons any request can meet. */
 const refusalOf = (reply: Reply, context: Context): string => {
   const { origin } = context.target;
 
   if (reply.status === UNAUTHORIZED) {
-    return `${origin} did not take the admin secret. Check that it is that Pikku's own.`;
+    return `${origin} did not take the admin secret. Check that it is that Kotako's own.`;
   }
 
   if (reply.status === NOT_FOUND) {
-    return `${origin} has no admin requests: no admin secret is set there, or it is not a Pikku.`;
+    return `${origin} has no admin requests: no admin secret is set there, or it is not a Kotako.`;
   }
 
   return `${origin} answered ${reply.status}.`;
@@ -192,7 +192,7 @@ const showGifts = async (
 const NOT_REMOVED: ReadonlyMap<string, string> = new Map([
   [
     "refused",
-    "That was turned away at the door, so nothing of it is on the island to remove.",
+    "That was turned away at the door, so nothing of it is on the reef to remove.",
   ],
   ["removed", "That gift has already been removed."],
   ["unknown", "No gift has that ID. `gifts` lists them with their IDs."],
@@ -245,7 +245,7 @@ const NOT_HAPPENED: ReadonlyMap<string, string> = new Map([
     "long",
     `That is too long. Say what happens in ${HAPPENING_MAX_LENGTH} characters or fewer.`,
   ],
-  ["unfit", "That is not something that can happen on the island."],
+  ["unfit", "That is not something that can happen on the reef."],
 ]);
 
 const happen = async (context: Context, text: string): Promise<Outcome> => {
@@ -271,7 +271,7 @@ const happen = async (context: Context, text: string): Promise<Outcome> => {
   return {
     answer: reply.body,
     ok: true,
-    said: `It happened at ${context.target.origin}, and Pikku is told at the next turn: “${kept.text}”`,
+    said: `It happened at ${context.target.origin}, and Kotako is told at the next turn: “${kept.text}”`,
   };
 };
 
@@ -366,7 +366,7 @@ export interface Asks {
 }
 
 /**
- * Runs one command against a Pikku. A Pikku that cannot be reached is an
+ * Runs one command against a Kotako. A Kotako that cannot be reached is an
  * outcome like any other, said in a line.
  */
 export const run = async (

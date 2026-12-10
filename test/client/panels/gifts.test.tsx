@@ -10,6 +10,7 @@ import type {
   GiftsPage,
   OwnGift,
   OwnGiftsPage,
+  OwnShell,
 } from "../../../src/world/pages.ts";
 import { createWorld } from "../../../src/world/world.ts";
 import { asked, draw, press, serve, settle, type, withPage } from "../page.ts";
@@ -39,7 +40,7 @@ const SHELF = "/api/gifts?left=0";
 /** Where it asks for the visitor's own gifts, when it is first opened. */
 const MINE = "/api/gifts/mine?left=0";
 
-/** Gifts are open, the letterbox is empty and Pikku has kept nothing. */
+/** Gifts are open, the doorstep is empty and Kotako has kept nothing. */
 const OPEN: GiftsPage = {
   kept: [],
   open: true,
@@ -47,7 +48,7 @@ const OPEN: GiftsPage = {
   waiting: 0,
 };
 
-/** A note and a picture that Pikku kept, the newer first. */
+/** A note and a picture that Kotako kept, the newer first. */
 const KEPT: GiftsPage = {
   ...OPEN,
   kept: [
@@ -58,7 +59,7 @@ const KEPT: GiftsPage = {
         kind: "picture",
         name: "a visitor",
         note: null,
-        place: "cove",
+        place: "shallows",
         told_at: BORN + DAY_MS,
       },
       creature
@@ -70,7 +71,7 @@ const KEPT: GiftsPage = {
         kind: "note",
         name: "Sam",
         note: "A test note that was kept.",
-        place: "hollow",
+        place: "den",
         told_at: BORN,
       },
       creature
@@ -79,23 +80,29 @@ const KEPT: GiftsPage = {
   waiting: 2,
 };
 
-/** A note of the visitor's own that is still in the letterbox. */
+/** A note of the visitor's own that is still on the doorstep. */
 const WAITING: OwnGift = ownView({
   id: "own-note",
   kind: "note",
   outcome: null,
-  place: "hollow",
+  place: "den",
+  lamports: null,
   real_at: 2,
+  shell: null,
+  signature: null,
   told_at: null,
 });
 
-/** A picture of the visitor's own that Pikku has kept, and said so. */
+/** A picture of the visitor's own that Kotako has kept, and said so. */
 const TOLD: OwnGift = ownView({
   id: "own-picture",
   kind: "picture",
   outcome: "kept",
-  place: "hollow",
+  place: "den",
+  lamports: null,
   real_at: 1,
+  shell: null,
+  signature: null,
   told_at: 3,
 });
 
@@ -180,7 +187,7 @@ const leaveNote = async (): Promise<HTMLElement> => {
   const within = await draw(<Gifts />);
   await settle();
   await type(field(within, "Your note"), "A test note.");
-  await press(button(within, "Leave it on the island"));
+  await press(button(within, "Leave it on the reef"));
   await settle();
 
   return within;
@@ -201,13 +208,13 @@ describe("the gifts' page", () => {
     expect(asked.map(addressOf)).toStrictEqual([SHELF]);
   });
 
-  it("says the island could not be reached when the server is in trouble", async () => {
+  it("says the reef could not be reached when the server is in trouble", async () => {
     keepFailing();
     const within = await draw(<Gifts />);
     await settle();
 
     expect(said(within, "output")).toStrictEqual([
-      "The island could not be reached. Try again in a moment.",
+      "The reef could not be reached. Try again in a moment.",
     ]);
   });
 
@@ -217,7 +224,7 @@ describe("the gifts' page", () => {
     await settle();
 
     expect(said(within, "output")).toStrictEqual([
-      "The island could not be reached. Try again in a moment.",
+      "The reef could not be reached. Try again in a moment.",
     ]);
   });
 
@@ -227,13 +234,13 @@ describe("the gifts' page", () => {
     expect(asked.map(addressOf)).toStrictEqual([SHELF, MINE]);
   });
 
-  it("has a part to leave something at, the visitor's own gifts and what Pikku has kept", async () => {
+  it("has a part to leave something at, the visitor's own gifts and what Kotako has kept", async () => {
     const within = await open(OPEN);
 
     expect(said(within, "h3")).toStrictEqual([
       "Leave something",
       "Your gifts",
-      "What Pikku has kept",
+      "What Kotako has kept",
     ]);
     expect(within.querySelectorAll("hr")).toHaveLength(1);
   });
@@ -253,16 +260,16 @@ describe("the gifts' page", () => {
   });
 });
 
-describe("where something is left for Pikku", () => {
+describe("where something is left for Kotako", () => {
   it("has the form for a visitor who may leave something today", async () => {
     const within = await open(OPEN);
 
     expect(hasForm(within)).toBeTruthy();
     expect(door(within)).toStrictEqual([]);
-    expect(button(within, "Leave it on the island").type).toBe("submit");
+    expect(button(within, "Leave it on the reef").type).toBe("submit");
   });
 
-  it("says Pikku is not taking gifts when they are closed, and has no form", async () => {
+  it("says Kotako is not taking gifts when they are closed, and has no form", async () => {
     const within = await open({ ...OPEN, open: false, siteKey: null });
 
     expect(door(within)).toStrictEqual([REFUSALS.closed]);
@@ -316,7 +323,7 @@ describe("a visitor's own gifts", () => {
     ]);
   });
 
-  it("are not counted towards the day while Pikku is not taking gifts", async () => {
+  it("are not counted towards the day while Kotako is not taking gifts", async () => {
     const within = await open({ ...OPEN, open: false, siteKey: null });
 
     expect(said(part(within, "Your gifts"), "p")).toStrictEqual([
@@ -338,8 +345,8 @@ describe("a visitor's own gifts", () => {
     const within = await open(OPEN, { gifts: [WAITING, TOLD], left: 0 });
 
     expect(said(part(within, "Your gifts"), "li")).toStrictEqual([
-      "A note. It went into the letterbox at the Hollow. Pikku has not looked at it yet.",
-      "A picture. Pikku kept it.",
+      "A note. It went onto the doorstep at the Den. Kotako has not looked at it yet.",
+      "A picture. Kotako kept it.",
     ]);
     expect(part(within, "Your gifts").textContent).toContain("No more today");
     expect(part(within, "Your gifts").textContent).not.toContain(
@@ -348,34 +355,88 @@ describe("a visitor's own gifts", () => {
   });
 });
 
-describe("what Pikku has kept of the gifts", () => {
-  it("is nothing yet, under a line on the empty letterbox", async () => {
+/** The picture Kotako kept, with a shell at some point on its way. */
+const withShell = (
+  state: OwnShell["state"],
+  signature: string | null
+): OwnGift => ({ ...TOLD, shell: { signature, sol: 0.005, state } });
+
+it("is said to be owed, on its way, there or not sent, with the gift it is for", async () => {
+  const within = await open(OPEN, {
+    gifts: [
+      withShell("owed", null),
+      withShell("sent", "sig-sent"),
+      withShell("landed", "sig-landed"),
+      withShell("failed", "sig-failed"),
+    ],
+    left: 0,
+  });
+
+  expect(said(part(within, "Your gifts"), "li")).toStrictEqual([
+    "A picture. Kotako kept it. A shell of 0.005 SOL will be sent to the address you gave.",
+    "A picture. Kotako kept it. A shell of 0.005 SOL is on its way to the address you gave. See it on Solscan",
+    "A picture. Kotako kept it. A shell of 0.005 SOL was sent to the address you gave. See it on Solscan",
+    "A picture. Kotako kept it. A shell of 0.005 SOL could not be sent to the address you gave.",
+  ]);
+});
+
+describe("a shell sent back for a kept gift", () => {
+  it("can be looked up on Solana once it has been sent, in a tab of its own", async () => {
+    const within = await open(OPEN, {
+      gifts: [withShell("landed", "sig-landed")],
+      left: 0,
+    });
+
+    const [link] = part(within, "Your gifts").querySelectorAll("a");
+
+    expect(link?.getAttribute("href")).toBe("https://solscan.io/tx/sig-landed");
+    expect(link?.getAttribute("aria-label")).toBe(
+      "The shell on Solscan, in a new tab"
+    );
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
+  it("is offered on the form where the reef sends them, and not where it does not", async () => {
+    const without = await open(OPEN);
+    const offered = await open({ ...OPEN, shell: 0.005 });
+
+    expect(without.querySelector('input[name="wallet"]')).toBeNull();
+    expect(offered.querySelector('input[name="wallet"]')).not.toBeNull();
+  });
+});
+
+describe("what Kotako has kept of the gifts", () => {
+  it("is nothing yet, under a line on the empty doorstep", async () => {
     const within = await open(OPEN);
 
-    expect(said(part(within, "What Pikku has kept"), "p")).toStrictEqual([
-      "The letterbox is empty just now.",
-      "Pikku has not kept anything yet.",
+    expect(said(part(within, "What Kotako has kept"), "p")).toStrictEqual([
+      "The doorstep is empty just now.",
+      "Kotako has not kept anything yet.",
     ]);
   });
 
   it("comes under a line on how many gifts are waiting", async () => {
     const within = await open(KEPT);
 
-    expect(said(part(within, "What Pikku has kept"), "p")[0]).toBe(
-      "2 gifts are in the letterbox, waiting for Pikku to look in."
+    expect(said(part(within, "What Kotako has kept"), "p")[0]).toBe(
+      "2 gifts are on the doorstep, waiting for Kotako to look in."
     );
-    expect(part(within, "What Pikku has kept").textContent).not.toContain(
-      "Pikku has not kept anything yet."
+    expect(part(within, "What Kotako has kept").textContent).not.toContain(
+      "Kotako has not kept anything yet."
     );
   });
 
   it("shows a note in quotation marks, with who left it and where it was found", async () => {
     const within = await open(KEPT);
-    const [, note] = part(within, "What Pikku has kept").querySelectorAll("li");
+
+    const [, note] = part(within, "What Kotako has kept").querySelectorAll(
+      "li"
+    );
 
     expect(said(note ?? within, "blockquote, p")).toStrictEqual([
       "“A test note that was kept.”",
-      "From Sam, found at the Hollow",
+      "From Sam, found at the Den",
     ]);
     expect(note?.querySelector("img")).toBeNull();
   });
@@ -383,7 +444,7 @@ describe("what Pikku has kept of the gifts", () => {
   it("shows a picture with the line that says what is in it", async () => {
     const within = await open(KEPT);
 
-    const [picture] = part(within, "What Pikku has kept").querySelectorAll(
+    const [picture] = part(within, "What Kotako has kept").querySelectorAll(
       "li"
     );
 
@@ -393,12 +454,12 @@ describe("what Pikku has kept of the gifts", () => {
     expect(shown?.getAttribute("alt")).toBe("");
     expect(said(picture ?? within, "blockquote, p")).toStrictEqual([
       "A test caption.",
-      "From a visitor, found at the Cove",
+      "From a visitor, found at the Shallows",
     ]);
   });
 });
 
-describe("leaving a note for Pikku", () => {
+describe("leaving a note for Kotako", () => {
   it("sends it to the server with the proof that the visitor is a person", async () => {
     await leaveNote();
     const posted = asked.filter((request) => request.method === "POST");
@@ -429,12 +490,12 @@ describe("leaving a note for Pikku", () => {
 
     expect(hasForm(within)).toBeFalsy();
     expect(said(part(within, "Leave something"), "output")).toStrictEqual([
-      "Your note is in the letterbox at the Hollow. Pikku looks in when Pikku is next home and awake.",
+      "Your note is on the doorstep at the Den. Kotako looks in when Kotako is next home and awake.",
     ]);
     expect(door(within)).toStrictEqual([REFUSALS.limit]);
   });
 
-  it("keeps the page as it was when the island cannot be asked afresh", async () => {
+  it("keeps the page as it was when the reef cannot be asked afresh", async () => {
     let taken = false;
 
     serve((request) => {
@@ -456,7 +517,7 @@ describe("leaving a note for Pikku", () => {
     const within = await draw(<Gifts />);
     await settle();
     await type(field(within, "Your note"), "A test note.");
-    await press(button(within, "Leave it on the island"));
+    await press(button(within, "Leave it on the reef"));
     await settle();
 
     expect(asked.map(addressOf).slice(3).toSorted()).toStrictEqual([
@@ -464,22 +525,22 @@ describe("leaving a note for Pikku", () => {
       "/api/gifts?left=1",
     ]);
     expect(said(within, "form output")).toStrictEqual([
-      "Your note is in the letterbox at the Hollow. Pikku looks in when Pikku is next home and awake.",
+      "Your note is on the doorstep at the Den. Kotako looks in when Kotako is next home and awake.",
     ]);
-    expect(said(part(within, "What Pikku has kept"), "p")[0]).toBe(
-      "The letterbox is empty just now."
+    expect(said(part(within, "What Kotako has kept"), "p")[0]).toBe(
+      "The doorstep is empty just now."
     );
   });
 
-  it("shows the note among the visitor's own gifts, and in the letterbox", async () => {
+  it("shows the note among the visitor's own gifts, and on the doorstep", async () => {
     const within = await leaveNote();
 
     expect(said(part(within, "Your gifts"), "li")).toStrictEqual([
-      "A note. It went into the letterbox at the Hollow. Pikku has not looked at it yet.",
+      "A note. It went onto the doorstep at the Den. Kotako has not looked at it yet.",
     ]);
     expect(part(within, "Your gifts").textContent).toContain("No more today");
-    expect(said(part(within, "What Pikku has kept"), "p")[0]).toBe(
-      "One gift is in the letterbox, waiting for Pikku to look in."
+    expect(said(part(within, "What Kotako has kept"), "p")[0]).toBe(
+      "One gift is on the doorstep, waiting for Kotako to look in."
     );
   });
 });

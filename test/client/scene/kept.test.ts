@@ -99,19 +99,19 @@ const spanOf = (positions: readonly number[]) => {
   return { low, top };
 };
 
-describe("what Pikku kept", () => {
+describe("what Kotako kept", () => {
   it("is drawn only once it is kept, and six to a place at the most", () => {
     const waiting: GiftOnMap = {
       id: "waiting",
       kind: "note",
-      place: "hollow",
+      place: "den",
       state: "waiting",
     };
 
     const gifts = [
       waiting,
-      ...keptOf("note", "hollow", 8),
-      ...keptOf("picture", "cafe", 2),
+      ...keptOf("note", "den", 8),
+      ...keptOf("picture", "mooring", 2),
     ];
 
     expect(keptAt(ground, [])).toStrictEqual([]);
@@ -121,8 +121,8 @@ describe("what Pikku kept", () => {
 
   it("lies where it lay the last time it was looked for", () => {
     const gifts = [
-      ...keptOf("note", "shed", 3),
-      ...keptOf("picture", "shed", 3),
+      ...keptOf("note", "wreck", 3),
+      ...keptOf("picture", "wreck", 3),
     ];
 
     expect(keptAt(ground, gifts)).toStrictEqual(keptAt(ground, gifts));
@@ -138,8 +138,8 @@ describe("what Pikku kept", () => {
   });
 
   it("lies on a paving stone where its spot is paved", () => {
-    // The second spot at the Hollow has a stone over it, a few fingers thick.
-    const [, second] = keptAt(ground, keptOf("note", "hollow", 2));
+    // The second spot at the Den has a stone over it, a few fingers thick.
+    const [, second] = keptAt(ground, keptOf("note", "den", 2));
 
     const overGround = second
       ? second.rest.on - ground.heightAt(second.x, second.z)
@@ -184,7 +184,7 @@ describe("what Pikku kept", () => {
 
 describe("a kept thing as it is drawn", () => {
   it("is a note lying flat, with its seal on top", () => {
-    const gifts = keptOf("note", "hollow", 2);
+    const gifts = keptOf("note", "den", 2);
 
     const highest = Math.max(
       ...keptAt(ground, gifts).map(({ rest }) => rest.on)
@@ -200,7 +200,7 @@ describe("a kept thing as it is drawn", () => {
   });
 
   it("is a picture standing in its frame, with a prop behind", () => {
-    const gifts = keptOf("picture", "lookout", 1);
+    const gifts = keptOf("picture", "dropoff", 1);
     const [lying] = keptAt(ground, gifts);
     const form = createForm();
 

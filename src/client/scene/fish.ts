@@ -7,6 +7,8 @@ import type { Form, Vec } from "./kit.ts";
 import { clamp, mix } from "./maths.ts";
 import type { Rgb } from "./palette.ts";
 import {
+  CATCHLIGHT,
+  EYE,
   FISH_AMBER,
   FISH_AMBER_PALE,
   FISH_BLUE,
@@ -15,8 +17,21 @@ import {
   FISH_GOLD_PALE,
   FISH_SILVER,
   FISH_SLATE,
+  ROVER_BAND,
+  ROVER_EMBER,
+  ROVER_GREEN,
+  ROVER_GREEN_PALE,
+  ROVER_PINK,
+  ROVER_PINK_PALE,
+  ROVER_VIOLET,
+  ROVER_VIOLET_PALE,
+  ROVER_YELLOW,
+  ROVER_YELLOW_PALE,
   shade,
 } from "./palette.ts";
+import type { Tier } from "./quality.ts";
+import { BANDS, keptOf, roverAt } from "./rovers.ts";
+import type { Clearing, RoverKind } from "./rovers.ts";
 import { SCHOOLS, swimmerAt } from "./schools.ts";
 import type { FishKind, Swimmer } from "./schools.ts";
 
@@ -42,8 +57,18 @@ const FISH_SEEN_BY_NIGHT = 0.45;
 /** After the sea, which is drawn at 1, and before the rain, which is at 2. */
 const AFTER_THE_SEA = 1.5;
 
+/**
+ * A fish's body from its tail to its nose: how far along it each ring is,
+ * and how much of its depth and its width it has there.
+ */
+export type Rings = readonly (readonly [
+  along: number,
+  deep: number,
+  wide: number,
+])[];
+
 /** What one kind of fish looks like. Lengths are in metres. */
-interface Look {
+export interface Look {
   back: Rgb;
   belly: Rgb;
   /** How long it is, nose to tail. It is drawn big, to be seen from afar. */
@@ -51,6 +76,17 @@ interface Look {
   /** How deep and how wide its body is, as shares of its length. */
   deep: number;
   wide: number;
+  /** Its own rings, for a fish that is not the usual length of body. */
+  rings?: Rings;
+  /** A colour for every other ring of it, for a fish with bands. */
+  band?: Rgb;
+  /** The colour of its fins and tail, where they are not its back's. */
+  fins?: Rgb;
+  /** How tall its tail is beside the usual, and the fin on its back. */
+  tail?: number;
+  crest?: number;
+  /** Whether it has an eye that can be seen, as one seen close to has. */
+  eyed?: boolean;
 }
 
 const LOOKS: Readonly<Record<FishKind, Look>> = {
@@ -84,18 +120,27 @@ const LOOKS: Readonly<Record<FishKind, Look>> = {
   },
 };
 
+/** The rings of a fish of the usual build. */
+const RINGS: Rings = [
+  [-0.3, 0.2, 0.2],
+  [-0.12, 0.72, 0.75],
+  [0.12, 1, 1],
+  [0.34, 0.7, 0.8],
+  [0.5, 0.08, 0.1],
+];
+
+/** How far back from its nose a fish's eye is, as a share of its length. */
+const EYE_BACK = 0.2;
+
 /**
- * A fish's body from its tail to its nose: how far along it each ring is,
- * and how much of its depth and its width it has there.
+ * How big an eye is, and how high it sits, as shares of the fish's depth.
+ * And the least and the most it is, as shares of the fish's length, for a
+ * fish that is very slim or very deep.
  */
-const RINGS: readonly (readonly [along: number, deep: number, wide: number])[] =
-  [
-    [-0.3, 0.2, 0.2],
-    [-0.12, 0.72, 0.75],
-    [0.12, 1, 1],
-    [0.34, 0.7, 0.8],
-    [0.5, 0.08, 0.1],
-  ];
+const EYE_SIZE = 0.42;
+const EYE_HIGH = 0.16;
+const EYE_LEAST = 0.035;
+const EYE_MOST = 0.085;
 
 /** A flat piece that is seen from both of its sides. */
 const fin = (into: Form, a: Vec, b: Vec, c: Vec, colour: Rgb): void => {
@@ -103,15 +148,96 @@ const fin = (into: Form, a: Vec, b: Vec, c: Vec, colour: Rgb): void => {
   triangle(into, a, c, b, colour);
 };
 
+/**
+ * How much of its depth and its width a body has so far along it, between
+ * the two rings that spot lies between.
+ */
+const girthAt = (rings: Rings, along: number): readonly [number, number] => {
+  let girth: readonly [number, number] = [0, 0];
+
+  for (const [index, [from, deep, wide]] of rings.entries()) {
+    const [to, deepTo, wideTo] = rings[index + 1] ?? [from, deep, wide];
+
+    if (along >= from && along <= to) {
+      const share = to === from ? 0 : (along - from) / (to - from);
+      girth = [mix(deep, deepTo, share), mix(wide, wideTo, share)];
+    }
+  }
+
+  return girth;
+};
+
+/** How far off the skin an eye stands, as a share of the body's width. */
+const EYE_PROUD = 1.3;
+
+/** How far off the skin the light in it stands, as a share of the same. */
+const GLINT_PROUD = 1.45;
+
+/** How many corners an eye has: enough for it to be round at the size it is. */
+const EYE_CORNERS = 6;
+
+/**
+ * An eye on each side of a fish: a round dark spot, big for the size of it,
+ * with a speck of light in the top of it towards its nose. Both are set off
+ * the skin so that they are not lost in it, and face out from it only.
+ */
+const eyes = (form: Form, look: Look): void => {
+  const { deep, long, wide } = look;
+  const along = (0.5 - EYE_BACK) * long;
+  const [tall, across] = girthAt(look.rings ?? RINGS, 0.5 - EYE_BACK);
+  const high = ((deep * long) / 2) * tall;
+  const broad = ((wide * long) / 2) * across;
+  const size = clamp(high * EYE_SIZE, long * EYE_LEAST, long * EYE_MOST);
+  const level = high * EYE_HIGH;
+
+  // A body is a diamond end on: its sides close in towards its back.
+  const skin = (up: number, proud: number): number =>
+    broad * Math.max(0.3, 1 - Math.abs(up) / high) * proud;
+
+  for (const side of [-1, 1]) {
+    const at = (forward: number, up: number, proud = EYE_PROUD): Vec => [
+      along + forward * size,
+      level + up * size,
+      side * skin(level + up * size, proud),
+    ];
+
+    // Which way round its corners go settles which side it is seen from.
+    const outward = (a: Vec, b: Vec, c: Vec, colour: Rgb): void => {
+      triangle(form, a, side > 0 ? b : c, side > 0 ? c : b, colour);
+    };
+
+    const rim = Array.from({ length: EYE_CORNERS }, (_, corner) => {
+      const round = (corner / EYE_CORNERS) * Math.PI * 2;
+
+      return at(Math.cos(round), Math.sin(round));
+    });
+
+    for (const [corner, from] of rim.entries()) {
+      outward(at(0, 0), from, rim[(corner + 1) % EYE_CORNERS] ?? from, EYE);
+    }
+
+    outward(
+      at(0.62, 0.2, GLINT_PROUD),
+      at(0.3, 0.66, GLINT_PROUD),
+      at(0.08, 0.2, GLINT_PROUD),
+      CATCHLIGHT
+    );
+  }
+};
+
 /** One fish of a kind, its nose towards +x and its middle at the origin. */
-const fishForm = ({ back, belly, deep, long, wide }: Look): Form => {
+export const fishForm = (look: Look): Form => {
+  const { back, belly, deep, long, wide } = look;
   const body = createForm();
   const high = (deep * long) / 2;
   const broad = (wide * long) / 2;
 
+  const banded = (ring: number): boolean =>
+    look.band !== undefined && ring % 2 === 1;
+
   loft(
     body,
-    RINGS.map(([along, tall, across]): Vec[] => [
+    (look.rings ?? RINGS).map(([along, tall, across]): Vec[] => [
       [along * long, high * tall, 0],
       [along * long, 0, broad * across],
       [along * long, -high * tall, 0],
@@ -120,18 +246,26 @@ const fishForm = ({ back, belly, deep, long, wide }: Look): Form => {
     {
       end: back,
       // The two facets that meet along the top are its back.
-      side: (_ring, side) => (side === 0 || side === 3 ? back : belly),
+      side: (ring, side) => {
+        if (banded(ring)) {
+          return look.band ?? back;
+        }
+
+        return side === 0 || side === 3 ? back : belly;
+      },
       start: shade(back, 0.9),
     }
   );
   const form = facingOut(body);
-  const dark = shade(back, 0.8);
+  const dark = look.fins ?? shade(back, 0.8);
+  const crest = look.crest ?? 1;
+  const tail = look.tail ?? 1;
 
   fin(
     form,
     [0.16 * long, high * 0.9, 0],
     [-0.14 * long, high * 0.66, 0],
-    [-0.04 * long, high * 1.7, 0],
+    [-0.04 * long, high * (0.9 + 0.8 * crest), 0],
     dark
   );
 
@@ -140,10 +274,14 @@ const fishForm = ({ back, belly, deep, long, wide }: Look): Form => {
     fin(
       form,
       [-0.27 * long, 0, 0],
-      [-0.5 * long, up * high * 1.25, 0],
+      [-0.5 * long, up * high * 1.25 * tail, 0],
       [-0.4 * long, 0, 0],
       dark
     );
+  }
+
+  if (look.eyed) {
+    eyes(form, look);
   }
 
   return form;
@@ -156,7 +294,8 @@ const SWING = 0.17;
 const WAVE = 2.3;
 
 /** A fish in the mesh: which corners are its own, and what it is built from. */
-interface Drawn {
+export interface Drawn {
+  /** Which school it is of, and which fish of that school. */
   school: number;
   index: number;
   /** Its form as it lies still, and how long it is. */
@@ -167,7 +306,7 @@ interface Drawn {
 }
 
 /** Writes one fish into the mesh, bent, turned and set down where it is. */
-const place = (
+export const place = (
   { from, long, still }: Drawn,
   { at, heading, lift, pitch, size, stroke }: Swimmer,
   positions: Float32Array
@@ -197,7 +336,7 @@ const place = (
 };
 
 /** Gives every facet the way it faces, since each has been moved. */
-const face = (positions: Float32Array, normals: Float32Array): void => {
+export const face = (positions: Float32Array, normals: Float32Array): void => {
   for (let facet = 0; facet + 8 < positions.length; facet += 9) {
     const ax = positions[facet] ?? 0;
     const ay = positions[facet + 1] ?? 0;
@@ -221,23 +360,33 @@ const face = (positions: Float32Array, normals: Float32Array): void => {
   }
 };
 
-export interface Fish {
-  mesh: Mesh;
-  /**
-   * Moves every fish on. `dark` is how dark it is, from 0 to 1, and `tide`
-   * how high the sea stands, from -1 to 1.
-   */
-  update: (seconds: number, dark: number, tide?: number) => void;
+/** Some fish of one look that are drawn together: a school, or a band. */
+export interface Party {
+  look: Look;
+  count: number;
 }
 
-/** Builds the fish. Their material has to be one that can be seen through. */
-export const createFish = (material: Material): Fish => {
+/** A lot of fish drawn as one mesh. */
+export interface Shoal {
+  mesh: Mesh;
+  /** Every fish of it, party by party. */
+  drawn: readonly Drawn[];
+  /** Where every corner of it is, to be written to each frame. */
+  positions: Float32Array;
+  /** Has it drawn as it has just been written. */
+  moved: () => void;
+}
+
+/** Builds one mesh that holds every fish of every party. */
+export const createShoal = (
+  material: Material,
+  parties: readonly Party[]
+): Shoal => {
   const colours: number[] = [];
   const drawn: Drawn[] = [];
   let total = 0;
 
-  for (const [school, { count, kind }] of SCHOOLS.entries()) {
-    const look = LOOKS[kind];
+  for (const [school, { count, look }] of parties.entries()) {
     const form = fishForm(look);
     const still = new Float32Array(form.positions);
 
@@ -261,9 +410,38 @@ export const createFish = (material: Material): Fish => {
   );
 
   const mesh = new Mesh(geometry, material);
-  // They are all over the sea, so there is never a time to leave them out.
+  // They are all over the reef, so there is never a time to leave them out.
   mesh.frustumCulled = false;
   mesh.castShadow = true;
+
+  return {
+    drawn,
+    mesh,
+    moved: () => {
+      face(positions, normals);
+      placed.needsUpdate = true;
+      facing.needsUpdate = true;
+    },
+    positions,
+  };
+};
+
+export interface Fish {
+  mesh: Mesh;
+  /**
+   * Moves every fish on. `dark` is how dark it is, from 0 to 1, and `tide`
+   * how high the sea stands, from -1 to 1.
+   */
+  update: (seconds: number, dark: number, tide?: number) => void;
+}
+
+/** Builds the fish. Their material has to be one that can be seen through. */
+export const createFish = (material: Material): Fish => {
+  const { drawn, mesh, moved, positions } = createShoal(
+    material,
+    SCHOOLS.map(({ count, kind }) => ({ count, look: LOOKS[kind] }))
+  );
+
   mesh.renderOrder = AFTER_THE_SEA;
 
   const update = (seconds: number, dark: number, tide = 0): void => {
@@ -277,12 +455,121 @@ export const createFish = (material: Material): Fish => {
       }
     }
 
-    face(positions, normals);
-    placed.needsUpdate = true;
-    facing.needsUpdate = true;
+    moved();
   };
 
   update(0, 0);
+
+  return { mesh, update };
+};
+
+/**
+ * What each kind of fish that roves over the reef looks like. They are seen
+ * close to, so each has an eye, and they are drawn solid.
+ */
+export const ROVER_LOOKS: Readonly<Record<RoverKind, Look>> = {
+  // Tiny and quick, violet, with fins like embers.
+  dart: {
+    back: ROVER_VIOLET,
+    belly: ROVER_VIOLET_PALE,
+    deep: 0.44,
+    eyed: true,
+    fins: ROVER_EMBER,
+    long: 0.3,
+    wide: 0.2,
+  },
+  // Round as a ball, the pink of a shell, with a stub of a tail.
+  puff: {
+    back: ROVER_PINK,
+    belly: ROVER_PINK_PALE,
+    crest: 0.45,
+    deep: 0.74,
+    eyed: true,
+    long: 0.42,
+    rings: [
+      [-0.3, 0.26, 0.26],
+      [-0.16, 0.8, 0.8],
+      [0.08, 1, 1],
+      [0.32, 0.82, 0.84],
+      [0.5, 0.22, 0.26],
+    ],
+    tail: 0.55,
+    wide: 0.62,
+  },
+  // Long and slim, green, which glides.
+  slim: {
+    back: ROVER_GREEN,
+    belly: ROVER_GREEN_PALE,
+    crest: 0.5,
+    deep: 0.2,
+    eyed: true,
+    long: 0.7,
+    rings: [
+      [-0.34, 0.3, 0.3],
+      [-0.16, 0.8, 0.8],
+      [0.14, 1, 1],
+      [0.38, 0.72, 0.8],
+      [0.5, 0.12, 0.14],
+    ],
+    wide: 0.13,
+  },
+  // Deep in the body and flat, yellow, with dark bands round it.
+  stripe: {
+    back: ROVER_YELLOW,
+    band: ROVER_BAND,
+    belly: ROVER_YELLOW_PALE,
+    crest: 1.3,
+    deep: 0.66,
+    eyed: true,
+    long: 0.46,
+    rings: [
+      [-0.3, 0.24, 0.24],
+      [-0.2, 0.62, 0.7],
+      [-0.06, 0.92, 0.95],
+      [0.08, 1, 1],
+      [0.22, 0.9, 0.95],
+      [0.36, 0.62, 0.76],
+      [0.5, 0.1, 0.12],
+    ],
+    wide: 0.2,
+  },
+};
+
+export interface Rovers {
+  mesh: Mesh;
+  /**
+   * Moves every one of them on, round whatever they are to keep clear of:
+   * Kotako's head, and whoever is looking.
+   */
+  update: (seconds: number, clear?: readonly Clearing[]) => void;
+}
+
+/**
+ * Builds the fish that rove over the reef. A machine that is to draw a
+ * plainer picture is given fewer of them.
+ */
+export const createRovers = (material: Material, tier: Tier): Rovers => {
+  const { drawn, mesh, moved, positions } = createShoal(
+    material,
+    BANDS.map((band) => ({
+      count: keptOf(band, tier),
+      look: ROVER_LOOKS[band.kind],
+    }))
+  );
+
+  const update = (seconds: number, clear: readonly Clearing[] = []): void => {
+    for (const fish of drawn) {
+      const band = BANDS[fish.school];
+
+      if (band) {
+        place(fish, roverAt(band, fish.index, seconds, clear), positions);
+      }
+    }
+
+    moved();
+  };
+
+  update(0);
 
   return { mesh, update };
 };

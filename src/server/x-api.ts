@@ -3,8 +3,8 @@ import { isList, isNumber, isObject, isText, readRecord } from "./json.ts";
 import { clip } from "./text.ts";
 
 /**
- * As much of X's API as Pikku uses: signing in, saying who is signed in,
- * reading what has been written to Pikku there, and posting.
+ * As much of X's API as Kotako uses: signing in, saying who is signed in,
+ * reading what has been written to Kotako there, and posting.
  *
  * Signing in is OAuth 2.0 with PKCE, the one way X leaves open to a new app.
  * A person signed in to X in a browser is sent to X to say that this app may
@@ -15,7 +15,7 @@ import { clip } from "./text.ts";
  * what it answers is read as JSON and taken a field at a time, since X has
  * been renaming things. These shapes were read from X's docs and its
  * description of the API. No test here calls X, so the first sign-in of a
- * running Pikku is the first time they meet the service itself.
+ * running Kotako is the first time they meet the service itself.
  */
 
 /** Where a person is sent to say that the app may act for them. */
@@ -27,14 +27,22 @@ const REVOKE_URL = `${API}/oauth2/revoke`;
 
 /**
  * What the app asks to be allowed: to read posts and who wrote them, to
- * write posts, and to stay signed in without the person being there.
+ * write posts, to put pictures with them, and to stay signed in without the
+ * person being there.
  */
 export const SCOPES = [
   "tweet.read",
   "tweet.write",
   "users.read",
+  "media",
   "offline.access",
 ];
+
+/**
+ * What lets the app put a picture up. X once called it `media.write`, and a
+ * sign-in that was given it under that name still may.
+ */
+const MEDIA_SCOPES: ReadonlySet<string> = new Set(["media", "media.write"]);
 
 /** Asks another service for something. It is `fetch`, or stands in for it. */
 export type Ask = (url: string, init: RequestInit) => Promise<Response>;
@@ -53,6 +61,11 @@ export interface Tokens {
   refresh: string | null;
   /** The real time `access` stops working. */
   expiresAt: number;
+  /**
+   * Whether X let the app put pictures up. A sign-in kept from before
+   * pictures could go with a post has nothing here, and may not.
+   */
+  media?: boolean;
 }
 
 /** X turned a request down, or could not be reached. */
@@ -205,11 +218,24 @@ const askAsApp = async (
     method: "POST",
   });
 
+/** What a sign-in had before it was renewed: its token to renew with, and whether it could put pictures up. */
+interface Before {
+  refresh: string | null;
+  media: boolean;
+}
+
+/**
+ * Whether what X says the tokens are good for takes in putting pictures up,
+ * or null if it does not say.
+ */
+const mediaIn = (scope: Json | undefined): boolean | null =>
+  isText(scope) ? scope.split(" ").some((one) => MEDIA_SCOPES.has(one)) : null;
+
 /** Reads the tokens out of X's answer, or throws if there is none to use. */
 const tokensFrom = (
   answer: JsonObject,
   now: number,
-  before: string | null
+  before: Before
 ): Tokens => {
   const access = answer.access_token;
   const lasts = answer.expires_in;
@@ -225,8 +251,10 @@ const tokensFrom = (
     expiresAt:
       now +
       (isNumber(lasts) && lasts > 0 ? lasts : TWO_HOURS_SECONDS) * SECOND_MS,
+    // What X does not say again holds as it was.
+    media: mediaIn(answer.scope) ?? before.media,
     // X may hand over a new one each time. If it does not, the old one holds.
-    refresh: renewed === "" ? before : renewed,
+    refresh: renewed === "" ? before.refresh : renewed,
   };
 };
 
@@ -251,14 +279,18 @@ export const exchangeCode = async (
       redirect_uri: returned.redirect,
     }),
     now,
-    null
+    { media: false, refresh: null }
   );
 
-/** Renews tokens that are running out. */
+/**
+ * Renews tokens that are running out. What they could do before is given,
+ * in case X does not say again.
+ */
 export const refreshTokens = async (
   app: XApp,
   refresh: string,
-  now: number
+  now: number,
+  media = false
 ): Promise<Tokens> =>
   tokensFrom(
     await askAsApp(app, TOKEN_URL, {
@@ -266,7 +298,7 @@ export const refreshTokens = async (
       refresh_token: refresh,
     }),
     now,
-    refresh
+    { media, refresh }
   );
 
 /** Tells X that a token is done with. */
@@ -306,7 +338,7 @@ export const whoAmI = async (ask: Ask, access: string): Promise<XAccount> => {
   return { handle, id };
 };
 
-/** A post that names Pikku, as X hands it over. */
+/** A post that names Kotako, as X hands it over. */
 export interface Mentioned {
   id: string;
   text: string;
@@ -318,9 +350,9 @@ export interface Mentioned {
   inReplyTo: string | null;
 }
 
-/** What is asked for when reading what has been written to Pikku. */
+/** What is asked for when reading what has been written to Kotako. */
 export interface MentionsAsked {
-  /** Pikku's own ID on X. */
+  /** Kotako's own ID on X. */
   userId: string;
   /** The newest post already read. Only newer ones are wanted. */
   sinceId: string | null;
@@ -332,7 +364,7 @@ export interface MentionsAsked {
   most: number;
 }
 
-/** The newest posts that name Pikku, and the newest ID among them. */
+/** The newest posts that name Kotako, and the newest ID among them. */
 export interface Mentions {
   posts: Mentioned[];
   newestId: string | null;
@@ -425,11 +457,64 @@ export const readMentions = async (
   return { newestId, posts };
 };
 
-/** Something to post: the words, and the post it answers if it is an answer. */
+/**
+ * Something to post: the words, the post it answers if it is an answer,
+ * and the picture that goes with it, by what X called it when it was put up.
+ */
 export interface Posting {
   text: string;
   replyTo: string | null;
+  media?: string | null;
 }
+
+/** What a picture is put up as: one to go with a post. */
+const POST_PICTURE = "tweet_image";
+
+/**
+ * Puts a picture up, to go with a post, and answers with what X calls it.
+ * It is sent whole, written out as text, as X takes a picture this small.
+ */
+export const uploadPicture = async (
+  ask: Ask,
+  access: string,
+  bytes: Uint8Array
+): Promise<string> => {
+  const answer = await askX(ask, `${API}/media/upload`, {
+    body: JSON.stringify({
+      media: Buffer.from(bytes).toString("base64"),
+      media_category: POST_PICTURE,
+    }),
+    headers: { ...bearer(access), "Content-Type": "application/json" },
+    method: "POST",
+  });
+
+  const id = idOf(readRecord(answer.data)?.id);
+
+  if (id === null) {
+    throw new XError(
+      "X took the picture and did not say what it is called.",
+      0
+    );
+  }
+
+  return id;
+};
+
+/** Says what a picture that has been put up shows, for anyone who cannot see it. */
+export const describePicture = async (
+  ask: Ask,
+  access: string,
+  picture: { media: string; shows: string }
+): Promise<void> => {
+  await askX(ask, `${API}/media/metadata`, {
+    body: JSON.stringify({
+      id: picture.media,
+      metadata: { alt_text: { text: picture.shows } },
+    }),
+    headers: { ...bearer(access), "Content-Type": "application/json" },
+    method: "POST",
+  });
+};
 
 /**
  * Posts. It is asked once and never again: a post whose answer never came
@@ -440,15 +525,18 @@ export const sendPost = async (
   access: string,
   posting: Posting
 ): Promise<string> => {
+  const body: JsonObject = { text: posting.text };
+
+  if (posting.replyTo !== null) {
+    body.reply = { in_reply_to_tweet_id: posting.replyTo };
+  }
+
+  if (posting.media !== undefined && posting.media !== null) {
+    body.media = { media_ids: [posting.media] };
+  }
+
   const answer = await askX(ask, `${API}/tweets`, {
-    body: JSON.stringify(
-      posting.replyTo === null
-        ? { text: posting.text }
-        : {
-            reply: { in_reply_to_tweet_id: posting.replyTo },
-            text: posting.text,
-          }
-    ),
+    body: JSON.stringify(body),
     headers: { ...bearer(access), "Content-Type": "application/json" },
     method: "POST",
   });

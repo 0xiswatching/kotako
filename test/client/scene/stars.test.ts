@@ -69,8 +69,8 @@ describe("the stars", () => {
   });
 
   it("all show under a new moon, and fewer than half under a full one", () => {
-    const dark = lightAt(23, "clear", NEW).stars;
-    const bright = lightAt(23, "clear", FULL).stars;
+    const dark = lightAt(23, "calm", NEW).stars;
+    const bright = lightAt(23, "calm", FULL).stars;
     const whole = stars.filter((star) => showing(star.bright, dark) === 1);
 
     expect(whole).toHaveLength(stars.length);

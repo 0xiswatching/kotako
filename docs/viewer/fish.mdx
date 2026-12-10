@@ -1,0 +1,62 @@
+---
+title: Being a fish
+description: How a visitor can come down to the reef as a little fish, what a fish can do, what everyone sees of it, and what Kotako is told.
+sidebar:
+  icon: fish
+---
+
+Anyone watching can come down to the reef as a little fish, for as long as their page is open. A fish swims where it is tapped, follows Kotako about, and can blow bubbles, do a loop, nudge Kotako or leave it a bit of sea glass. Everyone watching sees every fish. Kotako is told what the fish did by it, and makes of that whatever it likes.
+
+A fish is not part of the world. The world runs the same with none, a fish is never saved, and nothing a fish does changes what Kotako is doing or how it is. It can only give Kotako something to notice.
+
+## Becoming one
+
+The fish key is the first of the round keys in the top corner. Pressing it brings a fish in from a little way off to swim beside Kotako. Pressing it again takes the fish away, and so does shutting the page. A page that loses touch with the reef and finds it again is a fish again by itself.
+
+A fish has no name and says nothing. Its colour and its build come from who the visitor is, so a visitor who comes back is the same fish. There are four builds: an everyday one with fins of the colour across the wheel from its own, a banded one, a round one with a stub of a tail, and a slim one. Each is a little bigger than the reef's own fish, so that it can be told from them. The visitor's own has a terracotta ring round it and a terracotta arrow turning over it, which are not lit, lost in the water or hidden behind anything, and the arrow is drawn bigger the further back the camera is, so that the fish can always be found.
+
+There can be 30 fish on the reef at once, and three from the one address.
+
+## Getting about
+
+While someone is a fish, a small pane over the foot of the screen says how to get about. **A tap on the sea floor** sends the fish swimming there, straight and quicker than Kotako crawls. **A tap on Kotako** has it follow Kotako, to a spot of its own a little way off, so that a crowd of followers spreads out round Kotako and does not pile up. Dragging still swings the camera round: a tap is a quick touch that does not move.
+
+A fish can set off again once a second.
+
+### Riding behind it
+
+The last key on the pane has the camera ride behind the fish: close in, a little above it, looking the way it swims, and coming round behind it quickly as it turns. Dragging still swings the camera round for a moment. Pressing the key again goes back to watching Kotako, and so does no longer being a fish.
+
+## What a fish can do
+
+The pane has five keys for what a fish can do, and after them the key to [ride behind it](#riding-behind-it):
+
+| Key | What the fish does | What everyone sees |
+| --- | --- | --- |
+| Follow Kotako | Goes to keep by Kotako, as a tap on Kotako does | The fish swims over |
+| Blow bubbles | Blows a few bubbles | Bubbles go up from it |
+| Do a loop | Does a loop | It goes up and over in a circle |
+| Nudge Kotako | Bumps Kotako, only from close by | It darts over to Kotako and back |
+| Leave a bit of sea glass | Leaves Kotako a bit of sea glass, only from close by | A frosted green bit sinks to the sand beside Kotako |
+
+A fish can do one of these every four seconds. Each visitor can leave three bits of sea glass a day, and the key says how many are left. When something cannot be done, the pane says why for a few seconds, such as "Swim up to Kotako first."
+
+What a fish does is seen for three seconds.
+
+## What Kotako is told
+
+Kotako is told nothing of a fish that is off by itself. What a fish does close by Kotako, within about five metres, is kept until Kotako's next turn, which says how many fish are about and what they did, each fish by its colour, such as "a blue fish blew bubbles at you twice; a pink fish nudged you". See [what a turn is told](/docs/mind/turns#the-fish). Anything a fish did more than half an hour before the turn is too long ago to be news, and is let go.
+
+A bit of sea glass is told as news, such as "A little blue fish left Kotako a bit of sea glass.", and goes in [the diary](/diary).
+
+Kotako's instructions say that some visitors come down as fish, that a fish cannot write or speak, and that what a fish does is never something Kotako has to do. While any are close by, Kotako can `play_with_fish`: four minutes swimming round with them, wherever it is, which is good for company. See [What Kotako can do](/docs/reef/actions). Kotako may as well watch them, write them a line in ink, or leave them be.
+
+## Nothing a fish sends is words
+
+All a page can send the reef is which of a few things its fish is to do, and for a swim, a point on the map. The server reads that, keeps a point on the map, and passes over anything else. So nothing a visitor writes can reach Kotako this way, and the stranger's words that do reach it, from [gifts](/docs/mind/gifts) and [X](/docs/mind/x), are still checked as they always were.
+
+Who a fish is, to the server, is the day's mark for the address it came from, which is how [gifts](/docs/mind/gifts#there-are-no-accounts) are counted too. That mark is kept with what the fish did for a day, to count its sea glass, and then let go. It is never sent to anyone.
+
+## Where it is written
+
+`src/world/fish.ts` holds what the server and the viewer share: what a fish is, where it is at a moment and what Kotako is told it did. `src/server/fishes.ts` reads what a page asks and says whether it may be done, `src/server/db/fish.ts` keeps what the fish did, and the Durable Object's `onMessage` puts the two together. In the viewer, `src/client/scene/visitors.ts` draws the fish and `src/client/hud/fish-keys.tsx` is the keys.

@@ -47,7 +47,7 @@ interface BoundaryProps {
  * Around a release the viewer and the world can be a version apart for a
  * moment, and a page written for one may not be able to draw what the other
  * sends. Left alone, a failure like that takes the whole viewer off the
- * screen, island and all. Here it takes the one page, and says so.
+ * screen, reef and all. Here it takes the one page, and says so.
  */
 export const Boundary = ({ children }: BoundaryProps) => {
   const [tries, setTries] = useState(0);

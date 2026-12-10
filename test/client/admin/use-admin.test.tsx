@@ -6,8 +6,8 @@ import type { AdminTools, Door } from "../../../src/client/admin/use-admin.ts";
 import { useAdmin } from "../../../src/client/admin/use-admin.ts";
 import type { AdminPage, HappeningAnswer } from "../../../src/world/admin.ts";
 import { asked, draw, serve, withPage } from "../page.ts";
-import type { Island } from "./island.ts";
-import { NOW, QUIET, SECRET, X_ASKS, hear, islandWith } from "./island.ts";
+import type { Reef } from "./reef.ts";
+import { NOW, QUIET, SECRET, X_ASKS, hear, islandWith } from "./reef.ts";
 
 withPage();
 
@@ -37,7 +37,7 @@ const tools = (): AdminTools => {
 /** How far the page has got. */
 const door = (): Door => tools().door;
 
-/** What the island last told the page, if the page is open. */
+/** What the reef last told the page, if the page is open. */
 const shown = (): AdminPage | null => {
   const now = door();
 
@@ -89,28 +89,28 @@ const standInForRounds = (): void => {
   });
 };
 
-/** Draws a page that asks the island given, and gives what it is drawn in. */
-const begin = async (island: Island): Promise<HTMLElement> => {
-  serve(island.answer);
+/** Draws a page that asks the reef given, and gives what it is drawn in. */
+const begin = async (reef: Reef): Promise<HTMLElement> => {
+  serve(reef.answer);
 
   return await draw(<Watcher />);
 };
 
-/** Tries a secret, without waiting for the island to answer. */
+/** Tries a secret, without waiting for the reef to answer. */
 const tryIt = async (secret: string): Promise<void> => {
   await act(() => {
     tools().open(secret);
   });
 };
 
-/** Tries a secret, and waits for the island's answer. */
-const open = async (island: Island, secret: string): Promise<void> => {
+/** Tries a secret, and waits for the reef's answer. */
+const open = async (reef: Reef, secret: string): Promise<void> => {
   await tryIt(secret);
-  await hear(island);
+  await hear(reef);
 };
 
 /** Has the time come round for everything the page is still doing again. */
-const comeRound = async (island: Island): Promise<void> => {
+const comeRound = async (reef: Reef): Promise<void> => {
   await act(() => {
     for (const round of rounds) {
       if (!round.stopped) {
@@ -119,36 +119,33 @@ const comeRound = async (island: Island): Promise<void> => {
     }
   });
 
-  await hear(island);
+  await hear(reef);
 };
 
-/** Pauses or resumes Pikku, and waits for the island's answer. */
-const change = async (
-  island: Island,
-  how: "pause" | "resume"
-): Promise<void> => {
+/** Pauses or resumes Kotako, and waits for the reef's answer. */
+const change = async (reef: Reef, how: "pause" | "resume"): Promise<void> => {
   const changing = tools()[how]();
-  await hear(island);
+  await hear(reef);
   await changing;
 };
 
-/** Asks for something to happen, and gives the island's answer. */
+/** Asks for something to happen, and gives the reef's answer. */
 const happen = async (
-  island: Island,
+  reef: Reef,
   text: string
 ): Promise<HappeningAnswer | null> => {
   const answering = tools().happen(text);
-  await hear(island);
+  await hear(reef);
 
   return await answering;
 };
 
-/** An island on which Pikku has a name on X, and is signed in under it or not. */
+/** A reef on which Kotako has a name on X, and is signed in under it or not. */
 const onX = (signedIn: boolean): AdminPage => ({
   ...QUIET,
   x: {
-    account: signedIn ? { handle: "pikku_world", since: NOW - 60_000 } : null,
-    handle: "pikku_world",
+    account: signedIn ? { handle: "kotako_world", since: NOW - 60_000 } : null,
+    handle: "kotako_world",
     posts: 0,
     read: 0,
     replies: 0,
@@ -157,10 +154,10 @@ const onX = (signedIn: boolean): AdminPage => ({
   },
 });
 
-/** Asks to begin a sign-in to X, and gives the address the island answers with. */
-const connect = async (island: Island): Promise<string | null> => {
+/** Asks to begin a sign-in to X, and gives the address the reef answers with. */
+const connect = async (reef: Reef): Promise<string | null> => {
   const answering = tools().connectX();
-  await hear(island);
+  await hear(reef);
 
   return await answering;
 };
@@ -187,7 +184,7 @@ afterEach(() => {
 });
 
 describe("the door of the admin page", () => {
-  it("is locked, and asks the island nothing, until a secret is given", async () => {
+  it("is locked, and asks the reef nothing, until a secret is given", async () => {
     await begin(islandWith());
 
     expect(door()).toStrictEqual(LOCKED);
@@ -195,21 +192,21 @@ describe("the door of the admin page", () => {
     expect(rounds).toHaveLength(0);
   });
 
-  it("opens with the secret, on what the island says of itself", async () => {
-    const island = islandWith();
-    await begin(island);
+  it("opens with the secret, on what the reef says of itself", async () => {
+    const reef = islandWith();
+    await begin(reef);
     await tryIt(SECRET);
     const waiting = door();
-    await hear(island);
+    await hear(reef);
 
     expect(waiting).toStrictEqual({ status: "opening" });
     expect(door()).toStrictEqual({ lost: false, page: QUIET, status: "open" });
   });
 
-  it("stays locked on a secret that is not the island's, and forgets it", async () => {
-    const island = islandWith();
-    await begin(island);
-    await open(island, "a-guess-that-is-not-the-secret");
+  it("stays locked on a secret that is not the reef's, and forgets it", async () => {
+    const reef = islandWith();
+    await begin(reef);
+    await open(reef, "a-guess-that-is-not-the-secret");
     await tools().pause();
 
     expect(door()).toStrictEqual({ status: "locked", why: "wrong" });
@@ -217,61 +214,61 @@ describe("the door of the admin page", () => {
     expect(asked).toHaveLength(1);
   });
 
-  it("says there is no admin page on an island that has no secret set", async () => {
-    const island = islandWith();
-    island.secret = undefined;
-    await begin(island);
-    await open(island, SECRET);
+  it("says there is no admin page on a reef that has no secret set", async () => {
+    const reef = islandWith();
+    reef.secret = undefined;
+    await begin(reef);
+    await open(reef, SECRET);
 
     expect(door()).toStrictEqual({ status: "locked", why: "off" });
     expect(rounds.every((round) => round.stopped)).toBeTruthy();
   });
 
-  it("says the island could not be reached, and opens once it can be", async () => {
-    const island = islandWith();
-    island.trouble = "away";
-    await begin(island);
-    await open(island, SECRET);
+  it("says the reef could not be reached, and opens once it can be", async () => {
+    const reef = islandWith();
+    reef.trouble = "away";
+    await begin(reef);
+    await open(reef, SECRET);
     const away = door();
-    island.trouble = "none";
-    await comeRound(island);
+    reef.trouble = "none";
+    await comeRound(reef);
 
     expect(away).toStrictEqual({ status: "locked", why: "failed" });
     expect(door()).toStrictEqual({ lost: false, page: QUIET, status: "open" });
   });
 
-  it("takes an answer it can make nothing of as the island being away", async () => {
-    const island = islandWith();
-    island.trouble = "broken";
-    await begin(island);
-    await open(island, SECRET);
+  it("takes an answer it can make nothing of as the reef being away", async () => {
+    const reef = islandWith();
+    reef.trouble = "broken";
+    await begin(reef);
+    await open(reef, SECRET);
 
     expect(door()).toStrictEqual({ status: "locked", why: "failed" });
     expect(rounds.map((round) => round.stopped)).toStrictEqual([false]);
   });
 
-  it("locks again when asked to, and stops asking the island", async () => {
-    const island = islandWith();
-    await begin(island);
-    await open(island, SECRET);
+  it("locks again when asked to, and stops asking the reef", async () => {
+    const reef = islandWith();
+    await begin(reef);
+    await open(reef, SECRET);
     await act(() => {
       tools().lock();
     });
-    await comeRound(island);
+    await comeRound(reef);
 
     expect(door()).toStrictEqual(LOCKED);
     expect(rounds.map((round) => round.stopped)).toStrictEqual([true]);
     expect(asked).toHaveLength(1);
   });
 
-  it("asks the island again at once when the same secret is tried a second time", async () => {
-    const island = islandWith();
-    island.trouble = "away";
-    await begin(island);
-    await open(island, SECRET);
+  it("asks the reef again at once when the same secret is tried a second time", async () => {
+    const reef = islandWith();
+    reef.trouble = "away";
+    await begin(reef);
+    await open(reef, SECRET);
     const away = door();
-    island.trouble = "none";
-    await open(island, SECRET);
+    reef.trouble = "none";
+    await open(reef, SECRET);
 
     expect(away).toStrictEqual({ status: "locked", why: "failed" });
     expect(asked).toHaveLength(2);
@@ -280,29 +277,29 @@ describe("the door of the admin page", () => {
   });
 
   it("stays locked when the answer to a pause comes after it is locked", async () => {
-    const island = islandWith();
-    await begin(island);
-    await open(island, SECRET);
+    const reef = islandWith();
+    await begin(reef);
+    await open(reef, SECRET);
     const pausing = tools().pause();
     await act(() => {
       tools().lock();
     });
-    await hear(island);
+    await hear(reef);
     await pausing;
 
-    expect(island.page.paused).toStrictEqual({ since: NOW });
+    expect(reef.page.paused).toStrictEqual({ since: NOW });
     expect(door()).toStrictEqual(LOCKED);
     expect(asked).toHaveLength(2);
   });
 
   it("takes no notice of an answer that comes after it is locked", async () => {
-    const island = islandWith();
-    await begin(island);
+    const reef = islandWith();
+    await begin(reef);
     await tryIt(SECRET);
     await act(() => {
       tools().lock();
     });
-    await hear(island);
+    await hear(reef);
 
     expect(asked).toHaveLength(1);
     expect(door()).toStrictEqual(LOCKED);
@@ -311,9 +308,9 @@ describe("the door of the admin page", () => {
 
 describe("the secret an admin gives", () => {
   it("is written down nowhere: not in the tab, the browser or a cookie", async () => {
-    const island = islandWith();
-    await begin(island);
-    await open(island, SECRET);
+    const reef = islandWith();
+    await begin(reef);
+    await open(reef, SECRET);
 
     expect(door().status).toBe("open");
     expect(sessionStorage).toHaveLength(0);
@@ -322,9 +319,9 @@ describe("the secret an admin gives", () => {
   });
 
   it("is asked for again by a page that is loaded again", async () => {
-    const island = islandWith();
-    const within = await begin(island);
-    await open(island, SECRET);
+    const reef = islandWith();
+    const within = await begin(reef);
+    await open(reef, SECRET);
     await draw(null, within);
     await draw(<Watcher />);
 
@@ -332,13 +329,13 @@ describe("the secret an admin gives", () => {
     expect(asked).toHaveLength(1);
   });
 
-  it("goes to the island's own admin addresses as a bearer token, and nowhere else", async () => {
-    const island = islandWith();
-    await begin(island);
-    await open(island, SECRET);
-    await change(island, "pause");
-    await change(island, "resume");
-    await happen(island, "A boat went past, a long way out.");
+  it("goes to the reef's own admin addresses as a bearer token, and nowhere else", async () => {
+    const reef = islandWith();
+    await begin(reef);
+    await open(reef, SECRET);
+    await change(reef, "pause");
+    await change(reef, "resume");
+    await happen(reef, "A boat went past, a long way out.");
     const sent = await Promise.all(asked.map((request) => request.text()));
 
     expect(
@@ -361,28 +358,28 @@ describe("the secret an admin gives", () => {
   });
 });
 
-describe("what the admin page knows of the island", () => {
+describe("what the admin page knows of the reef", () => {
   it("is asked for again every ten seconds", async () => {
-    const island = islandWith();
-    await begin(island);
-    await open(island, SECRET);
-    island.page = { ...QUIET, now: NOW + 10_000 };
-    await comeRound(island);
+    const reef = islandWith();
+    await begin(reef);
+    await open(reef, SECRET);
+    reef.page = { ...QUIET, now: NOW + 10_000 };
+    await comeRound(reef);
 
     expect(rounds.map((round) => round.every)).toStrictEqual([10_000]);
     expect(asked).toHaveLength(2);
     expect(shown()?.now).toBe(NOW + 10_000);
   });
 
-  it("stays as it was last heard while the island cannot be reached, and says so", async () => {
-    const island = islandWith();
-    await begin(island);
-    await open(island, SECRET);
-    island.trouble = "away";
-    await comeRound(island);
+  it("stays as it was last heard while the reef cannot be reached, and says so", async () => {
+    const reef = islandWith();
+    await begin(reef);
+    await open(reef, SECRET);
+    reef.trouble = "away";
+    await comeRound(reef);
     const away = door();
-    island.trouble = "none";
-    await comeRound(island);
+    reef.trouble = "none";
+    await comeRound(reef);
 
     expect(asked).toHaveLength(3);
     expect(away).toStrictEqual({ lost: true, page: QUIET, status: "open" });
@@ -390,9 +387,9 @@ describe("what the admin page knows of the island", () => {
   });
 
   it("is no longer asked for once the page is closed", async () => {
-    const island = islandWith();
-    const within = await begin(island);
-    await open(island, SECRET);
+    const reef = islandWith();
+    const within = await begin(reef);
+    await open(reef, SECRET);
     await draw(null, within);
 
     expect(rounds.map((round) => round.stopped)).toStrictEqual([true]);
@@ -400,76 +397,77 @@ describe("what the admin page knows of the island", () => {
 });
 
 describe("what an admin can do from the page", () => {
-  it("pauses Pikku and lets Pikku up, showing the island as it is after each", async () => {
-    const island = islandWith();
-    await begin(island);
-    await open(island, SECRET);
-    await change(island, "pause");
+  it("pauses Kotako and lets Kotako up, showing the reef as it is after each", async () => {
+    const reef = islandWith();
+    await begin(reef);
+    await open(reef, SECRET);
+    await change(reef, "pause");
     const paused = shown()?.paused;
-    await change(island, "resume");
+    await change(reef, "resume");
 
     expect(paused).toStrictEqual({ since: NOW });
     expect(shown()?.paused).toBeNull();
-    expect(island.page.paused).toBeNull();
+    expect(reef.page.paused).toBeNull();
   });
 
-  it("leaves the page as it was when the island does not make the change", async () => {
-    const island = islandWith();
-    await begin(island);
-    await open(island, SECRET);
-    island.trouble = "broken";
-    await change(island, "pause");
+  it("leaves the page as it was when the reef does not make the change", async () => {
+    const reef = islandWith();
+    await begin(reef);
+    await open(reef, SECRET);
+    reef.trouble = "broken";
+    await change(reef, "pause");
 
     expect(asked).toHaveLength(2);
     expect(door()).toStrictEqual({ lost: false, page: QUIET, status: "open" });
   });
 
-  it("makes something happen on the island, as the island words it", async () => {
-    const island = islandWith();
-    await begin(island);
-    await open(island, SECRET);
-    const answer = await happen(island, "  A crate washed up at the Cove.  ");
+  it("makes something happen on the reef, as the reef words it", async () => {
+    const reef = islandWith();
+    await begin(reef);
+    await open(reef, SECRET);
+
+    const answer = await happen(reef, "  A crate washed up at the Shallows.  ");
 
     expect(answer).toStrictEqual({
       ok: true,
-      text: "A crate washed up at the Cove.",
+      text: "A crate washed up at the Shallows.",
     });
-    expect(island.happened).toStrictEqual(["A crate washed up at the Cove."]);
+    expect(reef.happened).toStrictEqual(["A crate washed up at the Shallows."]);
   });
 
-  it("passes on why the island would not let something happen", async () => {
-    const island = islandWith();
-    await begin(island);
-    await open(island, SECRET);
-    const nothing = await happen(island, "\u0007");
-    island.strict = true;
-    const unfit = await happen(island, "Something the island will not show.");
+  it("passes on why the reef would not let something happen", async () => {
+    const reef = islandWith();
+    await begin(reef);
+    await open(reef, SECRET);
+    const nothing = await happen(reef, "\u0007");
+    reef.strict = true;
+    const unfit = await happen(reef, "Something the reef will not show.");
 
     expect(nothing).toStrictEqual({ ok: false, why: "empty" });
     expect(unfit).toStrictEqual({ ok: false, why: "unfit" });
-    expect(island.happened).toStrictEqual([]);
+    expect(reef.happened).toStrictEqual([]);
   });
 
-  it("has no answer when the island is away, or answers something else", async () => {
-    const island = islandWith();
-    await begin(island);
-    await open(island, SECRET);
-    island.trouble = "away";
-    const away = await happen(island, "A boat went past.");
-    island.trouble = "broken";
-    const broken = await happen(island, "A boat went past.");
+  it("has no answer when the reef is away, or answers something else", async () => {
+    const reef = islandWith();
+    await begin(reef);
+    await open(reef, SECRET);
+    reef.trouble = "away";
+    const away = await happen(reef, "A boat went past.");
+    reef.trouble = "broken";
+    const broken = await happen(reef, "A boat went past.");
 
     expect(away).toBeNull();
     expect(broken).toBeNull();
     expect(asked).toHaveLength(3);
   });
 
-  it("asks the island for nothing while the door is locked", async () => {
-    const island = islandWith();
-    await begin(island);
-    await change(island, "pause");
-    await change(island, "resume");
-    const answer = await happen(island, "A boat went past.");
+  it("asks the reef for nothing while the door is locked", async () => {
+    const reef = islandWith();
+    await begin(reef);
+    await change(reef, "pause");
+    await change(reef, "resume");
+    const answer = await happen(reef, "A boat went past.");
 
     expect(answer).toBeNull();
     expect(asked).toHaveLength(0);
@@ -477,12 +475,12 @@ describe("what an admin can do from the page", () => {
   });
 });
 
-describe("Pikku's name on X, from the admin page", () => {
+describe("Kotako's name on X, from the admin page", () => {
   it("begins a sign-in, and gives the address at X to go to", async () => {
-    const island = islandWith(onX(false));
-    await begin(island);
-    await open(island, SECRET);
-    const address = await connect(island);
+    const reef = islandWith(onX(false));
+    await begin(reef);
+    await open(reef, SECRET);
+    const address = await connect(reef);
     const last = asked.at(-1);
 
     expect(address).toBe(
@@ -493,41 +491,41 @@ describe("Pikku's name on X, from the admin page", () => {
     expect(last?.headers.get("Authorization")).toBe(`Bearer ${SECRET}`);
   });
 
-  it("has no address to give where X is not set up, or the island is away", async () => {
-    const island = islandWith();
-    await begin(island);
-    await open(island, SECRET);
-    const off = await connect(island);
-    island.trouble = "away";
-    const away = await connect(island);
+  it("has no address to give where X is not set up, or the reef is away", async () => {
+    const reef = islandWith();
+    await begin(reef);
+    await open(reef, SECRET);
+    const off = await connect(reef);
+    reef.trouble = "away";
+    const away = await connect(reef);
 
     expect(off).toBeNull();
     expect(away).toBeNull();
     expect(asked).toHaveLength(3);
   });
 
-  it("signs Pikku out, and shows the island as it then is", async () => {
-    const island = islandWith(onX(true));
-    await begin(island);
-    await open(island, SECRET);
+  it("signs Kotako out, and shows the reef as it then is", async () => {
+    const reef = islandWith(onX(true));
+    await begin(reef);
+    await open(reef, SECRET);
     const before = shown()?.x?.account;
     const leaving = tools().disconnectX();
-    await hear(island);
+    await hear(reef);
     await leaving;
 
-    expect(before?.handle).toBe("pikku_world");
+    expect(before?.handle).toBe("kotako_world");
     expect(asked.at(-1)?.url).toBe("http://localhost/api/admin/x/disconnect");
     expect(shown()?.x?.account).toBeNull();
   });
 
-  it("asks the island for nothing while the door is locked", async () => {
-    const island = islandWith(onX(true));
-    await begin(island);
-    const address = await connect(island);
+  it("asks the reef for nothing while the door is locked", async () => {
+    const reef = islandWith(onX(true));
+    await begin(reef);
+    const address = await connect(reef);
     await tools().disconnectX();
 
     expect(address).toBeNull();
     expect(asked).toHaveLength(0);
-    expect(island.page.x?.account).not.toBeNull();
+    expect(reef.page.x?.account).not.toBeNull();
   });
 });

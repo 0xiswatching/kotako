@@ -1,538 +1,302 @@
 import { describe, expect, it } from "bun:test";
 
-import type { AgentSessionEvent } from "openai/resources/beta/agents/agents";
+import { APIUserAbortError } from "@anthropic-ai/sdk";
 
-import type {
-  ToolCall,
-  ToolResult,
-  TurnOutcome,
-  TurnReader,
-} from "../../src/server/mind/turn.ts";
-import { followTurn, withUsage } from "../../src/server/mind/turn.ts";
-import { event, toAsync } from "../fake-agents-api.ts";
+import type { SessionEvent } from "../../src/server/mind/turn.ts";
+import { CutShortError, followTurn } from "../../src/server/mind/turn.ts";
+import { event, toAsync } from "../fake-claude-api.ts";
 
-const TURN = "turn_1";
+const running = event({
+  processed_at: "2026-01-01T00:00:00.000Z",
+  type: "session.status_running",
+});
 
-const USAGE = {
-  input_tokens: 1200,
-  input_tokens_details: { cached_tokens: 1000 },
-  output_tokens: 30,
-  output_tokens_details: { reasoning_tokens: 12 },
-  total_tokens: 1230,
+const asked = event({ type: "span.model_request_start" });
+
+const said = (text: string): SessionEvent =>
+  event({ content: [{ text, type: "text" }], type: "agent.message" });
+
+const answered = event({
+  is_error: false,
+  model_usage: {
+    cache_creation_input_tokens: 50,
+    cache_read_input_tokens: 1000,
+    input_tokens: 150,
+    output_tokens: 30,
+  },
+  type: "span.model_request_end",
+});
+
+type Why =
+  | "budget_reached"
+  | "end_turn"
+  | "refusal"
+  | "requires_action"
+  | "retries_exhausted";
+
+const idle = (why: Why = "end_turn"): SessionEvent =>
+  event({
+    processed_at: "2026-01-01T00:00:03.000Z",
+    stop_reason: { type: why },
+    type: "session.status_idle",
+  });
+
+const wentWrong = event({
+  error: { message: "Too busy.", type: "model_overloaded_error" },
+  type: "session.error",
+});
+
+const ended = event({
+  processed_at: "2026-01-01T00:00:01.500Z",
+  type: "session.status_terminated",
+});
+
+const follow = (events: SessionEvent[]) =>
+  followTurn({ events: toAsync(events) });
+
+// A stream that breaks after what it has already handed over.
+const breaking = async function* breaking(
+  events: SessionEvent[]
+): AsyncGenerator<SessionEvent> {
+  yield* events;
+
+  throw new APIUserAbortError();
 };
 
-const created = event({
-  session: { id: "sess_1" },
-  type: "agent.session.created",
-});
+/** How following a turn failed. Following that ends well fails the test. */
+const cutShort = async (
+  events: AsyncIterable<SessionEvent>
+): Promise<CutShortError> => {
+  try {
+    await followTurn({ events });
+  } catch (error) {
+    if (error instanceof CutShortError) {
+      return error;
+    }
+  }
 
-const turnCreated = event({
-  turn: { id: TURN, subagent_id: null },
-  turn_id: TURN,
-  type: "agent.session.turn.created",
-});
-
-const callAdded = event({
-  item: {
-    arguments: { place: "patch" },
-    call_id: "call_1",
-    name: "go_to",
-    turn_id: TURN,
-    type: "function_call",
-  },
-  type: "agent.session.turn.item.added",
-});
-
-const actionRequired = event({
-  session: {
-    id: "sess_1",
-    required_actions: [
-      {
-        arguments: { place: "patch" },
-        call_id: "call_1",
-        name: "go_to",
-        turn_id: TURN,
-        type: "function_call",
-      },
-    ],
-  },
-  type: "agent.session.requires_action",
-});
-
-const message = (
-  text: string,
-  phase: "commentary" | "final_answer" | null
-): AgentSessionEvent =>
-  event({
-    item: {
-      content: [{ text, type: "output_text" }],
-      phase,
-      role: "assistant",
-      turn_id: TURN,
-      type: "message",
-    },
-    type: "agent.session.turn.item.done",
-  });
-
-const completed = event({
-  turn: { error: null, id: TURN, usage: USAGE },
-  turn_id: TURN,
-  type: "agent.session.turn.completed",
-  usage: USAGE,
-});
-
-const idle = event({ session: { id: "sess_1" }, type: "agent.session.idle" });
-
-/** Follows the given events, noting every call and every reply. */
-const follow = (events: AgentSessionEvent[], sessionId: string | null) => {
-  const calls: ToolCall[] = [];
-  const replies: ToolResult[] = [];
-  let clock = 0;
-
-  const outcome = followTurn({
-    elapsed: () => {
-      clock += 100;
-
-      return clock;
-    },
-    events: toAsync(events),
-    onCall: (call) => {
-      calls.push(call);
-
-      return call.name === "go_to"
-        ? { ok: true, output: "Walking to the Leafy Patch." }
-        : { error: "You can't do that.", ok: false };
-    },
-    reply: async (_id, result) => {
-      await Promise.resolve();
-      replies.push(result);
-    },
-    sessionId,
-  });
-
-  return { calls, outcome, replies };
+  throw new Error("The turn was followed to its end.");
 };
 
 describe("following a turn", () => {
-  it("answers the tool call and returns the closing answer", async () => {
-    const { calls, outcome, replies } = follow(
-      [
-        created,
-        turnCreated,
-        callAdded,
-        message('{"thought":"Breakfast."}', "final_answer"),
-        completed,
-        idle,
-      ],
-      null
-    );
-
-    const turn = await outcome;
-
-    expect(turn).toMatchObject({
-      calls: 1,
-      error: null,
-      sessionId: "sess_1",
-      status: "completed",
-      text: '{"thought":"Breakfast."}',
-      turnId: TURN,
-    });
-    expect(turn.usage).toStrictEqual({
-      cached: 1000,
-      input: 1200,
-      output: 30,
-      reasoning: 12,
-    });
-    expect(calls).toStrictEqual([
-      {
-        args: { place: "patch" },
-        callId: "call_1",
-        name: "go_to",
-        turnId: TURN,
-      },
+  it("returns the answer, what it used and how long the session worked", async () => {
+    const outcome = await follow([
+      running,
+      asked,
+      said('{"do":{"action":"wait","minutes":5},"thought":""}'),
+      answered,
+      idle(),
     ]);
-    expect(replies).toStrictEqual([
-      {
-        call_id: "call_1",
-        output: "Walking to the Leafy Patch.",
-        success: true,
-        turn_id: TURN,
-        type: "agent.session.input.tool_result",
-      },
-    ]);
-  });
 
-  it("answers a call once, however many times it is announced", async () => {
-    const { outcome, replies } = follow(
-      [turnCreated, callAdded, actionRequired, callAdded, completed, idle],
-      "sess_1"
-    );
-
-    await expect(outcome).resolves.toMatchObject({ calls: 1 });
-    expect(replies).toHaveLength(1);
-  });
-
-  it("sends a refusal back as a failed call with its reason", async () => {
-    const refused = event({
-      item: {
-        arguments: {},
-        call_id: "call_2",
-        name: "fly",
-        turn_id: TURN,
-        type: "function_call",
-      },
-      type: "agent.session.turn.item.added",
-    });
-
-    const { outcome, replies } = follow(
-      [turnCreated, refused, completed, idle],
-      "sess_1"
-    );
-
-    await outcome;
-
-    expect(replies).toStrictEqual([
-      {
-        call_id: "call_2",
-        error: "You can't do that.",
-        success: false,
-        turn_id: TURN,
-        type: "agent.session.input.tool_result",
-      },
-    ]);
-  });
-
-  it("notes when each thing happened", async () => {
-    const { outcome } = follow(
-      [turnCreated, callAdded, message("Done.", null), completed, idle],
-      "sess_1"
-    );
-
-    const { marks } = await outcome;
-
-    expect(marks).toStrictEqual({
-      answer: 300,
-      created: 100,
-      ended: 400,
-      firstCall: 200,
-      idle: 500,
-    });
-  });
-
-  it("does not take commentary for the answer", async () => {
-    const { outcome } = follow(
-      [
-        turnCreated,
-        message("Let me think.", "commentary"),
-        message("Off we go.", "final_answer"),
-        message("Still thinking.", "commentary"),
-        completed,
-        idle,
-      ],
-      "sess_1"
-    );
-
-    await expect(outcome).resolves.toMatchObject({
-      commentary: "Still thinking.",
-      text: "Off we go.",
-    });
-  });
-
-  it("keeps the commentary of a turn that ends with no answer", async () => {
-    const said = follow(
-      [turnCreated, message("Off we go.", "commentary"), completed, idle],
-      "sess_1"
-    );
-
-    const silent = follow([turnCreated, completed, idle], "sess_1");
-
-    await expect(said.outcome).resolves.toMatchObject({
-      commentary: "Off we go.",
-      items: { message: 1 },
-      status: "completed",
-      text: "",
-    });
-    await expect(silent.outcome).resolves.toMatchObject({
+    expect(outcome).toStrictEqual({
       commentary: null,
-      items: {},
-      text: "",
+      error: null,
+      items: {
+        "agent.message": 1,
+        "span.model_request_end": 1,
+        "span.model_request_start": 1,
+      },
+      runningMs: 3000,
+      status: "completed",
+      text: '{"do":{"action":"wait","minutes":5},"thought":""}',
+      usage: {
+        cached: 1000,
+        input: 1200,
+        output: 30,
+        reasoning: 0,
+        written: 50,
+      },
     });
+  });
+
+  it("adds up every request the turn made of the model", async () => {
+    const outcome = await follow([
+      running,
+      asked,
+      answered,
+      asked,
+      said("Done."),
+      answered,
+      idle(),
+    ]);
+
+    expect(outcome.usage).toMatchObject({ input: 2400, output: 60 });
+  });
+
+  it("takes the last thing said for the answer, and keeps what came before it", async () => {
+    const outcome = await follow([
+      running,
+      said("Let me see."),
+      said("The answer."),
+      idle(),
+    ]);
+
+    expect(outcome.text).toBe("The answer.");
+    expect(outcome.commentary).toBe("Let me see.");
+  });
+
+  it("reads only the words of what was said", async () => {
+    const outcome = await follow([
+      running,
+      event({
+        content: [{ type: "redacted" }, { text: "A picture.", type: "text" }],
+        type: "agent.message",
+      }),
+      idle(),
+    ]);
+
+    expect(outcome.text).toBe("A picture.");
+  });
+
+  it("has an empty answer for a turn in which nothing was said", async () => {
+    const outcome = await follow([running, idle()]);
+
+    expect(outcome.text).toBe("");
+    expect(outcome.status).toBe("completed");
   });
 
   it("is not ended by the session being idle before the turn starts", async () => {
-    const { outcome } = follow(
-      [idle, turnCreated, message("Hello.", null), completed, idle],
-      "sess_1"
-    );
+    const outcome = await follow([idle(), running, said("Later."), idle()]);
 
-    await expect(outcome).resolves.toMatchObject({
+    expect(outcome.text).toBe("Later.");
+  });
+
+  it("says when the turn has begun, once", async () => {
+    let begun = 0;
+
+    await followTurn({
+      events: toAsync([running, running, said("Yes."), idle()]),
+      onBegun: () => {
+        begun += 1;
+      },
+    });
+
+    expect(begun).toBe(1);
+  });
+
+  it("has begun once the agent is seen at work, whether or not the session said so", async () => {
+    let begun = 0;
+
+    const outcome = await followTurn({
+      events: toAsync([idle(), asked, said("Yes."), answered, idle()]),
+      onBegun: () => {
+        begun += 1;
+      },
+    });
+
+    expect(outcome).toMatchObject({
+      runningMs: 0,
       status: "completed",
-      text: "Hello.",
+      text: "Yes.",
+    });
+    expect(begun).toBe(1);
+  });
+
+  it("takes no notice of what it has no use for", async () => {
+    const outcome = await follow([
+      running,
+      event({ type: "agent.thinking" }),
+      said("Yes."),
+      idle(),
+    ]);
+
+    expect(outcome.items).toStrictEqual({
+      "agent.message": 1,
+      "agent.thinking": 1,
     });
   });
 
-  it("reports a turn that failed, and why", async () => {
-    const failed = event({
-      turn: {
-        error: { code: "server_overloaded", message: "Try again later." },
-        id: TURN,
-        usage: null,
-      },
-      turn_id: TURN,
-      type: "agent.session.turn.failed",
-      usage: null,
-    });
+  it("counts no time for a turn whose times cannot be read", async () => {
+    const outcome = await follow([
+      event({ processed_at: "then", type: "session.status_running" }),
+      said("Yes."),
+      idle(),
+    ]);
 
-    const { outcome } = follow([turnCreated, failed, idle], "sess_1");
-
-    await expect(outcome).resolves.toMatchObject({
-      error: "server_overloaded: Try again later.",
-      status: "failed",
-      usage: null,
-    });
-  });
-
-  it("ignores the end of a turn that is not the one it is following", async () => {
-    const other = event({
-      turn: { error: null, id: "turn_0", usage: USAGE },
-      turn_id: "turn_0",
-      type: "agent.session.turn.completed",
-      usage: USAGE,
-    });
-
-    const { outcome } = follow(
-      [turnCreated, other, idle, message("Mine.", null), completed, idle],
-      "sess_1"
-    );
-
-    await expect(outcome).resolves.toMatchObject({ text: "Mine." });
-  });
-
-  it("stops when the session itself fails", async () => {
-    const failed = event({
-      session: { error: "Something broke.", id: "sess_1" },
-      type: "agent.session.failed",
-    });
-
-    const { outcome } = follow([turnCreated, failed], "sess_1");
-
-    await expect(outcome).resolves.toMatchObject({
-      error: "Something broke.",
-      status: "failed",
-    });
-  });
-
-  it("throws if the stream ends before the turn does", async () => {
-    const { outcome } = follow([turnCreated, callAdded], "sess_1");
-
-    await expect(outcome).rejects.toThrow(
-      "The event stream ended before the turn did."
-    );
-  });
-
-  it("takes no notice of what another turn says", async () => {
-    const other = event({
-      item: {
-        content: [{ text: "Not mine.", type: "output_text" }],
-        phase: "final_answer",
-        role: "assistant",
-        turn_id: "turn_0",
-        type: "message",
-      },
-      type: "agent.session.turn.item.done",
-    });
-
-    const { outcome } = follow(
-      [turnCreated, message("Mine.", "final_answer"), other, completed, idle],
-      "sess_1"
-    );
-
-    await expect(outcome).resolves.toMatchObject({
-      items: { message: 1 },
-      text: "Mine.",
-    });
-  });
-
-  it("answers nothing that is added to the turn but a tool call", async () => {
-    const searching = event({
-      item: {
-        id: "ws_1",
-        status: "in_progress",
-        turn_id: TURN,
-        type: "web_search_call",
-      },
-      type: "agent.session.turn.item.added",
-    });
-
-    const { calls, outcome, replies } = follow(
-      [turnCreated, searching, message("Found it.", null), completed, idle],
-      "sess_1"
-    );
-
-    const turn = await outcome;
-
-    expect(turn).toMatchObject({ calls: 0, text: "Found it." });
-    expect(turn.marks.firstCall).toBeNull();
-    expect(calls).toStrictEqual([]);
-    expect(replies).toStrictEqual([]);
-  });
-
-  it("stops when the session reaches its spending limit", async () => {
-    const spent = event({
-      session: { id: "sess_1" },
-      type: "agent.session.budget_reached",
-    });
-
-    const { outcome } = follow([turnCreated, spent], null);
-
-    await expect(outcome).resolves.toMatchObject({
-      error: "The session reached its spending limit.",
-      sessionId: "sess_1",
-      status: "failed",
-    });
-  });
-
-  it("keeps how a turn ended when the limit is reached after it", async () => {
-    const spent = event({
-      session: { id: "sess_1" },
-      type: "agent.session.budget_reached",
-    });
-
-    const { outcome } = follow(
-      [turnCreated, message("Done.", null), completed, spent],
-      "sess_1"
-    );
-
-    await expect(outcome).resolves.toMatchObject({
-      error: "The session reached its spending limit.",
-      status: "completed",
-      text: "Done.",
-    });
-  });
-
-  it("gives the reason a stream gave for a session that then failed", async () => {
-    const coded = event({
-      error: { code: "rate_limited", message: "Slow down.", type: "limit" },
-      type: "error",
-    });
-
-    const failed = event({
-      session: { error: "Something broke.", id: "sess_1" },
-      type: "agent.session.failed",
-    });
-
-    const { outcome } = follow([turnCreated, coded, failed], "sess_1");
-
-    await expect(outcome).resolves.toMatchObject({
-      error: "rate_limited: Slow down.",
-      status: "failed",
-    });
-  });
-
-  it("names the kind of error when the stream gives no code for it", async () => {
-    const uncoded = event({
-      error: { code: null, message: "No such thing.", type: "invalid_request" },
-      type: "error",
-    });
-
-    const failed = event({
-      session: { error: null, id: "sess_1" },
-      type: "agent.session.failed",
-    });
-
-    const { outcome } = follow([uncoded, failed], null);
-
-    await expect(outcome).resolves.toMatchObject({
-      error: "invalid_request: No such thing.",
-      sessionId: "sess_1",
-      turnId: null,
-    });
-  });
-
-  it("throws if a turn ends before the session has been named", async () => {
-    const { outcome } = follow([turnCreated, completed, idle], null);
-
-    await expect(outcome).rejects.toThrow(
-      "The stream ended a turn without naming its session."
-    );
-  });
-
-  it("throws if a tool is called before the session has been named", async () => {
-    const { calls, outcome } = follow([turnCreated, callAdded], null);
-
-    await expect(outcome).rejects.toThrow(
-      "A tool call arrived before the session was named."
-    );
-    expect(calls).toStrictEqual([]);
+    expect(outcome.runningMs).toBe(0);
   });
 });
 
-/** A turn as it comes off the stream, which never carries the usage. */
-const ENDED: TurnOutcome = {
-  calls: 0,
-  commentary: null,
-  error: null,
-  items: {},
-  marks: { answer: 5, created: 1, ended: 6, firstCall: null, idle: 7 },
-  sessionId: "sess_1",
-  status: "completed",
-  text: "Done.",
-  turnId: TURN,
-  usage: null,
-};
-
-/** Reads a turn back, giving its usage only from the given read onwards. */
-const readerFrom = (read: number) => {
-  let reads = 0;
-
-  const turns: TurnReader = {
-    retrieve: () => {
-      reads += 1;
-
-      return Promise.resolve({ usage: reads >= read ? USAGE : null });
-    },
-  };
-
-  return { reads: () => reads, turns };
-};
-
-const QUICK = { everyMs: 1, forMs: 1000 };
-
-describe("a turn's usage", () => {
-  it("is read back once the API has added it", async () => {
-    const { reads, turns } = readerFrom(3);
-    const outcome = await withUsage(turns, ENDED, QUICK);
-
-    expect(outcome.usage).toStrictEqual({
-      cached: 1000,
-      input: 1200,
-      output: 30,
-      reasoning: 12,
+describe("a turn read back from a session set to work as it opened", () => {
+  it("has already begun, and has no time of its own", async () => {
+    const outcome = await followTurn({
+      events: toAsync([asked, said("Made."), answered, idle()]),
+      underWay: true,
     });
-    expect(reads()).toBe(3);
+
+    expect(outcome).toMatchObject({
+      runningMs: 0,
+      status: "completed",
+      text: "Made.",
+    });
+  });
+});
+
+describe("a turn that does not end as it should", () => {
+  it("fails, and says why the session stopped", async () => {
+    const refused = await follow([running, idle("refusal")]);
+    const spent = await follow([running, idle("budget_reached")]);
+    const waiting = await follow([running, idle("requires_action")]);
+    const gaveUp = await follow([running, idle("retries_exhausted")]);
+
+    expect(refused).toMatchObject({
+      error: "The model would not answer.",
+      status: "failed",
+    });
+    expect(spent.error).toBe("The session reached its spending limit.");
+    expect(waiting.error).toBe(
+      "The session is waiting on a tool it was never given."
+    );
+    expect(gaveUp.error).toBe("The session gave up after trying again.");
   });
 
-  it("is not asked for when it is already known", async () => {
-    const { reads, turns } = readerFrom(1);
-    const known = { cached: 1, input: 2, output: 3, reasoning: 0 };
-    const outcome = await withUsage(turns, { ...ENDED, usage: known }, QUICK);
+  it("gives the session's own reason, if it gave one", async () => {
+    const outcome = await follow([
+      running,
+      answered,
+      wentWrong,
+      idle("retries_exhausted"),
+    ]);
 
-    expect(outcome.usage).toBe(known);
-    expect(reads()).toBe(0);
+    expect(outcome).toMatchObject({
+      error: "model_overloaded_error: Too busy.",
+      status: "failed",
+      usage: { input: 1200 },
+    });
   });
 
-  it("is left empty if it never turns up", async () => {
-    const { turns } = readerFrom(Number.POSITIVE_INFINITY);
-    const outcome = await withUsage(turns, ENDED, { everyMs: 1, forMs: 10 });
+  it("is not failed by an error the session got over", async () => {
+    const outcome = await follow([running, wentWrong, said("Yes."), idle()]);
 
-    expect(outcome.usage).toBeNull();
+    expect(outcome).toMatchObject({ error: null, status: "completed" });
   });
 
-  it("is left empty if the turn cannot be read", async () => {
-    const turns: TurnReader = {
-      retrieve: () => Promise.reject(new Error("Gone.")),
-    };
+  it("fails when the session ends, with its reason if it gave one", async () => {
+    const plain = await follow([running, ended]);
+    const reasoned = await follow([running, wentWrong, ended]);
 
-    await expect(withUsage(turns, ENDED, QUICK)).resolves.toStrictEqual(ENDED);
+    expect(plain).toMatchObject({
+      error: "The session ended.",
+      runningMs: 1500,
+      status: "failed",
+    });
+    expect(reasoned.error).toBe("model_overloaded_error: Too busy.");
+  });
+});
+
+describe("a turn that is not followed to its end", () => {
+  it("is cut short when the events stop first, with what it had used", async () => {
+    const failure = await cutShort(toAsync([running, answered]));
+
+    expect(failure.name).toBe("CutShortError");
+    expect(failure.message).toBe("The events ended before the turn did.");
+    expect(failure.usage).toMatchObject({ input: 1200, output: 30 });
+  });
+
+  it("is cut short when reading them goes wrong, and says how", async () => {
+    const failure = await cutShort(breaking([running, answered]));
+
+    expect(failure.message).toBe("Timed out.");
+    expect(failure.usage).toMatchObject({ input: 1200 });
   });
 });

@@ -197,8 +197,8 @@ const UPPER_SHORE = FACETS.filter(
 
 /** A facet of the land, and what the land is like where it lies. */
 interface Land extends Facet {
-  /** How much it belongs to the Cove, and to a track, from 0 to 1. */
-  cove: number;
+  /** How much it belongs to the Shallows, and to a track, from 0 to 1. */
+  shallows: number;
   track: number;
   /** How much grows there, and how well watered it is, from 0 to 1. */
   lush: number;
@@ -210,7 +210,7 @@ const landOf = (facet: Facet): Land => {
 
   return {
     ...facet,
-    cove: coveShare(point),
+    shallows: coveShare(point),
     lush: lushAt(point),
     track: trackShare(nearestOnTracks(point).distance),
     wet: wetAt(point),
@@ -227,8 +227,8 @@ const DRYING = FACETS.filter(
 ).map((facet) => landOf(facet));
 
 /** Whether a facet is level limestone, with no sand, track or grass on it. */
-const isBareStone = ({ cove, lush, steep, track }: Land): boolean =>
-  cove === 0 && track === 0 && lush === 0 && steep <= LEVEL;
+const isBareStone = ({ shallows, lush, steep, track }: Land): boolean =>
+  shallows === 0 && track === 0 && lush === 0 && steep <= LEVEL;
 
 describe("the island's ground as it is drawn", () => {
   it("is a facet for every triangle of the ground, corner for corner", () => {
@@ -394,10 +394,10 @@ describe("the colour of the dry land", () => {
     expect(other).toHaveLength(0);
   });
 
-  it("is sand in the Cove", () => {
+  it("is sand in the Shallows", () => {
     const beach = DRY.filter(
-      ({ cove, lush, steep, track }) =>
-        cove === 1 && track === 0 && lush === 0 && steep <= LEVEL
+      ({ shallows, lush, steep, track }) =>
+        shallows === 1 && track === 0 && lush === 0 && steep <= LEVEL
     );
 
     const other = beach.filter(({ colour }) => !isShadeOf(colour, SAND, NUDGE));
@@ -408,8 +408,8 @@ describe("the colour of the dry land", () => {
 
   it("is worn paler along a track, four parts track to one of stone", () => {
     const worn = DRY.filter(
-      ({ cove, lush, steep, track }) =>
-        cove === 0 && track === 1 && lush === 0 && steep <= LEVEL
+      ({ shallows, lush, steep, track }) =>
+        shallows === 0 && track === 1 && lush === 0 && steep <= LEVEL
     );
 
     const other = worn.filter(
@@ -422,8 +422,8 @@ describe("the colour of the dry land", () => {
 
   it("is bare rock face where it is steep, though grass grows all about", () => {
     const sheer = DRY.filter(
-      ({ cove, lush, steep, track }) =>
-        cove === 0 && track === 0 && lush > 0 && steep >= TOO_STEEP
+      ({ shallows, lush, steep, track }) =>
+        shallows === 0 && track === 0 && lush > 0 && steep >= TOO_STEEP
     );
 
     const face = sheer.map(({ colour }) => towards(colour, STONE, STONE_FACE));
@@ -442,8 +442,8 @@ describe("the colour of the dry land", () => {
 
   it("is green where the grass is thick, and greener still by the water", () => {
     const open = DRY.filter(
-      ({ cove, steep, track }) =>
-        cove === 0 && track === 0 && steep <= HOLDS_SOIL
+      ({ shallows, steep, track }) =>
+        shallows === 0 && track === 0 && steep <= HOLDS_SOIL
     );
 
     const bare = spanOf(
@@ -457,7 +457,7 @@ describe("the colour of the dry land", () => {
     const fresh = spanOf(watered.map((facet) => greenOf(facet)));
 
     expect(parched.length).toBeGreaterThan(1000);
-    expect(watered.length).toBeGreaterThan(300);
+    expect(watered.length).toBeGreaterThan(200);
     expect(dried.least).toBeGreaterThan(bare.most + 0.05);
     expect(fresh.least).toBeGreaterThan(dried.mean + 0.1);
   });

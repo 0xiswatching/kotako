@@ -4,7 +4,7 @@ export default defineMeta({
   pages: [
     "index",
     "quickstart",
-    "island",
+    "reef",
     "mind",
     "viewer",
     "running",

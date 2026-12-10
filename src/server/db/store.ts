@@ -1,4 +1,5 @@
 import type { ActionResult } from "../../world/actions.ts";
+import type { CoinOnReef } from "../../world/viewer.ts";
 import { NOTHING_FOUND } from "../../world/world.ts";
 import type { World, WorldEvent, WorldEventKind } from "../../world/world.ts";
 import type { ClockAnchor } from "../clock-anchor.ts";
@@ -12,13 +13,15 @@ import type { MemoryState, Proposal, Report } from "../memory/memory.ts";
 import { emptyMemory } from "../memory/memory.ts";
 import type { QuestionState } from "../memory/questions.ts";
 import { emptyQuestions } from "../memory/questions.ts";
+import type { Usage } from "../mind/cost.ts";
 import type { Settled, Spend } from "../mind/mind.ts";
 import type { SessionState } from "../mind/session-mind.ts";
+import type { Fixtures } from "../mind/sessions.ts";
 import type { XState } from "../x.ts";
 import { NO_X } from "../x.ts";
 
 /**
- * Pikku's tables in the Durable Object's SQLite database. The Agents SDK
+ * Kotako's tables in the Durable Object's SQLite database. The Agents SDK
  * keeps its own tables alongside, all prefixed `cf_agents_`.
  */
 
@@ -245,45 +248,25 @@ const MIGRATIONS: readonly string[] = [
     dollars REAL NOT NULL
   );
   `,
-  // The need for company was renamed the social need.
+  // Pikku, which Kotako was forked from, renamed a need here in the worlds it
+  // had stored. No Kotako was ever stored in the older form, so there is
+  // nothing to change. The step stays, so that every later one keeps its
+  // number.
   `
-  UPDATE world
-  SET state = json_remove(
-    json_set(
-      state,
-      '$.creature.needs.social',
-      json_extract(state, '$.creature.needs.company')
-    ),
-    '$.creature.needs.company'
-  )
-  WHERE json_extract(state, '$.creature.needs.company') IS NOT NULL;
+  SELECT 1;
   `,
   // What is told of a gift is kept with the gift's ID, so that the line can
-  // go with the gift if an admin takes it off the island.
+  // go with the gift if an admin takes it off the reef.
   `
   ALTER TABLE gifts ADD COLUMN removed_at INTEGER;
   ALTER TABLE events ADD COLUMN gift TEXT;
   CREATE INDEX events_gift ON events (gift) WHERE gift IS NOT NULL;
   `,
-  // The Milk Bar became the Cafe. Its ID is changed wherever one is kept, and
-  // its name in what Pikku remembers, which is matched to places by name. The
-  // diary keeps the name it had: what was written then is left as written.
+  // Pikku renamed one of its places here, in the worlds it had stored. No
+  // Kotako ever had a place by the older name, so this step changes nothing
+  // either, and stays for the same reason.
   `
-  UPDATE world SET state = replace(state, 'milk-bar', 'cafe');
-  UPDATE loop SET state = replace(state, 'milk-bar', 'cafe');
-  UPDATE mind SET state = replace(state, 'milk-bar', 'cafe');
-  UPDATE thoughts SET place = 'cafe' WHERE place = 'milk-bar';
-  UPDATE thoughts SET action = replace(action, 'milk-bar', 'cafe')
-  WHERE action LIKE '%milk-bar%';
-  UPDATE turns SET action = replace(action, 'milk-bar', 'cafe')
-  WHERE action LIKE '%milk-bar%';
-  UPDATE actions
-  SET action = replace(action, 'milk-bar', 'cafe'),
-      result = replace(result, 'milk-bar', 'cafe')
-  WHERE action LIKE '%milk-bar%' OR result LIKE '%milk-bar%';
-  UPDATE gifts SET place = 'cafe' WHERE place = 'milk-bar';
-  UPDATE memory
-  SET state = replace(replace(state, 'Milk Bar', 'Cafe'), 'milk bar', 'cafe');
+  SELECT 1;
   `,
   // What the watch last sent word of. With no row, the last word was that
   // all is well, or none has been sent yet.
@@ -294,18 +277,18 @@ const MIGRATIONS: readonly string[] = [
     real_at INTEGER NOT NULL
   );
   `,
-  // What Pikku wonders about, and what it has come to think.
+  // What Kotako wonders about, and what it has come to think.
   `
   CREATE TABLE questions (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     state TEXT NOT NULL
   );
   `,
-  // The letterbox went up at the Hollow, and everything a visitor leaves
-  // goes into it. Whatever was lying about the island waiting to be come
-  // across is in it now, and one Pikku had begun to look at is put back.
+  // The doorstep went up at the Den, and everything a visitor leaves
+  // goes into it. Whatever was lying about the reef waiting to be come
+  // across is in it now, and one Kotako had begun to look at is put back.
   `
-  UPDATE gifts SET place = 'hollow', found_at = NULL
+  UPDATE gifts SET place = 'den', found_at = NULL
   WHERE status != 'judged' AND place IS NOT NULL;
   `,
   // What is left is counted by where it was sent from as well as by who left
@@ -314,8 +297,8 @@ const MIGRATIONS: readonly string[] = [
   ALTER TABLE gifts ADD COLUMN source TEXT;
   CREATE INDEX gifts_source ON gifts (source) WHERE source IS NOT NULL;
   `,
-  // Pikku's name on X: the sign-in, what has been written to Pikku there,
-  // what Pikku has written, and who has asked not to be written to.
+  // Kotako's name on X: the sign-in, what has been written to Kotako there,
+  // what Kotako has written, and who has asked not to be written to.
   `
   CREATE TABLE x (
     id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -359,6 +342,64 @@ const MIGRATIONS: readonly string[] = [
     real_at INTEGER NOT NULL
   );
   `,
+  `
+  CREATE TABLE fixtures (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    state TEXT NOT NULL
+  );
+  CREATE TABLE checks (
+    real_at INTEGER PRIMARY KEY,
+    calls INTEGER NOT NULL DEFAULT 0,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    cached_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    dollars REAL NOT NULL DEFAULT 0
+  );
+  `,
+  `
+  CREATE TABLE coin (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    state TEXT NOT NULL
+  );
+  `,
+  `
+  ALTER TABLE gifts ADD COLUMN wallet TEXT;
+  CREATE TABLE shells (
+    gift TEXT PRIMARY KEY,
+    wallet TEXT NOT NULL,
+    lamports INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    real_at INTEGER NOT NULL,
+    tries INTEGER NOT NULL DEFAULT 0,
+    signature TEXT,
+    last_valid INTEGER,
+    error TEXT
+  );
+  CREATE INDEX shells_by_status ON shells (status, real_at);
+  `,
+  // A drawing to go with a post: it is drawn as a thing at the workbench
+  // is, and handed to the post, which waits for it.
+  `
+  ALTER TABLE makes ADD COLUMN for_post INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE x_posts ADD COLUMN wanted TEXT;
+  ALTER TABLE x_posts ADD COLUMN picture TEXT;
+  ALTER TABLE x_posts ADD COLUMN title TEXT;
+  ALTER TABLE x_posts ADD COLUMN shows TEXT;
+  `,
+  // What the visiting fish did by Kotako, kept until Kotako is told it, and
+  // the sea glass each visitor has left, to hold them to a few a day.
+  `
+  CREATE TABLE fish_doings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    real_at INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    hue REAL NOT NULL,
+    who TEXT NOT NULL,
+    told INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX fish_doings_by_who ON fish_doings (who, kind, real_at);
+  `,
 ];
 
 /**
@@ -401,6 +442,8 @@ type SavedInterest = Pick<Interest, "subject" | "touchedOn" | "weight"> &
  */
 interface Saved {
   clock: ClockAnchor;
+  coin: CoinState;
+  fixtures: Fixtures;
   interests: readonly SavedInterest[];
   loop: LoopState;
   memory: MemoryState;
@@ -458,7 +501,7 @@ export const loadClock = (sql: SqlStorage): ClockAnchor | null =>
   loadState(sql, "clock");
 
 /**
- * What is kept about Pikku's name on X. A Pikku that has never had one has
+ * What is kept about Kotako's name on X. A Kotako that has never had one has
  * nothing kept, and one kept before a field was added is given its default.
  */
 export const loadX = (sql: SqlStorage): XState => ({
@@ -493,7 +536,43 @@ export const saveMind = (sql: SqlStorage, state: SessionState): void => {
   saveState(sql, "mind", state);
 };
 
-/** What Pikku remembers. Before the first sleep, that is nothing. */
+/**
+ * The agent and the environment this world's sessions are opened with, once
+ * they have been made. They are kept by the model's maker, and these are
+ * only their names there.
+ */
+export const loadFixtures = (sql: SqlStorage): Fixtures | null =>
+  loadState(sql, "fixtures");
+
+export const saveFixtures = (
+  sql: SqlStorage,
+  fixtures: Fixtures | null
+): void => {
+  if (fixtures === null) {
+    sql.exec("DELETE FROM fixtures");
+
+    return;
+  }
+
+  saveState(sql, "fixtures", fixtures);
+};
+
+/** What was last read of Kotako's coin, and when it was last asked after. */
+export interface CoinState {
+  /** When Solana was last asked, in real milliseconds. */
+  askedAt: number;
+  /** What it said, or null before it has said anything. */
+  seen: CoinOnReef | null;
+}
+
+export const loadCoin = (sql: SqlStorage): CoinState =>
+  loadState(sql, "coin") ?? { askedAt: 0, seen: null };
+
+export const saveCoin = (sql: SqlStorage, state: CoinState): void => {
+  saveState(sql, "coin", state);
+};
+
+/** What Kotako remembers. Before the first sleep, that is nothing. */
 export const loadMemory = (sql: SqlStorage): MemoryState => {
   // A memory saved before a field was added is given that field's default.
   const stored: Partial<MemoryState> | null = loadState(sql, "memory");
@@ -505,7 +584,7 @@ export const saveMemory = (sql: SqlStorage, state: MemoryState): void => {
   saveState(sql, "memory", state);
 };
 
-/** What Pikku wonders about. Before the first sleep, that is nothing. */
+/** What Kotako wonders about. Before the first sleep, that is nothing. */
 export const loadQuestions = (sql: SqlStorage): QuestionState => {
   const stored: Partial<QuestionState> | null = loadState(sql, "questions");
 
@@ -627,7 +706,7 @@ export const logThought = (sql: SqlStorage, thought: Thought): void => {
 };
 
 /**
- * Everything Pikku thought on one day, oldest first. Every turn's thought is
+ * Everything Kotako thought on one day, oldest first. Every turn's thought is
  * on record as it was given. One given again word for word on the very next
  * turn is read back as one thought.
  */
@@ -703,6 +782,38 @@ export const settleTurn = (sql: SqlStorage, settled: Settled): void => {
   );
 };
 
+/** Checks are counted by the hour they were made in. */
+const CHECK_HOUR_MS = 3_600_000;
+
+/**
+ * Counts one check of whether something is fit to show. There are hundreds
+ * a day and each costs very little, so they are kept as one line an hour and
+ * not one each.
+ */
+export const countCheck = (
+  sql: SqlStorage,
+  realAt: number,
+  dollars: number,
+  usage: Usage
+): void => {
+  sql.exec(
+    `INSERT INTO checks (
+       real_at, calls, input_tokens, cached_tokens, output_tokens, dollars
+     ) VALUES (?, 1, ?, ?, ?, ?)
+     ON CONFLICT (real_at) DO UPDATE SET
+       calls = calls + 1,
+       input_tokens = input_tokens + excluded.input_tokens,
+       cached_tokens = cached_tokens + excluded.cached_tokens,
+       output_tokens = output_tokens + excluded.output_tokens,
+       dollars = dollars + excluded.dollars`,
+    Math.floor(realAt / CHECK_HOUR_MS) * CHECK_HOUR_MS,
+    usage.input,
+    usage.cached,
+    usage.output,
+    dollars
+  );
+};
+
 /** What has been spent on models, in dollars, since a real time. */
 export const spentSince = (sql: SqlStorage, realAt: number): number =>
   sql
@@ -717,8 +828,10 @@ export const spentSince = (sql: SqlStorage, realAt: number): number =>
          COALESCE((SELECT SUM(dollars) FROM makes WHERE real_at >= ?), 0) +
          COALESCE(
            (SELECT SUM(dollars) FROM x_mentions WHERE judged_real_at >= ?), 0
-         )
+         ) +
+         COALESCE((SELECT SUM(dollars) FROM checks WHERE real_at >= ?), 0)
          AS dollars`,
+      realAt,
       realAt,
       realAt,
       realAt,
@@ -838,7 +951,7 @@ export const abandonSleeps = (sql: SqlStorage): void => {
 };
 
 /**
- * A day before a given one that Pikku thought on and that nothing has gone
+ * A day before a given one that Kotako thought on and that nothing has gone
  * over, or null if there is none. It is the latest such day, and it has to
  * be later than every day that was begun on: a day that failed is not gone
  * back to, and a world that went a long while with nothing remembered is
@@ -853,7 +966,7 @@ export const missedDay = (sql: SqlStorage, before: number): number | null =>
     )
     .one().day;
 
-/** Something Pikku sat down at the old computer to look up. */
+/** Something Kotako went to the panel to look up. */
 export interface Asked {
   /** The call that asked for it. One call is one look. */
   callId: string;
@@ -981,7 +1094,7 @@ export interface Looked {
   reading: Reading | null;
 }
 
-/** The looks that are over and that Pikku has not been told about. */
+/** The looks that are over and that Kotako has not been told about. */
 export const untoldReads = (sql: SqlStorage): Looked[] =>
   sql
     .exec<ReadRow>(
@@ -1016,7 +1129,7 @@ export const markTold = (sql: SqlStorage, id: number, at: number): void => {
 };
 
 /**
- * What Pikku has been curious about. An interest saved before the days it
+ * What Kotako has been curious about. An interest saved before the days it
  * came up on were counted is taken to have come up on one.
  */
 export const loadInterests = (sql: SqlStorage): Interest[] =>

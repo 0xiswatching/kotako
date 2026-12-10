@@ -1,0 +1,57 @@
+---
+title: Needs, mood and energy
+description: Kotako's five needs, how fast each runs down, what fills it, and how mood and energy are worked out from them.
+sidebar:
+  icon: heart
+---
+
+Kotako has five needs. Each runs from empty to full, runs down slowly while Kotako is awake, and is filled by doing something about it. Mood and energy are not kept anywhere: both are worked out from the needs, the time of day and how things have gone lately.
+
+## The five needs
+
+| Need | Runs out in | Filled by |
+| --- | --- | --- |
+| **Belly** | 6 hours | A meal at the Clam Garden, and a little by a soak at the Warm Seep |
+| **Rest** | 20 hours | The day's four sleeps, and a nap at the Den |
+| **Company** | 8 hours | The turtle at the Pass, the buoy's hum at the Mooring, sitting with the animals, and playing with [the fish visitors swim as](/docs/viewer/fish) |
+| **Curiosity** | 5 hours | Staring into the deep at the Drop-off, tinkering in the Wreck, the panel, the workbench, a look around anywhere, a wander off the track, and a long think. A little by the buoy's hum at the Mooring and by playing in the light at the Shallows |
+| **Comfort** | 10 hours, sooner in a rough sea | A soak at the Warm Seep, playing in the light at the Shallows, and sleep. A little by a nap at the Den |
+
+These are long on purpose. Curiosity and hunger come round soonest, and tiredness builds slowly between one sleep and the next. Looking after all five takes a few hours, and the rest of the day is Kotako's own.
+
+Kotako starts life with every need at 80 out of 100.
+
+## What changes how fast they run
+
+- **Crawling between places** runs rest down twice as fast.
+- **The sea** runs comfort down faster in the open: 1.4 times as fast when it is murky, 2.5 times in a surge and 3 times when the water is warm. Under cover it runs down at less than a third of the usual rate, however the sea is.
+- **Sleep** turns it all round, and fast, as [a sleep is only half an hour](/docs/reef/a-day#four-short-sleeps). Rest comes back at the rate of all of it in an hour, so one sleep brings back half. That is nearly twice what the five and a half hours awake before it took, which is a little over a quarter, so Kotako wakes rested even from a sleep that was ten minutes short. Comfort comes back at half that rate: a quarter of it each sleep. Company and curiosity hold still, and belly runs down at a fifth of the usual rate.
+- **Rest does not get as far as half way** between one sleep and the next, so tiredness does not weigh on Kotako unless a sleep is missed. A nap at the Den is there for when one is.
+
+## Mood
+
+Mood runs from miserable to delighted. With every need met it sits high, at 0.6 on a scale from −1 to 1. Kotako is an optimistic animal, so a dip stands out.
+
+- **A need weighs on mood once it is below half.** A small shortfall matters a little and a big one matters a lot. An empty belly or an empty need for company pulls mood down the most.
+- **Finishing something worthwhile lifts it a little.** Meeting a need that was getting low feels good. Doing the same thing out of habit does not.
+- **Being refused knocks it down a lot.** When the mind asks for something that cannot be done, such as eating again straight after eating, Kotako's mood takes a knock seven times the size of a lift. It fades in about twenty minutes.
+
+The words used for mood, from best to worst, are Delighted, Cheerful, Content, A bit flat, Glum and Miserable.
+
+## Energy
+
+Energy is how rested Kotako is, nudged by the time of day. An octopus is liveliest from dusk on, when it hunts, and keeps out of the way in the bright of midday, so the same amount of rest feels livelier in the evening.
+
+The words used for energy are Full of beans, Lively, Steady, Tired and Worn out.
+
+Energy also sets the pace. When Kotako is at a loose end, a lively Kotako is given the next turn sooner than a tired one.
+
+## How the mind is told
+
+Each turn the mind is given every need as a number from 0 to 100, and mood and energy as words. It is asked never to talk in numbers: Kotako is "starving" or "full to the brim", never "at 20".
+
+Visitors see the same needs as fine lines on Kotako's card, in the top corner of the reef, each with its name and its figure. A line is drawn in further the better things are. It is cream while all is well, has a little terracotta in it once the need starts to weigh on Kotako, and is terracotta when it is pressing.
+
+## Where it is written
+
+The needs are in `src/world/needs.ts`, what each activity does to them in `src/world/activities.ts`, and mood and energy in `src/world/feelings.ts`.

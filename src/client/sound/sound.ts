@@ -4,13 +4,13 @@ import { SILENCE } from "./mix.ts";
 import type { Mix } from "./mix.ts";
 
 /**
- * Whether the island can be heard, which is for whoever is looking at it to
+ * Whether the reef can be heard, which is for whoever is looking at it to
  * say: it is silent until they ask, and what they asked for is remembered.
  * Everything that makes a sound goes through here, and nothing that does is
  * fetched until sound is first wanted.
  */
 
-const KEY = "pikku-sound";
+const KEY = "kotako-sound";
 const ON = "on";
 
 /**
@@ -34,6 +34,18 @@ const PLAYED = "playback";
 /** Whichever kind the browser would choose by itself. */
 const THE_BROWSERS_OWN = "auto";
 
+/** Whether whoever is looking has said yet whether they want sound. */
+const ASKED = "kotako-sound-asked";
+const ANSWERED = "yes";
+
+/** Whether they have: by turning it on once, or by saying to leave it off. */
+export const hasAnswered = (): boolean => kept(ASKED) === ANSWERED;
+
+/** Notes that they have, so that they are not asked again. */
+export const answer = (): void => {
+  keep(ASKED, ANSWERED);
+};
+
 const remember = (wanted: boolean): void => {
   keep(KEY, wanted ? ON : null);
 };
@@ -48,14 +60,14 @@ let levels: Mix = SILENCE;
 const listeners = new Set<() => void>();
 
 /**
- * Says what kind of sound the island's is. An iPhone takes sound made in
- * code for the kind that goes quiet when the phone is on silent, and so it
- * was never heard on one that is. Whoever turns the sound on has asked to
+ * Says what kind of sound the reef's is. An iPhone takes sound that a page
+ * mixes for itself, as this is, for the kind that goes quiet when the phone
+ * is on silent, and so it was never heard on one that is. Whoever turns the sound on has asked to
  * hear it, as whoever starts a video has, so for as long as it is on it is
  * said to be the kind a video's is. A browser with no say in it is left be.
  *
  * Sound of that kind has the phone to itself: music from another app stops
- * when the island's begins.
+ * when the reef's begins.
  *
  * Safari heeds this only from a page that may ask for the microphone, which
  * nothing here ever does. The site's own `Permissions-Policy` header says no
@@ -95,7 +107,7 @@ const letGo = async (context: AudioContext): Promise<void> => {
  * through it has arrived, the tap is long over.
  *
  * Either half can fail: a browser may refuse the way out, and what plays
- * through it may not arrive. The island is then left silent, and the next
+ * through it may not arrive. The reef is then left silent, and the next
  * click, tap or key tries again, for as long as sound is wanted.
  */
 const start = async (): Promise<void> => {
@@ -192,6 +204,7 @@ export const setSound = (wanted: boolean): void => {
   remember(wanted);
 
   if (wanted) {
+    answer();
     void start();
   } else {
     engine?.stop();
@@ -204,7 +217,7 @@ export const setSound = (wanted: boolean): void => {
   }
 };
 
-/** Says what the island sounds like now, for when there is sound. */
+/** Says what the reef sounds like now, for when there is sound. */
 export const hear = (mix: Mix): void => {
   levels = mix;
   engine?.mix(mix);

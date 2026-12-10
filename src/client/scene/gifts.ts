@@ -1,18 +1,18 @@
 import type { GiftOnMap } from "../../world/gifts.ts";
-import { LETTERBOX_PLACE, waitingIn } from "../../world/gifts.ts";
+import { DOORSTEP_PLACE, waitingIn } from "../../world/gifts.ts";
 import { PLACES, PLACE_IDS } from "../../world/map.ts";
 
-/** What is in the letterbox, in words, for anyone who cannot see it. */
-export const describeLetterbox = (waiting: number): string =>
-  `The letterbox at ${PLACES[LETTERBOX_PLACE].name}: ${waiting} waiting for Pikku to look in`;
+/** What is on the doorstep, in words, for anyone who cannot see it. */
+export const describeDoorstep = (waiting: number): string =>
+  `The doorstep at ${PLACES[DOORSTEP_PLACE].name}: ${waiting} waiting for Kotako to look in`;
 
-/** What Pikku kept at a place, in words, for anyone who cannot see it. */
+/** What Kotako kept at a place, in words, for anyone who cannot see it. */
 export const describeMarks = (place: string, kept: number): string =>
-  `${place}: ${kept} that Pikku kept`;
+  `${place}: ${kept} that Kotako kept`;
 
 /**
- * What visitors have left on the island: a line for the letterbox if there
- * is anything in it, then one for each place with something Pikku kept.
+ * What visitors have left on the reef: a line for the doorstep if there
+ * is anything on it, then one for each place with something Kotako kept.
  */
 export const describeGifts = (gifts: readonly GiftOnMap[]): string[] => {
   const waiting = waitingIn(gifts);
@@ -24,7 +24,7 @@ export const describeGifts = (gifts: readonly GiftOnMap[]): string[] => {
   })).filter((place) => place.count > 0);
 
   return [
-    ...(waiting > 0 ? [describeLetterbox(waiting)] : []),
+    ...(waiting > 0 ? [describeDoorstep(waiting)] : []),
     ...kept.map((place) => describeMarks(PLACES[place.id].name, place.count)),
   ];
 };

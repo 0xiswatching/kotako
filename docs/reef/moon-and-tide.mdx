@@ -1,0 +1,57 @@
+---
+title: Moon and tide
+description: The reef's moon keeps the real moon's month, and its sea rises and falls after it, leaving the tide pools out of the water at low tide. Both are worked out from the time, so nothing has to be stored.
+sidebar:
+  icon: moon
+---
+
+The reef has a moon that waxes and wanes, and a sea that comes in and goes out. They are there so that one day is not the same as the next, and so that there is something to notice. The moon is not for anything. The tide decides one thing: when [the tide pools](#what-the-tide-uncovers) at the Shallows can be gone out to.
+
+## How the moon is decided
+
+The moon is a pure function of the time. It keeps the real moon's month, 29.53 days from one new moon to the next, counted on from a new moon that is on record. So the moon over the reef is as near as makes no difference the one over anyone watching it.
+
+Its month is told in eight parts: new, waxing crescent, first quarter, waxing gibbous, full, waning gibbous, last quarter and waning crescent.
+
+## How the tide is decided
+
+The tide is a pure function of the time and the world's seed, as [the state of the sea](/docs/reef/the-sea) is.
+
+- **It follows the moon.** High water comes every 12 hours 25 minutes, which is twice in the time the moon takes to come round to the same place in the sky. So each day's tides are about 50 minutes later than the day before's.
+- **Its size follows the moon too.** The tides are biggest at new and full moon and smallest at the half moons between, when they are six tenths the size.
+- **Each world has its own.** The seed sets when in the day high water falls, so two worlds do not share their tides, and the server and every viewer of one world agree on them without asking each other.
+
+A tide is told in four parts. It is **high** for about an hour either side of high water and **low** for an hour either side of low water, and between the two it is **going out** or **coming in**, for a little over four hours each.
+
+## What the tide uncovers
+
+The tide pools are [a landmark](/docs/reef/places#off-the-tracks) on the top of the reef beside the Shallows: bare rock with the sea left behind in the hollows of it, and the bright air over it. They are the only thing on the reef that the tide gates.
+
+- **They are out of the sea only while the tide is well out.** That is while the sea stands more than 0.24 metres below its middle height, which is six tenths of the way down to the lowest of the biggest tides.
+- **How long that lasts depends on the moon.** At the biggest tides they are out for about 3 hours 40 minutes at a time. At the smallest, at the half moons, the sea only just gets that low and they hardly show at all. Over a month it comes to about four and a half hours of each of Kotako's waking days, at a time of day that moves on by about 50 minutes a day.
+- **A wander only sets off for them with time in hand.** A [wander](/docs/reef/actions) from the Shallows leads up to them while the sea will stay off them for another 15 minutes or more. Otherwise it leads to the old anchor, or is a turn about the sand.
+- **The sea turns Kotako back.** When it comes in over the pools with Kotako out at them, Kotako finishes what Kotako is doing and goes back down to the Shallows. Like [bedtime](/docs/reef/a-day#four-short-sleeps), that is the world's rule and not the mind's choice. The mind is told of it on its next turn.
+
+## What Kotako is told
+
+Nothing about either is in [the instructions](/docs/mind/turns#what-a-session-begins-with). Kotako comes to know of them by being where they show.
+
+- **The tide, near the top of the water.** At the Shallows and the Pass, and out at the old anchor, the tide pools and the stone arch, [a turn](/docs/mind/turns#what-a-turn-is-told) says how the tide is in a few words, such as that it is coming in. Everywhere else is too deep to tell.
+- **The tide, on a look round.** At the same places, [having a look round](/docs/reef/actions#what-kotako-sees) says a little more, about how much water there is overhead. For about five days round each new and full moon it says that the tide is higher, or further out, than most days.
+- **The reef top, when it shows.** While the tide pools are out of the sea, a look round at the Shallows says that the top of the reef is out of the water near by, wet and dark. It says so whether or not Kotako has been up to them.
+- **The pools, once Kotako knows them.** After Kotako has come across the tide pools, a turn at the Shallows says how long the tide is leaving them standing for, or that the sea is over them. Out at them, it says how long there is before the sea is back.
+- **The moon, on a look round after dark.** On a night with no surge, a look round anywhere says how the moon is: full and the night bright, a thin crescent and growing, or no moon and the night very dark.
+
+These are plain statements of what is there. What Kotako makes of them, and whether Kotako ever puts the two together, is Kotako's own.
+
+The tide is also among the words that [bring a memory to mind](/docs/mind/memory#recall-is-plain-word-matching) near the top of the water.
+
+## What they do to the picture
+
+[The picture](/docs/viewer/scene) works both out from the same rules, and shows less of them than the mind is told. It is drawn from under the water, so the moon itself is never seen: a night is brighter the more of the moon is lit, and that is all. The tide is drawn where the top of the water is near enough to see, which is [over the Shallows](/docs/viewer/scene#the-top-of-the-water-is-near-at-the-shallows). The top of the water is a thin sheet of moving facets overhead there, and it stands higher and lower with the tide, 0.4 metres either side of its middle height at the biggest tides. The tide pools are the tops of a stack of rocks that reaches up to it: they come through the sheet when the sea stands more than 0.24 metres below its middle height, which is when [the world](#what-the-tide-uncovers) has them out of the sea, and are under it the rest of the time. The fish of the Shallows come further in over the sand as the water rises. Out at the pools, the picture keeps Kotako at the foot of the rocks, looking at them, and does not lift it out of the water.
+
+In development, [the studio](/docs/running/development#the-studio) can hold the tide and the moon wherever they are asked for.
+
+## Where it is written
+
+`src/world/moon.ts` and `src/world/tide.ts`, in about a hundred and fifty lines between them. What Kotako is told of them is in `src/world/surroundings.ts`. Which landmark the sea covers, and how low the tide has to be to uncover it, is in `src/world/landmarks.ts`, and the way back when the sea returns is `turnBack` in `src/world/actions.ts`.

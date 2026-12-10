@@ -10,8 +10,8 @@ import { TAU, clamp, mix } from "./maths.ts";
  * The fish in the sea about the island. They swim in schools, each going
  * round and round its own stretch of the shallows, and nothing about them
  * is kept from one moment to the next: where every fish is, and which way
- * it is headed, is worked out from the time alone. The schools off the Cove
- * are the ones Pikku sits with; the rest are there to be seen.
+ * it is headed, is worked out from the time alone. The schools off the Shallows
+ * are the ones Kotako sits with; the rest are there to be seen.
  */
 
 export const FISH_KINDS = ["silver", "amber", "blue", "gold"] as const;
@@ -160,10 +160,10 @@ const BERTHS: readonly Berth[] = [
   { kind: "amber", near: { x: 868, y: 223 }, out: 27 },
 ];
 
-/** The kinds that swim off the Cove, where Pikku can sit with them. */
+/** The kinds that swim off the Shallows, where Kotako can sit with them. */
 const AT_THE_COVE: readonly FishKind[] = ["silver", "amber"];
 
-/** How much of the Cove's haunt its schools swim along, and out across. */
+/** How much of the Shallows's haunt its schools swim along, and out across. */
 const COVE_ALONG = 0.9;
 const COVE_OUT = 0.46;
 
@@ -201,7 +201,7 @@ const roundTheIsland = (): School[] =>
     };
   });
 
-/** The schools that keep to the Cove's haunt. */
+/** The schools that keep to the Shallows's haunt. */
 const keepingTo = (haunt: Haunt): School[] =>
   AT_THE_COVE.map((kind, index) => {
     const seed = 101 + index;
@@ -209,11 +209,11 @@ const keepingTo = (haunt: Haunt): School[] =>
     return {
       count: countOf(kind, seed),
       ebbs: 0,
-      // The Cove's sand shelves gently, so its shallows come and go.
+      // The Shallows's sand shelves gently, so its shallows come and go.
       follows: TIDE_RUN,
       home: haunt.at,
       kind,
-      // The Cove looks south, so its shore runs east and west.
+      // The Shallows looks south, so its shore runs east and west.
       lie: 0,
       reach: [haunt.reach * COVE_ALONG, haunt.reach * COVE_OUT],
       seed,
@@ -223,12 +223,12 @@ const keepingTo = (haunt: Haunt): School[] =>
   });
 
 const offTheCove = (): School[] => {
-  const haunt = HAUNTS.cove;
+  const haunt = HAUNTS.shallows;
 
   return haunt ? keepingTo(haunt) : [];
 };
 
-/** The schools Pikku sits with at the Cove, which are in its haunt. */
+/** The schools Kotako sits with at the Shallows, which are in its haunt. */
 export const COVE_SCHOOLS: readonly School[] = offTheCove();
 
 /** Every school in the sea. */

@@ -1,7 +1,6 @@
 /**
- * A running total of what the run has spent, by our own sums. Every paid
- * call is checked against it first, so the run stops at the limit even if
- * the API's own spending limit is slow to notice.
+ * A running total of what the run has spent, by our own sums. It is looked
+ * at before every turn, so the run stops once the limit is reached.
  */
 export interface Budget {
   readonly limit: number;
@@ -9,11 +8,7 @@ export interface Budget {
   left: () => number;
   isSpent: () => boolean;
   spend: (dollars: number) => void;
-  /** The most a new session may spend, in whole US cents, at least one. */
-  sessionLimitCents: () => number;
 }
-
-const CENTS = 100;
 
 export const createBudget = (limit: number): Budget => {
   let spent = 0;
@@ -23,7 +18,6 @@ export const createBudget = (limit: number): Budget => {
     isSpent: () => spent >= limit,
     left,
     limit,
-    sessionLimitCents: () => Math.max(1, Math.ceil(left() * CENTS)),
     spend: (dollars) => {
       spent += dollars;
     },

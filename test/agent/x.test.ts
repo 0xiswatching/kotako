@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CreatureAgent } from "../../src/server/creature-agent.ts";
 import { loadX, saveX } from "../../src/server/db/store.ts";
 import type { AdminPage, XConnect } from "../../src/world/admin.ts";
-import { MINUTE } from "../../src/world/clock.ts";
+import { HOUR, MINUTE } from "../../src/world/clock.ts";
 import { CREATURE_NAME } from "../../src/world/viewer.ts";
 import {
   ORIGIN,
@@ -28,7 +28,7 @@ const asAdmin = (path: string, init: RequestInit = {}): Promise<Response> =>
     })
   );
 
-/** Has the tokens Pikku holds run out in a moment, as two hours would. */
+/** Has the tokens Kotako holds run out in a moment, as two hours would. */
 const runDown = (sql: SqlStorage, refresh?: string): void => {
   const kept = loadX(sql);
 
@@ -48,7 +48,7 @@ const runDown = (sql: SqlStorage, refresh?: string): void => {
 const renewals = (x: ReturnType<typeof pretendX>) =>
   x.sent.filter((sent) => sent.form.grant_type === "refresh_token");
 
-describe("signing Pikku in to X", () => {
+describe("signing Kotako in to X", () => {
   it("is begun by an admin and finished when X sends the browser back, at the Worker's own addresses", async () => {
     const x = pretendX();
 
@@ -84,8 +84,8 @@ describe("signing Pikku in to X", () => {
       "/admin?x=connected",
     ]);
     expect(page.x).toMatchObject({
-      account: { handle: "pikku_world" },
-      handle: "pikku_world",
+      account: { handle: "kotako_world" },
+      handle: "kotako_world",
       trouble: null,
     });
     // What X handed over is shown to nobody, admin or not.
@@ -106,7 +106,7 @@ describe("signing Pikku in to X", () => {
     const out = await asAdmin("/api/admin/x/disconnect", { method: "POST" });
     const page = await out.json<AdminPage>();
 
-    expect(page.x).toMatchObject({ account: null, handle: "pikku_world" });
+    expect(page.x).toMatchObject({ account: null, handle: "kotako_world" });
     expect(x.sent.at(-1)).toMatchObject({
       address: "https://api.x.com/2/oauth2/revoke",
       form: { token: expect.stringMatching(/^refresh-/u) },
@@ -137,7 +137,7 @@ describe("signing Pikku in to X", () => {
     // With no token for renewing, the one that was shown is handed back.
     expect(x.sent.at(-1)?.form).toStrictEqual({ token: "access-1" });
     expect(said).toStrictEqual([
-      "X was not told that Pikku has signed out: X could not be reached (TypeError).",
+      "X was not told that Kotako has signed out: X could not be reached (TypeError).",
     ]);
   });
 
@@ -204,7 +204,7 @@ describe("signing Pikku in to X", () => {
     expect(x.sent).toStrictEqual([]);
   });
 
-  it("is turned away if the browser was signed in to X as anyone but Pikku", async () => {
+  it("is turned away if the browser was signed in to X as anyone but Kotako", async () => {
     const x = pretendX({ account: { id: "77", username: "someone_else" } });
 
     const result = await runInDurableObject(
@@ -227,8 +227,8 @@ describe("signing Pikku in to X", () => {
     });
   });
 
-  it("takes Pikku's name whatever its capitals", async () => {
-    const x = pretendX({ account: { id: "2001", username: "Pikku_World" } });
+  it("takes Kotako's name whatever its capitals", async () => {
+    const x = pretendX({ account: { id: "2001", username: "Kotako_World" } });
 
     const result = await runInDurableObject(
       env.CreatureAgent.getByName("capitals"),
@@ -241,7 +241,7 @@ describe("signing Pikku in to X", () => {
     );
 
     expect(result).toMatchObject({
-      account: { handle: "Pikku_World" },
+      account: { handle: "Kotako_World" },
       outcome: "connected",
     });
   });
@@ -346,7 +346,7 @@ describe("staying signed in to X", () => {
     expect(said).toStrictEqual([
       `The sign-in to X could not be renewed: ${why}`,
     ]);
-    // Signed out, Pikku's phone reaches nothing.
+    // Signed out, Kotako's phone reaches nothing.
     expect(played.results).toStrictEqual([
       { ok: false, reason: "Your phone cannot reach X just now." },
     ]);
@@ -403,7 +403,7 @@ describe("staying signed in to X", () => {
     warned.mockRestore();
 
     expect(result.during).toMatchObject({
-      account: { handle: "pikku_world" },
+      account: { handle: "kotako_world" },
       trouble: { why: "X could not be reached (TypeError)." },
     });
     expect(renewals(x)).toHaveLength(2);
@@ -411,7 +411,7 @@ describe("staying signed in to X", () => {
   });
 });
 
-describe("a post of Pikku's own", () => {
+describe("a post of Kotako's own", () => {
   it("is written on the phone, sent once and told as news with where to read it", async () => {
     const x = pretendX();
 
@@ -464,53 +464,78 @@ describe("a post of Pikku's own", () => {
       {
         kind: "posted",
         link: "https://x.com/i/status/9001",
-        text: `Pikku posted on X: “${text}”`,
+        text: `Kotako posted on X: “${text}”`,
       },
     ]);
     expect(played.seen[1]?.news.map((event) => event.kind)).toContain("posted");
     expect(played.seen[0]?.x).toStrictEqual({
+      lastPostSeconds: null,
       postReadyInSeconds: 0,
-      postsLeft: 3,
+      postsLeft: 24,
       repliesLeft: 100,
       waiting: [],
     });
   });
 
-  it("is held to three a day, with an hour between them", async () => {
+  it("is held to twenty-four a day, with half an hour between them", async () => {
     const x = pretendX();
     const post = { text: "The tide is out.", type: "post" } as const;
-    const played = playing([post, post, post, post, post]);
+    const played = playing([post, post, post, post, post, post]);
 
     const queued = await runInDurableObject(
-      env.CreatureAgent.getByName("three-a-day"),
+      env.CreatureAgent.getByName("twenty-four-a-day"),
       async (agent: CreatureAgent, state) => {
         const morning = await wakeOnX(agent, x, played);
+        const { sql } = state.storage;
 
-        for (const minutes of [0, 5, 65, 130, 195, 200]) {
+        await agent.beatAt(morning);
+
+        // Twenty more of the day's twenty-four are already out, long enough ago
+        // that the wait between posts is the first one's alone.
+        const { day } = sql
+          .exec<{ day: number }>("SELECT day FROM x_posts")
+          .one();
+
+        for (let earlier = 1; earlier <= 20; earlier += 1) {
+          sql.exec(
+            `INSERT INTO x_posts (call_id, day, at, real_at, text, status)
+             VALUES (?, ?, ?, ?, 'Earlier.', 'sent')`,
+            `earlier-${earlier}`,
+            day,
+            morning - earlier * HOUR,
+            morning - earlier * HOUR
+          );
+        }
+
+        for (const minutes of [5, 50, 100, 150, 200, 205]) {
           // oxlint-disable-next-line no-await-in-loop -- one turn after another.
           await agent.beatAt(morning + minutes * MINUTE);
         }
 
-        return postsIn(state.storage.sql);
+        return postsIn(sql);
       }
     );
 
     expect(played.results).toStrictEqual([
-      { ok: true, summary: "Writing something on the phone at the Hollow." },
+      { ok: true, summary: "Writing something on the phone at the Den." },
       {
         ok: false,
-        reason: "You wrote a post not long ago. Give it another 55 minutes.",
+        reason: "You wrote a post not long ago. Give it another 25 minutes.",
       },
-      { ok: true, summary: "Writing something on the phone at the Hollow." },
-      { ok: true, summary: "Writing something on the phone at the Hollow." },
+      { ok: true, summary: "Writing something on the phone at the Den." },
+      { ok: true, summary: "Writing something on the phone at the Den." },
+      { ok: true, summary: "Writing something on the phone at the Den." },
       { ok: false, reason: "You have written all your posts for today." },
       { ok: true, summary: expect.any(String) },
     ]);
-    expect(queued).toHaveLength(3);
+    expect(queued).toHaveLength(24);
     expect(played.seen.map((seen) => seen.x?.postsLeft)).toStrictEqual([
-      3, 2, 2, 1, 0, 0,
+      24, 3, 3, 2, 1, 0, 0,
     ]);
-    expect(played.seen[1]?.x?.postReadyInSeconds).toBe(55 * 60);
+    expect(played.seen[1]?.x).toMatchObject({
+      lastPostSeconds: 5 * 60,
+      postReadyInSeconds: 25 * 60,
+    });
   });
 
   it("is told as not sent when X turns it down, with the trouble on the admin page", async () => {
@@ -548,17 +573,17 @@ describe("a post of Pikku's own", () => {
       {
         kind: "posted",
         link: null,
-        text: "The phone could not send what Pikku wrote for X.",
+        text: "The phone could not send what Kotako wrote for X.",
       },
     ]);
     expect(result.page?.x).toMatchObject({
-      account: { handle: "pikku_world" },
+      account: { handle: "kotako_world" },
       trouble: { at: expect.any(Number), why },
     });
     expect(said).toStrictEqual([`A post could not be sent to X: ${why}`]);
   });
 
-  it("does not go out while Pikku is paused", async () => {
+  it("does not go out while Kotako is paused", async () => {
     const x = pretendX();
     const played = playing([{ text: "The tide is out.", type: "post" }]);
 
@@ -577,14 +602,14 @@ describe("a post of Pikku's own", () => {
 
     expect(sent).toMatchObject([
       {
-        error: "Pikku is not signed in to X, or is being kept in bed.",
+        error: "Kotako is not signed in to X, or is being kept in bed.",
         status: "failed",
       },
     ]);
     expect(x.posted).toStrictEqual([]);
   });
 
-  it("does not go out if Pikku is signed out before it is sent", async () => {
+  it("does not go out if Kotako is signed out before it is sent", async () => {
     const x = pretendX();
     const played = playing([{ text: "The tide is out.", type: "post" }]);
 
@@ -603,7 +628,7 @@ describe("a post of Pikku's own", () => {
 
     expect(sent).toMatchObject([
       {
-        error: "Pikku is not signed in to X, or is being kept in bed.",
+        error: "Kotako is not signed in to X, or is being kept in bed.",
         status: "failed",
       },
     ]);
@@ -639,7 +664,7 @@ describe("a post of Pikku's own", () => {
       },
     ]);
     expect(result.news).toMatchObject([
-      { text: "The phone could not send what Pikku wrote for X." },
+      { text: "The phone could not send what Kotako wrote for X." },
     ]);
     expect(x.posted).toStrictEqual([]);
   });

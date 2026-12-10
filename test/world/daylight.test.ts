@@ -12,13 +12,13 @@ import {
   isDark,
 } from "../../src/world/daylight.ts";
 
-/** Midnight by Pikku's clock on some day: six hours before Pikku's day begins. */
+/** Midnight by Kotako's clock on some day: six hours before Kotako's day begins. */
 const MIDNIGHT = dayStartOf(20_000) - 6 * HOUR;
 
 /** A moment at an hour of that day, a little way into it. */
 const at = (hour: number): number => MIDNIGHT + (hour + 0.01) * HOUR;
 
-describe("the hours the island's light turns on", () => {
+describe("the hours the reef's light turns on", () => {
   it("has it dark from when the sun goes down until it comes up", () => {
     expect([at(SUNSET - 0.1), at(SUNSET), at(23)].map(isDark)).toStrictEqual([
       false,

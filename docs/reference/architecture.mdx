@@ -5,7 +5,7 @@ sidebar:
   icon: blocks
 ---
 
-Pikku is one Cloudflare Worker. The Worker serves the site, which is the viewer and these docs, and routes everything else to a single Durable Object. The Durable Object holds the whole world, runs the loop and gives the mind its turns.
+Kotako is one Cloudflare Worker. The Worker serves the site, which is the viewer and these docs, and routes everything else to a single Durable Object. The Durable Object holds the whole world, runs the loop and gives the mind its turns.
 
 ```mermaid
 ---
@@ -21,10 +21,10 @@ flowchart TD
     D[(One Durable Object: the world, in SQLite)]
     R[(R2: pictures)]
   end
-  subgraph OA[OpenAI]
+  subgraph OA[Anthropic]
     M[The mind: one long session]
     H[Helpers: the night's remembering, the reader, the maker and the judge]
-    C[Moderation: every word and picture shown]
+    C[A check: every word and picture shown]
     A[A model for the docs' assistant]
   end
   B -- pages --> S
@@ -39,14 +39,15 @@ flowchart TD
 
 ## The parts
 
-- **The site** is built by [Blume](https://useblume.dev). Every page is a plain file in `dist/client/`, and the Worker serves them as static assets. Besides the island and these docs it has two sections that are built and not written: [the API's reference](/api), with a page for each request in `openapi.yaml`, which describes the requests and sends none, and [the changelog](/changelog), with an entry for each release on GitHub. A little of the site is worked out when it is asked for: the docs' assistant, a search over the docs, and a docs page as Markdown. Blume builds the code for those into the Worker.
+- **The site** is built by [Blume](https://useblume.dev). Every page is a plain file in `dist/client/`, and the Worker serves them as static assets. Besides the reef and these docs it has two sections that are built and not written: [the API's reference](/api), with a page for each request in `openapi.yaml`, which describes the requests and sends none, and [the changelog](/changelog), with an entry for each release on GitHub. A little of the site is worked out when it is asked for: the docs' assistant, a search over the docs, and a docs page as Markdown. Blume builds the code for those into the Worker.
 - **The Worker** is the world's code and the site's together. The world's half (`src/server/index.ts`) answers the live connection and nearly everything under `/api/`. It holds nothing itself: it checks what a request is and hands it to the Durable Object. `src/server/site.ts` puts the two halves together for a deploy, and `src/server/paths.ts` says which requests are whose.
-- **The Durable Object** (`src/server/creature-agent.ts`) is the one place the world lives. It is built on Cloudflare's [Agents SDK](https://developers.cloudflare.com/agents/), which gives it SQLite storage, a schedule and a state that is sent to every connected viewer. There is exactly one, named `pikku`.
-- **An R2 bucket** keeps pictures: the ones Pikku has made, and the ones from visitors that Pikku kept.
-- **OpenAI** is the only other service the world is built on. The mind, the night's remembering, the reader, the maker and the judge are sessions on its Agents API, and every word shown is checked with its moderation endpoint. The docs' [assistant](/docs/running/costs#the-docs-assistant) asks it too, with the same key.
+- **The Durable Object** (`src/server/creature-agent.ts`) is the one place the world lives. It is built on Cloudflare's [Agents SDK](https://developers.cloudflare.com/agents/), which gives it SQLite storage, a schedule and a state that is sent to every connected viewer. There is exactly one, named `kotako`.
+- **An R2 bucket** keeps pictures: the ones Kotako has made, and the ones from visitors that Kotako kept.
+- **Anthropic** is the only other service the world is built on, for Claude. The mind and the maker are sessions on its Managed Agents, the night's remembering, the reader and the judge are each one question to its Messages API, and every word shown is checked by asking a small model there. See [Claude's API](/docs/reference/agents-api). The docs' [assistant](/docs/running/costs#the-docs-assistant) asks it too, with the same key.
 
-- **Two smaller things are asked of others.** Cloudflare's Turnstile is asked whether a visitor leaving a gift is a person, and word of trouble is posted to the webhook whoever runs Pikku has set, if they have set one.
-- **X is asked, for a Pikku that has an account there.** The Durable Object posts what Pikku writes and reads what is written to Pikku, through X's API. A Pikku with no account asks X for nothing. See [A name on X](/docs/mind/x).
+- **Two smaller things are asked of others.** Cloudflare's Turnstile is asked whether a visitor leaving a gift is a person, and word of trouble is posted to the webhook whoever runs Kotako has set, if they have set one.
+- **X is asked, for a Kotako that has an account there.** The Durable Object posts what Kotako writes and reads what is written to Kotako, through X's API. A Kotako with no account asks X for nothing. See [A name on X](/docs/mind/x).
+- **Solana is asked, on a reef with a coin.** The Durable Object reads who holds the coin and what the treasury has, and on a reef that sends [a shell back for a kept gift](/docs/running/coin#a-shell-back-for-a-kept-gift) it sends a little SOL from a wallet of its own. None of it reaches the mind. See [A coin on Solana](/docs/running/coin).
 - **A cron** runs the Worker every five minutes to have the world look itself over, and to send word to whoever runs it if something is wrong. See [Keeping watch](/docs/running/watching).
 
 There is no database server, no queue and no second host.
@@ -62,14 +63,14 @@ There is no database server, no queue and no second host.
 | `/api`, and `/api/reading/…`, `/api/giving/…` and `/api/looking-after/…` | The site: [the API's reference](/api) and its pages, which sit in a folder for each group of requests. The world answers nothing that begins with one of those |
 | `/api/x/callback` | The world's code. It is where X sends a browser back to after [a sign-in](/docs/running/x#what-the-sign-in-is), and it answers by sending the browser on to the admin page |
 | Anything else under `/api/` | The world's code, which asks the Durable Object. See [the API](/api) |
-| `/agents/creature-agent/pikku` | The Durable Object itself, as a WebSocket. See [Following the world](/docs/viewer/live) |
+| `/agents/creature-agent/kotako` | The Durable Object itself, as a WebSocket. See [Following the world](/docs/viewer/live) |
 | Anything else | The site's 404 page |
 
-A request for a world by any other name is refused before it reaches a Durable Object, so there can only ever be one. So is a request whose address goes on past `pikku`, and one that carries a header the Agents SDK keeps for itself: the SDK reads either as the name of a second object to start inside the first, which would be a world with a mind and a day's money of its own. The Durable Object refuses both as well, will not start as the child of another, and takes away any child it finds as it wakes.
+A request for a world by any other name is refused before it reaches a Durable Object, so there can only ever be one. So is a request whose address goes on past `kotako`, and one that carries a header the Agents SDK keeps for itself: the SDK reads either as the name of a second object to start inside the first, which would be a world with a mind and a day's money of its own. The Durable Object refuses both as well, will not start as the child of another, and takes away any child it finds as it wakes.
 
 ### How often one address may ask
 
-The world is one Durable Object. It answers one thing at a time, and gives Pikku's mind its turns in between, so asking without end from one place would crowd out everybody else, and Pikku. The Worker counts before it asks the object anything, and turns away what is over the count with a `429` and a `Retry-After` of a minute.
+The world is one Durable Object. It answers one thing at a time, and gives Kotako's mind its turns in between, so asking without end from one place would crowd out everybody else, and Kotako. The Worker counts before it asks the object anything, and turns away what is over the count with a `429` and a `Retry-After` of a minute.
 
 | What is counted | How many in a minute, from one address |
 | --- | --- |
@@ -88,7 +89,7 @@ Every answer says how a browser is to treat it.
 
 | What is answered | What goes with it |
 | --- | --- |
-| Anything the world answers: data, a picture, a refusal | It is to be taken for what it says it is (`X-Content-Type-Options: nosniff`), nothing is to be loaded or run from it, no page may show it in a frame (`Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` and `X-Frame-Options: DENY`), and a link followed from it does not say where it was followed from (`Referrer-Policy: no-referrer`). A picture, whether a visitor left it or Pikku made it, keeps a policy of its own, `default-src 'none'; sandbox`, which shuts it in further still and leaves the frame to `X-Frame-Options` |
+| Anything the world answers: data, a picture, a refusal | It is to be taken for what it says it is (`X-Content-Type-Options: nosniff`), nothing is to be loaded or run from it, no page may show it in a frame (`Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` and `X-Frame-Options: DENY`), and a link followed from it does not say where it was followed from (`Referrer-Policy: no-referrer`). A picture, whether a visitor left it or Kotako made it, keeps a policy of its own, `default-src 'none'; sandbox`, which shuts it in further still and leaves the frame to `X-Frame-Options` |
 | A page or a file of the site | It is to be taken for what it says it is, and only this site may show it in a frame (`frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`), so no other site can lay a page of this one under something of its own for a visitor to press. A form may send only to this site, and the camera, the microphone and where a visitor is are asked of nobody |
 
 The world sets its own in `src/server/headers.ts`. The site's pages are plain files, so theirs are rules in the built site's `_headers` file, which the last step of a build adds to the ones Blume writes.
@@ -100,20 +101,20 @@ The one thing left to Cloudflare is telling browsers to use HTTPS only (`Strict-
 | Layer | Where | What it may do |
 | --- | --- | --- |
 | The world | `src/world/` | Plain TypeScript, with no dependencies and no imports from outside itself. It takes the time as an argument and its chance from the world's seed |
-| The server | `src/server/` | Holds the world, keeps the loop, talks to OpenAI, checks what comes in |
+| The server | `src/server/` | Holds the world, keeps the loop, talks to Claude, checks what comes in |
 | The viewer | `src/client/` | Draws the world in the browser. Nothing in it runs on the server |
 
-The world is shared by the other two. The server uses it to move Pikku, and the viewer uses the same code to work out where Pikku is between updates.
+The world is shared by the other two. The server uses it to move Kotako, and the viewer uses the same code to work out where Kotako is between updates.
 
 ## The world is deterministic
 
 The Worker and every viewer work the world out separately and have to agree. So `src/world/` never calls `Date.now()` or `Math.random()`:
 
 - **Time is always handed in.** Every function that needs the time takes it as an argument.
-- **Chance comes from the seed.** The weather, when the tide falls and what the animals did are all a hash of the world's seed and a number, so the same question always has the same answer.
+- **Chance comes from the seed.** The state of the sea, when the tide falls and what the animals did are all a hash of the world's seed and a number, so the same question always has the same answer.
 - **Nothing ticks.** The world is a snapshot and a set of rules for working out any later moment from it. Needs do not count down in a timer: they are worked out when somebody asks.
 
-This is why the tests of the world are simple, and why a viewer can draw a walk at sixty frames a second with nothing sent.
+This is why the tests of the world are simple, and why a viewer can draw Kotako on the move at sixty frames a second with nothing sent.
 
 ## What is stored
 
@@ -123,28 +124,32 @@ Everything is in the Durable Object's SQLite storage. Each step of a turn is sav
 | --- | --- |
 | `world` | The world as it is: one row |
 | `loop` | The loop's own state: when the next heartbeat is due, the news the mind has not yet heard, a turn that is under way |
-| `clock` | The moment the island's clock is counted on from. It only matters in development, where the clock's speed gets changed |
+| `clock` | The moment the reef's clock is counted on from. It only matters in development, where the clock's speed gets changed |
 | `events` | Everything that has happened, for the diary |
-| `thoughts` | Everything Pikku has thought, with where, when and how Pikku felt |
+| `thoughts` | Everything Kotako has thought, with where, when and how Kotako felt |
 | `turns` | The log of the mind's turns, with what each cost. Kept for a week |
 | `actions` | Each action of a turn, under the ID of the call that asked for it, so that none is carried out twice. Kept as long as its turn is |
 | `turn_days` | What the turns of each day of spending came to: how many, how many failed, their tokens and their cost. Kept after `turns` is pruned |
 | `mind` | The mind's session: which one it is, and what a new one should be told |
-| `memory` | What Pikku remembers, has become and has worked out |
+| `fixtures` | The agent and the environment the world's sessions are opened with, by the IDs Anthropic gave them: one row |
+| `checks` | What the checks on what is shown came to, by the hour: how many, their tokens and their cost |
+| `memory` | What Kotako remembers, has become and has worked out |
 | `memory_snapshots` | Memory as it was before each night's rewrite |
-| `questions` | What Pikku wonders about, how far along each question is, and what Pikku has come to think |
+| `questions` | What Kotako wonders about, how far along each question is, and what Kotako has come to think |
 | `sleeps` | Each night's work: what was proposed, what the rules did with it and what it cost |
-| `reads` | Each thing Pikku looked up, and what came back |
-| `interests` | What Pikku is curious about, and how many days each subject has come up on |
+| `reads` | Each thing Kotako looked up, and what came back |
+| `interests` | What Kotako is curious about, and how many days each subject has come up on |
 | `gifts` | What visitors have left, and what became of each |
-| `makes` | What Pikku has made, and each attempt that did not come together |
-| `x` | Pikku's sign-in at X: the account, its tokens, a sign-in that is under way and the last thing that went wrong. One row, shown to nobody |
-| `x_posts` | What Pikku has written for X, and what became of each |
-| `x_mentions` | What has been written to Pikku on X, and what became of each. Kept for thirty days, and what was let go is kept without its words |
-| `x_quiet` | Who has asked Pikku not to answer them, by the number X knows them by |
+| `makes` | What Kotako has made, and each attempt that did not come together |
+| `x` | Kotako's sign-in at X: the account, its tokens, a sign-in that is under way and the last thing that went wrong. One row, shown to nobody |
+| `x_posts` | What Kotako has written for X, and what became of each |
+| `x_mentions` | What has been written to Kotako on X, and what became of each. Kept for thirty days, and what was let go is kept without its words |
+| `x_quiet` | Who has asked Kotako not to answer them, by the number X knows them by |
 | `seal` | The secret that visitors' cookies are signed with, and that the [marks for where gifts were sent from](/docs/mind/gifts#what-is-kept-of-an-address) are made with. The world makes its own, and it never leaves this database |
+| `coin` | What was last read of the reef's coin from Solana, and when: one row |
+| `shells` | Each shell owed for a kept gift: the address, how much, where its sending has got to and the name the sending goes by |
 | `watch` | The trouble the watch last sent word of, if it has not yet said that all is well |
-| `pause` | When whoever runs Pikku paused it, while it is paused |
+| `pause` | When whoever runs Kotako paused it, while it is paused |
 | `migrations` | Which changes to these tables have been made, so that each is made once |
 
 Pictures are not in SQLite. They are in the R2 bucket, by key.
@@ -153,18 +158,18 @@ Pictures are not in SQLite. They are in the R2 bucket, by key.
 
 Most of the design is about what is allowed to cross from one part to another.
 
-- **Browser to server:** nothing from a visitor, but for leaving a gift. The live connection is read-only, and every other request of a visitor's only reads. [The admin page](/docs/running/admin) is the one other thing that changes anything from a browser, and every request of its own carries the admin secret. A browser that X sends back from a sign-in cannot carry it, so it carries a ticket that the admin's own request made a moment before, which is good once.
+- **Browser to server:** nothing from a visitor, but for leaving a gift and swimming as a fish. On the live connection the server listens for nothing but what a visitor asks of their fish, which is one of a few things to do and never words, and every other request of a visitor's only reads. [The admin page](/docs/running/admin) is the one other thing that changes anything from a browser, and every request of its own carries the admin secret. A browser that X sends back from a sign-in cannot carry it, so it carries a ticket that the admin's own request made a moment before, which is good once.
 - **Browser to the docs' assistant:** a question, which goes to the model that answers it and nowhere else. It never reaches the world or the mind.
 - **Server to viewer:** one small state, and the pages when asked for.
 - **Server to the mind:** a few plain lines about the world each turn. No picture, and no text a stranger wrote that has not been cut to length and checked.
 - **The mind to the world:** one action a turn, which the world may refuse.
 - **The mind to viewers:** a thought, and only once it has been checked.
-- **The web to the mind:** a short summary written by a separate session, checked, with any address removed.
-- **X to the mind:** what someone wrote to Pikku, cut to length, tidied and checked, and only if a separate session would have Pikku keep it.
+- **The web to the mind:** a short summary written by a separate model, checked, with any address removed.
+- **X to the mind:** what someone wrote to Kotako, cut to length, tidied and checked, and only if a separate model would have Kotako keep it.
 - **The mind to X:** one line of words, checked, with no address in it, that calls nobody. A few a day.
 
 ## Why Cloudflare, and why one of everything
 
 A Durable Object is a single-threaded thing with its own storage that can wake itself on a schedule. That is what a creature that lives on its own needs: one place the truth is kept, no two turns at once, and nothing to run when nobody is watching but the loop itself.
 
-One Worker means one deploy. The island, its docs and the server always go out together and cannot drift apart.
+One Worker means one deploy. The reef, its docs and the server always go out together and cannot drift apart.

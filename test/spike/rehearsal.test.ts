@@ -1,496 +1,210 @@
 import { describe, expect, it } from "bun:test";
 
-import type { TurnKind } from "../../scripts/spike/brief.ts";
 import { createBudget } from "../../scripts/spike/budget.ts";
-import { rehearse } from "../../scripts/spike/rehearsal.ts";
-import { WAIT_MAX_MINUTES } from "../../src/world/actions.ts";
-import { AWAKE_MS, MINUTE, SLEEPS_A_DAY } from "../../src/world/clock.ts";
-import type { Answer, Asked, Call, FakeOptions } from "../fake-agents-api.ts";
-import { createFakeApi } from "../fake-agents-api.ts";
+import type { RehearseOptions } from "../../scripts/spike/rehearsal.ts";
+import {
+  REHEARSAL_WORLD,
+  asFailure,
+  rehearse,
+} from "../../scripts/spike/rehearsal.ts";
+import { TurnError } from "../../src/server/mind/mind.ts";
+import { CHECK_INSTRUCTIONS } from "../../src/server/mind/moderation.ts";
+import type { Answer, Asked, FakeOptions } from "../fake-claude-api.ts";
+import { createFakeApi } from "../fake-claude-api.ts";
 
-const PRICE = { cached: 0.05, input: 1, output: 5 };
+const MODEL = "claude-haiku-5-5";
+const PRICE = { cached: 0.01, input: 0.1, output: 0.5, written: 0.125 };
 
-/** Where the message says Pikku is. */
-const placeIn = (text: string): string =>
-  /You are at (?<place>[a-z-]+),/u.exec(text)?.groups?.place ?? "";
+/** What one check costs: 3,000 tokens in and forty out, at Haiku's price. */
+const A_CHECK = 0.00032;
 
-/** A pretend Pikku who eats, then goes home, then eats again. */
-const wanderer = (asked: Asked): Call => {
-  const here = placeIn(asked.text);
+const isCheck = (asked: Asked): boolean => asked.system === CHECK_INSTRUCTIONS;
 
-  if (here === "patch" && asked.text.includes("(eat, for belly): ready now")) {
-    return { args: {}, name: "use_place" };
-  }
+/** A pretend Kotako who thinks aloud and watches, and a check that passes it. */
+const watching = (asked: Asked): Answer =>
+  isCheck(asked)
+    ? { text: JSON.stringify({ fit: !asked.text.includes("foul") }) }
+    : {
+        text: JSON.stringify({
+          do: { action: "watch" },
+          thought: "The water is clear.",
+        }),
+      };
 
-  return {
-    args: { place: here === "patch" ? "hollow" : "patch" },
-    name: "go_to",
-  };
-};
-
-const asTool = (asked: Asked): Answer => ({
-  call: wanderer(asked),
-  text: JSON.stringify({ thought: `Thought ${asked.turn + 1}.` }),
-});
-
-const asStructured = (asked: Asked): Answer => {
-  const { args, name } = wanderer(asked);
-
-  return {
-    text: JSON.stringify({
-      do: { action: name, ...args },
-      thought: `Thought ${asked.turn + 1}.`,
-    }),
-  };
-};
-
-const run = (
-  kind: TurnKind,
-  turns: number,
+/** Runs a rehearsal on a pretend API, with a clock that ticks once a look. */
+const run = async (
   fake: Partial<FakeOptions> = {},
-  dollars = 100
+  more: Partial<RehearseOptions> = {}
 ) => {
-  const api = createFakeApi({
-    respond: kind === "tool" ? asTool : asStructured,
-    ...fake,
-  });
-
+  const api = createFakeApi({ respond: watching, ...fake });
   const lines: string[] = [];
+  let ticks = 0;
 
-  const rehearsal = rehearse({
-    budget: createBudget(dollars),
+  const rehearsal = await rehearse({
+    budget: createBudget(1),
     client: api.client,
     effort: "low",
-    keepSessions: false,
+    keep: false,
     log: (line) => {
       lines.push(line);
     },
-    model: "gpt-6.1-terra",
+    model: MODEL,
+    now: () => {
+      ticks += 1;
+
+      return ticks * 100;
+    },
     price: PRICE,
-    rotateAtTokens: 20_000,
-    kind,
-    timeoutMs: 5000,
-    turns,
+    timeoutMs: 1000,
+    turns: 3,
+    ...more,
   });
 
   return { api, lines, rehearsal };
 };
 
-describe("a rehearsal of the tool kind", () => {
-  it("runs every turn through the real world", async () => {
-    const { api, rehearsal } = run("tool", 6);
-    const { samples, stopped } = await rehearsal;
+describe("a rehearsal of the mind", () => {
+  it("takes its turns in one session, as the world would give them", async () => {
+    const { api, lines, rehearsal } = await run();
 
-    expect(stopped).toBeNull();
-    // Back at the patch so soon, the leaves have not grown back, so Pikku
-    // turns round again rather than eat.
-    expect(samples.map((sample) => sample.action)).toStrictEqual([
-      "go_to patch",
-      "use_place",
-      "go_to hollow",
-      "go_to patch",
-      "go_to hollow",
-      "go_to patch",
-    ]);
-    expect(
-      samples.every((sample) => sample.ok && sample.accepted)
-    ).toBeTruthy();
-    expect(samples[0]?.thought).toBe("Thought 1.");
-    expect(api.results).toHaveLength(6);
-  });
-
-  it("tells the model what came of its action", async () => {
-    const { api, rehearsal } = run("tool", 2);
-    await rehearsal;
-
-    expect(api.results[0]).toMatchObject({
-      output: "Walking to the Leafy Patch.",
-      success: true,
-    });
-    expect(api.messages[1]).toContain("Pikku reached the Leafy Patch.");
-  });
-
-  it("reports a refused action as a failed call, and carries on", async () => {
-    const { api, rehearsal } = run("tool", 2, {
-      respond: (asked) => ({
-        call: { args: { place: "hollow" }, name: "go_to" },
-        text: JSON.stringify({ thought: `Thought ${asked.turn + 1}.` }),
-      }),
-    });
-
-    const { samples } = await rehearsal;
-
-    expect(api.results[0]).toMatchObject({
-      error: "You are already at the Hollow.",
-      success: false,
-    });
-    expect(samples[0]).toMatchObject({ accepted: false, ok: true });
-    expect(samples).toHaveLength(2);
-  });
-
-  it("tells the model when it asks for something that cannot be done", async () => {
-    const { api, rehearsal } = run("tool", 1, {
-      respond: () => ({
-        call: { args: {}, name: "dance" },
-        text: JSON.stringify({ thought: "A little dance." }),
-      }),
-    });
-
-    const { samples } = await rehearsal;
-
-    expect(api.results[0]).toMatchObject({
-      error: '"dance" is not something you can do.',
-      success: false,
-    });
-    // The world was asked for nothing, so there is nothing it let or refused.
-    expect(samples[0]).toMatchObject({
-      accepted: null,
-      action: null,
-      calls: 1,
+    expect(rehearsal.turns).toHaveLength(3);
+    expect(rehearsal.turns[0]).toMatchObject({
+      action: "watch",
+      error: null,
+      fit: true,
+      heartbeat: 1,
+      ms: 100,
       ok: true,
-      thought: "A little dance.",
+      thought: "The water is clear.",
+      usage: { input: 3000, output: 40 },
     });
-  });
-
-  it("gives the session the mind's settings and a spending limit", async () => {
-    const { api, rehearsal } = run("tool", 1, {}, 2);
-    await rehearsal;
-    const [params] = api.created.values();
-
-    expect(params).toMatchObject({
-      agent: {
-        model: "gpt-6.1-terra",
-        multi_agent: { enabled: false },
-        reasoning: { effort: "low" },
-        text: { format: { type: "json_schema" }, verbosity: "low" },
-      },
-      environment: { type: "none" },
-      spend_control: { limit: 200 },
-      stream: true,
-    });
-    expect(params?.agent?.tools?.map((tool) => tool.type)).toStrictEqual([
-      "function",
-      "function",
-      "function",
-      "function",
-      "function",
-      "programmatic_tool_calling",
+    expect(api.created.size).toBe(1);
+    expect([...api.agents.values()]).toMatchObject([
+      { name: `kotako-${REHEARSAL_WORLD}` },
+    ]);
+    expect(lines).toStrictEqual([
+      "Turn 1: watch in 100 ms. The water is clear.",
+      "Turn 2: watch in 100 ms. The water is clear.",
+      "Turn 3: watch in 100 ms. The water is clear.",
     ]);
   });
 
-  it("counts tokens and cost for every turn", async () => {
-    const { rehearsal } = run("tool", 2, {
-      baseTokens: 1000,
-      tokensPerTurn: 500,
+  it("checks each thought as the world does, and counts what the checks cost", async () => {
+    const { rehearsal } = await run();
+
+    expect(rehearsal.checks.count).toBe(3);
+    expect(rehearsal.checks.dollars).toBeCloseTo(3 * A_CHECK, 10);
+  });
+
+  it("says when a thought is not fit to show, and when there was none", async () => {
+    const foul = await run({
+      respond: (asked) =>
+        isCheck(asked)
+          ? watching(asked)
+          : {
+              text: JSON.stringify({
+                do: { action: "think" },
+                thought: "Something foul.",
+              }),
+            },
     });
 
-    const { samples } = await rehearsal;
-
-    // Two model calls a turn: 2 x 1,000 tokens, then 2 x 1,500 with 90% cached.
-    expect(samples.map((sample) => sample.usage)).toStrictEqual([
-      { cached: 0, input: 2000, output: 40, reasoning: 0 },
-      { cached: 2700, input: 3000, output: 40, reasoning: 0 },
-    ]);
-    expect(samples[0]?.dollars).toBeCloseTo(0.0022, 10);
-    expect(samples[1]?.dollars).toBeCloseTo(0.000635, 10);
-  });
-
-  it("still counts them when the stream leaves the usage out", async () => {
-    // The real API only adds the usage to a turn after the turn has ended.
-    const { rehearsal } = run("tool", 2, {
-      baseTokens: 1000,
-      tokensPerTurn: 500,
-      usageAfterReads: 1,
-    });
-
-    const { samples, sessions } = await rehearsal;
-
-    expect(samples.map((sample) => sample.usage?.input)).toStrictEqual([
-      2000, 3000,
-    ]);
-    expect(sessions[0]?.dollars).toBeCloseTo(0.002835, 10);
-  });
-});
-
-/** How many quarters of an hour Pikku is up for between one sleep and the next. */
-const SITS_TO_A_SLEEP = AWAKE_MS / (WAIT_MAX_MINUTES * MINUTE);
-
-/**
- * A rehearsal of a pretend Pikku who only ever sits, a quarter of an hour
- * at a time, with sessions that are never too full to go on with.
- */
-const sat = (turns: number) => {
-  const api = createFakeApi({
-    respond: (asked) => ({
-      call: { args: { minutes: WAIT_MAX_MINUTES }, name: "wait" },
-      text: JSON.stringify({ thought: `Thought ${asked.turn + 1}.` }),
-    }),
-  });
-
-  const rehearsal = rehearse({
-    budget: createBudget(100),
-    client: api.client,
-    effort: "low",
-    keepSessions: false,
-    log: () => null,
-    model: "gpt-6.1-terra",
-    price: PRICE,
-    rotateAtTokens: 5_000_000,
-    kind: "tool",
-    timeoutMs: 5000,
-    turns,
-  });
-
-  return { api, rehearsal };
-};
-
-describe("a rehearsal's sessions", () => {
-  it("starts a new one when a model call reads too much", async () => {
-    // A call reads 16k, 19k, then 22k, which is over the 20k line.
-    const { api, rehearsal } = run("tool", 7, {
-      baseTokens: 16_000,
-      tokensPerTurn: 3000,
-    });
-
-    const { samples, sessions } = await rehearsal;
-
-    expect(samples.map((sample) => sample.session)).toStrictEqual([
-      1, 1, 1, 2, 2, 2, 3,
-    ]);
-    expect(sessions.map((session) => session.turns)).toStrictEqual([3, 3, 1]);
-    expect(api.deleted).toStrictEqual(["sess_1", "sess_2", "sess_3"]);
-  });
-
-  it("tells a new session what Pikku was thinking", async () => {
-    const { api, rehearsal } = run("tool", 4, {
-      baseTokens: 16_000,
-      tokensPerTurn: 3000,
-    });
-
-    await rehearsal;
-
-    expect(api.messages[0]).not.toContain("Earlier, you were thinking");
-    expect(api.messages[3]).toContain(
-      "Earlier, you were thinking: Thought 1. Thought 2. Thought 3."
-    );
-  });
-
-  it("begins as Pikku wakes, with the first sleep of the day hours off", async () => {
-    const { api, rehearsal } = run("tool", 1);
-    await rehearsal;
-
-    expect(api.messages[0]).toContain("Day 1, 6:00 am (dawn).");
-    expect(api.messages[0]).toContain("Next sleep in 5.5 hours.");
-  });
-
-  it("goes on in the same one through the shorter sleeps of a day", async () => {
-    // Twenty-two quarters of an hour take Pikku to the first sleep.
-    const { api, rehearsal } = sat(SITS_TO_A_SLEEP + 4);
-    const { samples, sessions } = await rehearsal;
-
-    expect(api.messages[SITS_TO_A_SLEEP]).toContain("Day 1, 12:00 pm");
-    expect(api.messages[SITS_TO_A_SLEEP]).toContain("Pikku woke up.");
-    expect(sessions).toHaveLength(1);
-    expect(samples.every((sample) => sample.session === 1)).toBeTruthy();
-  });
-
-  it("starts a new one when the next day begins", async () => {
-    const day = SITS_TO_A_SLEEP * SLEEPS_A_DAY;
-    const { api, rehearsal } = sat(day + 2);
-    const { samples, sessions } = await rehearsal;
-
-    expect(sessions.map((session) => session.turns)).toStrictEqual([day, 2]);
-    expect(samples[day]?.session).toBe(2);
-    expect(api.messages[day]).toContain("Day 2, 6:00 am (dawn).");
-    expect(api.messages[day]).toContain(
-      `Earlier, you were thinking: Thought ${day - 2}. Thought ${day - 1}. Thought ${day}.`
-    );
-  });
-
-  it("compares its own count of tokens with the API's", async () => {
-    const { rehearsal } = run("tool", 3);
-    const { sessions } = await rehearsal;
-
-    expect(sessions).toHaveLength(1);
-    expect(sessions[0]?.reportedUsage).toStrictEqual(sessions[0]?.usage);
-    expect(sessions[0]?.limitCents).toBe(10_000);
-  });
-
-  it("leaves them in place when asked to", async () => {
-    const api = createFakeApi({ respond: asTool });
-    await rehearse({
-      budget: createBudget(1),
-      client: api.client,
-      effort: "low",
-      keepSessions: true,
-      log: () => null,
-      model: "gpt-6.1-terra",
-      price: PRICE,
-      rotateAtTokens: 20_000,
-      kind: "tool",
-      timeoutMs: 5000,
-      turns: 1,
-    });
-
-    expect(api.deleted).toStrictEqual([]);
-  });
-});
-
-describe("a rehearsal of the structured kind", () => {
-  it("takes the action from the answer, with no tool calls", async () => {
-    const { api, rehearsal } = run("structured", 3);
-    const { samples } = await rehearsal;
-
-    expect(samples.map((sample) => sample.action)).toStrictEqual([
-      "go_to patch",
-      "use_place",
-      "go_to hollow",
-    ]);
-    expect(samples.every((sample) => sample.calls === 0)).toBeTruthy();
-    expect(api.results).toStrictEqual([]);
-  });
-
-  it("gives the session no tools to call", async () => {
-    const { api, rehearsal } = run("structured", 1);
-    await rehearsal;
-    const [params] = api.created.values();
-
-    expect(params?.agent?.tools).toStrictEqual([
-      { enabled: false, type: "programmatic_tool_calling" },
-    ]);
-  });
-
-  it("says how the last move went at the start of the next turn", async () => {
-    const { api, rehearsal } = run("structured", 2);
-    await rehearsal;
-
-    expect(api.messages[0]).not.toContain("Your last move");
-    expect(api.messages[1]).toContain(
-      "Your last move worked: Walking to the Leafy Patch."
-    );
-  });
-
-  it("says so when the last move did not work, as well", async () => {
-    const { api, rehearsal } = run("structured", 2, {
+    const silent = await run({
       respond: () => ({
         text: JSON.stringify({
-          do: { action: "go_to", place: "hollow" },
-          thought: "Home.",
+          do: { action: "wait", minutes: 5 },
+          thought: "",
         }),
       }),
     });
 
-    await rehearsal;
-
-    expect(api.messages[1]).toContain(
-      "Your last move did not work: You are already at the Hollow."
-    );
-  });
-
-  it("turns down a tool call, and still takes the action from the answer", async () => {
-    const { api, rehearsal } = run("structured", 1, {
-      respond: (asked) => ({
-        ...asStructured(asked),
-        call: { args: { place: "cove" }, name: "go_to" },
-      }),
+    expect(foul.rehearsal.turns[0]).toMatchObject({
+      action: "think",
+      fit: false,
     });
-
-    const { samples } = await rehearsal;
-
-    expect(api.results[0]).toMatchObject({
-      error: "There are no tools here.",
-      success: false,
-    });
-    expect(samples[0]).toMatchObject({
-      accepted: true,
-      action: "go_to patch",
-      calls: 1,
-      ok: true,
-    });
-  });
-
-  it("counts a turn the API fails as a failed turn, with nothing done", async () => {
-    const { rehearsal } = run("structured", 1, {
-      respond: () => ({ fail: "server_error", text: "" }),
-    });
-
-    const { samples } = await rehearsal;
-
-    expect(samples[0]).toMatchObject({
-      accepted: null,
-      action: null,
-      error: "server_error: It went wrong.",
-      ok: false,
+    expect(silent.rehearsal.turns[0]).toMatchObject({
+      fit: null,
       thought: null,
     });
+    expect(silent.rehearsal.checks.count).toBe(0);
+    expect(silent.lines[0]).toBe("Turn 1: wait in 100 ms. (no thought)");
   });
 
-  it("counts an answer it cannot read as a failed turn", async () => {
-    const { rehearsal } = run("structured", 1, {
-      respond: () => ({ text: "Off to the patch!" }),
-    });
+  it("removes its session when it is done, unless asked to leave it", async () => {
+    const tidy = await run();
+    const kept = await run({}, { keep: true });
 
-    const { samples } = await rehearsal;
-
-    expect(samples[0]).toMatchObject({ ok: false });
-    expect(samples[0]?.error).toContain("The answer was not a JSON object.");
-    // It was still a turn the model ran, so it still counts towards the cost.
-    expect(samples[0]?.usage?.input).toBe(3000);
-    expect(samples[0]?.dollars).toBeGreaterThan(0);
-  });
-});
-
-describe("a rehearsal that goes wrong", () => {
-  it("stops when the budget runs out", async () => {
-    // Each turn costs about 0.6 cents here, and there is one cent to spend.
-    const { rehearsal } = run("tool", 50, {}, 0.01);
-    const { samples, stopped } = await rehearsal;
-
-    expect(stopped).toBe("The budget ran out.");
-    expect(samples.length).toBeLessThan(5);
+    expect(tidy.api.open()).toStrictEqual([]);
+    expect(tidy.rehearsal.kept).toBeNull();
+    expect(kept.api.open()).toStrictEqual(["session_1"]);
+    expect(kept.rehearsal.kept).toBe("session_1");
   });
 
-  it("stops after three failed turns in a row", async () => {
-    const { rehearsal } = run("tool", 50, {
-      respond: () => ({ fail: "server_overloaded", text: "" }),
-    });
-
-    const { samples, stopped } = await rehearsal;
-
-    expect(stopped).toBe("3 turns in a row went wrong.");
-    expect(samples).toHaveLength(3);
-    expect(samples[0]).toMatchObject({
-      error: "server_overloaded: It went wrong.",
-      ok: false,
-    });
-  });
-
-  it("gets over one bad turn by starting a new session", async () => {
-    const { api, rehearsal } = run("tool", 4, {
+  it("goes on after a turn that fails, and says why it did, with what it cost", async () => {
+    const { lines, rehearsal } = await run({
       respond: (asked) =>
-        asked.turn === 1 ? { fail: "server_error", text: "" } : asTool(asked),
+        asked.turn === 0
+          ? { error: "Too busy.", stop: "retries_exhausted", text: "" }
+          : watching(asked),
     });
 
-    const { samples, stopped } = await rehearsal;
-
-    expect(stopped).toBeNull();
-    expect(samples.map((sample) => sample.ok)).toStrictEqual([
-      true,
+    expect(rehearsal.turns.map((turn) => turn.ok)).toStrictEqual([
       false,
       true,
       true,
     ]);
-    expect(samples.map((sample) => sample.session)).toStrictEqual([1, 1, 2, 2]);
-    expect(api.deleted).toStrictEqual(["sess_1", "sess_2"]);
+    expect(rehearsal.turns[0]).toMatchObject({
+      action: null,
+      error: "model_overloaded_error: Too busy.",
+      fit: null,
+      usage: { input: 3000 },
+    });
+    expect(rehearsal.turns[0]?.dollars).toBeGreaterThan(0);
+    expect(lines[0]).toBe("Turn 1 failed: model_overloaded_error: Too busy.");
   });
 
-  it("stops at once when the model is not accepted", async () => {
-    const { rehearsal } = run("tool", 5, { rejects: ["gpt-6.1-terra"] });
-    const { samples, stopped } = await rehearsal;
+  it("counts a turn that could not be asked for as one that failed, at no cost", async () => {
+    const api = createFakeApi({ respond: watching });
+    api.fail("agents.list", new Error("No route."));
+    const lines: string[] = [];
 
-    expect(stopped).toBe("3 turns in a row went wrong.");
-    expect(samples[0]?.error).toBe(
-      "model_not_found: 404 The model gpt-6.1-terra does not exist."
+    const rehearsal = await rehearse({
+      budget: createBudget(1),
+      client: api.client,
+      effort: "low",
+      keep: false,
+      log: (line) => {
+        lines.push(line);
+      },
+      model: MODEL,
+      price: PRICE,
+      timeoutMs: 1000,
+      turns: 1,
+    });
+
+    expect(rehearsal.turns).toMatchObject([
+      { dollars: 0, error: "Error: No route.", ok: false },
+    ]);
+    expect(rehearsal.turns[0]?.ms).toBeGreaterThanOrEqual(0);
+    expect(rehearsal.kept).toBeNull();
+  });
+
+  it("stops when its budget is spent", async () => {
+    const { lines, rehearsal } = await run(
+      {},
+      { budget: createBudget(0.0005), turns: 10 }
+    );
+
+    expect(rehearsal.turns).toHaveLength(1);
+    expect(lines.at(-1)).toBe("Stopped after 1 turns: the budget is spent.");
+  });
+
+  it("takes only a turn's own failure for a failed turn", () => {
+    const failure = new TurnError("Timed out.");
+
+    expect(asFailure(failure)).toBe(failure);
+    expect(() => asFailure(new RangeError("A fault of ours."))).toThrow(
+      "A fault of ours."
     );
   });
 });

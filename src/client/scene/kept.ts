@@ -11,11 +11,11 @@ import { overlapping, restingOn } from "./paving.ts";
 import type { Rest } from "./paving.ts";
 
 /**
- * What Pikku kept of what visitors left: a note in its envelope, or a
+ * What Kotako kept of what visitors left: a note in its envelope, or a
  * picture in its frame, set down near the place it was found at.
  */
 
-/** How many of the things Pikku kept at one place are drawn, in rows of three. */
+/** How many of the things Kotako kept at one place are drawn, in rows of three. */
 export const DRAWN_PER_PLACE = 6;
 const IN_A_ROW = 3;
 
@@ -133,7 +133,7 @@ const settle = (
   return open.find(({ sunk }) => sunk <= LEVEL) ?? nearestToLevel(open, own);
 };
 
-/** One thing Pikku kept, where it lies and what it rests on. */
+/** One thing Kotako kept, where it lies and what it rests on. */
 export interface Lying {
   kind: GiftKind;
   /** The ground it covers. */
@@ -151,7 +151,7 @@ const footOf = (kind: GiftKind, x: number, z: number, turn: number): Outline =>
     : boxOutline([x, z], [FRAME.wide, FRAME.deep], turn);
 
 /**
- * Where each thing Pikku kept lies. It is set down on whatever is under it,
+ * Where each thing Kotako kept lies. It is set down on whatever is under it,
  * the ground or a paving stone, and never at the height of the ground under
  * its middle alone: that left the paving lying over it.
  */
@@ -244,7 +244,7 @@ const layPicture = (
   );
 };
 
-/** Sets down everything Pikku kept, each near the place it was found at. */
+/** Sets down everything Kotako kept, each near the place it was found at. */
 export const layKept = (
   into: Form,
   ground: Ground,

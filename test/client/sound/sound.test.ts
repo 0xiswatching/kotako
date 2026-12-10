@@ -19,12 +19,12 @@ withPage();
 withSound();
 
 /** The name the browser keeps under whether sound was wanted. */
-const KEPT = "pikku-sound";
+const KEPT = "kotako-sound";
 
-/** A test's own levels, like none the island gives: sea, and some rain. */
-const BY_THE_SEA: Mix = { ...SILENCE, rain: 0.25, surf: 0.75 };
+/** A test's own levels, like none the reef gives: the deep, and some surge. */
+const BY_THE_SEA: Mix = { ...SILENCE, deep: 0.75, surge: 0.25 };
 
-/** What is asked for when sound starts with nothing yet said of the island. */
+/** What is asked for when sound starts with nothing yet said of the reef. */
 const STARTED: Played[] = [
   { did: "open" },
   { did: "start" },
@@ -77,7 +77,7 @@ const lift = (): void => {
   document.body.dispatchEvent(new Event("touchend", { bubbles: true }));
 };
 
-describe("the island's sound", () => {
+describe("the reef's sound", () => {
   afterEach(() => {
     localStorage.removeItem(KEPT);
     Reflect.deleteProperty(navigator, "audioSession");
@@ -105,7 +105,7 @@ describe("the island's sound", () => {
     expect(sound.isOn()).toBeTruthy();
   });
 
-  it("starts at the levels the island was last said to be at", async () => {
+  it("starts at the levels the reef was last said to be at", async () => {
     const sound = await openSound();
     sound.hear(BY_THE_SEA);
     sound.setSound(true);
@@ -114,7 +114,7 @@ describe("the island's sound", () => {
     expect(played.at(-1)).toStrictEqual({ did: "mix", levels: BY_THE_SEA });
   });
 
-  it("passes on what the island sounds like, and each pop, while it is on", async () => {
+  it("passes on what the reef sounds like, and each pop, while it is on", async () => {
     const sound = await openSound();
     sound.setSound(true);
     await settle();

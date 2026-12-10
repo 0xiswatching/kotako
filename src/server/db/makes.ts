@@ -4,13 +4,13 @@ import type { Spend } from "../mind/mind.ts";
 import { spendColumns } from "./store.ts";
 
 /**
- * What Pikku has set out to make at the workbench, and what came of each
+ * What Kotako has set out to make at the workbench, and what came of each
  * thing. One is queued with the action that asked for it, made by a session
- * that is looked in on until it is over, and then told to Pikku and to
+ * that is looked in on until it is over, and then told to Kotako and to
  * anyone watching.
  */
 
-/** Something Pikku stood at the workbench to make. */
+/** Something Kotako settled at the workbench to make. */
 export interface Wanted {
   /** The call that asked for it. One call is one thing made. */
   callId: string;
@@ -18,6 +18,11 @@ export interface Wanted {
   at: number;
   realAt: number;
   what: string;
+  /**
+   * Whether it is a drawing to go with a post, which is the post's and no
+   * thing made at the workbench. It shares the post's call.
+   */
+  forPost?: boolean;
 }
 
 /**
@@ -26,13 +31,15 @@ export interface Wanted {
  */
 export const queueMake = (sql: SqlStorage, wanted: Wanted): void => {
   sql.exec(
-    `INSERT OR IGNORE INTO makes (call_id, day, at, real_at, what, status)
-     VALUES (?, ?, ?, ?, ?, 'pending')`,
+    `INSERT OR IGNORE INTO makes
+       (call_id, day, at, real_at, what, status, for_post)
+     VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
     wanted.callId,
     wanted.day,
     wanted.at,
     wanted.realAt,
-    wanted.what
+    wanted.what,
+    wanted.forPost === true ? 1 : 0
   );
 };
 
@@ -40,7 +47,7 @@ export const queueMake = (sql: SqlStorage, wanted: Wanted): void => {
 export const nextMake = (sql: SqlStorage): Making | null => {
   const [row] = sql
     .exec<Making>(
-      `SELECT id, what, status, session, begun_real_at FROM makes
+      `SELECT id, what, status, session, begun_real_at, for_post FROM makes
        WHERE status IN ('pending', 'making') ORDER BY id LIMIT 1`
     )
     .toArray();
@@ -77,9 +84,37 @@ export interface MakeEnd {
   spend: Spend | null;
 }
 
+/**
+ * Hands a drawing for a post to the post, which then goes, with the drawing
+ * or without it. A thing made at the workbench has no post to hand it to.
+ */
+const handToPost = (
+  sql: SqlStorage,
+  id: number,
+  drawn: { made: Made; key: string } | null
+): void => {
+  sql.exec(
+    `UPDATE x_posts
+     SET status = 'pending', picture = ?, title = ?, shows = ?
+     WHERE status = 'drawing'
+       AND call_id = (SELECT call_id FROM makes WHERE id = ? AND for_post = 1)`,
+    drawn?.key ?? null,
+    drawn?.made.title ?? null,
+    drawn?.made.shows ?? null,
+    id
+  );
+};
+
 /** Writes down how a thing came out. It is made only if it has a picture. */
 export const endMake = (sql: SqlStorage, id: number, end: MakeEnd): void => {
   const made = end.picture === null ? null : end.made;
+  handToPost(
+    sql,
+    id,
+    made === null || end.picture === null
+      ? null
+      : { key: end.picture.key, made }
+  );
   sql.exec(
     `UPDATE makes
      SET status = ?, ms = ?, error = ?, title = ?, shows = ?, picture = ?,
@@ -100,12 +135,17 @@ export const endMake = (sql: SqlStorage, id: number, end: MakeEnd): void => {
   );
 };
 
-/** The things that are over and that Pikku has not been told about. */
+/**
+ * The things that are over and that Kotako has not been told about. A
+ * drawing for a post is told with the post, and never as a thing made, so
+ * it is never in the gallery either.
+ */
 export const untoldMakes = (sql: SqlStorage): Finished[] =>
   sql
     .exec<Finished>(
       `SELECT id, what, status, title, shows FROM makes
-       WHERE told_at IS NULL AND status IN ('done', 'failed') ORDER BY id`
+       WHERE told_at IS NULL AND status IN ('done', 'failed') AND for_post = 0
+       ORDER BY id`
     )
     .toArray();
 
@@ -113,7 +153,7 @@ export const markMakeTold = (sql: SqlStorage, id: number, at: number): void => {
   sql.exec("UPDATE makes SET told_at = ? WHERE id = ?", at, id);
 };
 
-/** What Pikku has made and been told of, newest first. */
+/** What Kotako has made and been told of, newest first. */
 export const madeThings = (sql: SqlStorage, limit: number): MadeRow[] =>
   sql
     .exec<MadeRow>(
@@ -124,7 +164,7 @@ export const madeThings = (sql: SqlStorage, limit: number): MadeRow[] =>
     )
     .toArray();
 
-/** How many things Pikku has made and been told of, in all. */
+/** How many things Kotako has made and been told of, in all. */
 export const madeCount = (sql: SqlStorage): number =>
   sql
     .exec<{ total: number }>(
@@ -134,8 +174,8 @@ export const madeCount = (sql: SqlStorage): number =>
     .one().total;
 
 /**
- * What the thing Pikku made on a day is called, once Pikku has been told of
- * it. Null on a day with nothing made, and on one when what Pikku set out
+ * What the thing Kotako made on a day is called, once Kotako has been told of
+ * it. Null on a day with nothing made, and on one when what Kotako set out
  * to make would not come together.
  */
 export const thingMadeOn = (sql: SqlStorage, day: number): string | null =>
@@ -148,13 +188,13 @@ export const thingMadeOn = (sql: SqlStorage, day: number): string | null =>
     )
     .toArray()[0]?.title ?? null;
 
-/** What the last few things Pikku made are called, newest first. */
+/** What the last few things Kotako made are called, newest first. */
 export const madeTitles = (sql: SqlStorage, limit: number): string[] =>
   madeThings(sql, limit).map((row) => row.title);
 
 /**
  * Where the picture of a made thing is kept, if it may be shown: only once
- * Pikku and anyone watching have been told of it.
+ * Kotako and anyone watching have been told of it.
  */
 export const shownMade = (sql: SqlStorage, id: number): string | null =>
   sql

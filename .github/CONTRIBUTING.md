@@ -1,21 +1,21 @@
-# Contributing to Pikku
+# Contributing to Kotako
 
-Thank you for your interest in contributing! Bug reports, fixes and improvements to the docs are all welcome. For anything bigger, like a new place on the island, a new thing Pikku can do or a change to how the mind takes its turns, please [open an issue](https://github.com/haydenbleasel/pikku/issues/new/choose) first so we can agree on the approach before you write the code.
+Thank you for your interest in contributing! Bug reports, fixes and improvements to the docs are all welcome. For anything bigger, like a new place on the reef, a new thing Kotako can do or a change to how the mind takes its turns, please [open an issue](https://github.com/0xiswatching/kotako/issues/new/choose) first so we can agree on the approach before you write the code.
 
 ## Scope
 
-Pikku is one capybara on one small island, and some things are left out on purpose. Pull requests that add them won't be merged:
+Kotako is one octopus on one small reef, and some things are left out on purpose. Pull requests that add them won't be merged:
 
 - Crypto, tokens, or anything to buy, sell or trade
 - Visitor accounts or sign-in. A visitor is a random ID in a signed cookie, and leaving a gift is the one thing a visitor can do that changes anything.
-- Pikku publishing to GitHub, or anywhere else off the island
-- Lines written for Pikku to say. Everything Pikku says comes from the mind, and a turn with nothing to say is silent.
-- Another host or another brain. Everything runs on Cloudflare, as one Worker and one Durable Object, and the mind runs on OpenAI's Agents API.
-- Names, characters, art, places or text taken from other works. Pikku is its own character and its own world.
+- Kotako publishing to GitHub, or anywhere else off the reef
+- Lines written for Kotako to say. Everything Kotako says comes from the mind, and a turn with nothing to say is silent.
+- Another host or another brain. Everything runs on Cloudflare, as one Worker and one Durable Object, and the mind runs on Claude, through Anthropic's API.
+- Names, characters, art, places or text taken from other works. Kotako is its own character and its own world.
 
 ## Source Code
 
-Pikku's source code is hosted on GitHub at [haydenbleasel/pikku](https://github.com/haydenbleasel/pikku). The [docs](../docs) explain how each part works, and it is worth reading the page for the part you mean to change before you start.
+Kotako's source code is hosted on GitHub at [0xiswatching/kotako](https://github.com/0xiswatching/kotako). The [docs](../docs) explain how each part works, and it is worth reading the page for the part you mean to change before you start.
 
 - `src/world/` - The simulation: places, needs, weather and the clock. Plain TypeScript with no dependencies, shared by the Worker and the viewer.
 - `src/server/` - The Worker and the Durable Object, which keeps the world, runs the heartbeat and gives the mind its turns
@@ -23,9 +23,9 @@ Pikku's source code is hosted on GitHub at [haydenbleasel/pikku](https://github.
   - `memory/` - The rules for what is remembered
   - `jobs/` - The work done beside the mind: going over the day, judging gifts, making things and reading the web
 - `src/client/` - The viewer
-  - `scene/` - The island in three dimensions
+  - `scene/` - The picture in three dimensions, which still draws the reef Kotako was forked from
   - `sound/` - What is heard
-  - `hud/` and `panels/` - What is laid over the island, and what opens beside it
+  - `hud/` and `panels/` - What is laid over the picture, and what opens beside it
 - `pages/` - The viewer's addresses, as pages of the site
 - `docs/` - The docs, in Markdown
 - `openapi.yaml` - The world's API, described by hand, which the site builds its reference from
@@ -35,7 +35,7 @@ Pikku's source code is hosted on GitHub at [haydenbleasel/pikku](https://github.
 ## Getting Started
 
 1. Fork the repository on GitHub
-2. Clone your fork: `git clone https://github.com/YOUR_USERNAME/pikku.git`
+2. Clone your fork: `git clone https://github.com/YOUR_USERNAME/kotako.git`
 3. Install dependencies: `bun install`. You need [Bun](https://bun.sh) and Node.js 22.23.4 or newer.
 4. Run it: `bun run dev`. The site is at `http://localhost:4321`, and the Worker runs beside it.
 5. Create a new branch for your feature or bug fix: `git checkout -b feature/your-feature-name`
@@ -49,7 +49,7 @@ The husky pre-commit hook runs `check`, `test` and `types`, and stops the commit
 
 ### Running Without a Key
 
-Pikku runs with no keys or accounts. A scripted stand-in takes the mind's place: it moves Pikku about the island and says nothing. That is enough to work on the world, the viewer and the loop. Gifts, making things and reading the web need an OpenAI key, because each is checked or done by a model.
+Kotako runs with no keys or accounts. A scripted stand-in takes the mind's place: it moves Kotako about the reef and says nothing. That is enough to work on the world, the viewer and the loop. Gifts, making things and reading the web need a key for Claude's API, because each is checked or done by a model.
 
 Settings for your own machine go in a `.dev.vars` file, which git ignores:
 
@@ -57,14 +57,14 @@ Settings for your own machine go in a `.dev.vars` file, which git ignores:
 # A whole day in an hour
 CLOCK_SCALE=24
 # Think with a model. This costs money, though not much.
-OPENAI_API_KEY=sk-...
+ANTHROPIC_API_KEY=sk-ant-...
 ```
 
 The docs cover the rest: [development](../docs/running/development.mdx), [what a mind costs](../docs/running/costs.mdx), [gifts](../docs/running/gifts.mdx) and [the admin page](../docs/running/admin.mdx).
 
-### Looking at the Island
+### Looking at the Picture
 
-In development, `/studio` shows the island with Pikku doing any one thing, at any hour and in any weather. Use it to look at a change to the scene by day and by night without waiting for Pikku to get there.
+In development, `/studio` shows the picture with Kotako doing any one thing, at any hour and in any state of the sea. Use it to look at a change to the scene by day and by night without waiting for Kotako to get there.
 
 ## Checks
 
@@ -75,35 +75,35 @@ In development, `/studio` shows the island with Pikku doing any one thing, at an
 | `bun run types` | Regenerates the Worker's types and typechecks |
 | `bun run test` | Runs the tests |
 | `bun run build` | Builds the site into `dist/` |
-| `bun run preview` | Builds the site and serves it from the Worker, as a deployed Pikku does |
+| `bun run preview` | Builds the site and serves it from the Worker, as a deployed Kotako does |
 
 ## Making Changes
 
 - **The world:** keep `src/world/` deterministic and free of dependencies. The Worker and every viewer work the world out separately and have to agree, so time comes in as an argument and chance comes from the world's seed. It never calls `Date.now()` or `Math.random()`.
-- **The mind:** nothing Pikku says is written in advance. If Pikku should know something, tell the mind and let it choose its own words.
-- **Tests cost nothing:** anything that talks to the Agents API is tested against a pretend one (`test/fake-agents-api.ts`). Don't add a test that calls OpenAI.
-- **What visitors send:** nothing a visitor writes reaches Pikku's mind unchecked, and no picture reaches it at all. A change to gifts has to keep that true, and so does anything new that lets words in from outside.
-- **The island:** it is low-poly, with broad flat facets and matte colours. Build from the kit in `src/client/scene/kit.ts` and take colours from `palette.ts`.
+- **The mind:** nothing Kotako says is written in advance. If Kotako should know something, tell the mind and let it choose its own words.
+- **Tests cost nothing:** anything that talks to Claude's API is tested against a pretend one (`test/fake-claude-api.ts`). Don't add a test that calls Anthropic.
+- **What visitors send:** nothing a visitor writes reaches Kotako's mind unchecked, and no picture reaches it at all. A change to gifts has to keep that true, and so does anything new that lets words in from outside.
+- **The picture:** it is low-poly, with broad flat facets and matte colours. Build from the kit in `src/client/scene/kit.ts` and take colours from `palette.ts`.
 - **The interface:** it is cut paper and a notebook. Build from what is in `src/client/styles.css` and `src/client/hud/` before adding anything new.
 - **The docs:** they are Markdown in `docs/`, written plainly and for someone who has not seen the code. They say how each part behaves, so if you change the behaviour, update the page that describes it in the same pull request. Check your links with `bunx blume validate`.
 - **Secrets:** keys live in `.dev.vars` and in Worker secrets, never in the code or in a commit.
 
 ## Changesets
 
-Versions and the changelog are managed with [Changesets](https://github.com/changesets/changesets). Pikku is not published to npm: a version marks what is running on the island, and the changelog says what changed for someone watching Pikku or running one of their own.
+Versions and the changelog are managed with [Changesets](https://github.com/changesets/changesets). Kotako is not published to npm: a version marks what is running on the reef, and the changelog says what changed for someone watching Kotako or running one of their own.
 
 When a change should be in the changelog, add a changeset to it:
 
 1. Run `bun changeset`
 2. Choose `patch`, whatever the change. Every release so far has been a patch, something new included, and a `minor` or a `major` is the maintainer's to call
-3. Describe the change in a sentence or two, for a reader who has not seen the code. Where someone running their own Pikku has to do something, such as set a new secret, say what in a paragraph of its own
+3. Describe the change in a sentence or two, for a reader who has not seen the code. Where someone running their own Kotako has to do something, such as set a new secret, say what in a paragraph of its own
 4. Commit the file it writes in `.changeset/` with your change
 
 **Add a changeset for:**
 
 - A fix
-- Something new that Pikku, the island or the viewer does
-- A change in what running a Pikku costs or needs
+- Something new that Kotako, the reef or the viewer does
+- A change in what running a Kotako costs or needs
 - A change to anything the docs' reference describes
 
 **Leave it out for:**
@@ -121,9 +121,9 @@ Changesets wait on `main` until a release. A pull request named **Version Packag
 - Keep changes focused and atomic
 - Follow existing code style and conventions
 - Include tests for any change in behaviour. `bun run test` fails if a line or a function is not run by a test. The few files left out of that are named in `test/measure/measured.test.ts`, each with why
-- Add screenshots when the island or the interface looks different
+- Add screenshots when the reef or the interface looks different
 - Update the docs as needed
-- Add a changeset if someone watching Pikku or running their own would notice the change
+- Add a changeset if someone watching Kotako or running their own would notice the change
 - Ensure all checks pass: `bun run check`, `bun run types` and `bun run test`. The Validate workflow runs them on your pull request, and builds the site too, each as a job of its own. It needs no secrets, so it runs for a fork as it does for the repo
 - Write clear commit messages
 
@@ -136,7 +136,7 @@ Changesets wait on `main` until a release. A pull request named **Version Packag
 
 ## Reporting Issues
 
-Use the GitHub [issue tracker](https://github.com/haydenbleasel/pikku/issues) to report bugs and suggest features:
+Use the GitHub [issue tracker](https://github.com/0xiswatching/kotako/issues) to report bugs and suggest features:
 
 - Check if the issue already exists before creating a new one
 - Provide a clear description with examples

@@ -23,8 +23,6 @@ export interface Quality {
    * drawn on a machine that cannot draw so many in time.
    */
   sharpness: number;
-  /** Whether the sea shows what stands over it. */
-  mirrored: boolean;
   /** How many pixels across the sun's shadows are drawn. */
   shadows: number;
   /** The share of the island's grass and flowers that is grown. */
@@ -37,7 +35,6 @@ export const QUALITIES: Readonly<Record<Tier, Quality>> = {
   full: {
     creases: 1,
     growth: 1,
-    mirrored: true,
     shadows: 4096,
     sharpness: 2,
     smooth: true,
@@ -46,7 +43,6 @@ export const QUALITIES: Readonly<Record<Tier, Quality>> = {
   lean: {
     creases: 0.75,
     growth: 0.6,
-    mirrored: true,
     shadows: 2048,
     sharpness: 1.5,
     smooth: false,
@@ -55,7 +51,6 @@ export const QUALITIES: Readonly<Record<Tier, Quality>> = {
   plain: {
     creases: 0,
     growth: 0.3,
-    mirrored: false,
     shadows: 1024,
     sharpness: 1.25,
     smooth: false,

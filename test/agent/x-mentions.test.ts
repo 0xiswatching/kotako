@@ -15,7 +15,7 @@ import {
 import { MINUTE } from "../../src/world/clock.ts";
 import { REPLIES_PER_DAY } from "../../src/world/posts.ts";
 import type { Account, FakeX } from "../fake-x-api.ts";
-import { PIKKU } from "../fake-x-api.ts";
+import { KOTAKO } from "../fake-x-api.ts";
 import {
   KEEPS,
   MO,
@@ -34,11 +34,11 @@ import {
 const REAL_DAY_MS = 86_400_000;
 const REAL_HOUR_MS = 3_600_000;
 
-/** Each time X was asked what has been written to Pikku. */
+/** Each time X was asked what has been written to Kotako. */
 const reads = (x: FakeX) =>
   x.sent.filter((sent) => sent.address.endsWith("/mentions"));
 
-/** Someone else who writes to Pikku, told apart by a number. */
+/** Someone else who writes to Kotako, told apart by a number. */
 const someone = (number: number): Account => ({
   id: String(400 + number),
   username: `visitor_${number}`,
@@ -90,8 +90,8 @@ const cost = (sql: SqlStorage) =>
 const broken: Judge = () =>
   Promise.reject(new TurnError("The judge fell over.", SPEND));
 
-describe("what is written to Pikku on X", () => {
-  it("is read, looked at as a note is, and told to Pikku with who wrote it", async () => {
+describe("what is written to Kotako on X", () => {
+  it("is read, looked at as a note is, and told to Kotako with who wrote it", async () => {
     const x = pretendX();
     const shown: Offering[] = [];
     const played = playing();
@@ -106,7 +106,7 @@ describe("what is written to Pikku on X", () => {
         x.write({
           from: SAM,
           id: "5001",
-          text: "@pikku_world hello from\nthe mainland! https://t.co/abc123",
+          text: "@kotako_world hello from\nthe mainland! https://t.co/abc123",
         });
 
         // One look at a time, of each kind, and each thing is told once.
@@ -155,7 +155,7 @@ describe("what is written to Pikku on X", () => {
       {
         kind: "mention",
         link: null,
-        text: `@sam wrote to Pikku on X: “${text}”`,
+        text: `@sam wrote to Kotako on X: “${text}”`,
       },
     ]);
     expect(played.seen[0]).toMatchObject({
@@ -174,9 +174,9 @@ describe("what is written to Pikku on X", () => {
       async (agent: CreatureAgent, state) => {
         await wakeOnX(agent, x, playing());
         const real = Date.now();
-        x.write({ from: SAM, id: "5001", text: "@pikku_world hello!" });
+        x.write({ from: SAM, id: "5001", text: "@kotako_world hello!" });
         await read(agent, real);
-        x.write({ from: MO, id: "5002", text: "@pikku_world good morning" });
+        x.write({ from: MO, id: "5002", text: "@kotako_world good morning" });
         const soon = await read(agent, real + MENTIONS_EVERY_MS - 1);
         const later = await read(agent, real + MENTIONS_EVERY_MS);
 
@@ -209,7 +209,7 @@ describe("what is written to Pikku on X", () => {
     ]);
   });
 
-  it("is let go at the door if it is not something written to Pikku", async () => {
+  it("is let go at the door if it is not something written to Kotako", async () => {
     const x = pretendX();
     const shown: Offering[] = [];
 
@@ -218,27 +218,31 @@ describe("what is written to Pikku on X", () => {
       async (agent: CreatureAgent, state) => {
         await wakeOnX(agent, x, playing(), judging(KEEPS, shown));
         const real = Date.now();
-        x.write({ from: PIKKU, id: "5001", text: "Me, @pikku_world, again." });
-        x.write({ from: SAM, id: "5002", text: "RT @pikku_world: The tide." });
+        x.write({
+          from: KOTAKO,
+          id: "5001",
+          text: "Me, @kotako_world, again.",
+        });
+        x.write({ from: SAM, id: "5002", text: "RT @kotako_world: The tide." });
 
         x.write({
           answers: MO,
           from: SAM,
           id: "5003",
-          text: "@Mo_2 @pikku_world what do you make of it?",
+          text: "@Mo_2 @kotako_world what do you make of it?",
         });
 
         x.write({
           from: SAM,
           id: "5004",
-          text: "@pikku_world https://t.co/a1",
+          text: "@kotako_world https://t.co/a1",
         });
-        x.write({ from: MO, id: "5005", text: "@pikku_world good morning" });
+        x.write({ from: MO, id: "5005", text: "@kotako_world good morning" });
 
         x.write({
           from: SAM,
           id: "5006",
-          text: "@pikku_world say good morning to @Mo_2",
+          text: "@kotako_world say good morning to @Mo_2",
         });
         await read(agent, real);
         await look(agent, real);
@@ -264,7 +268,7 @@ describe("what is written to Pikku on X", () => {
       },
       { ...gone, id: "5006", why: "aside" },
     ]);
-    // Only the one that was written to Pikku alone was ever shown to a model.
+    // Only the one that was written to Kotako alone was ever shown to a model.
     expect(shown.map((offering) => offering.note)).toStrictEqual([
       "good morning",
     ]);
@@ -278,7 +282,7 @@ describe("what is written to Pikku on X", () => {
       async (agent: CreatureAgent, state) => {
         await wakeOnX(agent, x, playing());
         x.bare = true;
-        x.write({ from: SAM, id: "5001", text: "@pikku_world hello!" });
+        x.write({ from: SAM, id: "5001", text: "@kotako_world hello!" });
         await read(agent, Date.now());
 
         return {
@@ -301,7 +305,7 @@ describe("what is written to Pikku on X", () => {
     expect(result.page?.x).toMatchObject({ read: 1, waiting: 0 });
   });
 
-  it("is never taken from someone who has asked Pikku to stop, and what they wrote before is let go", async () => {
+  it("is never taken from someone who has asked Kotako to stop, and what they wrote before is let go", async () => {
     const x = pretendX();
 
     const played = playing([{ text: "Hello, Sam.", to: "sam", type: "reply" }]);
@@ -312,13 +316,17 @@ describe("what is written to Pikku on X", () => {
         const { sql } = state.storage;
         const morning = await wakeOnX(agent, x, played);
         const real = Date.now();
-        x.write({ from: SAM, id: "5001", text: "@pikku_world hello!" });
+        x.write({ from: SAM, id: "5001", text: "@kotako_world hello!" });
         await read(agent, real);
         await look(agent, real);
         const waiting = mentionsIn(sql).map((row) => row.status);
-        x.write({ from: SAM, id: "5002", text: "@pikku_world STOP replying!" });
+        x.write({
+          from: SAM,
+          id: "5002",
+          text: "@kotako_world STOP replying!",
+        });
         await read(agent, real + MENTIONS_EVERY_MS);
-        x.write({ from: SAM, id: "5003", text: "@pikku_world hello again" });
+        x.write({ from: SAM, id: "5003", text: "@kotako_world hello again" });
         await read(agent, real + 2 * MENTIONS_EVERY_MS);
         await agent.beatAt(morning);
 
@@ -345,7 +353,7 @@ describe("what is written to Pikku on X", () => {
     expect(x.posted).toStrictEqual([]);
   });
 
-  it("takes two things a day from one person, and holds ten at once", async () => {
+  it("takes four things a day from one person, and holds ten at once", async () => {
     const x = pretendX();
 
     const taken = await runInDurableObject(
@@ -354,20 +362,20 @@ describe("what is written to Pikku on X", () => {
         await wakeOnX(agent, x, playing());
         const real = Date.now();
 
-        for (const id of [5001, 5002, 5003]) {
-          x.write({ from: SAM, id: String(id), text: "@pikku_world hello!" });
+        for (const id of [5001, 5002, 5003, 5004, 5005]) {
+          x.write({ from: SAM, id: String(id), text: "@kotako_world hello!" });
         }
 
         // More than one asking of X brings, so it is asked twice.
         for (const [asking, numbers] of [
-          [4, 5, 6, 7, 8],
-          [9, 10, 11, 12, 13],
+          [6, 7, 8, 9, 10],
+          [11, 12, 13, 14, 15],
         ].entries()) {
           for (const number of numbers) {
             x.write({
               from: someone(number),
               id: String(5000 + number),
-              text: "@pikku_world hello!",
+              text: "@kotako_world hello!",
             });
           }
 
@@ -382,23 +390,25 @@ describe("what is written to Pikku on X", () => {
     expect(taken.map((row) => [row.id, row.status, row.why])).toStrictEqual([
       ["5001", "new", null],
       ["5002", "new", null],
-      // A third from one person in a day.
-      ["5003", "dropped", "crowded"],
+      ["5003", "new", null],
       ["5004", "new", null],
-      ["5005", "new", null],
+      // A fifth from one person in a day.
+      ["5005", "dropped", "crowded"],
       ["5006", "new", null],
       ["5007", "new", null],
       ["5008", "new", null],
       ["5009", "new", null],
       ["5010", "new", null],
       ["5011", "new", null],
-      // An eleventh and a twelfth, with ten held already.
+      // Four more, with ten held already.
       ["5012", "dropped", "crowded"],
       ["5013", "dropped", "crowded"],
+      ["5014", "dropped", "crowded"],
+      ["5015", "dropped", "crowded"],
     ]);
   });
 
-  it("is not told to Pikku if the check on words or the judge would not have it", async () => {
+  it("is not told to Kotako if the check on words or the judge would not have it", async () => {
     const x = pretendX();
     const shown: Offering[] = [];
     const played = playing();
@@ -419,7 +429,7 @@ describe("what is written to Pikku on X", () => {
           x.write({
             from: someone(number),
             id: String(5001 + number),
-            text: `@pikku_world ${words}`,
+            text: `@kotako_world ${words}`,
           });
         }
 
@@ -465,7 +475,7 @@ describe("what is written to Pikku on X", () => {
       async (agent: CreatureAgent, state) => {
         const { sql } = state.storage;
         await wakeOnX(agent, x, playing(), broken);
-        x.write({ from: SAM, id: "5001", text: "@pikku_world hello!" });
+        x.write({ from: SAM, id: "5001", text: "@kotako_world hello!" });
         const real = Date.now();
         await read(agent, real);
         await look(agent, real);
@@ -496,8 +506,8 @@ describe("what is written to Pikku on X", () => {
     // Each try was charged for, and both are on record.
     expect(result.twice.dollars).toBeCloseTo(2 * SPEND.dollars, 9);
     expect(said).toStrictEqual([
-      "Looking at what was written to Pikku on X failed: The judge fell over.",
-      "Looking at what was written to Pikku on X failed: The judge fell over.",
+      "Looking at what was written to Kotako on X failed: The judge fell over.",
+      "Looking at what was written to Kotako on X failed: The judge fell over.",
     ]);
   });
 
@@ -510,7 +520,7 @@ describe("what is written to Pikku on X", () => {
       async (agent: CreatureAgent, state) => {
         const morning = await wakeOnX(agent, x, played);
         const real = Date.now();
-        x.write({ from: SAM, id: "5001", text: "@pikku_world hello!" });
+        x.write({ from: SAM, id: "5001", text: "@kotako_world hello!" });
         await read(agent, real);
         await look(agent, real);
         agent.tellMentions(morning, real + MENTION_WAITS_MS - 1);
@@ -538,8 +548,12 @@ describe("what is written to Pikku on X", () => {
         const { sql } = state.storage;
         await wakeOnX(agent, x, playing());
         const real = Date.now();
-        x.write({ from: PIKKU, id: "5001", text: "Me, @pikku_world, again." });
-        x.write({ from: SAM, id: "5002", text: "@pikku_world hello!" });
+        x.write({
+          from: KOTAKO,
+          id: "5001",
+          text: "Me, @kotako_world, again.",
+        });
+        x.write({ from: SAM, id: "5002", text: "@kotako_world hello!" });
         await read(agent, real);
         await look(agent, real);
         agent.prune(real + 29 * REAL_DAY_MS);
@@ -562,7 +576,11 @@ describe("what is written to Pikku on X", () => {
         const { sql } = state.storage;
         await wakeOnX(agent, x, playing(), choosy([]));
         const real = Date.now();
-        x.write({ from: SAM, id: "5001", text: "@pikku_world something rude" });
+        x.write({
+          from: SAM,
+          id: "5001",
+          text: "@kotako_world something rude",
+        });
         await read(agent, real);
         await look(agent, real);
         const before = agent.readAdmin()?.money.ever;
@@ -595,7 +613,7 @@ describe("what is written to Pikku on X", () => {
     ]);
   });
 
-  it("is not asked for with nothing to look at it with, while Pikku is paused, or past the day's share", async () => {
+  it("is not asked for with nothing to look at it with, while Kotako is paused, or past the day's share", async () => {
     const x = pretendX();
 
     const asked = await runInDurableObject(
@@ -645,7 +663,7 @@ describe("what is written to Pikku on X", () => {
       async (agent: CreatureAgent, state) => {
         await wakeOnX(agent, x, playing());
         const real = Date.now();
-        x.write({ from: SAM, id: "5001", text: "@pikku_world hello!" });
+        x.write({ from: SAM, id: "5001", text: "@kotako_world hello!" });
         x.answerNext(429, { title: "Too Many Requests" });
         await read(agent, real);
         const during = { ...loadX(state.storage.sql) };
@@ -660,13 +678,13 @@ describe("what is written to Pikku on X", () => {
     const why = "X answered 429: Too Many Requests";
 
     expect(result.during).toMatchObject({
-      account: { handle: "pikku_world" },
+      account: { handle: "kotako_world" },
       sinceId: null,
       trouble: { why },
     });
     expect(result.taken).toMatchObject([{ id: "5001", status: "new" }]);
     expect(said).toStrictEqual([
-      `What was written to Pikku on X could not be read: ${why}`,
+      `What was written to Kotako on X could not be read: ${why}`,
     ]);
   });
 
@@ -678,7 +696,7 @@ describe("what is written to Pikku on X", () => {
       async (agent: CreatureAgent, state) => {
         const { sql } = state.storage;
         await wakeOnX(agent, x, playing());
-        x.write({ from: SAM, id: "5001", text: "@pikku_world hello!" });
+        x.write({ from: SAM, id: "5001", text: "@kotako_world hello!" });
         await read(agent, Date.now());
         // As if the server had stopped while the judge was looking.
         sql.exec("UPDATE x_mentions SET status = 'judging'");
@@ -694,7 +712,7 @@ describe("what is written to Pikku on X", () => {
   });
 });
 
-describe("what was written to Pikku on X before it was signed in", () => {
+describe("what was written to Kotako on X before it was signed in", () => {
   it("is read when an admin asks, taken in as anything is, and leaves the usual reading where it was", async () => {
     const x = pretendX();
 
@@ -706,16 +724,16 @@ describe("what was written to Pikku on X before it was signed in", () => {
         const real = Date.now();
         const early = { at: real - 5 * REAL_HOUR_MS, from: SAM, id: "4001" };
         const before = { at: real - 2 * REAL_HOUR_MS, from: MO, id: "4002" };
-        x.write({ ...early, text: "@pikku_world is anyone there?" });
-        x.write({ ...before, answers: PIKKU, text: "@pikku_world hello!" });
-        x.write({ from: SAM, id: "5001", text: "@pikku_world good morning" });
+        x.write({ ...early, text: "@kotako_world is anyone there?" });
+        x.write({ ...before, answers: KOTAKO, text: "@kotako_world hello!" });
+        x.write({ from: SAM, id: "5001", text: "@kotako_world good morning" });
         await read(agent, real);
         const usual = mentionsIn(sql).map((taken) => taken.id);
         const agreed = agent.lookBackOnX(3);
         // It does not wait out the quarter of an hour.
         const back = await read(agent, real + 1);
         const kept = { ...loadX(sql) };
-        x.write({ from: MO, id: "5002", text: "@pikku_world still there?" });
+        x.write({ from: MO, id: "5002", text: "@kotako_world still there?" });
         await read(agent, real + 1 + MENTIONS_EVERY_MS);
 
         return { agreed, back, kept, taken: mentionsIn(sql), usual };
@@ -753,7 +771,7 @@ describe("what was written to Pikku on X before it was signed in", () => {
         await wakeOnX(agent, x, playing());
         const real = Date.now();
         const before = { at: real - REAL_HOUR_MS, from: MO, id: "4002" };
-        x.write({ ...before, text: "@pikku_world hello!" });
+        x.write({ ...before, text: "@kotako_world hello!" });
         const wrong = [0, 1.5, 169].map((hours) => agent.lookBackOnX(hours));
         // X will not answer the one time it is asked to look back.
         agent.lookBackOnX(3);
@@ -798,7 +816,7 @@ describe("what was written to Pikku on X before it was signed in", () => {
   });
 });
 
-describe("an answer of Pikku's on X", () => {
+describe("an answer of Kotako's on X", () => {
   it("goes to the one who wrote, once, as an answer to their post", async () => {
     const x = pretendX();
 
@@ -818,7 +836,7 @@ describe("an answer of Pikku's on X", () => {
         const { sql } = state.storage;
         const morning = await wakeOnX(agent, x, played);
         const real = Date.now();
-        x.write({ from: SAM, id: "5001", text: "@pikku_world hello!" });
+        x.write({ from: SAM, id: "5001", text: "@kotako_world hello!" });
         await read(agent, real);
         await look(agent, real);
         await agent.beatAt(morning);
@@ -836,7 +854,7 @@ describe("an answer of Pikku's on X", () => {
     );
 
     expect(played.results).toStrictEqual([
-      { ok: true, summary: "Writing something on the phone at the Hollow." },
+      { ok: true, summary: "Writing something on the phone at the Den." },
       { ok: false, reason: "Nothing from @sam is waiting for an answer." },
     ]);
     expect(x.posted).toStrictEqual([
@@ -850,7 +868,7 @@ describe("an answer of Pikku's on X", () => {
       {
         kind: "posted",
         link: "https://x.com/i/status/9001",
-        text: `Pikku answered @sam on X: “${reply.text}”`,
+        text: `Kotako answered @sam on X: “${reply.text}”`,
       },
     ]);
   });
@@ -869,7 +887,7 @@ describe("an answer of Pikku's on X", () => {
       async (agent: CreatureAgent, state) => {
         const morning = await wakeOnX(agent, x, played);
         const real = Date.now();
-        x.write({ from: SAM, id: "5001", text: "@pikku_world hello!" });
+        x.write({ from: SAM, id: "5001", text: "@kotako_world hello!" });
         await read(agent, real);
         await look(agent, real);
         await agent.beatAt(morning);
@@ -895,12 +913,12 @@ describe("an answer of Pikku's on X", () => {
 
     expect(played.results.slice(1)).toStrictEqual([
       { ok: false, reason: "You have given all your answers for today." },
-      { ok: true, summary: "Writing something on the phone at the Hollow." },
+      { ok: true, summary: "Writing something on the phone at the Den." },
     ]);
     expect(played.seen.map((seen) => seen.x?.repliesLeft)).toStrictEqual([
       100, 0, 0,
     ]);
-    expect(played.seen[2]?.x?.postsLeft).toBe(3);
+    expect(played.seen[2]?.x?.postsLeft).toBe(24);
   });
 
   it("is counted with the day's posts on the admin page, for the day it is", async () => {
@@ -910,7 +928,7 @@ describe("an answer of Pikku's on X", () => {
       env.CreatureAgent.getByName("counted"),
       async (agent: CreatureAgent, state) => {
         await wakeOnX(agent, x, playing());
-        const today = agent.readAdmin()?.island.day ?? 0;
+        const today = agent.readAdmin()?.reef.day ?? 0;
 
         for (const [id, day, mention] of [
           ["a", today, null],

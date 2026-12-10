@@ -1,12 +1,12 @@
 /**
- * How full a ring is drawn and what colour it is. A ring is green while all
- * is well, amber once the thing starts to weigh on Pikku, and red when it is
- * pressing.
+ * How full a line is drawn and what colour it is drawn in. It is the cream
+ * of the paper while all is well, has a little terracotta in it once the
+ * thing starts to weigh on Kotako, and is terracotta when it is pressing.
  */
 
 export type Tone = "good" | "middling" | "low";
 
-/** Below this a need starts to weigh on Pikku, and below the other it presses. */
+/** Below this a need starts to weigh on Kotako, and below the other it presses. */
 const WEIGHS_BELOW = 0.5;
 const PRESSES_BELOW = 0.3;
 

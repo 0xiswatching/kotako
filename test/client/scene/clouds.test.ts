@@ -22,7 +22,7 @@ const NOON: View = {
   cameraHeight: 2,
   day: 1,
   towardsSun: [0.6, 0.8, 0],
-  weather: "clear",
+  weather: "calm",
 };
 
 /** What a matte material's shader has become once the clouds shade it. */
@@ -203,7 +203,7 @@ describe("the shadows of the clouds", () => {
     expect(byDay).toBeLessThan(1);
     expect(atDusk).toBeLessThan(byDay);
     expect(byNight).toBeLessThan(atDusk);
-    expect(shadeFor({ weather: "rain" })).toBe(0);
+    expect(shadeFor({ weather: "surge" })).toBe(0);
   });
 
   it("drift along under their clouds", () => {
@@ -228,16 +228,16 @@ describe("the shadows of the clouds", () => {
 
 describe("the clouds in each weather", () => {
   it("drift faster the more wind there is, and stay put when no time passes", () => {
-    expect(driftedIn("breezy", 10)).toBeGreaterThan(driftedIn("rain", 10));
-    expect(driftedIn("rain", 10)).toBeGreaterThan(driftedIn("clear", 10));
-    expect(driftedIn("clear", 10)).toBeGreaterThan(driftedIn("hot", 10));
-    expect(driftedIn("breezy", 0)).toBe(0);
-    expect(driftedIn("breezy", -10)).toBe(0);
+    expect(driftedIn("murky", 10)).toBeGreaterThan(driftedIn("surge", 10));
+    expect(driftedIn("surge", 10)).toBeGreaterThan(driftedIn("calm", 10));
+    expect(driftedIn("calm", 10)).toBeGreaterThan(driftedIn("warm", 10));
+    expect(driftedIn("murky", 0)).toBe(0);
+    expect(driftedIn("murky", -10)).toBe(0);
   });
 
   it("gather into one grey lid for the rain, a little at a time", () => {
     const clouds = createClouds();
-    const rain: View = { ...NOON, weather: "rain" };
+    const rain: View = { ...NOON, weather: "surge" };
     clouds.update(NOON, 0);
     const fair = materialOf(clouds).color.r;
     clouds.update(rain, 1);
@@ -257,15 +257,15 @@ describe("the clouds in each weather", () => {
   });
 
   it("are biggest in the rain and smallest in the heat", () => {
-    expect(sizeIn("rain")).toBeGreaterThan(sizeIn("breezy"));
-    expect(sizeIn("breezy")).toBeGreaterThan(sizeIn("clear"));
-    expect(sizeIn("clear")).toBeGreaterThan(sizeIn("hot"));
-    expect(sizeIn("hot")).toBeGreaterThan(0.5);
+    expect(sizeIn("surge")).toBeGreaterThan(sizeIn("murky"));
+    expect(sizeIn("murky")).toBeGreaterThan(sizeIn("calm"));
+    expect(sizeIn("calm")).toBeGreaterThan(sizeIn("warm"));
+    expect(sizeIn("warm")).toBeGreaterThan(0.5);
   });
 
   it("thin to nothing at the edge of their square of sky, and go round it unseen", () => {
     const clouds = createClouds();
-    const breezy: View = { ...NOON, weather: "breezy" };
+    const breezy: View = { ...NOON, weather: "murky" };
     clouds.update(breezy, 0);
     const [cloud] = driftingIn(clouds);
     const sizes: number[] = [];

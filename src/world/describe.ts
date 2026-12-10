@@ -9,53 +9,55 @@ import { sightOf } from "./sights.ts";
 import { lookAbout, lookAround } from "./surroundings.ts";
 import type { Weather } from "./weather.ts";
 
-/** Plain-English descriptions of what Pikku is doing, for people watching. */
+/** Plain-English descriptions of what Kotako is doing, for people watching. */
 
 /** Says it of a place, and of the animals that live there if it is of them. */
 type Telling<T> = (place: string, animals: string) => T;
 
 const DOING: Readonly<Record<ActivityKind, Telling<string>>> = {
-  browsing: (place) => `Looking something up on the old computer at ${place}`,
-  drink: (place) => `Having a drink at ${place}`,
-  eat: (place) => `Having a feed at ${place}`,
-  gaze: (place) => `Taking in the view from ${place}`,
-  greet: (place) => `Watching the ferry come in at ${place}`,
+  browsing: (place) => `Looking something up on the panel at ${place}`,
+  soak: (place) => `Having a soak at ${place}`,
+  eat: (place) => `Cracking one open at ${place}`,
+  gaze: (place) => `Staring into the deep from ${place}`,
+  greet: (place) => `Watching the turtle go by at ${place}`,
   idle: (place) => `Pottering about at ${place}`,
   inspecting: (place) => `Having a good look around ${place}`,
-  listen: (place) => `Listening to the radio at ${place}`,
+  listen: (place) => `Listening to the buoy's hum at ${place}`,
   making: (place) => `Making something at the workbench in ${place}`,
   nap: (place) => `Having a nap in ${place}`,
-  paddle: (place) => `Paddling in the shallows at ${place}`,
+  play: (place) => `Playing in the light at ${place}`,
   posting: (place) => `Writing something on the phone at ${place}`,
   sleeping: (place) => `Fast asleep in ${place}`,
   tinker: (place) => `Tinkering in ${place}`,
   thinking: (place) => `Sitting and thinking at ${place}`,
   waiting: (place) => `Sitting quietly at ${place}`,
-  walking: (place) => `Walking to ${place}`,
+  walking: (place) => `Swimming to ${place}`,
   wandering: (place) => `Having a wander round ${place}`,
   watching: (place, animals) => `Watching the ${animals} at ${place}`,
+  with_fish: (place) => `Playing with the visiting fish at ${place}`,
 };
 
 const DID: Readonly<Record<ActivityKind, Telling<string | null>>> = {
-  browsing: (place) => `Pikku got up from the old computer at ${place}.`,
-  drink: (place) => `Pikku had a long drink at ${place}.`,
-  eat: (place) => `Pikku had a feed at ${place}.`,
-  gaze: (place) => `Pikku took in the view from ${place}.`,
-  greet: (place) => `Pikku watched the ferry come in at ${place}.`,
+  browsing: (place) => `Kotako turned away from the panel at ${place}.`,
+  soak: (place) => `Kotako had a long soak at ${place}.`,
+  eat: (place) => `Kotako cracked one open and ate at ${place}.`,
+  gaze: (place) => `Kotako stared into the deep from ${place}.`,
+  greet: (place) => `Kotako watched the turtle go by at ${place}.`,
   idle: () => null,
-  inspecting: (place) => `Pikku had a good look around ${place}.`,
-  listen: (place) => `Pikku listened to the radio at ${place}.`,
-  making: (place) => `Pikku put the tools down at the workbench in ${place}.`,
-  nap: (place) => `Pikku had a nap in ${place}.`,
-  paddle: (place) => `Pikku paddled in the shallows at ${place}.`,
-  posting: (place) => `Pikku put the phone away at ${place}.`,
-  sleeping: () => "Pikku woke up.",
-  tinker: (place) => `Pikku tinkered in ${place}.`,
-  thinking: (place) => `Pikku sat and had a long think at ${place}.`,
+  inspecting: (place) => `Kotako had a good look around ${place}.`,
+  listen: (place) => `Kotako listened to the buoy's hum at ${place}.`,
+  making: (place) => `Kotako put the tools down at the workbench in ${place}.`,
+  nap: (place) => `Kotako had a nap in ${place}.`,
+  play: (place) => `Kotako played in the light at ${place}.`,
+  posting: (place) => `Kotako put the phone away at ${place}.`,
+  sleeping: () => "Kotako woke up.",
+  tinker: (place) => `Kotako tinkered in ${place}.`,
+  thinking: (place) => `Kotako sat and had a long think at ${place}.`,
   waiting: () => null,
-  walking: (place) => `Pikku reached ${place}.`,
-  wandering: (place) => `Pikku had a wander round ${place}.`,
-  watching: (place, animals) => `Pikku sat with the ${animals} at ${place}.`,
+  walking: (place) => `Kotako reached ${place}.`,
+  wandering: (place) => `Kotako had a wander round ${place}.`,
+  watching: (place, animals) => `Kotako sat with the ${animals} at ${place}.`,
+  with_fish: (place) => `Kotako played with the visiting fish at ${place}.`,
 };
 
 /** The place an activity is about: where it happens, or where a walk ends. */
@@ -76,7 +78,7 @@ const animalsNear = (activity: Activity): string =>
   animalsAt(activity.placeId) ?? "animals";
 
 /**
- * What Pikku is doing right now, such as "Walking to the Lookout". A walk
+ * What Kotako is doing right now, such as "Swimming to the Drop-off". A walk
  * that is about to come across somewhere new does not say where it ends.
  */
 export const describeDoing = (activity: Activity): string =>
@@ -86,7 +88,7 @@ export const describeDoing = (activity: Activity): string =>
 
 /**
  * A sleep that is to last longer than this has no morning anyone can name:
- * Pikku is being kept in bed until someone lets Pikku up. A sleep is
+ * Kotako is being kept in bed until someone lets Kotako up. A sleep is
  * half an hour, and the longest rest for want of money is far shorter than
  * this too: it ends at the first waking after the next day of spending
  * begins.
@@ -94,9 +96,9 @@ export const describeDoing = (activity: Activity): string =>
 const LONGEST_SLEEP_MS = 2 * DAY_MS;
 
 /**
- * How long until a sleeping Pikku wakes, for people watching, such as "Wakes
+ * How long until a sleeping Kotako wakes, for people watching, such as "Wakes
  * in 3 hours". The wait is the watcher's own, which is shorter than the
- * island's where the island's clock runs fast. Null if Pikku is not asleep,
+ * reef's where the reef's clock runs fast. Null if Kotako is not asleep,
  * or is being kept in bed with no morning set.
  */
 export const describeWaking = (
@@ -117,16 +119,16 @@ export const describeWaking = (
   return `Wakes in ${describeSpan(left / clockScale)}`;
 };
 
-/** What Pikku just finished, or null if it isn't worth a mention. */
+/** What Kotako just finished, or null if it isn't worth a mention. */
 export const describeDone = (activity: Activity): string | null =>
   activity.finding
-    ? `Pikku wandered off the track from ${PLACES[activity.placeId].name} and came across ${placeName(activity)}.`
+    ? `Kotako wandered off the track from ${PLACES[activity.placeId].name} and came across ${placeName(activity)}.`
     : DID[activity.kind](placeName(activity), animalsNear(activity));
 
 /**
- * What only Pikku saw of a thing just finished: what the animals were up to
- * while Pikku sat with them, what there was to see on having a look round
- * or a wander, or what it was that Pikku came across. It is for Pikku to
+ * What only Kotako saw of a thing just finished: what the animals were up to
+ * while Kotako sat with them, what there was to see on having a look round
+ * or a wander, or what it was that Kotako came across. It is for Kotako to
  * think about and is no part of what is written down, where a few lines
  * would be read over and over.
  */
@@ -181,16 +183,16 @@ export const describeEnergy = (energy: number): string =>
   wordFor(energy, ENERGY_WORDS, "Worn out");
 
 const WEATHER_WORDS: Readonly<Record<Weather, string>> = {
-  breezy: "Breezy",
-  clear: "Clear",
-  hot: "Hot",
-  rain: "Rainy",
+  murky: "Murky",
+  calm: "Calm",
+  warm: "Warm",
+  surge: "Surging",
 };
 
-/** A word for the weather, such as "Breezy". */
+/** A word for how the sea is, such as "Murky". */
 export const describeWeather = (weather: Weather): string =>
   WEATHER_WORDS[weather];
 
-/** The weather and the time of day together, such as "Breezy afternoon". */
+/** The sea and the time of day together, such as "Murky afternoon". */
 export const describeSky = (weather: Weather, phase: DayPhase): string =>
   `${WEATHER_WORDS[weather]} ${phase}`;

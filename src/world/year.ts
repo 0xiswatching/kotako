@@ -1,112 +1,114 @@
-import { dayStartAt, utcOffsetAt } from "./clock.ts";
+import { dayStartAt } from "./clock.ts";
 
 /**
- * The slow year. What is in flower and in fruit on the island follows the
- * calendar the island keeps its clock by, a month at a time. It is a pure
+ * The slow year. What is growing, breeding and drawn in on the reef follows
+ * the calendar the reef keeps its clock by, a month at a time. It is a pure
  * function of the time with no chance in it, so every world has the same
  * year, and the server and every viewer agree on it without asking.
  *
- * Nothing here is for anything. The orange trees, the berry bushes, the
- * gourds and the bees each keep their own months, so that something on the
- * island has changed in most months of the year.
+ * Nothing here is for anything. The anemones, the sea grass, the young
+ * clams and the fry each keep their own months, so that something on the
+ * reef has changed in most months of the year.
  */
 
 export const MONTHS = 12;
 
 /**
- * The month on the island's calendar, with 0 for January. A day on the
- * island runs from one waking to the next, so the small hours of the first
- * of a month still belong to the month before.
+ * The month on the reef's calendar, with 0 for January. A day on the reef
+ * runs from one waking to the next, so the small hours of the first of a
+ * month still belong to the month before.
  */
-export const monthAt = (at: number): number => {
-  const began = dayStartAt(at);
+export const monthAt = (at: number): number =>
+  new Date(dayStartAt(at)).getUTCMonth();
 
-  return new Date(began + utcOffsetAt(began)).getUTCMonth();
-};
+/**
+ * The anemones out at the anemone field: budding off small new ones, wide
+ * open, thinning out, or drawn in tight against the cold.
+ */
+export type Anemones = "budding" | "open" | "thinning" | "closed";
 
-/** The orange trees: in blossom, then in green fruit that turns and ripens. */
-export type Oranges = "blossom" | "green" | "turning" | "ripe";
+/** The sea grass at the Clam Garden: in flower, in seed, or neither. */
+export type Grass = "flower" | "seed" | "over";
 
-/** The berry bushes: in flower, in fruit, or neither. */
-export type Berries = "flower" | "ripe" | "over";
+/** This year's young clams: not yet settled, small in the sand, or grown. */
+export type Spat = "none" | "settling" | "grown";
 
-/** The gourds: not yet up, small and green, or fat and ripe. */
-export type Gourds = "none" | "growing" | "ripe";
-
-/** The bees at the hives: about in numbers, a few of them, or not at all. */
-export type Bees = "busy" | "few" | "quiet";
+/** The fry over the bubble vents: thick, a few of them, or none at all. */
+export type Fry = "thick" | "few" | "none";
 
 /** How everything that keeps the year is, at one time of it. */
 export interface Year {
-  oranges: Oranges;
-  berries: Berries;
-  gourds: Gourds;
-  bees: Bees;
+  anemones: Anemones;
+  grass: Grass;
+  spat: Spat;
+  fry: Fry;
 }
 
 /**
- * Each of them month by month, from January. The oranges blossom in spring
- * and ripen over the winter, as oranges do. The berries come in summer and
- * the gourds in autumn, and the bees keep in through the cold.
+ * Each of them month by month, from January. The anemones bud in spring,
+ * stand open through the warm months and draw in over the winter. The sea
+ * grass flowers in late spring and seeds in summer, the young clams settle
+ * in summer and are grown by autumn, and the fry keep away through the
+ * cold.
  */
-const ORANGES: readonly Oranges[] = [
-  "ripe",
-  "ripe",
-  "blossom",
-  "blossom",
-  "green",
-  "green",
-  "green",
-  "green",
-  "green",
-  "turning",
-  "turning",
-  "ripe",
+const ANEMONES: readonly Anemones[] = [
+  "closed",
+  "closed",
+  "budding",
+  "budding",
+  "open",
+  "open",
+  "open",
+  "open",
+  "open",
+  "thinning",
+  "thinning",
+  "closed",
 ];
 
-const BERRIES: readonly Berries[] = [
+const GRASS: readonly Grass[] = [
   "over",
   "over",
   "over",
   "flower",
   "flower",
-  "ripe",
-  "ripe",
-  "ripe",
+  "seed",
+  "seed",
+  "seed",
   "over",
   "over",
   "over",
   "over",
 ];
 
-const GOURDS: readonly Gourds[] = [
+const SPAT: readonly Spat[] = [
   "none",
   "none",
   "none",
   "none",
   "none",
-  "growing",
-  "growing",
-  "growing",
-  "ripe",
-  "ripe",
-  "ripe",
+  "settling",
+  "settling",
+  "settling",
+  "grown",
+  "grown",
+  "grown",
   "none",
 ];
 
-const BEES: readonly Bees[] = [
-  "quiet",
-  "quiet",
-  "busy",
-  "busy",
-  "busy",
-  "busy",
-  "busy",
-  "busy",
-  "busy",
+const FRY: readonly Fry[] = [
+  "none",
+  "none",
+  "thick",
+  "thick",
+  "thick",
+  "thick",
+  "thick",
+  "thick",
+  "thick",
   "few",
   "few",
-  "quiet",
+  "none",
 ];
 
 /** How the year is in a month, counted from 0 for January. */
@@ -114,10 +116,10 @@ export const yearOf = (month: number): Year => {
   const index = ((Math.floor(month) % MONTHS) + MONTHS) % MONTHS;
 
   return {
-    bees: BEES[index] ?? "quiet",
-    berries: BERRIES[index] ?? "over",
-    gourds: GOURDS[index] ?? "none",
-    oranges: ORANGES[index] ?? "ripe",
+    anemones: ANEMONES[index] ?? "closed",
+    fry: FRY[index] ?? "none",
+    grass: GRASS[index] ?? "over",
+    spat: SPAT[index] ?? "none",
   };
 };
 

@@ -21,6 +21,7 @@
     "test/server",
     "test/spike",
     "test/admin",
+    "test/wallet",
     "test/pages",
     "test/fake-agents-api.ts"
   ]

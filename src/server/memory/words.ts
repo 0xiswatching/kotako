@@ -12,7 +12,7 @@ const DULL = new Set(
   being but can could day did does doing down each even ever every for from
   get gets going got had has have her here him his how into its just like
   little made make more most much not now off once one only other our out
-  over own pikku really said same she should some still such than that the
+  over own kotako really said same she should some still such than that the
   their them then there these they thing things this those though time today
   too very was way went were what when where which while who will with would
   yet you your`.split(/\s+/u)
@@ -26,7 +26,7 @@ const escape = (text: string): string =>
 /**
  * A place's name counts as one word, the place's ID, however many words are
  * in it. Otherwise "Leafy" and "Patch" would be a pair of subjects that every
- * memory of the Leafy Patch shared.
+ * memory of the Clam Garden shared.
  */
 const PLACE_NAMES = PLACE_IDS.map((id) => ({
   id,

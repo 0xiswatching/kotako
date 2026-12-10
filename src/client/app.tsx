@@ -1,7 +1,7 @@
 import { Suspense, lazy } from "react";
 
 import { Admin } from "./pages/admin.tsx";
-import { Island } from "./pages/island.tsx";
+import { Reef } from "./pages/reef.tsx";
 import { pageFor } from "./routes.ts";
 import { Note, Shell } from "./shell.tsx";
 
@@ -12,15 +12,15 @@ const fetchStudio = async () => {
 };
 
 /**
- * The page for looking at the island while building it. The built site does
+ * The page for looking at the reef while building it. The built site does
  * not have it: its address is no page there, and none of it is sent.
  */
 const Studio = import.meta.env.DEV ? lazy(fetchStudio) : null;
 
 /**
- * There is one page, the island, and everything else about Pikku opens over
+ * There is one page, the reef, and everything else about Kotako opens over
  * it. Which of those is open to begin with is settled from the address. The
- * few pages for looking after the island are apart from it.
+ * few pages for looking after the reef are apart from it.
  */
 export const App = () => {
   const current = pageFor(window.location.pathname, import.meta.env.DEV);
@@ -38,7 +38,7 @@ export const App = () => {
   if (current === null || current === "studio") {
     return (
       <Shell title="Not found">
-        <Note>There is nothing here. Pikku is on the island.</Note>
+        <Note>There is nothing here. Kotako is on the reef.</Note>
       </Shell>
     );
   }
@@ -51,5 +51,5 @@ export const App = () => {
     );
   }
 
-  return <Island opened={current === "island" ? null : current} />;
+  return <Reef opened={current === "reef" ? null : current} />;
 };

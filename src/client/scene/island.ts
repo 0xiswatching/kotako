@@ -8,7 +8,7 @@ import { roundedLoop } from "./shapes.ts";
  * places and the tracks; everything here is how the island looks.
  */
 
-/** How many metres one unit of the map is. Pikku ambles at 0.8 m a second. */
+/** How many metres one unit of the map is. Kotako ambles at 0.8 m a second. */
 export const METRES_PER_UNIT = 0.2;
 
 /** A spot on the ground, in metres: x runs east and z runs south. */
@@ -63,79 +63,77 @@ export interface Oval extends Point {
   radiusY: number;
 }
 
-/** The hill the Lookout stands on. */
+/** The hill the Drop-off stands on. */
 export const HILL: Oval = { radiusX: 150, radiusY: 96, x: 590, y: 132 };
 
-/** The freshwater pool at the Soak. */
+/** The freshwater pool at the Warm Seep. */
 export const POOL: Oval = { radiusX: 33, radiusY: 18, x: 512, y: 424 };
 
-/** The bed of leaves at the Leafy Patch. */
+/** The bed of leaves at the Clam Garden. */
 export const PATCH: Oval = { radiusX: 36, radiusY: 18, x: 372, y: 188 };
 
-/** The clear ground in the Hollow that Pikku's bed lies on. */
+/** The clear ground in the Den that Kotako's bed lies on. */
 export const BED: Oval = { radiusX: 21, radiusY: 10, x: 198, y: 297 };
 
 /**
- * The old orchard, in the middle of the island's west: the orange trees
- * stand in it, and the grass under them is kept thick.
+ * The anemone field, west of the middle of the reef: the anemones stand in
+ * it in rows, and the sea grass under them is kept thick.
  */
-export const ORCHARD: Oval = { radiusX: 46, radiusY: 54, x: 382, y: 336 };
+export const ANEMONE_FIELD: Oval = { radiusX: 46, radiusY: 54, x: 382, y: 336 };
 
-/** The sand of the Cove, which runs down into the water with no step. */
+/** The sand of the Shallows, which runs down into the water with no step. */
 export const COVE: Oval = { radiusX: 84, radiusY: 44, x: 300, y: 540 };
 
-/** Where the jetty leaves the shore, and the way it heads out to sea. */
-const JETTY_FROM: Point = { x: 862, y: 578 };
-const JETTY_ANGLE = Math.atan2(35, 34);
+/**
+ * The spur at the Pass: a long ledge of the reef's own rock, worn flat on
+ * top, that runs out from the wall into the gap. This is where it leaves
+ * the reef, and the way it heads out.
+ */
+const SPUR_FROM: Point = { x: 862, y: 578 };
+const SPUR_ANGLE = Math.atan2(35, 34);
 
-export const JETTY = {
+export const SPUR = {
   /** The angle it heads out at, on the map. */
-  angle: JETTY_ANGLE,
-  /** How high its planks are above the sea, in metres. */
-  deck: 0.62,
+  angle: SPUR_ANGLE,
+  /** How high its flat top is, in metres. */
+  top: 0.62,
   halfWidth: 8,
   length: 96,
-  /** How far along its planks start, where the beach is as high as they are. */
+  /** How far along its top starts, where the reef is as high as it is. */
   start: 6,
 } as const;
 
-/** A point given along and across the jetty, as a point on the map. */
-export const onJetty = (along: number, across: number): Point => ({
-  x:
-    JETTY_FROM.x +
-    along * Math.cos(JETTY_ANGLE) -
-    across * Math.sin(JETTY_ANGLE),
-  y:
-    JETTY_FROM.y +
-    along * Math.sin(JETTY_ANGLE) +
-    across * Math.cos(JETTY_ANGLE),
+/** A point given along and across the spur, as a point on the map. */
+export const onSpur = (along: number, across: number): Point => ({
+  x: SPUR_FROM.x + along * Math.cos(SPUR_ANGLE) - across * Math.sin(SPUR_ANGLE),
+  y: SPUR_FROM.y + along * Math.sin(SPUR_ANGLE) + across * Math.cos(SPUR_ANGLE),
 });
 
-/** A place on the jetty: how far out from the shore, and how far to one side. */
-export interface JettySpot {
+/** A place on the spur: how far out from the shore, and how far to one side. */
+export interface SpurSpot {
   along: number;
   across: number;
 }
 
-/** How far along and across the jetty a point on the map is. */
-export const alongJetty = (point: Point): JettySpot => {
-  const dx = point.x - JETTY_FROM.x;
-  const dy = point.y - JETTY_FROM.y;
+/** How far along and across the spur a point on the map is. */
+export const alongSpur = (point: Point): SpurSpot => {
+  const dx = point.x - SPUR_FROM.x;
+  const dy = point.y - SPUR_FROM.y;
 
   return {
-    across: -dx * Math.sin(JETTY_ANGLE) + dy * Math.cos(JETTY_ANGLE),
-    along: dx * Math.cos(JETTY_ANGLE) + dy * Math.sin(JETTY_ANGLE),
+    across: -dx * Math.sin(SPUR_ANGLE) + dy * Math.cos(SPUR_ANGLE),
+    along: dx * Math.cos(SPUR_ANGLE) + dy * Math.sin(SPUR_ANGLE),
   };
 };
 
-/** Whether a point on the map is over the jetty's planks. */
-export const isOnJetty = (point: Point): boolean => {
-  const { along, across } = alongJetty(point);
+/** Whether a point on the map is on the flat top of the spur. */
+export const isOnSpur = (point: Point): boolean => {
+  const { along, across } = alongSpur(point);
 
   return (
-    along >= JETTY.start &&
-    along <= JETTY.length &&
-    Math.abs(across) <= JETTY.halfWidth
+    along >= SPUR.start &&
+    along <= SPUR.length &&
+    Math.abs(across) <= SPUR.halfWidth
   );
 };
 

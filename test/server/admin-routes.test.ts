@@ -5,14 +5,14 @@ import { answerAdmin, isAdminPath } from "../../src/server/admin-routes.ts";
 import type { AdminGift, AdminPage, TestTold } from "../../src/world/admin.ts";
 
 const SECRET = "a-long-enough-secret";
-const ORIGIN = "http://pikku.test";
+const ORIGIN = "http://kotako.test";
 
 /** A page with only what these tests look at in it. */
 const pageWith = (paused: boolean): AdminPage =>
   // SAFETY: the routes hand a page on as it is, and read nothing in it.
   ({ paused: paused ? { since: 1 } : null }) as AdminPage;
 
-/** A note Pikku kept, as an admin is shown it. */
+/** A note Kotako kept, as an admin is shown it. */
 const A_GIFT: AdminGift = {
   caption: null,
   from: "Sam",
@@ -21,7 +21,7 @@ const A_GIFT: AdminGift = {
   leftAt: 1,
   note: "Hello!",
   pictured: false,
-  place: "jetty",
+  place: "pass",
   shown: true,
   state: "kept",
 };
@@ -417,7 +417,7 @@ describe("what the admin page can ask for", () => {
     });
   });
 
-  it("is for Pikku to read back over what was written before it was signed in", async () => {
+  it("is for Kotako to read back over what was written before it was signed in", async () => {
     const { asked, find } = pretend();
     const path = "/api/admin/x/look-back";
     const hours = (body: string) => ask(path, { body, method: "POST" });
@@ -445,7 +445,7 @@ describe("what the admin page can ask for", () => {
     ]);
   });
 
-  it("says so when there is nothing to read back over, since Pikku is not signed in", async () => {
+  it("says so when there is nothing to read back over, since Kotako is not signed in", async () => {
     const { find } = pretend({ ok: false, why: "off" });
     const path = "/api/admin/x/look-back";
 
@@ -463,7 +463,7 @@ describe("what the admin page can ask for", () => {
     });
   });
 
-  it("is for Pikku to be signed out of X, and shows the page as it then is", async () => {
+  it("is for Kotako to be signed out of X, and shows the page as it then is", async () => {
     const { asked, find } = pretend();
     const path = "/api/admin/x/disconnect";
 

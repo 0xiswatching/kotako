@@ -6,7 +6,7 @@ import type { PlaceId } from "./map.ts";
  * secret ever sees any of it.
  */
 
-/** The longest thing that can be made to happen on the island, in characters. */
+/** The longest thing that can be made to happen on the reef, in characters. */
 export const HAPPENING_MAX_LENGTH = 200;
 
 /** How many days of spending the admin page is shown. */
@@ -21,7 +21,7 @@ export interface SpendDay {
   dayStart: number;
   /** The mind's turns. */
   mind: number;
-  /** Going over each day while Pikku sleeps. */
+  /** Going over each day while Kotako sleeps. */
   sleep: number;
   /** Looking things up on the web. */
   reading: number;
@@ -47,7 +47,7 @@ export interface TurnSeen {
 
 /**
  * Work beside the mind that can be under way. The last two are on X: a post
- * being sent, and what has been written to Pikku being read or looked at.
+ * being sent, and what has been written to Kotako being read or looked at.
  */
 export type Busy =
   | "heartbeat"
@@ -62,9 +62,9 @@ export type Busy =
 export const X_CALLBACK = "/api/x/callback";
 
 /**
- * How a sign-in to X ended: Pikku is signed in, the person said no, the
+ * How a sign-in to X ended: Kotako is signed in, the person said no, the
  * sign-in was not one that was under way or took too long, the account was
- * not the one Pikku is to have, or X would not go through with it.
+ * not the one Kotako is to have, or X would not go through with it.
  */
 export const X_OUTCOMES = [
   "connected",
@@ -77,7 +77,7 @@ export const X_OUTCOMES = [
 export type XOutcome = (typeof X_OUTCOMES)[number];
 
 /**
- * What comes of asking to sign Pikku in to X: the address to go to, to say
+ * What comes of asking to sign Kotako in to X: the address to go to, to say
  * yes there, or that X is not set up.
  */
 export type XConnect = { ok: true; url: string } | { ok: false; why: "off" };
@@ -86,35 +86,35 @@ export type XConnect = { ok: true; url: string } | { ok: false; why: "off" };
 export const LOOK_BACK_MOST_HOURS = 168;
 
 /**
- * What comes of asking Pikku to read what was written to it on X before it
+ * What comes of asking Kotako to read what was written to it on X before it
  * was signed in: the real times it will read between, or why it will not.
- * Either Pikku is not signed in, or the hours asked for are not a whole
+ * Either Kotako is not signed in, or the hours asked for are not a whole
  * number of them, from one to the most.
  */
 export type LookBack =
   | { ok: true; from: number; until: number }
   | { ok: false; why: "off" | "hours" };
 
-/** Pikku's name on X, as an admin is shown it. */
+/** Kotako's name on X, as an admin is shown it. */
 export interface XSeen {
   /**
-   * The one name Pikku may be signed in under, as it is set. Null if X is
+   * The one name Kotako may be signed in under, as it is set. Null if X is
    * not set up: the name or one of the app's two keys is missing.
    */
   handle: string | null;
-  /** Who Pikku is signed in as, and since what real time. */
+  /** Who Kotako is signed in as, and since what real time. */
   account: { handle: string; since: number } | null;
-  /** How many posts of its own Pikku has written today, of how many. */
+  /** How many posts of its own Kotako has written today, of how many. */
   posts: number;
-  /** How many answers Pikku has given today. */
+  /** How many answers Kotako has given today. */
   replies: number;
-  /** How many things written to Pikku are waiting for an answer. */
+  /** How many things written to Kotako are waiting for an answer. */
   waiting: number;
   /** How many posts X has handed over today, which is what it charges for. */
   read: number;
   /**
    * What went wrong the last time asking X for something went wrong, and
-   * the real time it did. Null if nothing has since Pikku was last signed
+   * the real time it did. Null if nothing has since Kotako was last signed
    * in or out.
    */
   trouble: { why: string; at: number } | null;
@@ -123,24 +123,24 @@ export interface XSeen {
 export interface AdminPage {
   /** The real time this was read. */
   now: number;
-  island: {
-    /** The island's time. */
+  reef: {
+    /** The reef's time. */
     at: number;
-    /** The day of Pikku's life. */
+    /** The day of Kotako's life. */
     day: number;
-    /** How many of the island's milliseconds pass for each real one. */
+    /** How many of the reef's milliseconds pass for each real one. */
     clockScale: number;
-    /** What Pikku is doing, in a few words. */
+    /** What Kotako is doing, in a few words. */
     doing: string;
   };
-  /** Since when Pikku has been paused, in real time, if Pikku is. */
+  /** Since when Kotako has been paused, in real time, if Kotako is. */
   paused: { since: number } | null;
   loop: {
     /** The real time of the last tick, if there has been one since a restart. */
     tickedAt: number | null;
     /** How many turns the mind has been given, ever. */
     turns: number;
-    /** The island time of the next heartbeat. */
+    /** The reef time of the next heartbeat. */
     nextBeatAt: number;
     /** How many turns in a row have gone wrong. */
     failures: number;
@@ -159,17 +159,17 @@ export interface AdminPage {
     /** The most that may be spent in a day, in dollars, if there is a limit. */
     budget: number | null;
     spentToday: number;
-    /** Whether Pikku is in bed because the day's money is spent. */
+    /** Whether Kotako is in bed because the day's money is spent. */
     spent: boolean;
     /** The real time the spending day ends. */
     dayEndsAt: number;
     /** The latest days, newest first. */
     days: SpendDay[];
-    /** Everything spent since Pikku was born. */
+    /** Everything spent since Kotako was born. */
     ever: number;
   };
   sessions: {
-    /** The session the mind is in, and the day of Pikku's it was opened on. */
+    /** The session the mind is in, and the day of Kotako's it was opened on. */
     mind: { id: string; day: number | null; stale: boolean } | null;
     /** The session that is making something, and what. */
     making: { id: string; what: string } | null;
@@ -182,8 +182,8 @@ export interface AdminPage {
     maker: string;
   };
   /**
-   * The watch kept over Pikku, which sends word when something is wrong. A
-   * Pikku from before there was a watch says nothing of one.
+   * The watch kept over Kotako, which sends word when something is wrong. A
+   * Kotako from before there was a watch says nothing of one.
    */
   watch?: {
     /** Whether there is anywhere set for word to be sent. */
@@ -191,7 +191,7 @@ export interface AdminPage {
     /** What is wrong now, in a sentence or two, or null if nothing is. */
     trouble: string | null;
   };
-  /** Pikku's name on X. A Pikku from before it could have one says nothing. */
+  /** Kotako's name on X. A Kotako from before it could have one says nothing. */
   x?: XSeen;
 }
 
@@ -202,7 +202,7 @@ export interface AdminPage {
  */
 export type TestTold = { ok: true } | { ok: false; why: "off" | "unsent" };
 
-/** What comes of asking for something to happen on the island. */
+/** What comes of asking for something to happen on the reef. */
 export type HappeningAnswer =
   | { ok: true; text: string }
   | { ok: false; why: "empty" | "long" | "unfit" };
@@ -215,8 +215,8 @@ export const ADMIN_GIFTS_MOST = 100;
 
 /**
  * Where a gift has got to, as an admin is told it: still to be found, being
- * looked at, what became of it once Pikku had looked, turned away before it
- * reached the island, or taken off the island by an admin.
+ * looked at, what became of it once Kotako had looked, turned away before it
+ * reached the reef, or taken off the reef by an admin.
  */
 export type GiftState =
   | "waiting"
@@ -234,12 +234,12 @@ export interface AdminGift {
   note: string | null;
   /** What the judge saw in a picture. */
   caption: string | null;
-  /** Null for one that never reached the island. */
+  /** Null for one that never reached the reef. */
   place: PlaceId | null;
   /** The real time it was left. */
   leftAt: number;
   state: GiftState;
-  /** Whether it is on the page of what Pikku has kept, for anyone to see. */
+  /** Whether it is on the page of what Kotako has kept, for anyone to see. */
   shown: boolean;
   /** Whether a picture of it is still kept. */
   pictured: boolean;
@@ -253,7 +253,7 @@ export interface AdminGifts {
 }
 
 /**
- * What comes of asking for a gift to be taken off the island: the gift as it
+ * What comes of asking for a gift to be taken off the reef: the gift as it
  * was, and how many lines of the diary went with it.
  */
 export type GiftRemoval =

@@ -39,7 +39,7 @@ const described = spec.flatMap((line) => {
 describe("whose a request is", () => {
   it("gives the world the live connection and its own pages", () => {
     const paths = [
-      "/agents/creature-agent/pikku",
+      "/agents/creature-agent/kotako",
       "/api/diary",
       "/api/brain",
       "/api/memories",
@@ -47,6 +47,7 @@ describe("whose a request is", () => {
       "/api/gallery/3.png",
       "/api/gifts",
       "/api/gifts/mine",
+      "/api/shells",
       "/api/admin",
       "/api/admin/pause",
     ];

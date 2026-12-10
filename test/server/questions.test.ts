@@ -72,7 +72,7 @@ const leaning = returning(returning(asked, [2, 3], { did: true }), [4], {
   view: "It ties up somewhere and sleeps.",
 });
 
-/** A question Pikku carries, last on its mind on day 2, changed as given. */
+/** A question Kotako carries, last on its mind on day 2, changed as given. */
 const kept = (id: string, more: Partial<Question> = {}): Question => ({
   against: 0,
   askedOn: 1,
@@ -88,7 +88,7 @@ const kept = (id: string, more: Partial<Question> = {}): Question => ({
   ...more,
 });
 
-/** What Pikku wonders, when it is these questions and no others. */
+/** What Kotako wonders, when it is these questions and no others. */
 const wondering = (...questions: Question[]): QuestionState => ({
   ...emptyQuestions(),
   made: questions.length,
@@ -98,8 +98,8 @@ const wondering = (...questions: Question[]): QuestionState => ({
 const idsOf = (questions: readonly Question[]): string[] =>
   questions.map((question) => question.id);
 
-describe("a question Pikku asked", () => {
-  it("is kept as a passing question, in Pikku's words", () => {
+describe("a question Kotako asked", () => {
+  it("is kept as a passing question, in Kotako's words", () => {
     expect(only(asked)).toMatchObject({
       askedOn: 1,
       days: 1,
@@ -110,7 +110,7 @@ describe("a question Pikku asked", () => {
     });
   });
 
-  it("is not kept if nothing Pikku thought that day was about it", () => {
+  it("is not kept if nothing Kotako thought that day was about it", () => {
     const night = reflect(emptyQuestions(), asking(FERRY), 1, OF_FROGS);
 
     expect(night.state.questions).toStrictEqual([]);
@@ -118,7 +118,7 @@ describe("a question Pikku asked", () => {
       {
         kept: false,
         text: FERRY,
-        why: "Nothing Pikku thought today was about it.",
+        why: "Nothing Kotako thought today was about it.",
       },
     ]);
   });
@@ -165,7 +165,7 @@ describe("a question Pikku asked", () => {
     expect(gone.questions).toStrictEqual([]);
   });
 
-  it("stays if Pikku comes back to it on the very day it was due to go", () => {
+  it("stays if Kotako comes back to it on the very day it was due to go", () => {
     const passing = returning(asked, [1 + PASSING_DAYS]);
     const carried = returning(returning(asked, [2]), [2 + LAPSE_DAYS]);
 
@@ -193,7 +193,7 @@ describe("a question Pikku asked", () => {
     });
     expect(night.verdicts.map((verdict) => verdict.why)).toStrictEqual([
       "Kept as a passing question.",
-      "Pikku has wondered that before.",
+      "Kotako has wondered that before.",
     ]);
   });
 
@@ -204,7 +204,7 @@ describe("a question Pikku asked", () => {
 });
 
 describe("a question that comes back", () => {
-  it("is carried once it is on Pikku's mind on a second day", () => {
+  it("is carried once it is on Kotako's mind on a second day", () => {
     const carried = returning(asked, [2]);
 
     expect(only(carried)).toMatchObject({
@@ -232,7 +232,7 @@ describe("a question that comes back", () => {
     expect(only(twice)).toMatchObject({ days: 2, deeds: 1 });
   });
 
-  it("does not count on a day Pikku's thoughts never touched it", () => {
+  it("does not count on a day Kotako's thoughts never touched it", () => {
     const night = reflect(asked, back("q1"), 2, OF_FROGS);
 
     expect(only(night.state)).toMatchObject({ days: 1, stage: "passing" });
@@ -249,10 +249,10 @@ describe("a question that comes back", () => {
 
     expect(again.state.questions).toHaveLength(1);
     expect(only(again.state)).toMatchObject({ days: 2, stage: "carried" });
-    expect(again.verdicts[0]?.why).toBe("Pikku has wondered that before.");
+    expect(again.verdicts[0]?.why).toBe("Kotako has wondered that before.");
   });
 
-  it("is let go after a long while off Pikku's mind", () => {
+  it("is let go after a long while off Kotako's mind", () => {
     const carried = returning(asked, [2]);
     const quiet = { asked: [], returned: [] };
 
@@ -269,7 +269,7 @@ describe("a question that comes back", () => {
       kept(`q${index + 1}`, { stage: "leaning", view: "A view.", viewOn: 2 })
     );
 
-    // The one without a view was on Pikku's mind more lately than the rest.
+    // The one without a view was on Kotako's mind more lately than the rest.
     const state = wondering(...viewed, kept("q9", { lastOn: 3 }));
     const night = reflect(state, asking(), 4, "").state;
 
@@ -293,7 +293,7 @@ describe("a question that comes back", () => {
   });
 });
 
-describe("what Pikku comes to think", () => {
+describe("what Kotako comes to think", () => {
   it("is not taken up before the question has been lived with and acted on", () => {
     const view = { view: "It ties up somewhere and sleeps." };
     const early = returning(asked, [2], { did: true, ...view });
@@ -332,14 +332,14 @@ describe("what Pikku comes to think", () => {
 
     const changed = returning(leaning, [5], {
       bears: "against",
-      view: "It goes on to another island.",
+      view: "It goes on to another reef.",
     });
 
     expect(only(dropped)).toMatchObject({ stage: "carried", view: null });
     expect(only(changed)).toMatchObject({
       borne: 0,
       stage: "leaning",
-      view: "It goes on to another island.",
+      view: "It goes on to another reef.",
       viewOn: 5,
     });
   });
@@ -362,7 +362,7 @@ describe("a view that settles", () => {
     ]);
   });
 
-  it("is the one Pikku has held longest, when two have stood", () => {
+  it("is the one Kotako has held longest, when two have stood", () => {
     const stood = { borne: BORNE_TO_SETTLE, stage: "leaning" as const };
     const day = 4 + NIGHTS_TO_SETTLE;
 
@@ -421,43 +421,38 @@ describe("bringing a question back to mind", () => {
   const two = reflect(carried, asking(FROGS), 3, OF_FROGS).state;
 
   it("brings up one that what is going on has to do with", () => {
-    const brought = bringUp(
-      two,
-      "the Hollow. nap. The frogs are out.",
-      false,
-      4
-    );
+    const brought = bringUp(two, "the Den. nap. The frogs are out.", false, 4);
 
     expect(brought.question?.text).toBe(FROGS);
     expect(brought.state.told).toStrictEqual({ day: 4, ids: ["q2"] });
   });
 
-  it("brings up one Pikku carries when things are quiet, and only then", () => {
-    const busy = bringUp(two, "the Lookout. gaze. clear", false, 4);
-    const quiet = bringUp(two, "the Lookout. gaze. clear", true, 4);
+  it("brings up one Kotako carries when things are quiet, and only then", () => {
+    const busy = bringUp(two, "the Drop-off. gaze. clear", false, 4);
+    const quiet = bringUp(two, "the Drop-off. gaze. clear", true, 4);
 
     expect(busy.question).toBeNull();
     expect(busy.state).toBe(two);
     expect(quiet.question?.text).toBe(FERRY);
   });
 
-  it("brings up the one longest off Pikku's mind, when it carries several", () => {
+  it("brings up the one longest off Kotako's mind, when it carries several", () => {
     const state = wondering(
       kept("q1", { lastOn: 5 }),
       kept("q2", { lastOn: 3, text: FROGS }),
       kept("q3", { lastOn: 4 })
     );
 
-    const brought = bringUp(state, "the Lookout. gaze. clear", true, 6);
+    const brought = bringUp(state, "the Drop-off. gaze. clear", true, 6);
 
     expect(brought.question?.id).toBe("q2");
     expect(brought.state.told).toStrictEqual({ day: 6, ids: ["q2"] });
   });
 
   it("brings each one up once a day at the most", () => {
-    const first = bringUp(two, "the Lookout. gaze. clear", true, 4);
-    const second = bringUp(first.state, "the Lookout. gaze. clear", true, 4);
-    const tomorrow = bringUp(first.state, "the Lookout. gaze. clear", true, 5);
+    const first = bringUp(two, "the Drop-off. gaze. clear", true, 4);
+    const second = bringUp(first.state, "the Drop-off. gaze. clear", true, 4);
+    const tomorrow = bringUp(first.state, "the Drop-off. gaze. clear", true, 5);
 
     expect(second.question).toBeNull();
     expect(tomorrow.question?.text).toBe(FERRY);

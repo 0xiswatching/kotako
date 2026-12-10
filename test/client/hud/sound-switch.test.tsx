@@ -32,7 +32,7 @@ describe("the switch for sound", () => {
     expect(played).toStrictEqual([]);
   });
 
-  it("turns the island's sound on when it is pressed, and says so", async () => {
+  it("turns the reef's sound on when it is pressed, and says so", async () => {
     const within = await drawSwitch();
     const button = named(within, "Sound");
     await press(button);

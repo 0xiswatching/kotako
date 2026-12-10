@@ -43,7 +43,7 @@ const watchedScreen = () => ({
 let own: PropertyDescriptor | undefined;
 
 /** A page that says where a panel would open on it. */
-const Island = () => <output>{useBeside() ? "beside" : "over"}</output>;
+const Reef = () => <output>{useBeside() ? "beside" : "over"}</output>;
 
 describe("where a panel opens", () => {
   afterEach(async () => {
@@ -56,25 +56,25 @@ describe("where a panel opens", () => {
     }
   });
 
-  it("is beside the island on a wide screen", async () => {
-    const within = await draw(<Island />);
+  it("is beside the reef on a wide screen", async () => {
+    const within = await draw(<Reef />);
 
     expect(within.textContent).toBe("beside");
   });
 
-  it("is over the island on a narrow one", async () => {
+  it("is over the reef on a narrow one", async () => {
     await resize(NARROW);
-    const within = await draw(<Island />);
+    const within = await draw(<Reef />);
 
     expect(within.textContent).toBe("over");
   });
 
   it("is beside it from forty rem across, and not a pixel sooner", async () => {
     await resize(WIDE_FROM - 1);
-    const under = await draw(<Island />);
+    const under = await draw(<Reef />);
     const sooner = under.textContent;
     await resize(WIDE_FROM);
-    const at = await draw(<Island />);
+    const at = await draw(<Reef />);
 
     expect(sooner).toBe("over");
     expect(at.textContent).toBe("beside");
@@ -84,7 +84,7 @@ describe("where a panel opens", () => {
     // happy-dom takes a screen to have been narrow when it is first watched,
     // and tells of no change to narrow from there. So this begins narrow.
     await resize(NARROW);
-    const within = await draw(<Island />);
+    const within = await draw(<Reef />);
     await resize(WIDE);
     const widened = within.textContent;
     await resize(NARROW);
@@ -101,7 +101,7 @@ describe("where a panel opens", () => {
       value: watchedScreen,
     });
 
-    const within = await draw(<Island />);
+    const within = await draw(<Reef />);
     const watched = watching.size;
     await draw(null, within);
 

@@ -178,22 +178,6 @@ export const facingOut = (form: Form): Form => {
 };
 
 /**
- * Turns every facet of a form to face its middle: the inside of a bowl, or
- * of a boat.
- */
-export const facingIn = (form: Form): Form => {
-  const { colours, positions } = facingOut(form);
-
-  for (let index = 0; index < positions.length; index += FACET) {
-    const b = positions.slice(index + CORNER, index + CORNER * 2);
-    const c = positions.slice(index + CORNER * 2, index + FACET);
-    positions.splice(index + CORNER, CORNER * 2, ...c, ...b);
-  }
-
-  return { colours, positions };
-};
-
-/**
  * Turns every facet of a form to face the sky: the top of a cushion, or of
  * anything else that lies open under it and dips in the middle.
  */
@@ -299,17 +283,8 @@ export const uprightRing = (
     ];
   });
 
-/** A round outline on the ground about a spot, for a slab to stand on. */
-export const roundOutline = (
-  [x, z]: readonly [number, number],
-  reach: number,
-  sides: number
-): (readonly [number, number])[] =>
-  Array.from({ length: sides }, (_, index) => {
-    const round = (index / sides) * TAU;
-
-    return [x + Math.cos(round) * reach, z + Math.sin(round) * reach] as const;
-  });
+/** The outline of something on the ground: the points it has its corners at. */
+export type Outline = readonly (readonly [number, number])[];
 
 export interface SlabLook {
   top: Rgb;
@@ -317,9 +292,6 @@ export interface SlabLook {
   /** How far the top edge is cut back, in metres. */
   bevel?: number;
 }
-
-/** The outline of something on the ground: the points it has its corners at. */
-export type Outline = readonly (readonly [number, number])[];
 
 /**
  * A flat-topped block standing on an outline, which is given as points on

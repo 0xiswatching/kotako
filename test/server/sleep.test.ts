@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import type { Thought } from "../../src/server/diary.ts";
 import {
   SLEEP_INSTRUCTIONS,
+  SLEEP_SCHEMA,
   composeDay,
   createSleeper,
   describeMemory,
@@ -17,13 +18,13 @@ import { emptyQuestions } from "../../src/server/memory/questions.ts";
 import { DAY_MS, MINUTE, dayStartAt } from "../../src/world/clock.ts";
 import { describeMood } from "../../src/world/describe.ts";
 import type { WorldEvent } from "../../src/world/world.ts";
-import type { Answer } from "../fake-agents-api.ts";
-import { createFakeApi } from "../fake-agents-api.ts";
+import type { Answer } from "../fake-claude-api.ts";
+import { createFakeApi } from "../fake-claude-api.ts";
 import { failureOf } from "./failure.ts";
 
-/** A morning, as Pikku wakes. */
+/** A morning, as Kotako wakes. */
 const START = dayStartAt(200 * DAY_MS);
-const PRICE = { cached: 0.05, input: 1, output: 5 };
+const PRICE = { cached: 0.05, input: 1, output: 5, written: 1.25 };
 
 /** The word for the mood these thoughts are given unless they say otherwise. */
 const USUAL = describeMood(0.6).toLowerCase();
@@ -36,7 +37,7 @@ const thought = (minutes: number, rest: Partial<Thought>): Thought => ({
   energy: 0.2,
   heartbeat: minutes,
   mood: 0.6,
-  place: "patch",
+  place: "clams",
   text: "A good nibble.",
   ...rest,
 });
@@ -64,21 +65,24 @@ const held: MemoryState = {
 };
 
 describe("the diary of a day", () => {
-  it("puts what happened and what Pikku thought in order", () => {
+  it("puts what happened and what Kotako thought in order", () => {
     const diary = composeDay(
-      [thought(2, {}), thought(10, { place: "soak", text: "Thirsty work." })],
-      [happened(5, "Pikku arrived at the Soak."), happened(2, "Pikku woke up.")]
+      [thought(2, {}), thought(10, { place: "seep", text: "Thirsty work." })],
+      [
+        happened(5, "Kotako arrived at the Warm Seep."),
+        happened(2, "Kotako woke up."),
+      ]
     );
 
     expect(diary.split("\n")).toStrictEqual([
-      "6:02 am: Pikku woke up.",
-      `6:02 am, at the Leafy Patch, feeling ${USUAL}: "A good nibble." Did: use_place.`,
-      "6:05 am: Pikku arrived at the Soak.",
-      '6:10 am, at the Soak: "Thirsty work." Did: use_place.',
+      "6:02 am: Kotako woke up.",
+      `6:02 am, at the Clam Garden, feeling ${USUAL}: "A good nibble." Did: use_place.`,
+      "6:05 am: Kotako arrived at the Warm Seep.",
+      '6:10 am, at the Warm Seep: "Thirsty work." Did: use_place.',
     ]);
   });
 
-  it("says how Pikku felt whenever that changed", () => {
+  it("says how Kotako felt whenever that changed", () => {
     const diary = composeDay(
       [
         thought(1, {}),
@@ -98,32 +102,32 @@ describe("the diary of a day", () => {
     expect(feelings[2]).toBeUndefined();
   });
 
-  it("says when something Pikku tried did not work, or nothing was tried", () => {
+  it("says when something Kotako tried did not work, or nothing was tried", () => {
     const diary = composeDay(
       [
-        thought(1, { accepted: 0, action: "go_to cove" }),
+        thought(1, { accepted: 0, action: "go_to shallows" }),
         thought(2, { accepted: null, action: null }),
       ],
       []
     );
 
-    expect(diary).toContain("Tried: go_to cove, which did not work.");
+    expect(diary).toContain("Tried: go_to shallows, which did not work.");
     expect(diary.split("\n")[1]?.endsWith('"A good nibble."')).toBeTruthy();
   });
 });
 
 describe("what the sleeping model is shown", () => {
-  it("lists what Pikku remembers, each line with its ID", () => {
+  it("lists what Kotako remembers, each line with its ID", () => {
     expect(describeMemory(held)).toBe(
       [
-        "What Pikku remembers:\n- m1 (lasting): The ferry was late.",
-        "What Pikku has worked out:\n- s2: A nap only works when I am tired.",
-        "How Pikku has changed:\nNothing yet.",
+        "What Kotako remembers:\n- m1 (lasting): The ferry was late.",
+        "What Kotako has worked out:\n- s2: A nap only works when I am tired.",
+        "How Kotako has changed:\nNothing yet.",
       ].join("\n\n")
     );
   });
 
-  it("lists how Pikku has changed, and tells a recent memory from a lasting one", () => {
+  it("lists how Kotako has changed, and tells a recent memory from a lasting one", () => {
     const changed: MemoryState = {
       ...held,
       memories: [
@@ -145,27 +149,27 @@ describe("what the sleeping model is shown", () => {
 
     expect(describeMemory(changed)).toBe(
       [
-        "What Pikku remembers:\n- m1 (lasting): The ferry was late.\n- m4 (recent): It rained all morning.",
-        "What Pikku has worked out:\n- s2: A nap only works when I am tired.",
-        "How Pikku has changed:\n- t3: You have grown fond of rainy mornings.",
+        "What Kotako remembers:\n- m1 (lasting): The ferry was late.\n- m4 (recent): It rained all morning.",
+        "What Kotako has worked out:\n- s2: A nap only works when I am tired.",
+        "How Kotako has changed:\n- t3: You have grown fond of rainy mornings.",
       ].join("\n\n")
     );
   });
 
-  it("is who Pikku is, then memory, then the day", () => {
+  it("is who Kotako is, then memory, then the day", () => {
     const text = describeNight({
       day: 3,
-      diary: "6:00 am: Pikku woke up.",
+      diary: "6:00 am: Kotako woke up.",
       memory: held,
     });
 
     expect(
-      text.startsWith("Who Pikku is, as Pikku is told it:\nYou are Pikku")
+      text.startsWith("Who Kotako is, as Kotako is told it:\nYou are Kotako")
     ).toBeTruthy();
     expect(
-      text.endsWith("The diary of day 3:\n6:00 am: Pikku woke up.")
+      text.endsWith("The diary of day 3:\n6:00 am: Kotako woke up.")
     ).toBeTruthy();
-    expect(text.indexOf("What Pikku remembers")).toBeGreaterThan(0);
+    expect(text.indexOf("What Kotako remembers")).toBeGreaterThan(0);
   });
 });
 
@@ -176,7 +180,7 @@ describe("the sleeping model's answer", () => {
         { revises: null, text: "It rained all morning." },
         { revises: "m1", text: "The ferry is often late." },
       ],
-      skills: [{ revises: null, text: "The Soak is close to home." }],
+      skills: [{ revises: null, text: "The Warm Seep is close to home." }],
       trait: null,
     });
 
@@ -188,7 +192,7 @@ describe("the sleeping model's answer", () => {
           { revises: "m1", text: "The ferry is often late." },
         ],
         musing: { asked: [], returned: [] },
-        skills: [{ revises: null, text: "The Soak is close to home." }],
+        skills: [{ revises: null, text: "The Warm Seep is close to home." }],
         subjects: [],
         trait: null,
       },
@@ -206,7 +210,7 @@ describe("the sleeping model's answer", () => {
     ]);
   });
 
-  it("is read for what Pikku wondered about, and for nothing it does not say", () => {
+  it("is read for what Kotako wondered about, and for nothing it does not say", () => {
     const answer = JSON.stringify({
       memories: [],
       questions: {
@@ -302,7 +306,7 @@ describe("checking what was proposed", () => {
   });
 });
 
-describe("checking what Pikku wondered about", () => {
+describe("checking what Kotako wondered about", () => {
   const wondering = {
     memories: [],
     musing: {
@@ -342,7 +346,7 @@ describe("checking the subjects of the day", () => {
   });
 });
 
-describe("what the sleeping model is shown of Pikku's wondering", () => {
+describe("what the sleeping model is shown of Kotako's wondering", () => {
   it("lists each question with its id, how far along it is and any view", () => {
     const text = describeQuestions({
       ...emptyQuestions(),
@@ -364,32 +368,29 @@ describe("what the sleeping model is shown of Pikku's wondering", () => {
     });
 
     expect(text).toBe(
-      "What Pikku has wondered:\n- q1 (has a view): Where does the ferry go at night? Pikku's view: It ties up somewhere and sleeps."
+      "What Kotako has wondered:\n- q1 (has a view): Where does the ferry go at night? Kotako's view: It ties up somewhere and sleeps."
     );
     expect(describeQuestions(emptyQuestions())).toBe(
-      "What Pikku has wondered:\nNothing yet."
+      "What Kotako has wondered:\nNothing yet."
     );
   });
 });
 
-const night = { day: 3, diary: "6:00 am: Pikku woke up.", memory: held };
+const night = { day: 3, diary: "6:00 am: Kotako woke up.", memory: held };
+
+const MODEL = "claude-sonnet-5-5";
 
 const setUp = (respond: () => Answer) => {
-  const api = createFakeApi({ respond, usageAfterReads: 1 });
-  const lines: string[] = [];
+  const api = createFakeApi({ respond });
 
   const sleeper = createSleeper({
     client: api.client,
     effort: "low",
-    log: (line) => {
-      lines.push(line);
-    },
-    model: "gpt-6.1-terra",
+    model: MODEL,
     price: PRICE,
-    world: "world-1",
   });
 
-  return { api, lines, sleeper };
+  return { api, sleeper };
 };
 
 const dreaming = (): Answer => ({
@@ -401,114 +402,71 @@ const dreaming = (): Answer => ({
 });
 
 describe("going over a night with a model", () => {
-  it("asks once, in a session of its own with a limit on what it may spend", async () => {
+  it("asks once, and holds the answer to the form a night's proposals take", async () => {
     const { api, sleeper } = setUp(dreaming);
     await sleeper(night);
-    const [params] = api.created.values();
 
-    expect(api.created.size).toBe(1);
-    expect(params).toMatchObject({
-      agent: {
-        instructions: SLEEP_INSTRUCTIONS,
-        model: "gpt-6.1-terra",
-        text: { format: { type: "json_schema" } },
+    expect(api.questions).toStrictEqual([
+      {
+        max_tokens: 6000,
+        messages: [
+          {
+            content: [{ text: describeNight(night), type: "text" }],
+            role: "user",
+          },
+        ],
+        model: MODEL,
+        output_config: {
+          effort: "low",
+          format: { schema: SLEEP_SCHEMA, type: "json_schema" },
+        },
+        system: SLEEP_INSTRUCTIONS,
       },
-      metadata: { purpose: "pikku-sleep", world: "world-1" },
-      spend_control: { limit: 50 },
-    });
-    expect(api.messages[0]).toBe(describeNight(night));
+    ]);
   });
 
-  it("gives what was proposed and what asking cost, and removes the session", async () => {
-    const { api, sleeper } = setUp(dreaming);
+  it("gives what was proposed and what asking cost", async () => {
+    const { sleeper } = setUp(dreaming);
     const slept = await sleeper(night);
 
     expect(slept.proposal.memories).toStrictEqual([
       { revises: null, text: "It rained all morning." },
     ]);
-    expect(slept.spend).toMatchObject({ model: "gpt-6.1-terra" });
+    expect(slept.spend).toMatchObject({
+      model: MODEL,
+      usage: { input: 3000, output: 40 },
+    });
     expect(slept.spend?.dollars).toBeGreaterThan(0);
-    expect(api.deleted).toStrictEqual(["sess_1"]);
-    expect(api.open()).toStrictEqual([]);
   });
 
-  it("fails, and still removes the session, if the answer cannot be read", async () => {
-    const { api, sleeper } = setUp(() => ({ text: "Sweet dreams." }));
+  it("fails, with what it cost, if the answer cannot be read", async () => {
+    const { sleeper } = setUp(() => ({ text: "Sweet dreams." }));
     const failure = await failureOf(sleeper(night));
 
     expect(failure.message).toBe("The answer was not a JSON object.");
     expect(failure.spend?.dollars).toBeGreaterThan(0);
-    expect(api.open()).toStrictEqual([]);
   });
 
-  it("clears away a session that an earlier night left behind", async () => {
-    let longAgo = true;
+  it("fails, with why and what it cost, if the model would not answer", async () => {
+    const { sleeper } = setUp(() => ({ stopReason: "refusal", text: "" }));
+    const failure = await failureOf(sleeper(night));
 
-    const api = createFakeApi({
-      createdAt: () => (longAgo ? 0 : Date.now() / 1000),
-      respond: dreaming,
-      usageAfterReads: 1,
-    });
-
-    const leftBy = async (purpose: string): Promise<void> => {
-      const events = await api.client.beta.agents.sessions.create({
-        agent: { model: "gpt-6.1-terra" },
-        environment: { type: "none" },
-        input: "Hello.",
-        metadata: { purpose, world: "world-1" },
-        stream: true,
-      });
-
-      for await (const event of events) {
-        if (event.type === "agent.session.idle") {
-          break;
-        }
-      }
-    };
-
-    await leftBy("pikku-sleep");
-    await leftBy("pikku-mind");
-    longAgo = false;
-
-    const sleeper = createSleeper({
-      client: api.client,
-      effort: "low",
-      log: () => {
-        // Nothing is expected to be said.
-      },
-      model: "gpt-6.1-terra",
-      price: PRICE,
-      world: "world-1",
-    });
-
-    await sleeper(night);
-
-    // The mind's own session is not this job's to remove.
-    expect(api.deleted.toSorted()).toStrictEqual(["sess_1", "sess_3"]);
-    expect(api.open()).toStrictEqual(["sess_2"]);
+    expect(failure.message).toBe("The model would not answer.");
+    expect(failure.spend?.dollars).toBeGreaterThan(0);
   });
 
-  it("fails if the model's turn does", async () => {
-    const { api, sleeper } = setUp(() => ({ fail: "server_error", text: "" }));
+  it("gives up when it is called off", async () => {
+    const { sleeper } = setUp(() => ({ hangs: true, text: "" }));
 
-    await expect(sleeper(night)).rejects.toThrow("server_error");
-    expect(api.open()).toStrictEqual([]);
+    await expect(sleeper(night, AbortSignal.timeout(10))).rejects.toThrow();
   });
+});
 
-  it("still gives what was proposed when what asking cost cannot be found out", async () => {
-    const { api, sleeper } = setUp(dreaming);
-
-    // The turn cannot be read back, as with no network.
-    Object.assign(api.client.beta.agents.sessions.turns, {
-      retrieve: () => Promise.reject(new Error("No route.")),
-    });
-
-    const slept = await sleeper(night);
-
-    expect(slept.proposal.memories).toStrictEqual([
-      { revises: null, text: "It rained all morning." },
-    ]);
-    expect(slept.spend).toBeNull();
-    expect(api.open()).toStrictEqual([]);
+describe("the form a night's proposals take", () => {
+  it("says a thing may be left out with a choice, which is how Claude is told it", () => {
+    expect(JSON.stringify(SLEEP_SCHEMA)).not.toContain('["string","null"]');
+    expect(JSON.stringify(SLEEP_SCHEMA)).toContain(
+      '{"anyOf":[{"type":"string"},{"type":"null"}]}'
+    );
   });
 });

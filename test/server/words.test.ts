@@ -16,8 +16,8 @@ describe("the subjects of some text", () => {
 
   it("count a place's whole name as one subject", () => {
     expect(
-      subjectsOf("Leaves at the Leafy Patch, a song at the Cafe.")
-    ).toStrictEqual(["leave", "patch", "song", "cafe"]);
+      subjectsOf("Leaves at the Clam Garden, a song at the Mooring.")
+    ).toStrictEqual(["leave", "clam", "song", "mooring"]);
   });
 
   it("are none when nothing in it says anything", () => {
@@ -27,10 +27,10 @@ describe("the subjects of some text", () => {
 
 describe("pairs of subjects", () => {
   it("are every two together, named the same way round", () => {
-    expect(pairsOf(["rain", "patch", "leave"])).toStrictEqual([
-      "leave+patch",
+    expect(pairsOf(["rain", "clams", "leave"])).toStrictEqual([
+      "clams+leave",
+      "clams+rain",
       "leave+rain",
-      "patch+rain",
     ]);
     expect(pairsOf(["rain"])).toStrictEqual([]);
   });

@@ -24,7 +24,7 @@ import { NEED_IDS } from "../../src/world/needs.ts";
 import type { WorldEvent } from "../../src/world/world.ts";
 import { advanceWorld, createWorld } from "../../src/world/world.ts";
 
-/** A morning, as Pikku wakes. */
+/** A morning, as Kotako wakes. */
 const START = dayStartAt(300 * DAY_MS);
 const DAYS = 4;
 const TICK = 10 * SECOND;
@@ -114,14 +114,14 @@ const inTheRain = async (
           creature: {
             ...world.creature,
             activity: { ...world.creature.activity, placeId },
-            needs: { belly: 1, comfort: 1, curiosity: 1, rest: 1, social: 1 },
+            needs: { belly: 1, comfort: 1, curiosity: 1, rest: 1, company: 1 },
           },
         },
         START,
         heartbeat,
         []
       ),
-      weather: "rain",
+      weather: "surge",
     },
     (call) => {
       asked = call.action;
@@ -155,7 +155,7 @@ const morningAt = (
             comfort: 1,
             curiosity: 1,
             rest: 1,
-            social: 1,
+            company: 1,
             ...low,
           },
         },
@@ -164,7 +164,7 @@ const morningAt = (
       heartbeat,
       []
     ),
-    weather: "clear",
+    weather: "calm",
   };
 };
 
@@ -183,22 +183,22 @@ const askedWhen = async (observation: Observation): Promise<Action | null> => {
 
 describe("the wanderer in the rain", () => {
   it("comes in to the nearest cover when it is out in the open", async () => {
-    const from = ["soak", "patch", "jetty"] as const;
+    const from = ["seep", "clams", "pass"] as const;
 
     const asked = await Promise.all(
       from.map((placeId) => inTheRain(placeId, 1))
     );
 
     expect(asked).toStrictEqual([
-      { place: "shed", type: "go_to" },
-      { place: "hollow", type: "go_to" },
-      { place: "cafe", type: "go_to" },
+      { place: "wreck", type: "go_to" },
+      { place: "den", type: "go_to" },
+      { place: "mooring", type: "go_to" },
     ]);
   });
 
   it("stays in while it is under cover", async () => {
     const asked = await Promise.all(
-      HEARTBEATS.map((heartbeat) => inTheRain("lookout", heartbeat))
+      HEARTBEATS.map((heartbeat) => inTheRain("dropoff", heartbeat))
     );
 
     expect(asked.filter((action) => action?.type === "go_to")).toStrictEqual(
@@ -212,14 +212,14 @@ describe("the wanderer in the rain", () => {
 
 describe("the wanderer with a need to see to", () => {
   it("sits with the animals where it is when it wants company", async () => {
-    const lonely = morningAt("patch", { social: 0.2 });
+    const lonely = morningAt("clams", { company: 0.2 });
 
     const asked = await askedWhen(lonely);
 
-    // The rabbits will not sit for it again so soon, so it goes to find some.
+    // The eels will not sit for it again so soon, so it goes to find some.
     const again = await askedWhen({
       ...lonely,
-      animals: { kind: "rabbits", readyInSeconds: 600 },
+      animals: { kind: "eels", readyInSeconds: 600 },
     });
 
     expect(asked).toStrictEqual({ type: "watch" });
@@ -231,7 +231,7 @@ describe("the wanderer with a need to see to", () => {
     const asked = await Promise.all(
       HEARTBEATS.map((heartbeat) =>
         askedWhen({
-          ...morningAt("hollow", { rest: 0.2 }, heartbeat),
+          ...morningAt("den", { rest: 0.2 }, heartbeat),
           use: { kind: "nap", readyInSeconds: 600, serves: "rest" },
         })
       )
@@ -282,7 +282,7 @@ describe.each([1, 2, 3])("the wanderer, seed %i", (seed) => {
     expect(leastRest).toBeGreaterThan(0.5);
   });
 
-  it("makes use of every place on the island", async () => {
+  it("makes use of every place on the reef", async () => {
     const { uses } = await lived;
     expect(uses.size).toBe(8);
   });

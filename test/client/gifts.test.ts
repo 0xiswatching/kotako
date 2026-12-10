@@ -11,7 +11,7 @@ import {
 } from "../../src/client/gifts/words.ts";
 import {
   describeGifts,
-  describeLetterbox,
+  describeDoorstep,
   describeMarks,
 } from "../../src/client/scene/gifts.ts";
 import type { GiftOnMap } from "../../src/world/gifts.ts";
@@ -22,32 +22,32 @@ const own = (fields: Partial<OwnGift>): OwnGift => ({
   id: "gift-1",
   kind: "note",
   leftAt: 1,
-  place: "cove",
+  place: "shallows",
   ...fields,
 });
 
 describe("what a visitor is told about their own gift", () => {
-  it("says it went into the letterbox until Pikku has looked at it", () => {
-    expect(describeOwn(own({ place: "hollow" }))).toBe(
-      "It went into the letterbox at the Hollow. Pikku has not looked at it yet."
+  it("says it went onto the doorstep until Kotako has looked at it", () => {
+    expect(describeOwn(own({ place: "den" }))).toBe(
+      "It went onto the doorstep at the Den. Kotako has not looked at it yet."
     );
   });
 
   it("says what became of it afterwards", () => {
-    expect(describeOwn(own({ fate: "kept" }))).toBe("Pikku kept it.");
+    expect(describeOwn(own({ fate: "kept" }))).toBe("Kotako kept it.");
     expect(describeOwn(own({ fate: "gone" }))).toBe(
-      "Pikku had a look and let it go."
+      "Kotako had a look and let it go."
     );
     expect(describeOwn(own({ fate: "food" }))).toContain("never food");
     expect(describeOwn(own({ fate: "unfit", place: null }))).toBe(
-      "It could not be left on the island."
+      "It could not be left on the reef."
     );
   });
 
   it("has a plain sentence for every reason something cannot be left", () => {
     const sentences = Object.values(REFUSALS);
 
-    expect(sentences).toHaveLength(7);
+    expect(sentences).toHaveLength(8);
     expect(sentences.every((sentence) => sentence.endsWith("."))).toBeTruthy();
   });
 
@@ -63,12 +63,12 @@ describe("what a visitor is told about their own gift", () => {
 const mark = (state: GiftOnMap["state"], id: string): GiftOnMap => ({
   id,
   kind: "note",
-  place: "cove",
+  place: "shallows",
   state,
 });
 
 describe("what anyone is told about the gifts", () => {
-  it("says who left something Pikku kept, and where and when it was found", () => {
+  it("says who left something Kotako kept, and where and when it was found", () => {
     const kept = {
       at: 1,
       caption: null,
@@ -77,10 +77,10 @@ describe("what anyone is told about the gifts", () => {
       id: "gift-1",
       kind: "note" as const,
       note: "Hello!",
-      place: "jetty" as const,
+      place: "pass" as const,
     };
 
-    expect(describeKept(kept)).toBe("From Sam, found at the Jetty");
+    expect(describeKept(kept)).toBe("From Sam, found at the Pass");
     expect([nameOfKind("note"), nameOfKind("picture")]).toStrictEqual([
       "A note",
       "A picture",
@@ -89,20 +89,22 @@ describe("what anyone is told about the gifts", () => {
 
   it("counts what is waiting in words", () => {
     expect([0, 1, 4].map((waiting) => describeWaiting(waiting))).toStrictEqual([
-      "The letterbox is empty just now.",
-      "One gift is in the letterbox, waiting for Pikku to look in.",
-      "4 gifts are in the letterbox, waiting for Pikku to look in.",
+      "The doorstep is empty just now.",
+      "One gift is on the doorstep, waiting for Kotako to look in.",
+      "4 gifts are on the doorstep, waiting for Kotako to look in.",
     ]);
   });
 
-  it("puts the letterbox and what Pikku kept at a place into words", () => {
-    expect(describeLetterbox(2)).toBe(
-      "The letterbox at the Hollow: 2 waiting for Pikku to look in"
+  it("puts the doorstep and what Kotako kept at a place into words", () => {
+    expect(describeDoorstep(2)).toBe(
+      "The doorstep at the Den: 2 waiting for Kotako to look in"
     );
-    expect(describeMarks("the Cove", 1)).toBe("the Cove: 1 that Pikku kept");
+    expect(describeMarks("the Shallows", 1)).toBe(
+      "the Shallows: 1 that Kotako kept"
+    );
   });
 
-  it("says what is in the letterbox, then what Pikku kept at each place", () => {
+  it("says what is on the doorstep, then what Kotako kept at each place", () => {
     expect(
       describeGifts([
         mark("waiting", "a"),
@@ -110,11 +112,11 @@ describe("what anyone is told about the gifts", () => {
         mark("kept", "c"),
       ])
     ).toStrictEqual([
-      "The letterbox at the Hollow: 2 waiting for Pikku to look in",
-      "the Cove: 1 that Pikku kept",
+      "The doorstep at the Den: 2 waiting for Kotako to look in",
+      "the Shallows: 1 that Kotako kept",
     ]);
     expect(describeGifts([mark("kept", "c")])).toStrictEqual([
-      "the Cove: 1 that Pikku kept",
+      "the Shallows: 1 that Kotako kept",
     ]);
     expect(describeGifts([])).toStrictEqual([]);
   });

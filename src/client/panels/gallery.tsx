@@ -38,7 +38,7 @@ const Thing = ({ thing }: ThingProps) => (
       <Corners />
     </div>
     <div className="flex flex-col gap-1">
-      <h3 className="font-hand text-forest text-lg/[1.2] font-bold text-balance">
+      <h3 className="font-display text-ink text-[1.1875rem]/[1.25] font-bold text-balance">
         {thing.title}
       </h3>
       <p className={`${LINE} text-ink`}>{thing.shows}</p>
@@ -61,7 +61,7 @@ const Made = ({ page }: MadeProps) =>
         <Corners />
       </div>
       <output className={`${LINE} text-ink/85 block text-center font-semibold`}>
-        Pikku has not made anything yet.
+        Kotako has not made anything yet.
       </output>
     </div>
   ) : (
@@ -77,20 +77,20 @@ const Made = ({ page }: MadeProps) =>
     </div>
   );
 
-/** Everything Pikku has made at the workbench, newest first. */
+/** Everything Kotako has made at the workbench, newest first. */
 export const Gallery = () => {
   const loaded = usePage<GalleryPage>("/api/gallery", REFRESH_MS);
 
   return (
     <>
       <Intro stamp={null}>
-        Now and then Pikku makes something at the workbench in the Shed, out of
-        whatever is lying about. Pikku decides what to make, and a model draws a
-        picture of it from Pikku&rsquo;s words.
+        Now and then Kotako makes something at the workbench in the Wreck, out
+        of whatever is lying about. Kotako decides what to make, and a model
+        draws a picture of it from Kotako&rsquo;s words.
       </Intro>
       {loaded.status === "loading" ? <Note>Looking&hellip;</Note> : null}
       {loaded.status === "failed" || loaded.status === "missing" ? (
-        <Note>The island could not be reached. Try again in a moment.</Note>
+        <Note>The reef could not be reached. Try again in a moment.</Note>
       ) : null}
       {loaded.status === "ready" ? <Made page={loaded.data} /> : null}
     </>

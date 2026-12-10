@@ -1,0 +1,62 @@
+---
+title: The year
+description: What is growing and breeding on the reef changes month by month, by the calendar the reef keeps its clock by. Kotako is told of it only on a look round.
+sidebar:
+  icon: leaf
+---
+
+The reef has a year. The anemones bud, open and draw in, the sea grass flowers and seeds, young clams settle in the sand and grow, and the fry gather over the vents or keep away. None of it is for anything, and nothing Kotako can do depends on it. It is there so that a month is not the same as the last, and so that there is something slow to notice.
+
+## How it is decided
+
+The year is a pure function of the time. It goes by the month on the calendar where [the reef keeps its clock](/docs/reef/a-day), and by nothing else: there is no chance in it and no seed, so every world has the same year, and the server and every viewer agree on it without asking each other.
+
+A day on the reef runs from six in the morning to the next six, so the small hours of the first of a month still belong to the month before. The year turns over at six, as Kotako wakes from the last sleep of the old one.
+
+Each of the four things keeps its own months:
+
+| Month | The anemones | The sea grass | The young clams | The fry |
+| --- | --- | --- | --- | --- |
+| January | Drawn in | Neither flower nor seed | None | None |
+| February | Drawn in | Neither flower nor seed | None | None |
+| March | Budding | Neither flower nor seed | None | Thick |
+| April | Budding | In flower | None | Thick |
+| May | Wide open | In flower | None | Thick |
+| June | Wide open | In seed | Settling | Thick |
+| July | Wide open | In seed | Settling | Thick |
+| August | Wide open | In seed | Settling | Thick |
+| September | Wide open | Neither flower nor seed | Grown | Thick |
+| October | Thinning out | Neither flower nor seed | Grown | A few |
+| November | Thinning out | Neither flower nor seed | Grown | A few |
+| December | Drawn in | Neither flower nor seed | None | None |
+
+Something on the reef changes in seven months of the twelve, and never everything at once.
+
+## What Kotako is told
+
+Nothing about the year is in [the instructions](/docs/mind/turns#what-a-session-begins-with), and a turn says nothing of it either. Kotako comes to know of it only by [having a look round](/docs/reef/actions#what-kotako-sees) where something keeps the year:
+
+- **At the Clam Garden**, a look round says how the sea grass is, and how this year's young clams are once there are any. A wander that is a turn about the Garden says the same.
+- **Out at the anemone field**, it says how the anemones are: budding, with small new ones come up between the old, wide open, thinning out, or drawn in tight like knobs on the rock.
+- **Out at the bubble vents**, it says whether a cloud of fry is hanging in the warm water, only a few are about, or none are. Whatever the month, the fry keep away through the night and out of a surge.
+
+Nowhere else says anything of it. These are plain statements of what is there. What Kotako makes of them, and whether Kotako ever notices that the anemones have drawn in, is Kotako's own.
+
+## What it does to the picture
+
+[The picture](/docs/viewer/scene) keeps the year in step with the reef's, a month at a time, and draws each part of it as itself:
+
+| The reef's | Drawn as |
+| --- | --- |
+| The anemones | The dozen at [the anemone field](/docs/viewer/scene#the-reef-is-grown-not-placed). Budding, each holds its arms out wide and eight small new ones stand between the old. Open, they are the same without the small ones. Thinning, some have drawn in and the rest hold out ten arms where they had seventeen. Closed, every one is drawn in to a round knob on its foot, and nothing of it moves |
+| The sea grass | The thirteen tufts along the far side of the Clam Garden. In flower, every other blade has a small pale flower at its tip. In seed, it has a head of seed there and hangs over further. Otherwise the blades are bare |
+| The young clams | None in the sand of the Clam Garden, then a great many specks of shell while they settle, then fewer small clams with blue lips once they are grown |
+| The fry | Three clouds of very small pale fish east of the Warm Seep: fourteen to a cloud when they are thick, three when there are a few, and none |
+
+It is built into the scenery, so the reef is built again when the calendar turns over a month.
+
+In development, [the studio](/docs/running/development#the-studio) can hold the year at any month.
+
+## Where it is written
+
+`src/world/year.ts` is the whole rule, in a little over a hundred lines. What Kotako is told of it is in `src/world/surroundings.ts`.

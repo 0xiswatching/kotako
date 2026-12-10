@@ -1,7 +1,7 @@
 ---
 import Page from "../_viewer.astro";
 
-// The page for looking at the island while building it. It is there while
+// The page for looking at the reef while building it. It is there while
 // the site is being worked on, and the built site has no such address.
 export const getStaticPaths = () =>
   import.meta.env.DEV ? [{ params: { view: undefined } }] : [];

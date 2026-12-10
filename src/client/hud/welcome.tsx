@@ -1,17 +1,18 @@
 import { useCallback, useState } from "react";
 
 import { keep, kept } from "../kept.ts";
+import portrait from "../panels/stamps/kotako-portrait.webp?url";
 import { DOCS } from "../routes.ts";
-import { PAPER } from "./surface.ts";
+import { PANE } from "./surface.ts";
 
 /**
  * A note for someone who has not been before, on what they are looking at.
- * It is said once and then kept away. None of it is Pikku's: what Pikku
- * says comes from the mind and shows over Pikku's head, and this is the
+ * It is said once and then kept away. None of it is Kotako's: what Kotako
+ * says comes from the mind and shows over Kotako's head, and this is the
  * page's own, like the names on its buttons.
  */
 
-const KEY = "pikku-met";
+const KEY = "kotako-met";
 const MET = "yes";
 
 /**
@@ -35,43 +36,53 @@ interface WelcomeProps {
 }
 
 /**
- * The note itself: a piece of paper laid over the foot of the island. On a
- * wide screen it is in the bottom corner, clear of Pikku. Where there is
- * no room beside the rings it lies above them, across the foot of the page.
- * A narrow screen is not shown it at all: it would cover Pikku there.
+ * The note itself: a pane over the foot of the screen, above the row of
+ * ways, with Kotako's portrait on it. A narrow screen is not shown it at
+ * all, and nor is one too short to hold it clear of the card: it would
+ * cover Kotako, whom the visitor had come to see.
  */
 export const Welcome = ({ onClose }: WelcomeProps) => (
   <section
     aria-labelledby="welcome-title"
-    className={`paper-slip flex w-full max-w-md flex-col gap-2 px-6 pt-4 pb-5 text-base/6 text-pretty transition-[opacity,translate] duration-200 ease-out sm:text-[0.9375rem]/[1.375rem] xl:fixed xl:bottom-(--edge-bottom) xl:left-(--edge-left) xl:w-88 starting:translate-y-2 starting:opacity-0 motion-reduce:starting:translate-y-0 ${PAPER}`}
+    className={`${PANE} grid w-[min(25rem,calc(100vw-2rem))] grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 p-4 pr-5 text-base/6 text-pretty transition-[opacity,translate] duration-200 ease-out [--pane-depth:0.9] [--pane-round:1.4rem] sm:text-[0.9375rem]/[1.375rem] starting:translate-y-2 starting:opacity-0 motion-reduce:starting:translate-y-0 [@media(max-height:43rem)]:hidden`}
   >
-    <h2 className="text-xl/7 font-bold text-balance" id="welcome-title">
-      This is Pikku
+    {/* The portrait is printed on white, which the cream under it takes up. */}
+    <span className="bg-foam isolate row-span-3 grid size-14 place-items-center rounded-full">
+      <img
+        alt=""
+        className="size-11 object-contain mix-blend-multiply"
+        src={portrait}
+      />
+    </span>
+    <h2
+      className="font-display self-end text-2xl/8 font-bold text-balance"
+      id="welcome-title"
+    >
+      Meet Kotako
     </h2>
     <p>
-      A capybara that lives on this island and decides for itself what to do
-      next. Its mind is an AI, nobody is steering, and what you see is happening
-      now.
+      A small octopus, at home on this reef. An AI is its mind and nobody steers
+      it: what you see is what it is doing right now.
     </p>
     <p>
-      The buttons in the top corner open its diary, its memories, what it has
-      made and what visitors have left for it.
+      The card in the corner says how it is. The bar along the bottom opens its
+      diary, its memories, what it has made and what visitors have left it.
     </p>
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1.5 font-semibold">
+    <div className="col-start-2 flex flex-wrap items-center gap-x-5 gap-y-2 pt-1.5">
       <button
-        className="bg-ink text-paper-bright hover:bg-ink/85 focus-visible:outline-ink rounded-full px-4 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 active:translate-y-px"
+        className="bg-foam text-ink hover:bg-paper-bright focus-visible:outline-foam rounded-full px-4.5 py-1.5 font-bold focus-visible:outline-2 focus-visible:outline-offset-3 active:scale-96"
         onClick={onClose}
         type="button"
       >
-        Watch Pikku
+        Start watching
       </button>
       <a
-        className="decoration-ink/50 hover:decoration-ink focus-visible:outline-ink rounded-sm underline decoration-2 underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="decoration-foam/60 hover:decoration-foam focus-visible:outline-foam rounded-sm font-bold underline decoration-[1.5px] underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2"
         href={DOCS.href}
         rel="noopener noreferrer"
         target="_blank"
       >
-        How it works<span className="sr-only">, in a new tab</span>
+        How Kotako works<span className="sr-only">, in a new tab</span>
       </a>
     </div>
   </section>

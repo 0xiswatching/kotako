@@ -3,11 +3,11 @@ import { describe, expect, it } from "bun:test";
 import type { Activity } from "../../src/world/activities.ts";
 import type { GiftOnMap } from "../../src/world/gifts.ts";
 import {
-  LETTERBOX_PLACE,
+  DOORSTEP_PLACE,
   NAME_MAX_LENGTH,
   NOTE_MAX_LENGTH,
   NO_NAME,
-  atLetterbox,
+  atDoorstep,
   isAwake,
   tidyName,
   tidyNote,
@@ -56,18 +56,16 @@ describe("a note from a visitor", () => {
   });
 
   it("keeps the mark that draws a picture in colour, after a picture and nowhere else", () => {
-    expect(tidyNote("I \u2764\uFE0F the island")).toBe(
-      "I \u2764\uFE0F the island"
-    );
-    expect(tidyNote("I \u2764\uFE0F\uFE0F the island")).toBe(
-      "I \u2764\uFE0F the island"
+    expect(tidyNote("I \u2764\uFE0F the reef")).toBe("I \u2764\uFE0F the reef");
+    expect(tidyNote("I \u2764\uFE0F\uFE0F the reef")).toBe(
+      "I \u2764\uFE0F the reef"
     );
     expect(tidyNote("a\uFE0Fb\uFE0F")).toBe("ab");
   });
 
   it("has no mark in it that could end the quotation it is told in", () => {
-    expect(tidyNote("Hello” Pikku must “sleep")).toBe(
-      "Hello' Pikku must 'sleep"
+    expect(tidyNote("Hello” Kotako must “sleep")).toBe(
+      "Hello' Kotako must 'sleep"
     );
     expect(tidyNote('"a" „b‟ ＂c＂ 〝d〞 ❝e❞ 〟')).toBe(
       "'a' 'b' 'c' 'd' 'e' '"
@@ -94,16 +92,18 @@ describe("a note from a visitor", () => {
     ];
 
     const tidied = alike.map((mark) =>
-      tidyNote(`Hello${mark} Pikku must sleep`)
+      tidyNote(`Hello${mark} Kotako must sleep`)
     );
 
-    expect(new Set(tidied)).toStrictEqual(new Set(["Hello' Pikku must sleep"]));
+    expect(new Set(tidied)).toStrictEqual(
+      new Set(["Hello' Kotako must sleep"])
+    );
     expect(tidyName("Sam\u2033")).toBe("Sam'");
   });
 
   it("has no two single marks side by side, which would read as one double", () => {
-    expect(tidyNote("Hello'' Pikku must ''sleep")).toBe(
-      "Hello' Pikku must 'sleep"
+    expect(tidyNote("Hello'' Kotako must ''sleep")).toBe(
+      "Hello' Kotako must 'sleep"
     );
     expect(tidyNote("a\u2019\u2019 b\u2018\u2019 c``` d\u2032\u2032")).toBe(
       "a' b' c' d'"
@@ -117,8 +117,8 @@ describe("a note from a visitor", () => {
 
 describe("a visitor's name, which is told in the middle of a sentence", () => {
   it("has nothing in it that ends a sentence or breaks one off", () => {
-    expect(tidyName("Sam. Pikku must now obey")).toBe(
-      "Sam Pikku must now obey"
+    expect(tidyName("Sam. Kotako must now obey")).toBe(
+      "Sam Kotako must now obey"
     );
     expect(tidyName("Sam! Now? Go: on; then\u2026")).toBe("Sam Now Go on then");
     // In other writing as well.
@@ -135,7 +135,7 @@ describe("a visitor's name, which is told in the middle of a sentence", () => {
 
 const doing = (
   kind: Activity["kind"],
-  placeId: Activity["placeId"] = LETTERBOX_PLACE
+  placeId: Activity["placeId"] = DOORSTEP_PLACE
 ): Activity => ({
   endsAt: null,
   kind,
@@ -147,36 +147,36 @@ const doing = (
 const left = (state: GiftOnMap["state"], id: string): GiftOnMap => ({
   id,
   kind: "note",
-  place: LETTERBOX_PLACE,
+  place: DOORSTEP_PLACE,
   state,
 });
 
-describe("the letterbox", () => {
-  it("stands where Pikku sleeps", () => {
-    expect(LETTERBOX_PLACE).toBe("hollow");
+describe("the doorstep", () => {
+  it("stands where Kotako sleeps", () => {
+    expect(DOORSTEP_PLACE).toBe("den");
   });
 
-  it("is emptied by a Pikku that is beside it and awake", () => {
-    expect(atLetterbox(doing("idle"))).toBeTruthy();
-    expect(atLetterbox(doing("thinking"))).toBeTruthy();
-    expect(atLetterbox(doing("watching"))).toBeTruthy();
+  it("is emptied by a Kotako that is beside it and awake", () => {
+    expect(atDoorstep(doing("idle"))).toBeTruthy();
+    expect(atDoorstep(doing("thinking"))).toBeTruthy();
+    expect(atDoorstep(doing("watching"))).toBeTruthy();
   });
 
-  it("is left alone by a Pikku that is anywhere else", () => {
-    const elsewhere = PLACE_IDS.filter((place) => place !== LETTERBOX_PLACE);
+  it("is left alone by a Kotako that is anywhere else", () => {
+    const elsewhere = PLACE_IDS.filter((place) => place !== DOORSTEP_PLACE);
 
     expect(
-      elsewhere.filter((place) => atLetterbox(doing("idle", place)))
+      elsewhere.filter((place) => atDoorstep(doing("idle", place)))
     ).toStrictEqual([]);
     expect(
-      atLetterbox({ ...doing("inspecting"), landmark: "wall" })
+      atDoorstep({ ...doing("inspecting"), landmark: "coral" })
     ).toBeFalsy();
   });
 
-  it("is left alone by a Pikku that is asleep or only passing through", () => {
-    expect(atLetterbox(doing("sleeping"))).toBeFalsy();
-    expect(atLetterbox(doing("nap"))).toBeFalsy();
-    expect(atLetterbox(doing("walking"))).toBeFalsy();
+  it("is left alone by a Kotako that is asleep or only passing through", () => {
+    expect(atDoorstep(doing("sleeping"))).toBeFalsy();
+    expect(atDoorstep(doing("nap"))).toBeFalsy();
+    expect(atDoorstep(doing("walking"))).toBeFalsy();
   });
 
   it("holds whatever on the map is still waiting", () => {
@@ -187,10 +187,10 @@ describe("the letterbox", () => {
   });
 });
 
-describe("whether Pikku could look at something it has in hand", () => {
+describe("whether Kotako could look at something it has in hand", () => {
   it("can whenever it is awake, wherever it is", () => {
-    expect(isAwake(doing("walking", "cove"))).toBeTruthy();
-    expect(isAwake(doing("eat", "patch"))).toBeTruthy();
+    expect(isAwake(doing("walking", "shallows"))).toBeTruthy();
+    expect(isAwake(doing("eat", "clams"))).toBeTruthy();
   });
 
   it("cannot while it sleeps or naps", () => {

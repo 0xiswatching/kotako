@@ -16,17 +16,13 @@ describe("the budget", () => {
     expect(budget.left()).toBe(0);
   });
 
-  it("gives a new session what is left, in whole cents", () => {
-    const budget = createBudget(2);
-    budget.spend(0.755);
-
-    expect(budget.sessionLimitCents()).toBe(125);
-  });
-
-  it("never gives a session less than a cent, the least the API allows", () => {
+  it("keeps count of what has been spent, past the limit too", () => {
     const budget = createBudget(1);
-    budget.spend(1.5);
+    budget.spend(0.75);
+    budget.spend(0.75);
 
-    expect(budget.sessionLimitCents()).toBe(1);
+    expect(budget.spent()).toBe(1.5);
+    expect(budget.limit).toBe(1);
+    expect(budget.left()).toBe(0);
   });
 });

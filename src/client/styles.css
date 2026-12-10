@@ -7,43 +7,57 @@
 @source "../../pages";
 
 @theme {
-  --font-sans: "Allo", ui-sans-serif, system-ui, sans-serif;
-  /* The name at the top of a page of the almanac, as a sign painter's brush. */
-  --font-script: "Yellowtail", "SignPainter", "Brush Script MT", cursive;
-  /* The headings down a page, printed by hand. */
-  --font-hand: "Mali", "Chalkboard SE", "Comic Sans MS", sans-serif;
+  /* Round and soft, for everything the page says in its own voice. */
+  --font-sans: "Zen Maru Gothic", ui-rounded, system-ui, sans-serif;
+  /* The names of things: a serif whose strokes end in curls, as an arm does. */
+  --font-display: "Kaisei Decol", "Iowan Old Style", Georgia, serif;
+  /* What Kotako writes, which is written with the tip of an arm. */
+  --font-ink: "Yusei Magic", "Chalkboard SE", "Comic Sans MS", sans-serif;
 
   /*
-   * What is laid over the island: cream paper printed in plum ink. Jade is
-   * for how full a thing is, with marigold and brick for when it runs low,
-   * and wheat is the light off the moon by the clock.
+   * The colours are those of Kotako's own prints, the banner and the
+   * picture it goes by: a forest green, the cream of the paper they are
+   * printed on, and Kotako's terracotta. What is laid over the reef is the
+   * green, thin enough for the water to show through, with what it says
+   * written on it in the cream. Ink is that green, and is what Kotako's own
+   * ink is too. Foam is the cream. Terracotta is kept for the one thing
+   * that wants looking at, so that the reef is what is looked at.
    */
-  --color-paper: #f8e2bb;
-  --color-paper-bright: #fdf1d6;
-  --color-ink: #482434;
-  --color-jade: #06a56d;
-  --color-marigold: #e0912a;
-  --color-brick: #d24a2f;
-  --color-wheat: #f2c75c;
+  --color-ink: #1f3f28;
+  --color-ink-lift: #2e5a3a;
+  --color-foam: #ffefd5;
+  --color-terracotta: #b84c1e;
+  --color-forest: #2f6b45;
+  /* What is picked out on a pane, which is the cream again. */
+  --color-glint: #ffefd5;
 
   /*
-   * The almanac that opens over the island: a paler page than the paper of
-   * the buttons, headed in forest green and underlined in coral, with fine
-   * rules the colour of old paper, a sage note and moss photo corners.
+   * How full a thing is, as it shows on a pane: the cream while all is
+   * well, a little of the terracotta in it once the thing starts to weigh
+   * on Kotako, and the terracotta, lightened to show on the green, when it
+   * is pressing.
    */
-  --color-page: #fff2cf;
-  --color-forest: #285e48;
-  --color-coral: #c96c49;
-  --color-rule: #d7c79c;
-  --color-sage: #eaeacb;
-  --color-moss: #879d78;
+  --color-full: #ffefd5;
+  --color-waning: #f3c486;
+  --color-low: #f58a56;
 
-  /* Under a piece of cut paper: a hard edge close by and a soft one beyond. */
-  --shadow-cut: 1px 2px 0 rgb(40 16 28 / 0.42), 0 6px 14px rgb(20 10 30 / 0.16);
+  /*
+   * The pages that open beside the reef are the paper itself, with words
+   * in the green, marks in the terracotta and fine rules. Wash is the
+   * paper a little darker, laid under a note.
+   */
+  --color-paper: #ffefd5;
+  --color-paper-bright: #fff8ea;
+  --color-page: #fff3de;
+  --color-coral: #a8421a;
+  --color-rule: #e3d1ae;
+  --color-wash: #f7e3c0;
+  /* The sea, for the moment before there is a picture of it. */
+  --color-sea: #1c7480;
 }
 
 /*
- * How far in from each side of the screen the island's own things are kept,
+ * How far in from each side of the screen the reef's own things are kept,
  * which is further where a phone has a notch or a bar in the way.
  */
 :root {
@@ -61,192 +75,223 @@
 }
 
 /*
- * A piece of paper cut out by hand and laid over the island. The paper is
- * drawn behind whatever it is given to, so that its edge can be a little
- * uneven, and turned a little (`--paper-turn`), without what is printed on it
- * turning too. `--paper-round` is how round its corners are.
+ * A pane laid over the reef: the green of Kotako's prints, flat, and thin
+ * enough for the reef to show through it. It has no rim, no shine and no
+ * shadow, and blurs nothing, so that it sits on the picture and does not
+ * stand out from it. `--pane-round` is how round it is, and `--pane-tint`
+ * and `--pane-depth` its colour and how thick it is laid.
  */
 @layer components {
-  .paper {
-    position: relative;
-    isolation: isolate;
+  .pane {
+    border-radius: var(--pane-round, 1.375rem);
+    background-color: rgb(var(--pane-tint, 24 52 33) / var(--pane-depth, 0.8));
   }
 
-  .paper::before {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: var(--paper-round, 9999px);
-    background-color: var(--paper-colour, var(--color-paper));
-    background-image: var(--paper-grain);
-    box-shadow: var(--shadow-cut);
-    rotate: var(--paper-turn, 0deg);
-    content: "";
-  }
-
-  /*
-   * The clock: a round head with the sky in it, joined to a lower slip that
-   * the time is printed on, with a bite out of the two where they meet. It
-   * is one piece of paper, cut to shape with masks so that the slip can be
-   * as long as the time is. Its shadow is the shadow of that shape.
-   */
-  .clock {
-    --head: 2.75rem;
-    --slip: 2.125rem;
-    /* How far the foot of the slip sits above the foot of the head. */
-    --lift: 0.1875rem;
-    /* Where the bite is, and how big, as shares of the head. */
-    --bite-x: calc(var(--head) * 0.915);
-    --bite-y: calc(var(--head) * 0.29);
-    --bite: calc(var(--head) * 0.16);
-
-    position: relative;
-    isolation: isolate;
-    display: flex;
-    height: var(--head);
-    align-items: center;
-    filter: drop-shadow(1px 2px 0 rgb(40 16 28 / 0.42))
-      drop-shadow(0 5px 6px rgb(20 10 30 / 0.16));
-
-    @variant sm {
-      --head: 3.25rem;
-      --slip: 2.375rem;
+  /* Whoever has asked for less to show through is given panes nearly solid. */
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .pane {
+      --pane-depth: 0.96;
     }
   }
 
-  .clock::before {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background-color: var(--color-paper);
-    background-image: var(--paper-grain);
-    mask-image:
-      radial-gradient(
-        circle var(--bite) at var(--bite-x) var(--bite-y),
-        transparent calc(100% - 0.5px),
-        black 100%
-      ),
-      radial-gradient(
-        circle calc(var(--head) / 2) at calc(var(--head) / 2) 50%,
-        black calc(100% - 0.5px),
-        transparent 100%
-      ),
-      linear-gradient(black, black),
-      radial-gradient(
-        circle calc(var(--slip) / 2) at calc(100% - var(--slip) / 2)
-          calc(100% - var(--lift) - var(--slip) / 2),
-        black calc(100% - 0.5px),
-        transparent 100%
-      );
-    mask-repeat: no-repeat;
-    mask-position:
-      0 0,
-      0 0,
-      calc(var(--head) / 2) calc(100% - var(--lift)),
-      0 0;
-    mask-size:
-      100% 100%,
-      100% 100%,
-      calc(100% - var(--head) / 2 - var(--slip) / 2) var(--slip),
-      100% 100%;
-    /* The bite is taken out of the other three put together. */
-    mask-composite: intersect, add, add;
-    content: "";
+  /* A pane that can be pressed: it thickens when pointed at, and sinks. */
+  .pane-key {
+    transition:
+      background-color 0.15s ease-out,
+      scale 0.15s ease-out;
+  }
+
+  .pane-key:hover {
+    --pane-depth: 0.94;
+  }
+
+  .pane-key:active {
+    scale: 0.96;
   }
 
   /*
-   * The almanac: a notebook laid over the island for whatever is opened.
-   * From the back it is a jade cover, the edges of the pages under the open
-   * one, the open page, and two rings through the spine. The shadow is the
-   * cover's own, and not a filter over the lot, so that turning the page's
-   * contents costs nothing to draw.
+   * What draws back when nobody has touched the page for a while, so that
+   * the reef is left to itself: most of what is laid over it goes faint,
+   * and Kotako's card a little. Anything pointed at, or reached by the
+   * keyboard, is whole again at once. Whoever has asked for more contrast
+   * is shown it whole all the time.
    */
-  .book-cover {
-    position: absolute;
-    inset: 3px 0 0 5px;
-    border: 2px solid #2e523c;
-    border-radius: 21px 24px 24px 19px;
-    background-color: #376748;
-    box-shadow:
-      inset -4px -3px #214d39,
-      inset 3px 3px #73906b,
-      1px 3px 0 rgb(40 16 28 / 0.32),
-      1px 9px 14px rgb(30 16 28 / 0.26);
+  .rests,
+  .rests-a-little {
+    transition: opacity 0.9s ease;
   }
 
-  .book-stack {
-    position: absolute;
-    inset: 8px 6px 7px 15px;
-    border-radius: 16px 21px 18px 15px;
-    background-image: repeating-linear-gradient(
-      0deg,
-      #eacfa1 0 1px,
-      #fae5bc 1px 3px
-    );
-    box-shadow: 1px 2px 0 #947954;
-    rotate: 0.2deg;
+  [data-resting] .rests:not(:hover, :focus-within) {
+    opacity: 0.4;
   }
 
-  .book-sheet {
+  [data-resting] .rests-a-little:not(:hover, :focus-within) {
+    opacity: 0.72;
+  }
+
+  @media (prefers-contrast: more) {
+    [data-resting] :is(.rests, .rests-a-little) {
+      opacity: 1;
+    }
+  }
+
+  /*
+   * A way to a page, in the row along the foot of the screen. It is clear
+   * until it is pointed at, and the one whose page is open stays marked.
+   */
+  .slot {
+    position: relative;
+    border-radius: 999px;
+    transition:
+      background-color 0.15s ease-out,
+      scale 0.15s ease-out;
+  }
+
+  .slot:hover {
+    background-color: rgb(255 239 213 / 0.12);
+  }
+
+  .slot:active {
+    scale: 0.95;
+  }
+
+  .slot[aria-current="page"] {
+    background-color: rgb(255 239 213 / 0.2);
+  }
+
+  /*
+   * How full a thing is: a fine line, drawn in as far along as `--fill`
+   * says, from 0 to 1.
+   */
+  .tube {
+    position: relative;
+    overflow: hidden;
+    border-radius: 999px;
+    background-color: rgb(255 239 213 / 0.22);
+  }
+
+  .tube > span {
     position: absolute;
-    inset: 0 9px 12px 13px;
+    inset: 0;
+    transform-origin: left;
+    scale: var(--fill) 1;
+    border-radius: inherit;
+    background-color: var(--tube-colour, var(--color-full));
+    transition: scale 0.6s ease-out;
+  }
+
+  /*
+   * The page that opens beside the reef: a sheet of the paper, solid, with
+   * a little shade under it to lift it off pale sand.
+   */
+  .sheet {
+    --pane-round: 1.6rem;
+    --pane-tint: 255 239 213;
+    --pane-depth: 1;
+    position: absolute;
+    inset: 0;
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    border: 1px solid #dcc59b;
-    border-radius: 17px 21px 22px 15px;
-    background-color: var(--color-page);
-    background-image:
-      var(--paper-grain),
-      linear-gradient(90deg, #f5dfb4, #fff2cf 12%, #fff3d1 80%, #f8e6be);
+    box-shadow: 0 18px 40px -24px rgb(15 35 22 / 0.6);
+    /* The page's letters are fine, and a little weight keeps them on it. */
+    font-weight: 500;
   }
 
-  .book-ring {
-    position: absolute;
-    left: 0;
-    z-index: 2;
-    width: 36px;
-    height: 11px;
-    border-radius: 73% 49% 48% 40%;
-    background-image: linear-gradient(#bb8770, #785243 38%, #4a3440 85%);
-    box-shadow: 0 2px 0 rgb(88 68 66 / 0.3);
-    rotate: -6deg;
+  /*
+   * What Kotako writes: ink let go into the water, with the words in it.
+   * The cloud is the green the panes are, soft and uneven at its edge, with
+   * a thinner cloud of it spreading behind. It blooms from a point when it
+   * is let go, and the words come clear in it a moment after.
+   */
+  .ink-cloud {
+    position: relative;
+    isolation: isolate;
   }
 
-  /* The hole the ring goes through. */
-  .book-ring::after {
+  .ink-cloud::before,
+  .ink-cloud::after {
     position: absolute;
-    top: -1px;
-    right: -2px;
     z-index: -1;
-    width: 12px;
-    height: 13px;
-    border-radius: 50%;
-    background-color: #59463b;
+    border-radius: 3rem 2.3rem 3.2rem 2.5rem / 2.4rem 3rem 2.2rem 2.8rem;
+    background-color: var(--color-ink);
     content: "";
+    animation: ink-bloom 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
 
-  /* A photo corner, which holds one corner of a picture to the page. */
+  .ink-cloud::before {
+    inset: -0.9rem -1.3rem -1rem -1.1rem;
+    opacity: 0.28;
+    filter: url("#ink-cloud") blur(10px);
+  }
+
+  .ink-cloud::after {
+    inset: -0.3rem -0.5rem;
+    opacity: 0.86;
+    filter: url("#ink-cloud") blur(5px);
+  }
+
+  .ink-words {
+    display: block;
+    animation: ink-settle 0.9s 0.35s ease both;
+  }
+
+  /* A bubble let go with the ink, which rises and is gone, over and over. */
+  .ink-bubble {
+    position: absolute;
+    border: 1.5px solid rgb(255 239 213 / 0.85);
+    border-radius: 50%;
+    opacity: 0;
+    animation: ink-rise 5s ease-in infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ink-cloud::before,
+    .ink-cloud::after,
+    .ink-words,
+    .ink-bubble {
+      animation: none;
+    }
+  }
+
+  /* A corner of green that holds one corner of a picture to the page. */
   .photo-corner {
     position: absolute;
-    width: 20px;
-    height: 20px;
-    background-color: var(--color-moss);
+    width: 18px;
+    height: 18px;
+    background-color: var(--color-ink);
     clip-path: polygon(0 0, 100% 0, 0 100%);
-  }
-
-  /* A round piece, punched out not quite true. */
-  .paper-disc {
-    --paper-round: 48% 52% 51% 49% / 52% 48% 53% 47%;
-  }
-
-  /* A long piece with its ends cut round, one a touch fuller than the other. */
-  .paper-slip {
-    --paper-round: 1.3rem 1.7rem 1.45rem 1.6rem / 1.55rem 1.4rem 1.7rem 1.35rem;
   }
 }
 
-:root {
-  /* The tooth of the paper: faint specks, darker and lighter than it. */
-  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0.28 0 0 0 0 0.14 0 0 0 0 0.2 0 0 0 0.9 -0.38'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)' opacity='0.22'/%3E%3C/svg%3E");
+/* Ink let go: it spreads from a point, thick at first and then thinning. */
+@keyframes ink-bloom {
+  from {
+    scale: 0.3;
+    opacity: 0;
+  }
+}
+
+/* The words in it, which come clear as the ink stops moving. */
+@keyframes ink-settle {
+  from {
+    opacity: 0;
+    filter: blur(5px);
+  }
+}
+
+@keyframes ink-rise {
+  from {
+    translate: 0 0;
+    opacity: 0;
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  to {
+    translate: 0.4rem -6rem;
+    opacity: 0;
+  }
 }

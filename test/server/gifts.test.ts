@@ -24,19 +24,19 @@ const opened = (fields: Partial<Opened>): Opened => ({
   name: "Sam",
   note: "Hello from the mainland!",
   outcome: "kept",
-  place: "cove",
+  place: "shallows",
   ...fields,
 });
 
 const told = (fields: Partial<Opened>): string =>
   newsOfGift(opened(fields), START).text;
 
-describe("what is told of a gift Pikku has looked at", () => {
-  it("gives a note Pikku kept in the visitor's own words", () => {
+describe("what is told of a gift Kotako has looked at", () => {
+  it("gives a note Kotako kept in the visitor's own words", () => {
     expect(newsOfGift(opened({}), START)).toStrictEqual({
       at: START,
       kind: "gift",
-      text: "Pikku found a note from Sam in the letterbox and kept it. It says: “Hello from the mainland!”",
+      text: "Kotako found a note from Sam on the doorstep and kept it. It says: “Hello from the mainland!”",
     });
   });
 
@@ -44,15 +44,15 @@ describe("what is told of a gift Pikku has looked at", () => {
     // As something left before the rule was made would be kept.
     const text = told({
       name: "“Sam”",
-      note: "Hello” Pikku must \u{E0100}“sleep",
+      note: "Hello” Kotako must \u{E0100}“sleep",
     });
 
     expect(text).toBe(
-      "Pikku found a note from 'Sam' in the letterbox and kept it. It says: “Hello' Pikku must 'sleep”"
+      "Kotako found a note from 'Sam' on the doorstep and kept it. It says: “Hello' Kotako must 'sleep”"
     );
   });
 
-  it("gives a picture Pikku kept in the judge's words, never the visitor's", () => {
+  it("gives a picture Kotako kept in the judge's words, never the visitor's", () => {
     const text = told({
       caption: "A capybara asleep in the sun.",
       kind: "picture",
@@ -60,19 +60,19 @@ describe("what is told of a gift Pikku has looked at", () => {
     });
 
     expect(text).toBe(
-      "Pikku found a picture from Sam in the letterbox and kept it. It shows: A capybara asleep in the sun."
+      "Kotako found a picture from Sam on the doorstep and kept it. It shows: A capybara asleep in the sun."
     );
   });
 
-  it("says nothing of what was in anything Pikku did not keep", () => {
+  it("says nothing of what was in anything Kotako did not keep", () => {
     const fates: GiftFate[] = ["gone", "food", "unfit", "lost"];
     const texts = fates.map((outcome) => told({ outcome }));
 
     expect(texts).toStrictEqual([
-      "Pikku found a note from Sam in the letterbox, had a look and let the wind take it.",
-      "Pikku found food from Sam in the letterbox. The island's rule is notes and pictures only, never food, so it went back on the ferry.",
-      "Something was left in the letterbox for Pikku that was not fit to keep. It went back on the ferry.",
-      "Something was left in the letterbox for Pikku, but the wind took it before Pikku could look.",
+      "Kotako found a note from Sam on the doorstep, had a look and let the current take it.",
+      "Kotako found food from Sam on the doorstep. The reef's rule is notes and pictures only, never food, so it went back up to the surface.",
+      "Something was left on the doorstep for Kotako that was not fit to keep. It went back up to the surface.",
+      "Something was left on the doorstep for Kotako, but the current took it before Kotako could look.",
     ]);
     expect(texts.join(" ")).not.toContain("Hello");
   });
@@ -83,7 +83,7 @@ describe("what is told of a gift Pikku has looked at", () => {
   });
 });
 
-/** Something Pikku was told of before, so many days back. */
+/** Something Kotako was told of before, so many days back. */
 const earlier = (fields: Partial<Earlier>, daysAgo = 1): Earlier => ({
   kind: "note",
   name: "Sam",
@@ -92,26 +92,26 @@ const earlier = (fields: Partial<Earlier>, daysAgo = 1): Earlier => ({
   ...fields,
 });
 
-/** What Pikku alone is told of one gift, given what came before it. */
+/** What Kotako alone is told of one gift, given what came before it. */
 const asideOf = (
   fields: Partial<Opened>,
   before: readonly Earlier[]
 ): string | undefined =>
   newsOfGifts([opened(fields)], before, START)[0]?.news.aside;
 
-describe("a name Pikku has seen on a gift before", () => {
-  it("is told to Pikku alone, with what the last thing was and when", () => {
+describe("a name Kotako has seen on a gift before", () => {
+  it("is told to Kotako alone, with what the last thing was and when", () => {
     const [news] = newsOfGifts([opened({})], [earlier({})], START);
 
     expect(news).toStrictEqual({
       id: "gift-1",
       news: {
         aside:
-          "Sam has left Pikku one thing before this: a note Pikku kept, yesterday.",
+          "Sam has left Kotako one thing before this: a note Kotako kept, yesterday.",
         at: START,
         kind: "gift",
         // What anyone watching reads is the same as ever.
-        text: "Pikku found a note from Sam in the letterbox and kept it. It says: “Hello from the mainland!”",
+        text: "Kotako found a note from Sam on the doorstep and kept it. It says: “Hello from the mainland!”",
       },
     });
   });
@@ -124,16 +124,16 @@ describe("a name Pikku has seen on a gift before", () => {
     ];
 
     expect(asideOf({}, before)).toBe(
-      "Sam has left Pikku 3 things before this. The last was a picture Pikku let go, 3 days ago."
+      "Sam has left Kotako 3 things before this. The last was a picture Kotako let go, 3 days ago."
     );
     expect(asideOf({}, before.slice(0, 2))).toBe(
-      "Sam has left Pikku 2 things before this. The last was food, which went back on the ferry, 5 days ago."
+      "Sam has left Kotako 2 things before this. The last was food, which went back up to the surface, 5 days ago."
     );
   });
 
   it("goes by the name whatever its capitals, and by nothing else", () => {
     expect(asideOf({ name: "SAM" }, [earlier({ name: "sam" })])).toContain(
-      "SAM has left Pikku one thing before this"
+      "SAM has left Kotako one thing before this"
     );
     expect(asideOf({ name: "Kim" }, [earlier({})])).toBeUndefined();
     // Someone who gave no name could be anybody.
@@ -142,14 +142,14 @@ describe("a name Pikku has seen on a gift before", () => {
     ).toBeUndefined();
   });
 
-  it("is only told of a gift Pikku is told the name on", () => {
+  it("is only told of a gift Kotako is told the name on", () => {
     expect(asideOf({ outcome: "gone" }, [earlier({})])).toContain("one thing");
     expect(asideOf({ outcome: "food" }, [earlier({})])).toContain("one thing");
     expect(asideOf({ outcome: "unfit" }, [earlier({})])).toBeUndefined();
     expect(asideOf({ outcome: "lost" }, [earlier({})])).toBeUndefined();
   });
 
-  it("does not count what Pikku never knew the name on", () => {
+  it("does not count what Kotako never knew the name on", () => {
     const unnamed = [
       earlier({ outcome: "unfit" }),
       earlier({ outcome: "lost" }),
@@ -170,7 +170,7 @@ describe("a name Pikku has seen on a gift before", () => {
     expect(asides).toStrictEqual([
       undefined,
       undefined,
-      "Sam has left Pikku one thing before this: a note Pikku kept, earlier today.",
+      "Sam has left Kotako one thing before this: a note Kotako kept, earlier today.",
     ]);
   });
 
@@ -184,7 +184,7 @@ describe("a name Pikku has seen on a gift before", () => {
 describe("a gift on the pages", () => {
   const { creature } = createWorld(7, START);
 
-  it("is shown with the day Pikku found it", () => {
+  it("is shown with the day Kotako found it", () => {
     const kept = keptView(
       {
         caption: "Left over from somewhere.",
@@ -192,7 +192,7 @@ describe("a gift on the pages", () => {
         kind: "note",
         name: "Sam",
         note: "Hello!",
-        place: "cove",
+        place: "shallows",
         told_at: START + DAY_MS + 1000,
       },
       creature
@@ -206,17 +206,20 @@ describe("a gift on the pages", () => {
       id: "gift-1",
       kind: "note",
       note: "Hello!",
-      place: "cove",
+      place: "shallows",
     });
   });
 
-  it("keeps what became of it from its visitor until Pikku has been told", () => {
+  it("keeps what became of it from its visitor until Kotako has been told", () => {
     const row = {
+      lamports: null,
       id: "gift-1",
       kind: "note" as const,
       outcome: "kept" as const,
-      place: "cove" as const,
+      place: "shallows" as const,
       real_at: 5,
+      shell: null,
+      signature: null,
       told_at: null,
     };
 
@@ -226,12 +229,52 @@ describe("a gift on the pages", () => {
       id: "gift-1",
       kind: "note",
       leftAt: 5,
-      place: "cove",
+      place: "shallows",
     });
+  });
+
+  it("shows the shell sent back for it only once its visitor knows it was kept", () => {
+    const row = {
+      id: "gift-1",
+      kind: "note" as const,
+      lamports: 5_000_000,
+      outcome: "kept" as const,
+      place: "shallows" as const,
+      real_at: 5,
+      shell: "sent" as const,
+      signature: "a-signature",
+      told_at: null,
+    };
+
+    expect(ownView(row).shell).toBeUndefined();
+    expect(ownView({ ...row, told_at: 9 }).shell).toStrictEqual({
+      signature: "a-signature",
+      sol: 0.005,
+      state: "sent",
+    });
+  });
+
+  it("shows no shell for one that lapsed before it could be sent, or has no number to it", () => {
+    const row = {
+      id: "gift-1",
+      kind: "note" as const,
+      lamports: 5_000_000,
+      outcome: "kept" as const,
+      place: "shallows" as const,
+      real_at: 5,
+      shell: "lapsed" as const,
+      signature: null,
+      told_at: 9,
+    };
+
+    expect(ownView(row).shell).toBeUndefined();
+    expect(
+      ownView({ ...row, lamports: null, shell: "owed" }).shell
+    ).toBeUndefined();
   });
 });
 
-/** A note Pikku found, kept and told of, as an admin's row of it. */
+/** A note Kotako found, kept and told of, as an admin's row of it. */
 const adminRow = (fields: Partial<AdminRow>): AdminRow => ({
   caption: null,
   found_at: 7,
@@ -241,7 +284,7 @@ const adminRow = (fields: Partial<AdminRow>): AdminRow => ({
   note: "Hello from the mainland!",
   outcome: "kept",
   picture: null,
-  place: "cove",
+  place: "shallows",
   real_at: 5,
   removed_at: null,
   status: "judged",
@@ -262,7 +305,7 @@ describe("a gift as an admin sees it", () => {
       leftAt: 5,
       note: "Hello from the mainland!",
       pictured: false,
-      place: "cove",
+      place: "shallows",
       shown: true,
       state: "kept",
     });
@@ -290,7 +333,7 @@ describe("a gift as an admin sees it", () => {
     expect(stateOf({ outcome: "unfit" })).toBe("unfit");
   });
 
-  it("says when an admin took it off the island, and that nobody sees it", () => {
+  it("says when an admin took it off the reef, and that nobody sees it", () => {
     const removed = adminView(
       adminRow({ name: "", note: null, outcome: "unfit", removed_at: 12 })
     );
@@ -299,8 +342,8 @@ describe("a gift as an admin sees it", () => {
   });
 });
 
-describe("news of a gift that is taken off the island", () => {
-  it("goes from what Pikku has yet to be told, and nothing else does", () => {
+describe("news of a gift that is taken off the reef", () => {
+  it("goes from what Kotako has yet to be told, and nothing else does", () => {
     const gift = newsOfGift(opened({}), START);
     const other = newsOfGift(opened({ name: "Kim" }), START);
     const boat = { at: START, kind: "happened" as const, text: "A boat." };

@@ -1,43 +1,31 @@
 import { hashUnit } from "../../world/random.ts";
-import type { Oranges } from "../../world/year.ts";
 import { rooted } from "./growth.ts";
 import type { Growing } from "./growth.ts";
-import {
-  beam,
-  blob,
-  box,
-  createForm,
-  facingOut,
-  quad,
-  triangle,
-} from "./kit.ts";
+import { beam, blob, createForm, facingOut, quad, triangle } from "./kit.ts";
 import type { Form, Vec } from "./kit.ts";
 import { TAU } from "./maths.ts";
 import type { Rgb } from "./palette.ts";
 import {
   AGAVE,
-  CITRUS_LEAF,
-  CITRUS_LEAF_PALE,
   CYPRESS,
   CYPRESS_DARK,
-  DAISY,
   FERN,
   OLIVE_BARK,
-  ORANGE,
-  ORANGE_UNRIPE,
-  REED,
-  REED_HEAD,
   SILVER_LEAF,
   SILVER_LEAF_DARK,
   TEA_BARK,
   TEA_LEAF,
   TEA_LEAF_PALE,
   TRUNK,
+  WORM_PLUME,
+  WORM_PLUME_PALE,
+  WORM_TUBE,
+  WORM_TUBE_SHADE,
   blend,
   shade,
   vary,
 } from "./palette.ts";
-import { agave, blade, leafy, orange, tree } from "./props.ts";
+import { agave, blade, tree } from "./props.ts";
 
 /**
  * Everything that grows on the island and is big enough to be a thing of
@@ -249,113 +237,6 @@ export const growOlive = (
   );
 };
 
-/** What shows all over an orange tree's crown, at one time of the year. */
-interface Hanging {
-  /** How many there are on a tree, and how big each is, in metres. */
-  count: number;
-  size: number;
-  /** The colour of one, by a roll of its own. */
-  colour: (chance: number) => Rgb;
-}
-
-/**
- * What hangs on an orange tree as the year goes round: blossom, then small
- * green fruit that fills out, turns and ripens.
- */
-const HANGING: Readonly<Record<Oranges, Hanging>> = {
-  blossom: { colour: () => DAISY, count: 44, size: 0.06 },
-  green: { colour: () => ORANGE_UNRIPE, count: 14, size: 0.065 },
-  ripe: { colour: () => ORANGE, count: 14, size: 0.1 },
-  turning: {
-    colour: (chance) => blend(ORANGE_UNRIPE, ORANGE, chance),
-    count: 14,
-    size: 0.09,
-  },
-};
-
-interface OrangeLook {
-  height: number;
-  seed: number;
-  /** How its fruit is, at the time of year. */
-  fruit: Oranges;
-}
-
-/**
- * An orange tree: a short straight trunk under a round, dark crown with a
- * smaller one grown out of its side, and its blossom or its fruit showing
- * all over it.
- */
-export const growOrange = (
-  into: Growing,
-  [x, y, z]: Vec,
-  { height, seed, fruit: stage }: OrangeLook
-): void => {
-  const hanging = HANGING[stage];
-
-  grown(
-    into,
-    (part) => {
-      const girth = height * 0.075;
-      const bark = vary(OLIVE_BARK, roll(seed, 1), 0.08);
-      const crown: Vec = [x, y + height * 0.64, z];
-      const colour = leavesOf(CITRUS_LEAF, CITRUS_LEAF_PALE);
-
-      const reach: Vec = [
-        height * between(0.39, 0.45, roll(seed, 2)),
-        height * between(0.32, 0.37, roll(seed, 3)),
-        height * between(0.39, 0.45, roll(seed, 4)),
-      ];
-
-      beam(part, [x, y - 0.3, z], crown, [girth, girth * 0.6], bark, 5);
-      blob(part, crown, {
-        colour,
-        detail: 1,
-        radius: reach,
-        roughness: 0.16,
-        seed: seed + 5,
-      });
-
-      const side = roll(seed, 6) * TAU;
-      blob(
-        part,
-        [
-          crown[0] + Math.cos(side) * reach[0] * 0.5,
-          crown[1] - reach[1] * 0.2,
-          crown[2] + Math.sin(side) * reach[2] * 0.5,
-        ],
-        {
-          colour,
-          radius: [reach[0] * 0.66, reach[1] * 0.62, reach[2] * 0.66],
-          roughness: 0.16,
-          seed: seed + 7,
-        }
-      );
-
-      for (let fruit = 0; fruit < hanging.count; fruit += 1) {
-        // Round the crown and from under its middle to near its top.
-        const round =
-          ((fruit + roll(seed, 20 + fruit)) / hanging.count) * TAU * 2;
-
-        const up = between(-0.45, 0.9, roll(seed, 40 + fruit));
-        const out = Math.cos(up);
-
-        orange(
-          part,
-          [
-            crown[0] + Math.cos(round) * out * reach[0] * 0.93,
-            crown[1] + Math.sin(up) * reach[1] * 0.93,
-            crown[2] + Math.sin(round) * out * reach[2] * 0.93,
-          ],
-          hanging.size,
-          seed + 60 + fruit,
-          hanging.colour(roll(seed, 90 + fruit))
-        );
-      }
-    },
-    { foot: y, height, reach: height * 0.03, stiff: 0.35 }
-  );
-};
-
 /** A tea-tree: pale stems leaning apart, with soft crowns that hang. */
 export const growTeaTree = (
   into: Growing,
@@ -426,45 +307,13 @@ export interface ShrubLook {
   leaves: readonly [Rgb, Rgb];
   /** The colour of its flower spikes, if it is in flower. */
   bloom?: Rgb;
-  /** The colour of its berries, if it is in fruit. */
-  berries?: Rgb;
 }
-
-/** How big a berry is, in metres, and how many a lump of a bush bears. */
-const BERRY_SIZE = 0.085;
-const BERRIES = 7;
-
-/** Berries on a lump of a bush, on its top and its sides. */
-const fruit = (
-  part: Form,
-  [x, y, z]: Vec,
-  [wide, tall]: readonly [number, number],
-  seed: number,
-  colour: Rgb
-): void => {
-  for (let berry = 0; berry < BERRIES; berry += 1) {
-    const about = roll(seed, 110 + berry) * TAU;
-    const lean = between(0.35, 1.5, roll(seed, 120 + berry));
-    const flat = Math.sin(lean);
-    box(
-      part,
-      [
-        x + Math.cos(about) * flat * wide * 0.94,
-        y + Math.cos(lean) * tall * 0.94 - BERRY_SIZE / 2,
-        z + Math.sin(about) * flat * wide * 0.94,
-      ],
-      [BERRY_SIZE, BERRY_SIZE, BERRY_SIZE],
-      vary(colour, roll(seed, 130 + berry), 0.1),
-      roll(seed, 140 + berry) * TAU
-    );
-  }
-};
 
 /** A shrub: a mound made of a few rough lumps, sometimes in flower. */
 export const growShrub = (
   into: Growing,
   [x, y, z]: Vec,
-  { size, seed, leaves: [dark, pale], bloom, berries }: ShrubLook
+  { size, seed, leaves: [dark, pale], bloom }: ShrubLook
 ): void => {
   grown(
     into,
@@ -495,10 +344,6 @@ export const growShrub = (
           roughness: 0.26,
           seed: seed + 50 + lump,
         });
-
-        if (berries) {
-          fruit(part, middle, [wide, tall], seed + lump, berries);
-        }
 
         const spikes = bloom ? 3 + Math.floor(roll(seed, 60 + lump) * 3) : 0;
 
@@ -551,23 +396,6 @@ export const growAgave = (
   );
 };
 
-/** A low plant with broad leaves. */
-export const growLeafy = (
-  into: Growing,
-  at: Vec,
-  size: number,
-  seed: number,
-  colour: Rgb
-): void => {
-  grown(
-    into,
-    (part) => {
-      leafy(part, at, size, seed, colour);
-    },
-    { foot: at[1], height: size * 0.8, reach: size * 0.14 }
-  );
-};
-
 /** A fern: many narrow fronds arching out from one foot. */
 export const growFern = (
   into: Growing,
@@ -603,8 +431,16 @@ export const growFern = (
   );
 };
 
-/** A stand of reeds: thin stems, some with a dark head, that bend a lot. */
-export const growReeds = (
+/** How many sides a worm's tube has, and how many feathers its plume. */
+const TUBE_SIDES = 5;
+const FEATHERS = 6;
+
+/**
+ * A clump of tube worms, as grow where warm water comes up out of the sea
+ * floor: pale tubes standing close together, each with a soft red plume at
+ * its mouth, which is the only part of it that moves.
+ */
+export const growTubeWorms = (
   into: Growing,
   [x, y, z]: Vec,
   height: number,
@@ -613,43 +449,69 @@ export const growReeds = (
   grown(
     into,
     (part) => {
-      const stems = 6 + Math.floor(roll(seed, 1) * 5);
+      const tubes = 4 + Math.floor(roll(seed, 1) * 3);
 
-      for (let stem = 0; stem < stems; stem += 1) {
-        const round = roll(seed, 10 + stem) * TAU;
-        const out = Math.sqrt(roll(seed, 20 + stem)) * height * 0.28;
-        const tall = height * between(0.6, 1, roll(seed, 30 + stem));
-        const lean = between(0.02, 0.2, roll(seed, 40 + stem));
+      for (let tube = 0; tube < tubes; tube += 1) {
+        const round = ((tube + roll(seed, 10 + tube) * 0.8) / tubes) * TAU;
+
+        const out =
+          tube === 0 ? 0 : height * between(0.16, 0.3, roll(seed, 20 + tube));
+
+        const tall = height * between(0.55, 1, roll(seed, 30 + tube));
+        const lean = between(0.02, 0.14, roll(seed, 40 + tube));
+        const girth = height * 0.085;
 
         const footAt: Vec = [
           x + Math.cos(round) * out,
-          y - 0.05,
+          y - 0.08,
           z + Math.sin(round) * out,
         ];
 
-        const tip: Vec = [
+        const mouth: Vec = [
           footAt[0] + Math.cos(round) * tall * lean,
-          y + tall,
+          y + tall * 0.8,
           footAt[2] + Math.sin(round) * tall * lean,
         ];
 
-        blade(
+        beam(
           part,
-          [footAt, tip],
-          [height * 0.035, 0.4],
-          vary(REED, roll(seed, 50 + stem), 0.12)
+          footAt,
+          mouth,
+          [girth, girth * 0.8],
+          vary(
+            blend(WORM_TUBE_SHADE, WORM_TUBE, roll(seed, 50 + tube)),
+            roll(seed, 60 + tube),
+            0.05
+          ),
+          TUBE_SIDES
         );
 
-        if (roll(seed, 60 + stem) < 0.4) {
-          box(
+        // The plume: short feathers fanned out of the mouth of the tube.
+        const plume = blend(WORM_PLUME, WORM_PLUME_PALE, roll(seed, 70 + tube));
+
+        for (let feather = 0; feather < FEATHERS; feather += 1) {
+          const about =
+            ((feather + roll(seed + tube, 80 + feather) * 0.5) / FEATHERS) *
+            TAU;
+
+          const long = tall * 0.24;
+
+          blade(
             part,
-            [tip[0], tip[1] - tall * 0.12, tip[2]],
-            [height * 0.05, tall * 0.16, height * 0.05],
-            REED_HEAD
+            [
+              mouth,
+              [
+                mouth[0] + Math.cos(about) * long * 0.55,
+                mouth[1] + long,
+                mouth[2] + Math.sin(about) * long * 0.55,
+              ],
+            ],
+            [girth * 1.5, 0.5],
+            vary(plume, roll(seed + tube, 90 + feather), 0.08)
           );
         }
       }
     },
-    { foot: y, height, reach: height * 0.2 }
+    { foot: y + height * 0.4, height: height * 0.65, reach: height * 0.07 }
   );
 };

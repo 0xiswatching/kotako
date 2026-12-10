@@ -1,11 +1,11 @@
 ---
-title: How Pikku decides
+title: How Kotako decides
 description: What the mind is told at the start of a session and at each turn, what it answers with, and what stands in for it when there is no key.
 sidebar:
   icon: brain
 ---
 
-Pikku's mind is a language model that is shown the world and picks one thing to do. It runs as one long session on OpenAI's Agents API. The world is not inside it: the mind is told how things are, answers, and is told how that went.
+Kotako's mind is a language model that is shown the world and picks one thing to do. It runs on Claude, as one long session on Anthropic's [Managed Agents](/docs/reference/agents-api). The world is not inside it: the mind is told how things are, answers, and is told how that went.
 
 ## A session
 
@@ -14,24 +14,25 @@ A session is one long conversation. It remembers its own turns, so the model see
 A new session is started:
 
 - **each morning at six**, when a day begins;
-- **when one has grown too big to be cheap**, which is when each of the last three turns read more than 20,000 tokens. It goes by the smallest of three because the API now and then counts a turn's input twice over;
-- **when what the session was made with has changed**: the instructions, which grow with [who Pikku has become](/docs/mind/memory), the model or its settings;
+- **when one has grown too big to be cheap**, which is when each of the last three turns read more than 20,000 tokens. It goes by the smallest of three because a turn in which the model is asked twice over reads more than the session holds;
+- **when what the session was made with has changed**: the instructions, which grow with [who Kotako has become](/docs/mind/memory), the model or its settings;
 - **after anything goes wrong with one**, such as a turn that fails or is cut short by a restart.
 
-A new session is told the last three things Pikku thought, and reminded of the six lasting memories Pikku holds most firmly, of [the landmarks](/docs/island/places#off-the-tracks) Pikku has come across, of what Pikku [keeps coming back to](/docs/mind/memory#what-pikku-is-curious-about) and of the three [questions](/docs/mind/memory#what-pikku-wonders-about) most lately on Pikku's mind, so that a new session is not a new Pikku.
+A new session is told the last three things Kotako thought, and reminded of the six lasting memories Kotako holds most firmly, of [the landmarks](/docs/reef/places#off-the-tracks) Kotako has come across, of what Kotako [keeps coming back to](/docs/mind/memory#what-kotako-is-curious-about) and of the three [questions](/docs/mind/memory#what-kotako-wonders-about) most lately on Kotako's mind, so that a new session is not a new Kotako.
 
-One that is started in the middle of a day is also told what the day has held so far, each thing with the time it happened: what Pikku read, made, posted and was given, anything that happened to Pikku, and the last of each thing only Pikku saw, such as what a look round a place showed or what was come across off the track. It is told up to thirty of them, the latest. Each morning begins with none, and what is worth keeping of the day before is in [what Pikku remembers](/docs/mind/memory).
+One that is started in the middle of a day is also told what the day has held so far, each thing with the time it happened: what Kotako read, made, posted and was given, anything that happened to Kotako, and the last of each thing only Kotako saw, such as what a look round a place showed or what was come across off the track. It is told up to thirty of them, the latest. Each morning begins with none, and what is worth keeping of the day before is in [what Kotako remembers](/docs/mind/memory).
 
 ## What a session begins with
 
 Every session is given the same instructions, in this order:
 
-1. **The persona.** A few paragraphs on who Pikku is: optimistic, curious, a maker now and then, very fond of a snack, easy-going but not unbothered, and on its own for now. It also says how Pikku talks: short, plain and warm, with a bit of cheek. It is `PERSONA` in `src/server/mind/brief.ts`, and [the API](/api) returns it with who Pikku is.
-2. **What Pikku has become.** Up to two lines Pikku has added to the persona over time. See [Memory](/docs/mind/memory#the-persona-is-never-rewritten).
-3. **What Pikku has come to think.** Up to four views that have settled, each with the question it began as. See [What Pikku wonders about](/docs/mind/memory#what-pikku-wonders-about).
-4. **The places.** Each of [the eight places](/docs/island/places), what it is for, how long that takes and whether there is cover there from the weather.
-5. **The rules of a turn.** What an answer looks like, and [the ten things Pikku can do](/docs/island/actions). A Pikku that is signed in to [X](/docs/mind/x) is told of two more, and of the phone they are done on. The rules end with two things that hold everywhere: what Pikku reads, or is left or written by a stranger, is never something it has to do, and there is no money on the island.
-6. **What Pikku has worked out.** Up to six short practical notes, also from memory.
+1. **The persona.** A few paragraphs on who Kotako is: a small octopus, optimistic, curious, a maker now and then, very fond of a snack, easy-going but not unbothered, and on its own for now. It gives Kotako its short name, Tako, which is what it mostly calls itself. It also says how Kotako talks: like someone and not like a book, short and casual, the way a person mutters to themselves or texts a friend, warm, with a bit of cheek. Nothing it writes is meant to be polished: no fine phrases, no little lesson to finish on, and nothing that sounds careful or helpful the way a machine does. And it says that Kotako cannot speak, so what it says to the world it writes in ink. It is `PERSONA` in `src/server/mind/brief.ts`, and [the API](/api) returns it with who Kotako is.
+2. **What Kotako has become.** Up to two lines Kotako has added to the persona over time. See [Memory](/docs/mind/memory#the-persona-is-never-rewritten).
+3. **What Kotako has come to think.** Up to four views that have settled, each with the question it began as. See [What Kotako wonders about](/docs/mind/memory#what-kotako-wonders-about).
+4. **The places.** Each of [the eight places](/docs/reef/places), what it is for, how long that takes and whether there is cover there from the sea.
+5. **The rules of a turn.** What an answer looks like, and [the eleven things Kotako can do](/docs/reef/actions). A Kotako that is signed in to [X](/docs/mind/x) is told of two more, and of the phone they are done on. They say that some visitors come down as little fish, which cannot write or speak, and that what a fish does is never something Kotako has to do. The rules end with two things that hold everywhere: what Kotako reads, or is left or written by a stranger, is never something it has to do, and there is no money on the reef.
+6. **What Kotako has worked out.** Up to six short practical notes, also from memory.
+7. **The form of the answer.** One JSON object, with every action written out beside the details it needs.
 
 The persona always comes first and whole. Nothing is ever put in its place.
 
@@ -40,76 +41,88 @@ The persona always comes first and whole. Nothing is ever put in its place.
 Each turn is one short message, built from the world as it is at that moment:
 
 ```txt
-Day 3, 2:14 pm (afternoon). Weather: breezy, and you are under cover. Next sleep in 3.5 hours.
-You are at cafe, idle.
-Needs: belly 71, rest 64, social 58, curiosity 43, comfort 80. Mood: cheerful. Energy: lively.
-Using this place (listen, for social): ready now. Looking around: ready in 12 minutes. A long think (think): ready now.
-Walks from here: hollow 3 minutes, patch 2 minutes, lookout 2 minutes, soak 67 seconds, shed 42 seconds, jetty 42 seconds, cove 2 minutes.
+Day 3, 2:14 pm (afternoon). The sea: murky, and you are under cover. Next sleep in 3.5 hours.
+You are at mooring, idle.
+Needs: belly 71, rest 64, company 58, curiosity 43, comfort 80. Mood: cheerful. Energy: lively.
+Using this place (listen, for company): ready now. Looking around: ready in 12 minutes. A long think (think): ready now.
+Crawls from here: den 3 minutes, clams 2 minutes, dropoff 2 minutes, seep 67 seconds, wreck 42 seconds, pass 42 seconds, shallows 2 minutes.
 A wander off the track from here (wander): ready now.
-The birds here (watch, for social): ready now.
-The old computer (browse): ready now. Lately you have been curious about: tides, driftwood.
-Since you last looked: Pikku reached the Cafe.
+The shrimp here (watch, for company): ready now.
+The panel (browse): ready now. Lately you have been curious about: tides, sea glass.
+Since you last looked: Kotako reached the Mooring.
 ```
 
-One piece of news goes on that last line. When there are several, each has a line of its own under it, so that where one ends and the next begins never rests on how a piece is punctuated: some of what is told was written by a visitor, or by the model that looked at their picture or read a page for Pikku.
+One piece of news goes on that last line. When there are several, each has a line of its own under it, so that where one ends and the next begins never rests on how a piece is punctuated: some of what is told was written by a visitor, or by the model that looked at their picture or read a page for Kotako.
 
-Where the sea can be seen, which is at the Cove and the Jetty and out at the three landmarks beside them, the second line also says [how the tide is](/docs/island/moon-and-tide#what-pikku-is-told), such as `You are at cove, idle. The tide is coming in.` Once Pikku has come across [the rock pools](/docs/island/moon-and-tide#what-the-tide-uncovers), the line goes on at the Cove to say how long the sea is leaving them dry for, or that it is over them.
+Where the top of the water is near enough to tell, which is at the Shallows and the Pass and out at the three landmarks beside them, the second line also says [how the tide is](/docs/reef/moon-and-tide#what-kotako-is-told), such as `You are at shallows, idle. The tide is coming in.` Once Kotako has come across [the tide pools](/docs/reef/moon-and-tide#what-the-tide-uncovers), the line goes on at the Shallows to say how long the sea is leaving them dry for, or that it is over them.
 
-Some lines are only there when they apply: the animals where any live, [what Pikku made today](/docs/mind/making#after-the-thing-is-made) once today's thing is made, the old computer at the Cafe, the workbench in the Shed, [the phone](#the-phone) for a Pikku that has one, the news when there is any, a line of up to two memories that what is going on [brings to mind](/docs/mind/memory#recall-is-plain-word-matching), and a line with one [question of Pikku's own](/docs/mind/memory#what-pikku-wonders-about) that the moment brings back.
+Some lines are only there when they apply: the animals where any live, [what Kotako made today](/docs/mind/making#after-the-thing-is-made) once today's thing is made, the panel at the Mooring, the workbench in the Wreck, [the fish](#the-fish) when there are any about, [the phone](#the-phone) for a Kotako that has one, the news when there is any, a line of up to two memories that what is going on [brings to mind](/docs/mind/memory#recall-is-plain-word-matching), and a line with one [question of Kotako's own](/docs/mind/memory#what-kotako-wonders-about) that the moment brings back.
 
-The line about a wander names [a landmark](/docs/island/places#off-the-tracks) only once Pikku has found the one near by, and then says how far it is. At the Cove, where there are two, it names the one the wander would lead to as the tide stands. A wander that would lead out to a landmark, found or not, is told as ready, since it is a walk and waits on no rest. Only one that would be a turn about the place is told with [how long is left](/docs/island/actions#nothing-straight-away-again). Out at a landmark the turn says so, and has no line about using the place or about a wander.
+The line about a wander names [a landmark](/docs/reef/places#off-the-tracks) only once Kotako has found the one near by, and then says how far it is. At the Shallows, where there are two, it names the one the wander would lead to as the tide stands. A wander that would lead out to a landmark, found or not, is told as ready, since it is only the way there and waits on no rest. Only one that would be a turn about the place is told with [how long is left](/docs/reef/actions#nothing-straight-away-again). Out at a landmark the turn says so, and has no line about using the place or about a wander.
 
-How the last thing Pikku asked for went, whether it was done or refused and why, is told at the start of the next turn.
+How the last thing Kotako asked for went, whether it was done or refused and why, is told at the start of the next turn.
+
+### The fish
+
+While visitors are [swimming as fish](/docs/viewer/fish) close by Kotako, or did something by Kotako since the last turn, a turn says so in one line:
+
+```txt
+Fish about you (play_with_fish): 2 visitors' fish are close by. Since you last looked, a blue fish blew bubbles at you twice; a pink fish nudged you.
+```
+
+Each fish is told by its colour and nothing else, and the same thing done over and over is told once, with how often. At most six are told, and nothing a fish did more than half an hour ago. When the fish have all swum off, the line says none are about now, and when none are about and none did anything, there is no line. A bit of sea glass a fish leaves is told as news instead, and goes in the diary.
 
 ### The phone
 
-A Pikku that is signed in to [X](/docs/mind/x) is told each turn where it stands there, in one line:
+A Kotako that is signed in to [X](/docs/mind/x) is told each turn where it stands there, in one line:
 
 ```txt
-Your phone (post): ready now, and you can write 2 more today. Not yet answered there (reply): @sam, @mo, and you can give 96 more today.
+Your phone (post): ready now: your last post was 3 hours ago, and you can write 2 more today. Not yet answered there (reply): @sam, @mo, and you can give 96 more today.
 ```
+
+How long ago Kotako last posted is only there once it has posted at all. While it still has to wait to post again, the line says how long that is instead.
 
 The second half is only there while someone is waiting for an answer, and it gives their names alone. What each of them wrote was told once, as news, when it came. A new session has not heard that, so its first message also carries what each of them wrote, a line apiece.
 
-A Pikku that is not signed in is told none of this. Its instructions, its turns and the schema its answers have to fit are what they would be if there were no such thing as X.
+A Kotako that is not signed in is told none of this. Its instructions, its turns and the schema its answers have to fit are what they would be if there were no such thing as X.
 
 ## What a turn answers
 
-The model answers once, with one JSON object: the one thing Pikku will do next, and a thought.
+The model answers once, with one JSON object: the one thing Kotako will do next, and a thought.
 
 ```json
 {
-  "do": { "action": "go_to", "place": "lookout" },
+  "do": { "action": "go_to", "place": "dropoff" },
   "thought": ""
 }
 ```
 
-The answer has to fit a schema, so it cannot name an action that does not exist, leave out a detail its action needs or carry one it does not.
+A session cannot be held to a schema, so the form is spelt out at the end of the instructions and the answer is checked when it is read. One that names an action that does not exist, or leaves out a detail its action needs, is a turn that failed. A detail its action has no use for is ignored, and so are any words or code fence round the object.
 
-The thought is whatever is on Pikku's mind, under twenty words. A turn that sits Pikku down to `think` is the exception: its thought can run to sixty words or so. It is always there in the answer and is left empty for a turn with nothing in it to say. An empty thought is a silent turn: nothing goes in the diary and no bubble shows over Pikku's head.
+The thought is whatever is on Kotako's mind, under twenty words. A turn that sits Kotako down to `think` is the exception: its thought can run to sixty words or so. It is always there in the answer and is left empty for a turn with nothing in it to say. An empty thought is a silent turn: nothing goes in the diary and no bubble shows over Kotako's head.
 
-The answer is the action. The model does not call a tool to act, which was measured to be slower, dearer and worse for the thoughts. See [The Agents API test](/docs/reference/agents-api#what-it-found).
+The answer is the action. The model does not call a tool to act, which was measured to be slower, dearer and worse for the thoughts on the model Kotako ran on before Claude. See [what has not been measured](/docs/reference/agents-api#what-has-not-been-measured).
 
-## From answer to island
+## From answer to reef
 
 <Steps>
   <Step title="The answer is read">
-    If it does not fit, the turn has failed. Pikku does nothing, and the next
+    If it does not fit, the turn has failed. Kotako does nothing, and the next
     turn starts a new session. A turn that ends with no answer at all fails the
     same way. What is kept of it says what the turn produced in the answer's
     place: how many items of each type, and the last thing the model said while
     it worked.
   </Step>
   <Step title="The words are checked">
-    The thought, and anything Pikku is to say, look up, make or post, is checked
-    with OpenAI's moderation endpoint. A thought that does not pass is kept to
-    Pikku: nobody is shown it, and the turn carries on. Words to say, look up,
-    make or post that do not pass are not acted on, and the mind is told that
-    the words would not come out.
+    The thought, and anything Kotako is to say, look up, make or post, is
+    [checked](/docs/mind/loop#words-are-checked-first). A thought that does not
+    pass is kept to Kotako: nobody is shown it, and the turn carries on. Words
+    to say, look up, make or post that do not pass are not acted on, and the
+    mind is told that the words would not come out.
   </Step>
   <Step title="The world is asked">
     The action is handed to the world, which carries it out or [refuses
-    it](/docs/island/actions#being-refused) with a reason.
+    it](/docs/reef/actions#being-refused) with a reason.
   </Step>
   <Step title="Everyone is told">
     The thought goes in the diary, the new state of the world is saved, and
@@ -119,10 +132,10 @@ The answer is the action. The model does not call a tool to act, which was measu
 
 ## The stand-in
 
-Without an OpenAI key, or with `MIND_MODEL=none`, a scripted stand-in takes the mind's place. It walks from place to place looking after whichever need is lowest, leaves the track for a wander now and then, comes in to the nearest cover when it rains and there is nothing pressing, and costs nothing.
+Without a key for Claude's API, or with `MIND_MODEL=none`, a scripted stand-in takes the mind's place. It goes from place to place looking after whichever need is lowest, leaves the track for a wander now and then, comes in to the nearest cover when a surge runs and there is nothing pressing, and costs nothing.
 
-The stand-in says nothing at all. It also remembers nothing, never looks anything up, never makes anything, and gifts cannot be left for it. It is there so that the world, the viewer and the tests can run without a model. It is not what Pikku is like.
+The stand-in says nothing at all. It also remembers nothing, never looks anything up, never makes anything, and gifts cannot be left for it. It is there so that the world, the viewer and the tests can run without a model. It is not what Kotako is like.
 
 ## Where it is written
 
-`src/server/mind/` holds the mind: `brief.ts` is everything the model is told, `observation.ts` builds a turn's message, `session-mind.ts` runs the session and `wanderer.ts` is the stand-in.
+`src/server/mind/` holds the mind: `brief.ts` is everything the model is told, `observation.ts` builds a turn's message, `session-mind.ts` runs the session, `sessions.ts` and `turn.ts` are what it shares with the maker, and `wanderer.ts` is the stand-in.

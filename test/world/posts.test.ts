@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { HOUR } from "../../src/world/clock.ts";
+import { MINUTE } from "../../src/world/clock.ts";
 import {
   CODE_LENGTH,
   POSTS_PER_DAY,
@@ -69,7 +69,7 @@ describe("the words of a post", () => {
     const refused = { ok: false, why: "tag" } as const;
 
     for (const words of [
-      "Low tide again #island",
+      "Low tide again #reef",
       "A good morning for it. ＃frogs",
       "Third one today #3rd",
       "$SNACK is all I think about",
@@ -146,7 +146,7 @@ describe("a stranger's words", () => {
 
 describe("a name on X", () => {
   it("is letters, digits and underscores, with or without its sign", () => {
-    expect(tidyHandle("pikku_world")).toBe("pikku_world");
+    expect(tidyHandle("kotako_world")).toBe("kotako_world");
     expect(tidyHandle(" @Sam_2 ")).toBe("Sam_2");
     expect(tidyHandle("＠sam")).toBe("sam");
   });
@@ -160,15 +160,15 @@ describe("a name on X", () => {
   });
 
   it("is the same name whatever its capitals", () => {
-    expect(sameHandle("Pikku_World", "pikku_world")).toBeTruthy();
-    expect(sameHandle("pikku_world", "pikku_wor1d")).toBeFalsy();
+    expect(sameHandle("Kotako_World", "kotako_world")).toBeTruthy();
+    expect(sameHandle("kotako_world", "kotako_wor1d")).toBeFalsy();
   });
 });
 
-describe("how much Pikku may write in a day", () => {
-  it("is a few posts with an hour between them, and a great many more answers", () => {
-    expect(POSTS_PER_DAY).toBe(3);
+describe("how much Kotako may write in a day", () => {
+  it("is a few posts with half an hour between them, and a great many more answers", () => {
+    expect(POSTS_PER_DAY).toBe(24);
     expect(REPLIES_PER_DAY).toBe(100);
-    expect(POST_REST_MS).toBe(HOUR);
+    expect(POST_REST_MS).toBe(30 * MINUTE);
   });
 });

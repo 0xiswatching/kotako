@@ -1,8 +1,9 @@
 import { afterEach, beforeAll, describe, expect, it, spyOn } from "bun:test";
 
 import type { Studio as StudioPage } from "../../../src/client/pages/studio.tsx";
+import { FACE_NAMES } from "../../../src/client/scene/face.ts";
 import { MINUTE, SECOND, formatClock } from "../../../src/world/clock.ts";
-import { LETTERBOX_PLACE, waitingIn } from "../../../src/world/gifts.ts";
+import { DOORSTEP_PLACE, waitingIn } from "../../../src/world/gifts.ts";
 import {
   LANDMARKS,
   LANDMARK_IDS,
@@ -41,7 +42,7 @@ const open = async (search = ""): Promise<Handed> => {
   return scene();
 };
 
-/** What Pikku is doing in the studio opened at an address. */
+/** What Kotako is doing in the studio opened at an address. */
 const doingAt = async (search: string) => {
   const { state } = await open(search);
 
@@ -89,7 +90,7 @@ const amount = (label: string): HTMLInputElement => {
 const offeredBy = (label: string): string[] =>
   [...control(label).querySelectorAll("option")].map(wordsOf);
 
-/** The words in each bubble held up over Pikku. */
+/** The words in each bubble held up over Kotako. */
 const bubblesOver = async ({ overhead }: Handed): Promise<string[]> => {
   const over = await draw(overhead);
 
@@ -115,32 +116,32 @@ afterEach(() => {
 });
 
 describe("the studio, asked for nothing", () => {
-  it("shows Pikku pottering about on the jetty at ten on a clear morning", async () => {
+  it("shows Kotako pottering about on the spur at ten on a clear morning", async () => {
     const { activePlace, state } = await open();
     const { activity, at } = state.creature;
 
-    expect(activePlace).toBe("jetty");
+    expect(activePlace).toBe("pass");
     expect(activity).toStrictEqual({
       endsAt: null,
       kind: "idle",
-      placeId: "jetty",
+      placeId: "pass",
       startedAt: at,
     });
     expect(formatClock(at)).toBe("10:00 am");
-    expect(weatherAt(at, state.seed)).toBe("clear");
+    expect(weatherAt(at, state.seed)).toBe("calm");
   });
 
-  it("leaves the camera, the sea, the sky and the year as the island has them", async () => {
+  it("leaves the camera, the sea, the sky and the year as the reef has them", async () => {
     const { held, month, overhead, shot, tier } = await open();
 
     expect(shot).toStrictEqual({ swing: 0, tip: 0, zoom: 1 });
-    expect(held).toStrictEqual({ weather: "clear" });
+    expect(held).toStrictEqual({ weather: "calm" });
     expect(month).toBeUndefined();
     expect(overhead).toBeNull();
     expect(tier).toBe("full");
   });
 
-  it("has nothing left for Pikku, and nothing on Pikku's mind", async () => {
+  it("has nothing left for Kotako, and nothing on Kotako's mind", async () => {
     const { state } = await open();
 
     expect(state.gifts).toStrictEqual([]);
@@ -149,7 +150,17 @@ describe("the studio, asked for nothing", () => {
     expect(state.events).toStrictEqual([]);
   });
 
-  it("begins a minute into what Pikku is doing", async () => {
+  it("leaves Kotako's face to Kotako, with every need met and its mood its own", async () => {
+    const { face, state } = await open();
+
+    expect(face).toBeUndefined();
+    expect(state.creature.moodBump).toBe(0);
+    expect(new Set(Object.values(state.creature.needs))).toStrictEqual(
+      new Set([0.8])
+    );
+  });
+
+  it("begins a minute into what Kotako is doing", async () => {
     const { getNow, state } = await open("?speed=0");
 
     expect(getNow()).toBe(state.creature.at + MINUTE);
@@ -170,7 +181,7 @@ describe("the studio, asked for nothing", () => {
 
     expect(wordsOf(find("h1"))).toBe("Studio");
     expect(wordsOf(find("h1 + p"))).toBe(
-      "The island with Pikku doing one thing, for looking at while building it. This page is not part of the site."
+      "The reef with Kotako doing one thing, for looking at while building it. This page is not part of the site."
     );
     expect(
       find('button[aria-label="Sound"]').getAttribute("aria-pressed")
@@ -179,30 +190,30 @@ describe("the studio, asked for nothing", () => {
 });
 
 describe("what the studio's address asks for", () => {
-  it("is what Pikku is doing, where and at what hour", async () => {
+  it("is what Kotako is doing, where and at what hour", async () => {
     const { activePlace, state } = await open(
-      "?doing=sleeping&place=hollow&hour=22"
+      "?doing=sleeping&place=den&hour=22"
     );
 
     const { activity, at } = state.creature;
 
-    expect(activePlace).toBe("hollow");
+    expect(activePlace).toBe("den");
     expect(activity).toStrictEqual({
       endsAt: at + 20 * MINUTE,
       kind: "sleeping",
-      placeId: "hollow",
+      placeId: "den",
       startedAt: at,
     });
     expect(formatClock(at)).toBe("10:00 pm");
   });
 
-  it("is an hour before the island wakes as readily as one after", async () => {
+  it("is an hour before the reef wakes as readily as one after", async () => {
     const { state } = await open("?hour=3.5");
 
     expect(formatClock(state.creature.at)).toBe("3:30 am");
   });
 
-  it.each(["clear", "breezy", "rain", "hot"])(
+  it.each(["calm", "murky", "surge", "warm"])(
     "is the weather, such as %s, in a world found to have it at that hour",
     async (weather) => {
       const { state } = await open(`?hour=15&weather=${weather}`);
@@ -212,13 +223,13 @@ describe("what the studio's address asks for", () => {
   );
 
   it("is the first world's weather where no world has what was asked, as on a hot night", async () => {
-    const { state } = await open("?hour=22&weather=hot");
+    const { state } = await open("?hour=22&weather=warm");
 
     expect(state.seed).toBe(1);
-    expect(weatherAt(state.creature.at, state.seed)).not.toBe("hot");
+    expect(weatherAt(state.creature.at, state.seed)).not.toBe("warm");
   });
 
-  it.each(["clear", "breezy", "rain", "hot"])(
+  it.each(["calm", "murky", "surge", "warm"])(
     "holds the scene to the weather asked for, such as %s, whatever the world's turns to",
     async (weather) => {
       // No world is hot at ten at night, and any world's weather moves on.
@@ -230,39 +241,43 @@ describe("what the studio's address asks for", () => {
 
   it("is a walk from one place to another, for as long as it takes", async () => {
     const { activePlace, state } = await open(
-      "?doing=walking&place=hollow&to=cove"
+      "?doing=walking&place=den&to=shallows"
     );
 
-    const route = findRoute("hollow", "cove");
+    const route = findRoute("den", "shallows");
     const { activity, at } = state.creature;
 
-    // The place picked out by name is the one Pikku is heading for.
-    expect(activePlace).toBe("cove");
+    // The place picked out by name is the one Kotako is heading for.
+    expect(activePlace).toBe("shallows");
     expect(activity).toStrictEqual({
       endsAt: at + walkDuration({ route }),
       kind: "walking",
-      placeId: "hollow",
+      placeId: "den",
       route,
       startedAt: at,
     });
   });
 
-  it("is a walk from the jetty to the cafe when it does not say where", async () => {
+  it("is a walk from the spur to the cafe when it does not say where", async () => {
     const activity = await doingAt("?doing=walking");
 
-    expect(activity.route).toStrictEqual(findRoute("jetty", "cafe"));
+    expect(activity.route).toStrictEqual(findRoute("pass", "mooring"));
   });
 
   it("is a walk out to a landmark from the place it is near", async () => {
-    const { near } = LANDMARKS.orchard;
-    const walk = { landmark: "orchard", route: [near] } as const;
-    const { state } = await open("?doing=walking&landmark=orchard&place=cove");
+    const { near } = LANDMARKS.anemones;
+    const walk = { landmark: "anemones", route: [near] } as const;
+
+    const { state } = await open(
+      "?doing=walking&landmark=anemones&place=shallows"
+    );
+
     const { activity, at } = state.creature;
 
     expect(activity).toStrictEqual({
       endsAt: at + walkDuration(walk),
       kind: "walking",
-      landmark: "orchard",
+      landmark: "anemones",
       placeId: near,
       route: [near],
       startedAt: at,
@@ -271,17 +286,17 @@ describe("what the studio's address asks for", () => {
 
   it("is anything else done out at a landmark, which takes the place of the place", async () => {
     const { activePlace, state } = await open(
-      "?doing=gaze&landmark=bench&place=shed"
+      "?doing=gaze&landmark=arch&place=wreck"
     );
 
     const { activity, at } = state.creature;
 
-    expect(activePlace).toBe(LANDMARKS.bench.near);
+    expect(activePlace).toBe(LANDMARKS.arch.near);
     expect(activity).toStrictEqual({
       endsAt: at + 20 * MINUTE,
       kind: "gaze",
-      landmark: "bench",
-      placeId: LANDMARKS.bench.near,
+      landmark: "arch",
+      placeId: LANDMARKS.arch.near,
       startedAt: at,
     });
   });
@@ -295,13 +310,13 @@ describe("what the studio's address asks for", () => {
   ])("is how high the sea is held, such as %s", async (tide, level) => {
     const { held } = await open(`?tide=${tide}`);
 
-    expect(held).toStrictEqual({ tide: level, weather: "clear" });
+    expect(held).toStrictEqual({ tide: level, weather: "calm" });
   });
 
   it("is the sea and the moon left to the world when it asks for the world's own", async () => {
     const { held } = await open("?tide=own&moon=own");
 
-    expect(held).toStrictEqual({ weather: "clear" });
+    expect(held).toStrictEqual({ weather: "calm" });
   });
 
   it("is the moon held in the sky, dark when new and whole when full", async () => {
@@ -310,11 +325,11 @@ describe("what the studio's address asks for", () => {
 
     expect(dark.held).toStrictEqual({
       moon: { lit: 0, waxing: true },
-      weather: "clear",
+      weather: "calm",
     });
     expect(whole.held).toStrictEqual({
       moon: { lit: 1, waxing: false },
-      weather: "clear",
+      weather: "calm",
     });
   });
 
@@ -350,7 +365,7 @@ describe("what the studio's address asks for", () => {
     }
   );
 
-  it("is something for Pikku to be thinking and to have said, each in its bubble", async () => {
+  it("is something for Kotako to be thinking and to have said, each in its bubble", async () => {
     const asked = await open("?thought=A+test+thought.&said=A+test+word.");
 
     expect(asked.state.thought).toBe("A test thought.");
@@ -381,7 +396,7 @@ describe("what the studio's address asks for", () => {
     expect(tier).toBe("plain");
   });
 
-  it("is how far into what Pikku is doing to begin", async () => {
+  it("is how far into what Kotako is doing to begin", async () => {
     const { getNow, state } = await open("?since=90&speed=0");
 
     expect(getNow()).toBe(state.creature.at + 90 * SECOND);
@@ -397,26 +412,45 @@ describe("what the studio's address asks for", () => {
     expect(state.clockScale).toBe(24);
   });
 
-  it("is a few things left: two in the letterbox, and two kept where Pikku is", async () => {
-    const { state } = await open("?gifts=on&place=cove");
+  it("is a few things left: two on the doorstep, and two kept where Kotako is", async () => {
+    const { state } = await open("?gifts=on&place=shallows");
     const gifts = state.gifts ?? [];
 
     expect(waitingIn(gifts)).toBe(2);
     expect(gifts.map((gift) => `${gift.state} at ${gift.place}`)).toStrictEqual(
       [
-        `waiting at ${LETTERBOX_PLACE}`,
-        `waiting at ${LETTERBOX_PLACE}`,
-        "kept at cove",
-        "kept at cove",
+        `waiting at ${DOORSTEP_PLACE}`,
+        `waiting at ${DOORSTEP_PLACE}`,
+        "kept at shallows",
+        "kept at shallows",
       ]
     );
+  });
+
+  it("is a face for Kotako to wear, whatever it is doing", async () => {
+    const asked = await open("?face=grumpy&doing=play");
+    const own = await open("?face=own");
+    const unknown = await open("?face=gurning");
+
+    expect(asked.face).toBe("grumpy");
+    expect(own.face).toBeUndefined();
+    expect(unknown.face).toBeUndefined();
+  });
+
+  it("is how full Kotako's needs are, and how its mood has been moved", async () => {
+    const { state } = await open("?needs=0.2&mood=-0.5");
+
+    expect(state.creature.moodBump).toBe(-0.5);
+    expect(Object.values(state.creature.needs)).toStrictEqual([
+      0.2, 0.2, 0.2, 0.2, 0.2,
+    ]);
   });
 
   it("is taken as not said where it makes no sense", async () => {
     const plain = await open();
 
     const odd = await open(
-      "?doing=flying&place=moon&to=mars&landmark=none&hour=late&weather=snow&tide=spring&moon=blue&month=June&tier=best&since=&speed=fast&swing=&tip=up&zoom=Infinity&gifts=yes"
+      "?doing=flying&face=long&needs=few&mood=odd&place=moon&to=mars&landmark=none&hour=late&weather=snow&tide=spring&moon=blue&month=June&tier=best&since=&speed=fast&swing=&tip=up&zoom=Infinity&gifts=yes"
     );
 
     expect(odd.state).toStrictEqual(plain.state);
@@ -424,17 +458,21 @@ describe("what the studio's address asks for", () => {
     expect(odd.held).toStrictEqual(plain.held);
     expect(odd.month).toBe(plain.month);
     expect(odd.tier).toBe(plain.tier);
+    expect(odd.face).toBe(plain.face);
   });
 });
 
 describe("the studio's controls", () => {
   it("show what the address asked for", async () => {
-    await open("?doing=sleeping&place=hollow&hour=22&landmark=cairn&gifts=on");
+    await open(
+      "?doing=sleeping&face=smug&place=den&hour=22&landmark=fan&gifts=on"
+    );
     const gifts = control("Gifts");
 
     expect(control("Doing").value).toBe("sleeping");
-    expect(control("At").value).toBe("hollow");
-    expect(control("Landmark").value).toBe("cairn");
+    expect(control("Face").value).toBe("smug");
+    expect(control("At").value).toBe("den");
+    expect(control("Landmark").value).toBe("fan");
     expect(control("Hour").value).toBe("22");
     expect(gifts instanceof HTMLInputElement && gifts.checked).toBeTruthy();
   });
@@ -443,6 +481,7 @@ describe("the studio's controls", () => {
     await open();
 
     const values = [
+      "Face",
       "Walking to",
       "Landmark",
       "Weather",
@@ -452,20 +491,27 @@ describe("the studio's controls", () => {
       "Tier",
     ].map((label) => control(label).value);
 
-    const amounts = ["Seconds in", "Speed", "Swing", "Tip", "Zoom"].map(
-      (label) => control(label).value
-    );
+    const amounts = [
+      "Needs",
+      "Mood moved",
+      "Seconds in",
+      "Speed",
+      "Swing",
+      "Tip",
+      "Zoom",
+    ].map((label) => control(label).value);
 
     expect(values).toStrictEqual([
-      "cafe",
+      "own",
+      "mooring",
       "none",
-      "clear",
+      "calm",
       "own",
       "own",
       "own",
       "full",
     ]);
-    expect(amounts).toStrictEqual(["60", "1", "0", "0", "1"]);
+    expect(amounts).toStrictEqual(["0.8", "0", "60", "1", "0", "0", "1"]);
   });
 
   it("show the month by its number, from one for January", async () => {
@@ -482,12 +528,13 @@ describe("the studio's controls", () => {
     expect(offeredBy("Landmark")).toStrictEqual(["none", ...LANDMARK_IDS]);
     expect(offeredBy("Moon")).toStrictEqual(["own", ...MOON_PHASES]);
     expect(offeredBy("Month")).toHaveLength(13);
+    expect(offeredBy("Face")).toStrictEqual(["own", ...FACE_NAMES]);
   });
 
   it("go to the address that spells them out when Show is pressed, which shows it", async () => {
     await open();
-    control("Doing").value = "paddle";
-    control("At").value = "cove";
+    control("Doing").value = "play";
+    control("At").value = "shallows";
     control("Moon").value = "first quarter";
     await type(amount("Hour"), "22");
     await press(control("Gifts"));
@@ -499,7 +546,7 @@ describe("the studio's controls", () => {
 
     expect(location.pathname).toBe("/studio");
     expect(address.get("moon")).toBe("first quarter");
-    expect(state.creature.activity.kind).toBe("paddle");
+    expect(state.creature.activity.kind).toBe("play");
     expect(formatClock(state.creature.at)).toBe("10:00 pm");
     expect([held?.moon?.waxing, waitingIn(state.gifts ?? [])]).toStrictEqual([
       true,

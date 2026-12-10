@@ -7,7 +7,7 @@ import {
   PATCH,
   POOL,
   SHORE,
-  alongJetty,
+  alongSpur,
   reachIn,
   toGround,
 } from "./island.ts";
@@ -74,9 +74,9 @@ const stepIn = (edge: Edge, inland: number, sideways: number): Point => ({
   y: edge.at.y + edge.inland.y * inland + edge.inland.x * sideways,
 });
 
-/** Whether a point is where the jetty comes ashore. */
-const isByJetty = (point: Point): boolean => {
-  const { along, across } = alongJetty(point);
+/** Whether a point is where the spur comes ashore. */
+const isBySpur = (point: Point): boolean => {
+  const { along, across } = alongSpur(point);
 
   return along > -14 && along < 110 && Math.abs(across) < 16;
 };
@@ -102,7 +102,7 @@ const ledgesAlong = (): Slab[] => {
   for (const [index, edge] of alongShore(LEDGE_GAP).entries()) {
     const sandy = coveShare(edge.at) > 0.3;
 
-    if (!sandy && !isByJetty(edge.at)) {
+    if (!sandy && !isBySpur(edge.at)) {
       const roll = (turn: number): number => hashUnit(index + 11, turn);
 
       // A slab at the top of the lip, a step above the water.
@@ -147,7 +147,7 @@ const shelvesUnder = (): Slab[] => {
     if (edge) {
       const at = stepIn(edge, -between(7, 46, roll(2) ** 1.5), 0);
 
-      if (coveShare(at) < 0.5 && !isByJetty(at)) {
+      if (coveShare(at) < 0.5 && !isBySpur(at)) {
         const bed = heightAt(at);
         // A shelf is a low slab on the seabed, never a pillar.
         const top = bed + between(0.14, 0.42, roll(3));
@@ -197,7 +197,7 @@ const laySlabs = (site: Site): void => {
   }
 };
 
-/** How far a boulder and its stones keep from where Pikku and others sit. */
+/** How far a boulder and its stones keep from where Kotako and others sit. */
 const OFF_STANDS = 13;
 const OFF_HAUNTS = 9;
 

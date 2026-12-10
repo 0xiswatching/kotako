@@ -55,30 +55,6 @@ export const rooted = (
   into.colours.push(...part.colours);
 };
 
-/**
- * Hangs a form out in the wind as cloth is hung: `looseAt` says how far
- * each corner is free to flap, in metres, and 0 holds it fast.
- */
-export const hung = (
-  into: Growing,
-  part: Form,
-  looseAt: (x: number, y: number, z: number) => number
-): void => {
-  for (let index = 0; index < part.positions.length; index += 3) {
-    // Cloth is told from what is rooted by the sign of its sway.
-    into.sways.push(
-      -looseAt(
-        part.positions[index] ?? 0,
-        part.positions[index + 1] ?? 0,
-        part.positions[index + 2] ?? 0
-      )
-    );
-  }
-
-  into.positions.push(...part.positions);
-  into.colours.push(...part.colours);
-};
-
 /** Turns what grows into something that can be drawn. */
 export const growingGeometry = (growing: Growing): BufferGeometry => {
   const geometry = toGeometry(growing);

@@ -11,6 +11,7 @@ import { HOUR, MINUTE, dayStartAt } from "../../../src/world/clock.ts";
 import type { DiaryEntry, DiaryPage } from "../../../src/world/pages.ts";
 import type { WorldEvent } from "../../../src/world/world.ts";
 import { asked, draw, press, serve, settle, withPage } from "../page.ts";
+import { pressWith, withPress } from "../postcard/press.ts";
 import {
   addressOf,
   button,
@@ -24,15 +25,15 @@ import {
 import { comeRound, rounds, withRounds } from "./rounds.ts";
 
 /**
- * Nine in the morning on Pikku's clock, on a day in the middle of winter. A
- * day on the island begins at six.
+ * Nine in the morning on Kotako's clock, on a day in the middle of winter. A
+ * day on the reef begins at six.
  */
 const NINE = dayStartAt(1_800_000_000_000) + 3 * HOUR;
 
 /** A time that many minutes after nine. */
 const past = (minutes: number): number => NINE + minutes * MINUTE;
 
-/** Something Pikku thought at the Cove, with what Pikku did about it. */
+/** Something Kotako thought at the Shallows, with what Kotako did about it. */
 const thought = (
   minutes: number,
   text: string,
@@ -45,7 +46,7 @@ const thought = (
   energy: 0.1,
   heartbeat: minutes,
   mood: 0.5,
-  place: "cove",
+  place: "shallows",
   text,
 });
 
@@ -142,7 +143,7 @@ const lineSaying = (within: HTMLElement, words: string): Element => {
 
 /** The small mark on a line, as it is drawn, or nothing for a line with none. */
 const markOn = (within: HTMLElement, words: string): string | null =>
-  lineSaying(within, words).querySelector("svg")?.innerHTML ?? null;
+  lineSaying(within, words).querySelector("p svg")?.innerHTML ?? null;
 
 /** Which day is open, as the tab at the top of the page gives it. */
 const dayOpen = (within: HTMLElement): string[] =>
@@ -156,9 +157,36 @@ const turns = (within: HTMLElement): string[] =>
 const tabOpen = (within: HTMLElement): string[] =>
   said(within, 'button[aria-pressed="true"]');
 
+/** The key at the end of a line that makes a postcard of it, if it has one. */
+const cardKey = (within: HTMLElement, words: string): Element | null =>
+  lineSaying(within, words).querySelector("button");
+
+/** A day on which Kotako thought something and wrote something in ink. */
+const A_WRITTEN_DAY: ReadonlyMap<string, DiaryPage> = new Map([
+  [
+    "/api/diary",
+    dayOf(
+      3,
+      diaryOf(
+        [thought(2, "A test thought on the tide.")],
+        [
+          { at: past(1), kind: "arrived", text: "A test of arriving." },
+          {
+            at: past(3),
+            kind: "said",
+            text: "Kotako wrote in ink: “a test in ink”",
+          },
+        ]
+      )
+    ),
+  ],
+]);
+
 withPage();
 
 withRounds();
+
+withPress();
 
 describe("the diary's page", () => {
   it("says it is opening until the server answers", async () => {
@@ -178,7 +206,7 @@ describe("the diary's page", () => {
     ]);
   });
 
-  it("opens on today, at what Pikku thought", async () => {
+  it("opens on today, at what Kotako thought", async () => {
     const within = await open();
 
     expect(asked.map(addressOf)).toStrictEqual(["/api/diary"]);
@@ -189,29 +217,29 @@ describe("the diary's page", () => {
 });
 
 describe("the thoughts of a day in the diary", () => {
-  it("are what Pikku thought, said, read and made, newest first", async () => {
+  it("are what Kotako thought, said, read and made, newest first", async () => {
     const within = await open();
 
     expect(lines(within).map(([first]) => first)).toStrictEqual([
       "“A plain test thought.”",
       "A test of saying.",
-      "Pikku made “Test Boat” at the workbench in the Shed. A test picture. See it in the gallery",
+      "Kotako made “Test Boat” at the workbench in the Wreck. A test picture. See it in the gallery",
       "“A test thought on a boat.”",
       "A test of reading. Read it on example.com",
       "“A test thought on the tide.”",
     ]);
   });
 
-  it("give a thought with how Pikku felt and where Pikku was", async () => {
+  it("give a thought with how Kotako felt and where Kotako was", async () => {
     const within = await open();
 
     expect(lines(within)[0]).toStrictEqual([
       "“A plain test thought.”",
-      "Cheerful, at the Cove",
+      "Cheerful, at the Shallows",
     ]);
   });
 
-  it("say under a thought what it had Pikku look up or make", async () => {
+  it("say under a thought what it had Kotako look up or make", async () => {
     const within = await open();
 
     expect(lines(within).map((line) => line[2])).toStrictEqual([
@@ -224,7 +252,7 @@ describe("the thoughts of a day in the diary", () => {
     ]);
   });
 
-  it("put the time on Pikku's clock beside each line", async () => {
+  it("put the time on Kotako's clock beside each line", async () => {
     const within = await open();
     const [newest] = within.querySelectorAll("time");
 
@@ -239,7 +267,7 @@ describe("the thoughts of a day in the diary", () => {
     expect(newest?.dateTime).toBe(new Date(past(7)).toISOString());
   });
 
-  it("link what Pikku read to where it is, apart from this site", async () => {
+  it("link what Kotako read to where it is, apart from this site", async () => {
     const within = await open();
     const link = lineSaying(within, "A test of reading.").querySelector("a");
 
@@ -251,7 +279,7 @@ describe("the thoughts of a day in the diary", () => {
     expect(link?.rel).toBe("noopener noreferrer nofollow");
   });
 
-  it("link what Pikku made to the gallery, on this site", async () => {
+  it("link what Kotako made to the gallery, on this site", async () => {
     const within = await open();
     const link = lineSaying(within, "Test Boat").querySelector("a");
 
@@ -287,6 +315,47 @@ describe("the thoughts of a day in the diary", () => {
   });
 });
 
+describe("a postcard of a line in the diary", () => {
+  it("can be made of what Kotako thought and of what Kotako wrote, and of nothing else", async () => {
+    const within = await open(A_WRITTEN_DAY);
+    await choose(within, "Events");
+
+    expect(cardKey(within, "a test in ink")?.getAttribute("aria-label")).toBe(
+      "Make a postcard of what Kotako wrote"
+    );
+    expect(cardKey(within, "A test of arriving.")).toBeNull();
+
+    await choose(within, "Thoughts");
+
+    expect(
+      cardKey(within, "A test thought on the tide.")?.getAttribute("aria-label")
+    ).toBe("Make a postcard of this thought");
+  });
+
+  it("opens with the line on it, and the day it is from", async () => {
+    const within = await open(A_WRITTEN_DAY);
+    pressWith();
+    await press(cardKey(within, "a test in ink") ?? within);
+    await settle();
+
+    expect(said(within, "h2")).toStrictEqual(["A postcard from the reef"]);
+    expect(within.querySelector("dialog img")?.getAttribute("alt")).toBe(
+      "A postcard of what Kotako wrote in ink on day 3: “a test in ink”"
+    );
+  });
+
+  it("is put away by its own button, and the diary is still there", async () => {
+    const within = await open(A_WRITTEN_DAY);
+    pressWith();
+    await press(cardKey(within, "A test thought on the tide.") ?? within);
+    await settle();
+    await choose(within, "Close");
+
+    expect(within.querySelector("dialog")).toBeNull();
+    expect(lines(within)).toHaveLength(2);
+  });
+});
+
 describe("the events of a day in the diary", () => {
   it("are everything that happened, newest first, and no thought", async () => {
     const within = await open();
@@ -296,14 +365,14 @@ describe("the events of a day in the diary", () => {
       ["A test of a gift."],
       ["A test of saying."],
       [
-        "Pikku made “Test Boat” at the workbench in the Shed. A test picture. See it in the gallery",
+        "Kotako made “Test Boat” at the workbench in the Wreck. A test picture. See it in the gallery",
       ],
       ["A test of reading. Read it on example.com"],
       ["A test of arriving."],
     ]);
   });
 
-  it("are a tab away, and the tab that is open says so", async () => {
+  it("are the other side of a switch, and the side that is showing says so", async () => {
     const within = await open();
     await choose(within, "Events");
     const events = tabOpen(within);
@@ -313,7 +382,7 @@ describe("the events of a day in the diary", () => {
     expect(tabOpen(within)).toStrictEqual(["Thoughts"]);
   });
 
-  it("carry a mark only where they came of an idea of Pikku's", async () => {
+  it("carry a mark only where they came of an idea of Kotako's", async () => {
     const within = await open();
     await choose(within, "Events");
 
@@ -344,7 +413,7 @@ describe("what is written on X, in the diary", () => {
           [],
           [
             newsOfMention(
-              { handle: "sam", text: "A test of writing to Pikku." },
+              { handle: "sam", text: "A test of writing to Kotako." },
               past(1)
             ),
             newsOfPost(
@@ -361,25 +430,25 @@ describe("what is written on X, in the diary", () => {
   it("is among the events, each with a mark, and a post with where to read it", async () => {
     const within = await open(ON_X);
     await choose(within, "Events");
-    const written = markOn(within, "wrote to Pikku");
+    const written = markOn(within, "wrote to Kotako");
     const answered = markOn(within, "answered @sam");
 
     expect(lines(within)).toStrictEqual([
-      ["The phone could not send what Pikku wrote for X."],
-      ["Pikku answered @sam on X: “A test of answering.” Read it on x.com"],
-      ["@sam wrote to Pikku on X: “A test of writing to Pikku.”"],
+      ["The phone could not send what Kotako wrote for X."],
+      ["Kotako answered @sam on X: “A test of answering.” Read it on x.com"],
+      ["@sam wrote to Kotako on X: “A test of writing to Kotako.”"],
     ]);
     expect(written).not.toBeNull();
     expect(answered).not.toBeNull();
     expect(written).not.toBe(answered);
   });
 
-  it("has what Pikku wrote there among the thoughts, and not what was written to Pikku", async () => {
+  it("has what Kotako wrote there among the thoughts, and not what was written to Kotako", async () => {
     const within = await open(ON_X);
 
     expect(lines(within)).toStrictEqual([
-      ["The phone could not send what Pikku wrote for X."],
-      ["Pikku answered @sam on X: “A test of answering.” Read it on x.com"],
+      ["The phone could not send what Kotako wrote for X."],
+      ["Kotako answered @sam on X: “A test of answering.” Read it on x.com"],
     ]);
   });
 });
@@ -461,7 +530,7 @@ describe("the days of the diary", () => {
     await choose(within, "Day before");
 
     expect(lines(within)).toStrictEqual([
-      ["“A test thought from yesterday.”", "Cheerful, at the Cove"],
+      ["“A test thought from yesterday.”", "Cheerful, at the Shallows"],
     ]);
   });
 
@@ -554,7 +623,7 @@ describe("keeping the diary's page up to date", () => {
     await comeRound();
 
     expect(lines(within)).toStrictEqual([
-      ["“A test thought since.”", "Cheerful, at the Cove"],
+      ["“A test thought since.”", "Cheerful, at the Shallows"],
     ]);
   });
 

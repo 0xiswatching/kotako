@@ -1,45 +1,27 @@
 import { hashUnit } from "../../world/random.ts";
-import {
-  add,
-  beam,
-  blob,
-  box,
-  createForm,
-  facingOut,
-  levelRing,
-  loft,
-  slab,
-  triangle,
-} from "./kit.ts";
+import { beam, blob, slab, triangle } from "./kit.ts";
 import type { Form, Outline, Vec } from "./kit.ts";
 import { TAU } from "./maths.ts";
 import type { Rgb } from "./palette.ts";
 import {
   AGAVE,
-  LAMP_GLASS,
   MOSS,
   OLIVE,
   OLIVE_DARK,
   OLIVE_PALE,
-  ORANGE,
   STONE,
   STONE_FACE,
   STONE_PALE,
-  TERRACOTTA,
-  TERRACOTTA_DARK,
-  TIMBER,
-  TIMBER_DARK,
   TRUNK,
   blend,
   shade,
   vary,
 } from "./palette.ts";
-import type { Piece } from "./site.ts";
 
 /**
  * The things the island is furnished with. Each is a few simple solids, and
  * what it is has to read from its outline alone: a leaning trunk and three
- * flat crowns make a tree, a slab and a few squared posts make a jetty.
+ * flat crowns make a tree, a few slabs one after another make a spur.
  */
 
 /** A roll of the dice that is the same every time for the same seed. */
@@ -113,25 +95,6 @@ export const boulder = (
       size * between(0.8, 1.2, roll(seed, 3)),
     ],
     roughness: 0.2,
-    seed,
-  });
-};
-
-/**
- * An orange, about its middle: on a tree, in a basket or in the grass. It
- * is ripe unless it is given another colour.
- */
-export const orange = (
-  into: Form,
-  at: Vec,
-  size: number,
-  seed: number,
-  colour: Rgb = ORANGE
-): void => {
-  blob(into, at, {
-    colour: (chance) => vary(colour, chance, 0.05),
-    radius: [size, size * 0.94, size],
-    roughness: 0.04,
     seed,
   });
 };
@@ -322,154 +285,6 @@ export const agave = (
   }
 };
 
-/** A plant with broad, soft leaves, low to the ground. */
-export const leafy = (
-  into: Form,
-  [x, y, z]: Vec,
-  size: number,
-  seed: number,
-  colour: Rgb
-): void => {
-  const leaves = 5 + Math.floor(roll(seed, 1) * 3);
-
-  for (let index = 0; index < leaves; index += 1) {
-    const round = ((index + roll(seed, 10 + index) * 0.7) / leaves) * TAU;
-    const up = between(0.2, 0.75, roll(seed, 20 + index));
-    const reach = size * between(0.7, 1.05, roll(seed, 30 + index));
-    blade(
-      into,
-      [
-        [x, y - 0.03, z],
-        [
-          x + Math.cos(round) * Math.cos(up) * reach,
-          y + Math.sin(up) * reach,
-          z + Math.sin(round) * Math.cos(up) * reach,
-        ],
-      ],
-      [size * 0.4, 0.58],
-      vary(colour, roll(seed, 40 + index), 0.1)
-    );
-  }
-};
-
-/** A pot, turned from a row of rings: [height, radius] up from its foot. */
-export const pot = (
-  into: Form,
-  [x, y, z]: Vec,
-  size: number,
-  colour: Rgb,
-  profile: readonly (readonly [number, number])[] = [
-    [0, 0.5],
-    [0.3, 0.95],
-    [0.72, 1],
-    [1.1, 0.62],
-    [1.26, 0.72],
-  ]
-): void => {
-  const part = createForm();
-  loft(
-    part,
-    profile.map(([height, radius]) =>
-      levelRing([x, y + height * size, z], radius * size, radius * size, {
-        sides: 6,
-      })
-    ),
-    {
-      end: shade(colour, 0.55),
-      side: (ring, side) => vary(colour, roll(ring + 1, side), 0.06),
-    }
-  );
-  add(into, facingOut(part));
-};
-
-/** A squared post with a block on top, as on the jetty. */
-export const post = (
-  into: Form,
-  [x, y, z]: Vec,
-  [width, height]: readonly [number, number],
-  turn: number,
-  seed: number
-): void => {
-  const wood = vary(TIMBER, roll(seed, 1), 0.06);
-  const cap = width * 0.5;
-  box(into, [x, y, z], [width, height - cap - 0.05, width], wood, turn);
-  box(
-    into,
-    [x, y + height - cap - 0.05, z],
-    [width * 0.8, 0.05, width * 0.8],
-    TIMBER_DARK,
-    turn
-  );
-  box(
-    into,
-    [x, y + height - cap, z],
-    [width, cap, width],
-    { side: wood, top: shade(wood, 1.06) },
-    turn
-  );
-};
-
-/** How far apart the rows of tiles are, and how proud they stand. */
-const TILE_ROW = 0.36;
-const TILE_RISE = 0.07;
-const SHEET = 0.1;
-
-const along = (from: Vec, to: Vec, share: number, lift = 0): Vec => [
-  from[0] + (to[0] - from[0]) * share,
-  from[1] + (to[1] - from[1]) * share + lift,
-  from[2] + (to[2] - from[2]) * share,
-];
-
-/** The underside of a roof's sheet, below a point on its top. */
-const under = (point: Vec): Vec => [point[0], point[1] - SHEET, point[2]];
-
-/**
- * One slope of a tiled roof, between its top edge and its bottom edge. Each
- * edge is given as its two ends, the same way round.
- */
-export const tiledSlope = (
-  into: Form,
-  [topLeft, topRight]: readonly [Vec, Vec],
-  [bottomLeft, bottomRight]: readonly [Vec, Vec]
-): void => {
-  const sheet = createForm();
-  loft(
-    sheet,
-    [
-      [topLeft, topRight, under(topRight), under(topLeft)],
-      [bottomLeft, bottomRight, under(bottomRight), under(bottomLeft)],
-    ],
-    {
-      end: TERRACOTTA_DARK,
-      side: () => TERRACOTTA_DARK,
-      start: TERRACOTTA_DARK,
-    }
-  );
-  add(into, facingOut(sheet));
-
-  const width = Math.hypot(
-    topRight[0] - topLeft[0],
-    topRight[1] - topLeft[1],
-    topRight[2] - topLeft[2]
-  );
-
-  const rows = Math.floor(width / TILE_ROW);
-  const margin = (width - rows * TILE_ROW) / 2;
-
-  for (let row = 0; row <= rows; row += 1) {
-    const share = (margin + row * TILE_ROW) / width;
-    const top = along(topLeft, topRight, share, TILE_RISE);
-    const bottom = along(bottomLeft, bottomRight, share, TILE_RISE);
-    beam(
-      into,
-      top,
-      along(top, bottom, 1.03),
-      TILE_ROW * 0.52,
-      vary(TERRACOTTA, roll(row, Math.round(width * 100)), 0.07)
-    );
-  }
-};
-
 export interface RoofLook {
   /** How wide it is along its ridge, and how deep front to back. */
   width: number;
@@ -478,87 +293,3 @@ export interface RoofLook {
   eaves: number;
   ridge: number;
 }
-
-/**
- * A tiled roof with its ridge running across the front, drawn about its own
- * middle: x runs along the ridge and z from back to front.
- */
-export const tiledRoof = (
-  into: Form,
-  { width, depth, eaves, ridge }: RoofLook
-): void => {
-  const half = width / 2;
-
-  for (const side of [-1, 1]) {
-    tiledSlope(
-      into,
-      [
-        [-half, ridge, 0],
-        [half, ridge, 0],
-      ],
-      [
-        [-half, eaves, (side * depth) / 2],
-        [half, eaves, (side * depth) / 2],
-      ]
-    );
-  }
-
-  beam(
-    into,
-    [-half - 0.05, ridge + TILE_RISE + 0.05, 0],
-    [half + 0.05, ridge + TILE_RISE + 0.05, 0],
-    0.22,
-    shade(TERRACOTTA, 1.05)
-  );
-};
-
-/** A table: a top on four legs. `size` is its width, height and depth. */
-export const table = (
-  into: Form,
-  [x, y, z]: Vec,
-  [width, height, depth]: Vec,
-  colour: Rgb = TIMBER
-): void => {
-  box(into, [x, y + height - 0.08, z], [width, 0.08, depth], {
-    side: shade(colour, 0.92),
-    top: shade(colour, 1.05),
-  });
-
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      box(
-        into,
-        [x + sx * (width / 2 - 0.1), y, z + sz * (depth / 2 - 0.1)],
-        [0.1, height - 0.08, 0.1],
-        shade(colour, 0.88)
-      );
-    }
-  }
-};
-
-/** A lantern hanging from a spot by a short cord. `at` is where it hangs from. */
-export const lantern = (piece: Piece, [x, y, z]: Vec, size = 1): void => {
-  const drop = 0.3 * size;
-  const width = 0.17 * size;
-  const tall = 0.2 * size;
-  beam(piece.solid, [x, y, z], [x, y - drop, z], 0.02, TIMBER_DARK);
-  box(
-    piece.solid,
-    [x, y - drop - 0.04 * size, z],
-    [width * 1.25, 0.04 * size, width * 1.25],
-    TIMBER_DARK
-  );
-  box(
-    piece.solid,
-    [x, y - drop - 0.04 * size - tall - 0.03 * size, z],
-    [width * 1.15, 0.03 * size, width * 1.15],
-    TIMBER_DARK
-  );
-  box(
-    piece.glass,
-    [x, y - drop - 0.04 * size - tall, z],
-    [width, tall, width],
-    LAMP_GLASS
-  );
-  piece.lamps.push([x, y - drop - 0.04 * size - tall / 2, z]);
-};

@@ -13,20 +13,20 @@ import type { Tide, TideState } from "./tide.ts";
 import { tideAt } from "./tide.ts";
 import type { Weather } from "./weather.ts";
 import { WEATHER_SLOT_MS, weatherAt } from "./weather.ts";
-import type { Bees, Berries, Gourds, Oranges } from "./year.ts";
+import type { Anemones, Fry, Grass, Spat } from "./year.ts";
 import { yearAt } from "./year.ts";
 
 /**
- * What there is to see from where Pikku stands. The mind is told where it
- * is and what can be done there, and nothing of what the place looks like.
- * Having a look round tells it: the things that stand there, how
- * the light is, what the weather has left and what the animals are up to.
- * By the sea it tells how the tide is, and after dark how the moon is.
- * Where something keeps the year, it tells what is in flower or in fruit.
+ * What there is to see from where Kotako is. The mind is told where it is
+ * and what can be done there, and nothing of what the place looks like.
+ * Having a look round tells it: the things that stand there, how the light
+ * is, what the sea has left and what the animals are up to. Where the tide
+ * shows it tells how the tide is, and after dark how the moon is. Where
+ * something keeps the year, it tells how that is at this time of it.
  *
  * All of it is worked out from the place, the time and the world's seed, so
- * it is true of the island as anyone watching sees it. These are plain
- * statements of what is there. What Pikku makes of them is Pikku's own.
+ * it is true of the reef as anyone watching sees it. These are plain
+ * statements of what is there. What Kotako makes of them is Kotako's own.
  */
 
 /**
@@ -36,119 +36,118 @@ import { yearAt } from "./year.ts";
  * what is drawn there belongs here too.
  */
 const STANDING: Readonly<Record<PlaceId, readonly string[]>> = {
-  cafe: [
-    "a hatch to serve from, with a radio, a coffee machine and a cake on the counter",
-    "a table and two stools out the front, under a parasol",
-    "a chalkboard on the wall behind the table",
-    "a sign with a cup on it, hanging by the door",
-    "an old computer under a lean-to round the side",
-    "barrels and crates stacked along the far wall",
+  clams: [
+    "a patch of pale sand with clams dug in all over it, showing only their lips",
+    "mussels in bunches on the stones round the edge",
+    "a flat rock in the middle, good for cracking a shell on",
+    "a heap of empty shells beside the flat rock",
+    "sea grass along the far edge of the sand",
+    "a pile of stones where the tracks meet",
+    "a shelf of anemones a way off to the south",
   ],
-  cove: [
-    "a parasol stuck in the sand, with a towel under it",
-    "an old blue boat pulled up at the west end of the sand",
-    "a log of driftwood lying on the sand",
-    "boulders at either end of the beach",
-    "a buoy bobbing a little way off the beach",
-    "a small crate by the parasol",
+  den: [
+    "the mouth of the den, a crevice under a shelf of coral",
+    "a bed of soft weed at the back of the crevice",
+    "a doorstep of stacked shells in front of it, where what visitors send down comes to rest",
+    "a ledge inside, with a few good shells and a blue bottle top kept on it",
+    "a fan worm on the shelf, which shuts when anything goes by",
+    "sea whips standing in a ring round the den",
+    "a round boulder of brain coral beside the track to the Clam Garden",
   ],
-  hollow: [
-    "the round bed under its tarp",
-    "a striped mat on the ground in front of the bed",
-    "a crate by the bed, with a mug and two books on it",
-    "a lantern hung from the pole at the front of the tarp",
-    "a stump with a plant in a pot on it",
-    "a blue letterbox on a post at the edge of the camp, where what visitors send is left",
-    "tea-trees standing in a ring round the camp",
-    "a run of old stone wall beside the track to the Leafy Patch",
+  dropoff: [
+    "the lip of the reef, and past it nothing but blue going down",
+    "a ledge just under the lip, with an overhang above it",
+    "a long ribbon of weed growing from the lip and streaming out in the current",
+    "a great red sea fan off to the east",
+    "the whole reef laid out behind, as far as the light goes",
   ],
-  jetty: [
-    "planks running out over the shallows on squared posts",
-    "a boat moored alongside",
-    "a bench above the shore, looking out to sea",
-    "barrels and crates stacked where the jetty leaves the shore",
-    "a signpost where the two tracks meet",
-    "a buoy out past the end of the planks",
-    "rocky islets a long way out",
+  mooring: [
+    "a block of concrete on the sand, grown over with weed, which hums",
+    "a chain going up from the block, out of sight, to the buoy at the top",
+    "a hollow under one corner of the block, big enough to sit in",
+    "a small instrument panel bolted to the side of the block, with a light that blinks",
+    "a cable running from the panel up the chain",
+    "old mooring weights lying about in the sand",
   ],
-  lookout: [
-    "the flag on its post at the top of the hill",
-    "a shelter a little way down the hill: a tiled roof on four posts, with a bench under it",
-    "a cairn of piled stones off to the east",
-    "the whole island laid out below, as far as the sea on every side",
+  pass: [
+    "a gap in the reef, with a wall of coral on either side and white sand between",
+    "a worn ledge on the near wall, where the turtle rests on its way through",
+    "a stone arch off to one side",
+    "sea whips along the top of both walls, all bent the same way",
+    "a pile of stones where the two tracks meet",
+    "open water beyond the gap, going dark blue",
   ],
-  patch: [
-    "a bed of soft leaves inside a fence",
-    "berry bushes along the fence",
-    "a row of cabbages in the bed",
-    "a pot hung over a small fire, in a ring of stones",
-    "an enamel bowl heaped with berries, set down in the leaves",
-    "a signpost where the tracks meet",
-    "rows of orange trees a way off to the south",
+  seep: [
+    "a hollow of pale sand where warm water comes up and makes the grains dance",
+    "a ring of smooth stones round the hollow",
+    "a flat slab beside it, good for lying along",
+    "a pile of stones where the tracks meet",
+    "threads of bubbles rising over to the east",
+    "a shelf of anemones over to the west",
   ],
-  shed: [
-    "a tiled roof on timber posts, open at the front",
-    "the workbench, and shelves of pots against the back wall",
-    "a woodpile at one end",
-    "a washing line with cloths on it",
-    "a signpost where the tracks meet",
+  shallows: [
+    "a floor of pale sand with ripples of light moving over it",
+    "a table coral with shade under it",
+    "an old anchor lying in the sand at the west end",
+    "a sunken branch lying on the sand",
+    "coral heads at either end",
+    "the top of the water, close overhead",
   ],
-  soak: [
-    "a ring of stones round the pool",
-    "a bench on the bank",
-    "a signpost where the tracks meet",
-    "three beehives over to the east",
-    "a run of old stone wall beyond the beehives",
-    "orange trees over to the west",
+  wreck: [
+    "a small wooden boat lying on its side in the sand, open along the deck",
+    "the hold, with a plank across two ribs for a workbench and odds and ends on every ledge",
+    "a heap of rope, bottles and sea glass at the stern",
+    "a length of net hanging from the rail, with things caught in it",
+    "a pile of stones where the tracks meet",
   ],
 };
 
 /** What stands at each landmark, and what can be seen from it. */
 const STANDING_OUT: Readonly<Record<LandmarkId, readonly string[]>> = {
-  bench: [
-    "a bench looking out to sea",
-    "the jetty running out over the water below",
-    "a boat moored beside the jetty",
-    "a signpost back where the tracks meet",
+  anchor: [
+    "an old anchor lying on its side in the sand, grown over with weed and barnacles",
+    "a coral head where the sand runs out",
+    "the table coral, back along the sand",
+    "a few links of chain, going down into the sand",
   ],
-  boat: [
-    "an old blue boat pulled up on the sand",
-    "boulders where the sand runs out",
-    "the parasol back along the beach",
-    "a buoy bobbing a little way out",
+  anemones: [
+    "anemones all over a shelf of rock, leaning the same way with the water",
+    "small striped fish keeping in among them",
+    "a bare ring of rock round the biggest one",
+    "a few empty shells lying at the foot of the shelf",
+    "a crab's claw sticking out of one of them",
+    "the pale sand of the Clam Garden, back the way you came",
   ],
-  cairn: [
-    "a cairn of stones, piled one on another",
-    "the flag on its post, a little way along the hilltop",
-    "the roof of the shelter, down the hill",
-    "the sea to the north, not far below",
+  arch: [
+    "an arch of rock, with open water on both sides of it",
+    "the gap of the Pass below, and the white sand in it",
+    "soft corals hanging from the underside of the arch",
+    "a pile of stones back where the tracks meet",
   ],
-  hives: [
-    "three beehives standing together",
-    "a run of old stone wall beyond them",
-    "a bench down by the pool",
-    "the pool itself, back the way you came",
+  coral: [
+    "a round boulder of brain coral, with grooves wandering all over it",
+    "the track to the Clam Garden going by on the far side of it",
+    "the sea whips of the Den, back the way you came",
+  ],
+  fan: [
+    "a great red sea fan, standing out flat from the lip of the drop",
+    "the long ribbon of weed, a little way along the lip",
+    "the overhang of the ledge, back along the edge",
+    "the blue to the north, going down out of sight",
   ],
   pools: [
-    "low rocks, dark and wet, with the sea left behind in the hollows of them",
+    "the top of the reef, dark and wet, with the sea left behind in the hollows of it",
     "a starfish in one of the pools",
     "a strand of weed lying flat on the rock where the water left it",
     "limpets stuck fast to the rock",
-    "the wet sand running down to the water's edge",
-    "the parasol, back up the beach",
+    "the bright air over all of it, and no water to hold you up",
+    "the Shallows, back down over the edge",
   ],
-  orchard: [
-    "orange trees standing in rows",
-    "a ladder leaning against one of the trees",
-    "baskets left on the grass",
-    "a wheelbarrow",
-    "a scarecrow at the far edge",
-    "a thick growth of grass under the trees",
-  ],
-  wall: [
-    "a run of old stone wall",
-    "the track to the Leafy Patch going by on the far side of it",
-    "the tea-trees of the Hollow, back the way you came",
+  vents: [
+    "cracks in the sand with threads of bubbles coming up out of them",
+    "a crust of yellow on the stones round the cracks",
+    "the bubbles going up in wobbling lines, all the way to the top",
+    "the hollow of the Warm Seep, back the way you came",
   ],
 };
 
@@ -156,26 +155,31 @@ const STANDING_OUT: Readonly<Record<LandmarkId, readonly string[]>> = {
 const SEEN_ON_A_WANDER = 3;
 
 /**
- * How the light is at each time of day. The island's evening is a long one,
- * so the last two are not told by the clock's own dusk and night: the lamps
- * and the dark are told when the picture has them (`lightSeen`).
+ * How the light is at each time of day, as it comes down through the water.
+ * The reef's evening is a long one, so the last two are not told by the
+ * clock's own dusk and night: the small lights and the dark are told when
+ * the picture has them (`lightSeen`).
  */
 const LIGHT: Readonly<Record<DayPhase, string>> = {
-  afternoon: "The afternoon light is warm, and the shadows are getting longer.",
-  dawn: "The sun is only just up, and the light is thin.",
-  dusk: "The sun is low, and the shadows are long.",
-  midday: "The sun is high, and the shadows are short.",
-  morning: "The morning light is clear.",
-  night: "It is dark, and the lamps are lit.",
+  afternoon: "The afternoon light comes down warm and slanting.",
+  dawn: "The sun is only just up, and the light in the water is thin.",
+  dusk: "The sun is low, and the light comes in long from one side.",
+  midday: "The sun is high, and the light comes straight down.",
+  morning: "The morning light is clear, and the water is bright.",
+  night: "It is dark, and the small lights of the reef are lit.",
 };
 
-/** How it is as the lamps come on, with the sun still up. */
+/**
+ * How it is as the small lights come on, with the sun still up: the things
+ * on the reef that glow of themselves begin to show as the water dims.
+ */
 const LAMPS_COMING_ON =
-  "The sun is low, the shadows are long and the lamps are coming on.";
+  "The sun is low, the water is going blue and the small lights of the reef are coming on.";
 
 /**
  * How the light is at a moment. It is dark when the sun is down, and the
- * lamps come on a while before that, at the hours the scene draws them.
+ * small lights come on a while before that, at the hours the scene draws
+ * them.
  */
 const lightSeen = (at: number): string => {
   if (isDark(at)) {
@@ -188,52 +192,56 @@ const lightSeen = (at: number): string => {
 /** The moon as it looks through its month, on a night it can be seen. */
 const MOON: Readonly<Record<MoonPhase, string>> = {
   "first quarter": "Half of the moon is lit, and it is growing.",
-  full: "The moon is full, and the night is bright.",
+  full: "The moon is full, and its light comes right down to the sand.",
   "last quarter": "Half of the moon is lit, and it is shrinking.",
-  new: "There is no moon, and the night is very dark.",
+  new: "There is no moon, and the water overhead is black.",
   "waning crescent": "The moon is down to a thin crescent.",
   "waning gibbous": "The moon is a little past full.",
   "waxing crescent": "The moon is a thin crescent, and growing.",
   "waxing gibbous": "The moon is nearly full.",
 };
 
-/** How the sea looks at each part of a tide, from the shore. */
+/** How the sea looks at each part of a tide, from under it. */
 const TIDE: Readonly<Record<TideState, string>> = {
   falling: "The tide is going out.",
-  high: "The tide is high, and the water is well up the shore.",
-  low: "The tide is out, and the shore is wet a long way down.",
+  high: "The tide is high, and there is a good deal of water overhead.",
+  low: "The tide is out, and the top of the water is close overhead.",
   rising: "The tide is coming in.",
 };
 
 /** The same at the biggest tides, where they are any different to see. */
 const SPRING_TIDE: Readonly<Partial<Record<TideState, string>>> = {
-  high: "The tide is very high, higher up the shore than most days.",
-  low: "The tide is a long way out, further than most days.",
+  high: "The tide is very high, with more water overhead than most days.",
+  low: "The tide is a long way out, and the top of the water is closer than most days.",
 };
 
-/** The places and the landmarks that the sea is near enough to be seen from. */
-const BY_THE_SEA: ReadonlySet<PlaceId> = new Set(["cove", "jetty"]);
+/**
+ * The places and the landmarks where the tide shows: the reef top, where
+ * the water thins, and the gap it runs in and out through.
+ */
+const BY_THE_SEA: ReadonlySet<PlaceId> = new Set(["shallows", "pass"]);
 
 const OUT_BY_THE_SEA: ReadonlySet<LandmarkId> = new Set([
-  "bench",
-  "boat",
+  "arch",
+  "anchor",
   "pools",
 ]);
 
-/** What each kind of weather does to what can be seen. */
+/** What each state of the sea does to what can be seen. */
 const AIR: Readonly<Record<Weather, string | null>> = {
-  breezy: "The wind is moving the grass and the trees.",
-  clear: null,
-  hot: "The heat has everything very still.",
-  rain: "Rain is coming down on all of it.",
+  calm: null,
+  murky: "The water is cloudy with silt, and nothing far off can be made out.",
+  surge:
+    "A surge is running, and everything that can bend is swinging to and fro with it.",
+  warm: "The water is warm and very still.",
 };
 
 /** Where each kind of animal is to be seen while it is up and about. */
 const ABOUT: Readonly<Record<AnimalKind, string>> = {
-  birds: "The birds are hopping about on the ground.",
-  fish: "Fish are moving in the shallows.",
-  frogs: "The frogs are sitting about in the damp.",
-  rabbits: "The rabbits are out in the grass.",
+  crabs: "The hermit crabs are picking about among the shells.",
+  eels: "The garden eels are standing up out of the sand, swaying.",
+  fish: "The silver fish are schooling near by.",
+  shrimp: "The cleaner shrimp are out on the stones, waving their feelers.",
 };
 
 /** Keeps the choice of what a wander takes in apart from everything else that is hashed. */
@@ -284,18 +292,18 @@ export const listed = (things: readonly string[]): string => {
     : `${rest.join(", ")} and ${last}`;
 };
 
-/** What the weather has left behind, if the last change was out of the rain. */
+/** What the sea has left behind, if the last change was out of a surge. */
 const leftBehind = (at: number, seed: number): string | null => {
-  const wasRaining = weatherAt(at - WEATHER_SLOT_MS, seed) === "rain";
+  const wasSurging = weatherAt(at - WEATHER_SLOT_MS, seed) === "surge";
 
-  return wasRaining && weatherAt(at, seed) !== "rain"
-    ? "Everything is still wet from the rain."
+  return wasSurging && weatherAt(at, seed) !== "surge"
+    ? "The surge has left sand and scraps of weed lying over everything."
     : null;
 };
 
 /**
  * What the animals that live beside a place are doing at a moment. The ones
- * that sleep have gone to ground from the hour the scene settles them.
+ * that sleep have settled from the hour the scene settles them.
  */
 const animalsSeen = (place: PlaceId, at: number): string | null => {
   const animals = animalsAt(place);
@@ -305,22 +313,23 @@ const animalsSeen = (place: PlaceId, at: number): string | null => {
   }
 
   return isAsleep(animals, at)
-    ? `The ${animals} have gone to ground for the night.`
+    ? `The ${animals} have settled for the night.`
     : ABOUT[animals];
 };
 
 /**
- * The sky and the weather as they are at a moment, and what they have left.
- * On a night with no rain there are the stars, and the moon as it is.
+ * The light and the sea as they are at a moment, and what they have left.
+ * On a night with no surge the top of the water is smooth enough to show
+ * the stars through it, and the moon as it is.
  */
 export const skySeen = (at: number, seed: number): string[] => {
   const weather = weatherAt(at, seed);
-  const clear = weather !== "rain";
+  const clear = weather !== "surge";
   const light = lightSeen(at);
 
   return [
     isDark(at) && clear
-      ? `${light} The stars are out. ${MOON[moonAt(at).phase]}`
+      ? `${light} The stars show through the top of the water. ${MOON[moonAt(at).phase]}`
       : light,
     AIR[weather],
     leftBehind(at, seed),
@@ -333,7 +342,7 @@ export interface Outlook {
   landmark?: LandmarkId;
 }
 
-/** Whether the sea is near enough to somewhere to see how the tide is. */
+/** Whether the tide shows from somewhere. */
 export const isByTheSea = (from: Outlook): boolean =>
   from.landmark === undefined
     ? BY_THE_SEA.has(from.placeId)
@@ -353,7 +362,7 @@ const leftShowing = (from: Outlook, at: number, seed: number): string[] =>
     .flatMap((id) => LANDMARKS[id].showing ?? []);
 
 /**
- * How the tide looks from the shore, in a sentence, and what it has left
+ * How the tide looks from under it, in a sentence, and what it has left
  * out of the water that is under it most of the day.
  */
 const tideSeen = (from: Outlook, at: number, seed: number): string | null => {
@@ -370,14 +379,14 @@ const tideSeen = (from: Outlook, at: number, seed: number): string | null => {
 };
 
 /**
- * Whether a thing is one thing, by how it is named: "a bench" and "the flag"
- * are, and "boulders" and "three beehives" are more than one.
+ * Whether a thing is one thing, by how it is named: "a ledge" and "the hold"
+ * are, and "mussels" and "coral heads" are more than one.
  */
 const ONE = /^(?:an?|the) /u;
 
 /**
  * Everything that stands somewhere, as one sentence. A look tells all of it
- * every time: told only some, Pikku takes what is left out to have gone.
+ * every time: told only some, Kotako takes what is left out to have gone.
  */
 const standingSeen = (standing: readonly string[]): string => {
   // The sentence agrees with the first thing in it.
@@ -408,71 +417,74 @@ const wanderSeen = (
   return `The wander took in ${listed(taken)}.${rest}`;
 };
 
-const ORANGES: Readonly<Record<Oranges, string>> = {
-  blossom: "The orange trees are in blossom, white among the leaves.",
-  green: "The fruit on the orange trees is small and green.",
-  ripe: "The orange trees are heavy with ripe fruit, and some of it has dropped in the grass.",
-  turning: "The fruit on the orange trees is turning from green to orange.",
+const ANEMONES: Readonly<Record<Anemones, string>> = {
+  budding:
+    "The anemones are budding, and small new ones have come up between the old.",
+  closed: "Most of the anemones are drawn in tight, like knobs on the rock.",
+  open: "The anemones are wide open, and the shelf is thick with them.",
+  thinning: "The anemones are thinning out, and some have drawn in.",
 };
 
-const BERRIES: Readonly<Record<Berries, string>> = {
-  flower: "The berry bushes are in flower.",
-  over: "There are no berries on the bushes.",
-  ripe: "The berry bushes are heavy with ripe berries.",
+const GRASS: Readonly<Record<Grass, string>> = {
+  flower: "The sea grass is in flower.",
+  over: "The sea grass has neither flower nor seed on it.",
+  seed: "The sea grass is heavy with seed.",
 };
 
-const GOURDS: Readonly<Record<Gourds, string | null>> = {
-  growing: "Small green gourds are growing in the bed.",
+const SPAT: Readonly<Record<Spat, string | null>> = {
+  grown: "This year's young clams have grown fat in the sand.",
   none: null,
-  ripe: "The gourds in the bed have grown fat and ripe.",
+  settling:
+    "Young clams no bigger than a grain of gravel have settled in the sand.",
 };
 
-const BEES: Readonly<Record<Bees, string>> = {
-  busy: "Bees are coming and going at the hives.",
-  few: "Only a few bees are about the hives.",
-  quiet: "No bees are flying, and the hives are quiet.",
+const FRY: Readonly<Record<Fry, string>> = {
+  few: "Only a few fry are about the vents.",
+  none: "No fry are about, and the vents bubble on by themselves.",
+  thick: "A cloud of fry is hanging in the warm water over the vents.",
 };
 
 /**
- * How the bees are at a moment. Whatever the time of year, they keep in
- * through the night and out of the rain.
+ * How the fry are at a moment. Whatever the time of year, they keep away
+ * through the night and out of a surge.
  */
-const beesSeen = (at: number, seed: number): string => {
-  const kept = isDark(at) || weatherAt(at, seed) === "rain";
+const frySeen = (at: number, seed: number): string => {
+  const kept = isDark(at) || weatherAt(at, seed) === "surge";
 
-  return BEES[kept ? "quiet" : yearAt(at).bees];
+  return FRY[kept ? "none" : yearAt(at).fry];
 };
 
 /**
- * What is in flower or in fruit where Pikku is, at this time of the year:
- * the orange trees out at the orchard, the bees out at the hives, and the
- * bushes and the bed at the Leafy Patch. Nowhere else keeps the year.
+ * How what keeps the year is where Kotako is, at this time of it: the
+ * anemones out at the anemone field, the fry out at the bubble vents, and
+ * the sea grass and the young clams at the Clam Garden. Nowhere else keeps
+ * the year.
  */
 const yearSeen = (from: Outlook, at: number, seed: number): string | null => {
   const year = yearAt(at);
 
-  if (from.landmark === "orchard") {
-    return ORANGES[year.oranges];
+  if (from.landmark === "anemones") {
+    return ANEMONES[year.anemones];
   }
 
-  if (from.landmark === "hives") {
-    return beesSeen(at, seed);
+  if (from.landmark === "vents") {
+    return frySeen(at, seed);
   }
 
-  if (from.landmark !== undefined || from.placeId !== "patch") {
+  if (from.landmark !== undefined || from.placeId !== "clams") {
     return null;
   }
 
-  return [BERRIES[year.berries], GOURDS[year.gourds]]
+  return [GRASS[year.grass], SPAT[year.spat]]
     .flatMap((line) => line ?? [])
     .join(" ");
 };
 
 /**
- * What Pikku sees on having a look round, at a place or out at a landmark:
- * everything that stands there, and how the sea, the year, the sky and the
+ * What Kotako sees on having a look round, at a place or out at a landmark:
+ * everything that stands there, and how the tide, the year, the light and the
  * animals are. It goes by when the look began, so the same look is always
- * told the same way, and a look at another hour or in other weather is told
+ * told the same way, and a look at another hour or in another sea is told
  * differently. The animals keep to the places, so none are seen out at a
  * landmark.
  */
@@ -492,7 +504,7 @@ export const lookAround = (from: Outlook, at: number, seed: number): string =>
     .join(" ");
 
 /**
- * What Pikku takes in on a wander round a place that goes nowhere in
+ * What Kotako takes in on a wander round a place that goes nowhere in
  * particular: some of what stands there, and how the day is.
  */
 export const lookAbout = (place: PlaceId, at: number, seed: number): string =>

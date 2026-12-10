@@ -12,20 +12,19 @@ const DECEMBER = 11;
 /** Every month of the year, from January. */
 const ALL = Array.from({ length: MONTHS }, (_, month) => yearOf(month));
 
-describe("the island's calendar", () => {
-  it("keeps the month by the clock the island keeps", () => {
-    // Eight in the evening, by UTC, is the middle of the day on the island.
-    expect(monthAt(Date.UTC(2026, JULY, 15, 20))).toBe(JULY);
+describe("the reef's calendar", () => {
+  it("keeps the month by the clock the reef keeps, which is UTC", () => {
+    expect(monthAt(Date.UTC(2026, JULY, 15, 12))).toBe(JULY);
     expect(monthAt(Date.UTC(2026, DECEMBER, 31, 20))).toBe(DECEMBER);
-    // The first hours of a new year, by UTC, are still the old one there.
+    // The first hours of a new year are still the old one's last night.
     expect(monthAt(Date.UTC(2027, JANUARY, 1, 3))).toBe(DECEMBER);
   });
 
   it("gives the small hours of the first of a month to the month before", () => {
-    // One in the morning on the first of August, on the island.
-    expect(monthAt(Date.UTC(2026, AUGUST, 1, 8))).toBe(JULY);
-    // Half past six, when Pikku is up and the day has begun.
-    expect(monthAt(Date.UTC(2026, AUGUST, 1, 13, 30))).toBe(AUGUST);
+    // One in the morning on the first of August, on the reef.
+    expect(monthAt(Date.UTC(2026, AUGUST, 1, 1))).toBe(JULY);
+    // Half past six, when Kotako is up and the day has begun.
+    expect(monthAt(Date.UTC(2026, AUGUST, 1, 6, 30))).toBe(AUGUST);
   });
 
   it("comes round again after December", () => {
@@ -36,38 +35,38 @@ describe("the island's calendar", () => {
 });
 
 describe("the slow year", () => {
-  it("blossoms the orange trees in spring and ripens them over the winter", () => {
-    expect(ALL.map((year) => year.oranges)).toStrictEqual([
-      "ripe",
-      "ripe",
-      "blossom",
-      "blossom",
-      "green",
-      "green",
-      "green",
-      "green",
-      "green",
-      "turning",
-      "turning",
-      "ripe",
+  it("buds the anemones in spring and draws them in over the winter", () => {
+    expect(ALL.map((year) => year.anemones)).toStrictEqual([
+      "closed",
+      "closed",
+      "budding",
+      "budding",
+      "open",
+      "open",
+      "open",
+      "open",
+      "open",
+      "thinning",
+      "thinning",
+      "closed",
     ]);
   });
 
-  it("flowers the berry bushes in spring and fruits them through the summer", () => {
-    expect(ALL.map((year) => year.berries).join(" ")).toBe(
-      "over over over flower flower ripe ripe ripe over over over over"
+  it("flowers the sea grass in spring and seeds it through the summer", () => {
+    expect(ALL.map((year) => year.grass).join(" ")).toBe(
+      "over over over flower flower seed seed seed over over over over"
     );
   });
 
-  it("grows the gourds through the summer and ripens them in autumn", () => {
-    expect(ALL.map((year) => year.gourds).join(" ")).toBe(
-      "none none none none none growing growing growing ripe ripe ripe none"
+  it("settles the young clams through the summer and has them grown in autumn", () => {
+    expect(ALL.map((year) => year.spat).join(" ")).toBe(
+      "none none none none none settling settling settling grown grown grown none"
     );
   });
 
-  it("keeps the bees in through the cold", () => {
-    expect(ALL.map((year) => year.bees).join(" ")).toBe(
-      "quiet quiet busy busy busy busy busy busy busy few few quiet"
+  it("keeps the fry away through the cold", () => {
+    expect(ALL.map((year) => year.fry).join(" ")).toBe(
+      "none none thick thick thick thick thick thick thick few few none"
     );
   });
 
@@ -76,10 +75,10 @@ describe("the slow year", () => {
       const next = yearOf(month + 1);
 
       return [
-        year.oranges !== next.oranges,
-        year.berries !== next.berries,
-        year.gourds !== next.gourds,
-        year.bees !== next.bees,
+        year.anemones !== next.anemones,
+        year.grass !== next.grass,
+        year.spat !== next.spat,
+        year.fry !== next.fry,
       ].filter(Boolean).length;
     });
 

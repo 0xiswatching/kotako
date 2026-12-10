@@ -17,13 +17,13 @@ const CREST = Math.max(...BED_RINGS.map(([, height]) => height));
 const CREST_OUT =
   BED_RADIUS * (BED_RINGS.find(([, height]) => height === CREST)?.[0] ?? 0);
 
-describe("Pikku's bed", () => {
+describe("Kotako's bed", () => {
   it("leaves the ground alone away from the cushion", () => {
     expect(bedLiftAt(BED_RADIUS + 1)).toBe(0);
     expect(bedLiftAt(40)).toBe(0);
   });
 
-  it("holds Pikku up in the middle, down inside its rim", () => {
+  it("holds Kotako up in the middle, down inside its rim", () => {
     expect(bedLiftAt(0)).toBeGreaterThan(0.1);
     expect(bedLiftAt(0)).toBeLessThan(CREST);
     expect(bedLiftAt(0)).toBeLessThan(bedLiftAt(CREST_OUT));
@@ -42,8 +42,8 @@ describe("Pikku's bed", () => {
     expect(steepest).toBeLessThan(0.01);
   });
 
-  it("has Pikku lie in the middle of it", () => {
-    const spot = SPOTS.sleeping?.at ?? PLACES.hollow;
+  it("has Kotako lie in the middle of it", () => {
+    const spot = SPOTS.sleeping?.at ?? PLACES.den;
 
     const off =
       Math.hypot(spot.x - BED_AT.x, spot.y - BED_AT.y) * METRES_PER_UNIT;

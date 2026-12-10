@@ -1,54 +1,115 @@
 ---
-title: How the island is drawn
-description: The island in three dimensions, made entirely in code, from the meadow and the weather to the camera and the animals.
+title: How the reef is drawn
+description: The reef in three dimensions, made entirely in code, from the coral and the light to the camera and the animals.
 sidebar:
   icon: mountain
 ---
 
-The island is drawn in your browser with [three.js](https://threejs.org). The server knows nothing about the picture: it sends the same small state as ever, and the viewer works out what to draw.
+The reef is drawn in your browser with [three.js](https://threejs.org). The server knows nothing about the picture: it sends the same small state as ever, and the viewer works out what to draw.
 
-The look is low-poly: broad flat facets, matte flat colours and one sun.
+The look is low-poly: broad flat facets, matte flat colours and one sun, which is somewhere above the water.
+
+:::note
+
+The picture began as the island of [Pikku](https://github.com/haydenbleasel/pikku), which Kotako was forked from, and was made over into the reef. The lie of the sea floor is the island's, and so are some names in the code, which `src/client/scene/drawn.ts` sets beside the reef's.
+
+:::
 
 ## Everything is made in code
 
-There are no model files and no textures. The ground, the trees, the buildings and Pikku are built from a few simple solids with broad facets, each facet one flat colour, and lit by one sun that crosses the sky with the island's clock.
+There are no model files and no textures. The sea floor, the corals, the wreck and Kotako are built from a few simple solids with broad facets, each facet one flat colour, and lit by one sun that crosses over the water with the reef's clock.
 
-The shapes come from a small kit in `src/client/scene/kit.ts`, and every colour from `palette.ts`.
+The forms come from a small kit in `src/client/scene/kit.ts`, and every colour from `palette.ts`.
 
-## The island is grown, not placed
+## Kotako is an octopus
 
-Where there is soil a meadow grows: tens of thousands of tufts of grass with flowers in drifts, thickest by the water. Trees stand in groves, with shrubs, ferns and reeds between them. None of it grows on a track, on the sand, or between the camera and Pikku.
+Kotako is a mantle on eight arms, each of five lengths that bend on their own, with a face on the front of the mantle: two big round eyes and a mouth under them. It is the colour of terracotta and stands about as high as the corals' lower branches.
 
-A few benches, walls, boats and signposts are set out by hand.
+Resting, its arms lie spread on the sand and are never quite still: the water moves them. It breathes, blinks, and looks about. It draws its arms half in to wait or to watch, and to sleep it sinks right down with every arm wrapped about it and its eyes shut. It bends over what it eats and passes it in with its two front arms, holds them to what it is making, and throws one arm up and waves it at the turtle.
 
-In the middle of the island's west, between the Soak, the Leafy Patch, the Hollow and the Cove, is an old orchard: a dozen orange trees in rows with thick grass under them, a ladder against one, baskets and a wheelbarrow of fruit, and a scarecrow whose shirt flaps in the wind. It is not one of the eight [places](/docs/island/places). It is one of [the landmarks](/docs/island/places#off-the-tracks) off the tracks, which Pikku can come across on a wander from the Leafy Patch, and then walk back out to, look round, think and wait at.
+### It has a face
 
-## One wind blows over all of it
+It is the face of a soft toy more than of an animal. The eyes are big and round and set flat into the skin, low on the mantle and wide apart, and each is nearly all dark, with two lights in it and a little pale round the edge. The darks of the two move together to look about, and always the same way. The lids are the skin closing over the eye: the upper ones come down level or at a slight tilt, the lower ones come up to give the eye a flat bottom, and an eye that is shut is a soft dark line, which hangs in its middle when it is shut from above and is an arch when it is shut from below. The mouth is small, a line that bends, opens a little and wavers and that is drawn up in its middle like a cat's when Kotako is content, with a tongue that can come out of it. There is a pink cheek under the outer corner of each eye, and it gets bigger with a blush. A face is how all of these are held, and Kotako has twenty:
 
-Grass, leaves, the flag and the washing on the line move together as gusts cross the island, harder on a breezy day. Clouds drift on the same wind and their shadows cross the ground.
+| Face | When Kotako wears it |
+| --- | --- |
+| Content | With nothing the matter and nothing much to do |
+| Happy | In a mood of 0.75 or more, or watching the animals or the view |
+| Delighted | Waving at the turtle, in a round of play, and for a moment now and then while happy or pleased with what it is making: both eyes shut to arches over an open smile |
+| Blissful | Soaking in the warm water, and listening: both eyes shut to hanging lines, over the cat's smile |
+| Curious | Looking round a place or inspecting something, and for a moment in the middle of a thought |
+| Surprised | For a moment at something on the panel, or at what it has found |
+| Focused | Thinking, writing on its phone, reading the panel and making a thing: the lids part down and tilted, and the tip of the tongue out at one corner |
+| Keen | On its way somewhere |
+| Sleepy | Short of rest, and on its way to bed |
+| Yawning | Every so often while sleepy or bored |
+| Asleep | Curled up, whatever else |
+| Hungry | Short of food |
+| Munching | Eating |
+| Grumpy | In a mood below -0.15, which is where the frown in the corner of the screen begins. It is a pout: tilted lids, pink cheeks and a small mouth turned down |
+| Lonely | Short of company |
+| Worried | Short of comfort, and in a surge unless it has settled out of the way. Its eyes dart from side to side |
+| Bored | Short of things to be curious about |
+| Smug | For a moment after writing a post, and now and then for no reason |
+| Silly | In a round of play, and now and then for nobody when it is content: a wink, the tongue out, and the head on one side |
+| Dizzy | At the end of each round of play: woozy, with its lids part down, its eyes going round together, its tongue lolling and its head swaying |
 
-## The weather and the hour show
+What Kotako is doing comes first. With nothing to do that has a face of its own, the face is for how it feels: a need shows once it is below 30%, the most pressing first (rest, food, company, comfort, then curiosity), and after the needs its mood. None of it is chance. The viewer works the face out from the world it already has, and the passing ones come and go by the scene's own clock, so two visitors may see a silly face at different moments but always for the same reasons.
 
-Mist gathers before dawn and lifts with the morning. The air shimmers on a hot afternoon. Rain greys the sky and falls on the whole island at once, and on the sea about it, whichever part of it is being looked at and from however far back. It stays off what has a roof over it: the Shed, the Cafe, its awning and its lean-to, the tarp in the Hollow, the shelter at the Lookout and the two parasols. After dark the lamps come on, the moon is up and fireflies come out where it is damp.
+A face comes over Kotako in about a third of a second and is never switched. Its skin goes with it, as an octopus's does: a slight flush when it is cross, and paler when it is worried, surprised or lonely. It blinks every four seconds or so, and every third blink is two.
 
-On a night with no rain the stars come out, the brightest first. There are 2,800 of them, the same for everyone and every night. Most are faint dots, about one in six is big enough to be drawn with four points, and some are blue, gold or rose. Over half lie in one river across the sky, which has a faint glow behind it and climbs out of the sea a quarter turn to either side of the moon. Each twinkles at its own pace, most of all low in the sky.
+### It swims
 
-The moon shows its phase, and the night is brighter the more of it is lit. The sea rises and falls with the tide: it is most plain at the Cove, where the water's edge moves several metres up and down the sand, Pikku's paddle and the fish move with it, and the rock pools low on the sand are uncovered at low water. See [Moon and tide](/docs/island/moon-and-tide#what-they-do-to-the-picture).
+Kotako crawls only to set off. A little over a second into a journey it lets go of the sand and swims as an octopus does: it turns its mantle to the way it is going, tips back until it is almost flat, and trails all eight arms behind it, about 80 cm over the sea floor with its shadow under it. It goes in strokes, four every five seconds. The arms open slowly and the mantle fills, then the arms snap shut, which sends it on a little way before it slows again. When it gets where it is going it comes down onto the sand, facing the way it came.
 
-What is in flower and in fruit follows [the year](/docs/island/the-year#what-it-does-to-the-picture): blossom and then oranges on the orange trees, flowers and then berries on the bushes at the Leafy Patch, gourds in the bed from summer, and bees about the hives in the warm months.
+A few steps from one spot to another at the same place are over before it has let go, so those it crawls, reaching with each arm in its own time.
 
-All of it follows the island's [clock](/docs/island/a-day), [weather](/docs/island/weather), [moon and tide](/docs/island/moon-and-tide) and [year](/docs/island/the-year), which the viewer works out for itself from the same rules the server uses.
+## The reef is grown, not placed
+
+Where there is soft sand sea grass grows: tens of thousands of tufts, thickest by the low water. Corals stand in thickets, with branching corals, brain corals, table corals, tube sponges and sea fans between them, and kelp stands tall where the floor falls away at the edges. None of it grows on a track or between the camera and Kotako.
+
+West of the middle of the reef, between the Warm Seep, the Clam Garden, the Den and the Shallows, is the anemone field: a dozen anemones in rows, each on a stone of its own, with a fat foot and a crown of soft arms that move in the water. They [keep the year](/docs/reef/the-year#what-it-does-to-the-picture). It is not one of the eight [places](/docs/reef/places). It is one of [the landmarks](/docs/reef/places#off-the-tracks) off the tracks, which Kotako can come across on a wander from the Clam Garden, and then go back out to, look round, think and wait at.
+
+## One current runs through all of it
+
+Sea grass, kelp, sea fans and the heads of the corals move together as the water passes over the reef, harder when the sea is murky or in a surge. The water itself wavers a little all the time, as it does to anyone looking through it.
+
+## It looks like water
+
+Three things say that all of this is under the sea, besides the colour of it:
+
+- **The light of the waves.** A net of bright lines plays over the sand and everything standing on it, wherever the sun reaches, and never stops moving. It is worked out on the graphics card for each point, so there is no picture of it to load. It is strongest at noon in a calm sea, faint in murky water, all but gone in a surge, and gone at night.
+- **Specks adrift.** Nine hundred of them hang in the water all round the camera, sinking very slowly and going with the current. There are more of them to see when the sea is murky.
+- **Bubbles.** Sixteen strings of them rise from the sand: three from the vents at the Warm Seep, one from the wreck, one from the mooring block, and the rest from here and there on the reef. Each bubble wobbles more and grows as it goes up, and is gone eleven metres above where it began.
+
+Overhead, the underside of the surface ripples, and the sun is a bright patch of it that the waves break up, never a disc.
+
+## The top of the water is near at the Shallows
+
+Over most of the reef the top of the water is too far up to be anything but light. Over the sand of the Shallows it is close overhead, and it is drawn: a thin sheet of broad facets, seen from beneath, that never stops moving and glints where a facet lies towards the light. It thins away to nothing round the edge of the Shallows.
+
+It stands higher and lower with [the tide](/docs/reef/moon-and-tide#what-they-do-to-the-picture): 3.2 metres up with the tide at its middle height, and 0.4 metres either side of that at the highest and lowest tides there are. Left alone, the camera is under it wherever Kotako stops at the Shallows.
+
+The tide pools are a stack of flat-topped rocks beside the Shallows that stands up off the sand as high as the top of the water. Each climbs by two steps of the reef's pale stone, with a coral or a sponge on the lowest, and only its top is dark and wet. For most of the day the sea is over it. When the tide is well out the tops of the rocks come through the sheet, with the water left in the hollows of them, a starfish in the biggest, and limpets and weed round it.
+
+## The sea and the hour show
+
+The reef is seen from under the water. All round it the water closes in to its own colour: bright blue-green by day, deep blue at night, and never a sky. Overhead is the underside of the surface, which is paler. Red is the first colour water takes out of light, so everything is a little bluer than it would be in air.
+
+[The state of the sea](/docs/reef/the-sea#what-it-does-to-the-picture) shows in the water. When it is murky nothing is seen more than a little way off. In a surge it is dark and thick. When it is warm it is bright and still.
+
+The water is thicker before dawn and clears with the morning. After dark the one lamp comes on, which is the panel on the mooring block, and sparks of blue light drift where the grass is thick. The night is brighter the more of [the moon](/docs/reef/moon-and-tide#what-they-do-to-the-picture) is lit, though the moon is not seen, and neither are the stars.
+
+All of it follows the reef's [clock](/docs/reef/a-day), [sea](/docs/reef/the-sea), [moon](/docs/reef/moon-and-tide) and [year](/docs/reef/the-year), which the viewer works out for itself from the same rules the server uses.
 
 ## The picture is finished after it is drawn
 
 Once the world is drawn, the picture is worked on before it reaches the screen:
 
 - the corners where things meet are darkened;
-- shafts of light come in when the sun is low;
+- shafts of light come down through the water, strongest when the sun is low;
 - bright things glow;
 - and the whole is graded.
-
-The sea shows what stands over it, foams at the shore and glitters under the sun. Its colours and its foam are worked out from how deep the water is where the tide has it, so the pale shallows and the white edge move with the water. It is one flat sheet that knows nothing of hulls, so the boat moored at the jetty has a lid from gunwale to gunwale that is drawn as nothing at all and that the sea is not drawn through. Without it the boat would look swamped.
 
 ## It asks less of a small machine
 
@@ -58,13 +119,13 @@ There are three levels of picture, and a device starts on one by what it says of
 | --- | --- | --- | --- |
 | Starts on | A computer with eight or more cores | A smaller computer, or a phone with eight or more cores | A smaller phone |
 | Finished after drawing | Yes, with smoothed edges | Yes | No |
-| The sea shows what is over it | Yes | Yes | No |
-| Grass and flowers grown | All | Six tenths | Three tenths |
+| Sea grass grown | All | Six tenths | Three tenths |
+| [Fish roving over the reef](#fish-rove-over-the-reef) | 82 | 52 | 30 |
 | Shadows | Finest | Finer | Coarse |
 
 Any device that cannot keep up is stepped down while it runs: two and a half seconds of frames slower than 28 a second moves it to the next level down. Frames that come late while the window is changing size are not counted.
 
-The island is built again for the level below, which takes a second or so. The last picture stays up until the new one is ready. The same happens when the island's calendar turns over a month, as what is in flower and in fruit is built into the scenery.
+The reef is built again for the level below, which takes a second or so. The last picture stays up until the new one is ready. The same happens when the reef's calendar turns over a month, as what the year has brought is built into the scenery.
 
 ## It times itself
 
@@ -76,69 +137,85 @@ The picture takes up a new size, or a new number of pixels, only as its next fra
 
 While the edge of a window is dragged, the picture is not made again for every size it passes through. It is made for the first, and then for the size the window stops at, 0.15 seconds after the last change. In between, the picture it has is stretched to fit. The camera looks at the window's real size all the while, so nothing is squashed.
 
-## The camera stays with Pikku
+## The camera stays with Kotako
 
-The camera stands side-on at Pikku's eye level, a little behind, and leaves room in the picture for what Pikku is looking at. Each place has a side it likes to be seen from.
+The camera stands side-on at Kotako's eye level, a little behind, and leaves room in the picture for what Kotako is looking at. Each place has a side it likes to be seen from.
 
-A visitor can look around: drag to swing the camera, and pinch or scroll to move in and out. Pulled right back, the island is seen from above with north at the top and the places named. Left alone, the camera drifts back. It never goes under the ground or the sea, wherever the tide has it, and never looks quite straight down.
+A visitor can look around: drag to swing the camera, and pinch or scroll to move in and out. Pulled right back, the reef is seen from above with north at the top and the places named. Left alone, the camera drifts back. It never goes under the sand, and never looks quite straight down.
 
-When one of the almanac's pages is open, the picture moves over so that Pikku is not behind it.
+When one of the pages is open beside the reef, the picture moves over so that Kotako is not behind it.
 
 ## The places are the world's own
 
-Where Pikku is, and when, comes from the simulation. The scene adds the staging: Pikku walks over to the water to drink, stands at the end of the bench to make something, sits down on its haunches to wait or to watch the animals, and curls up on the bed in the Hollow to sleep. Out at [a landmark](/docs/island/places#off-the-tracks) Pikku stands a step or two back from it, looking at it, and walks out and back over open ground that no tree or shrub grows on. The bed is a round blue cushion, plump at the rim, and Pikku lies down in the middle of it.
+Where Kotako is, and when, comes from the simulation. The scene adds the staging: Kotako goes over to the vent to soak, to the hold of the wreck to make something, settles with its arms drawn in to wait or to watch the animals, and curls up in the Den to sleep. Out at [a landmark](/docs/reef/places#off-the-tracks) Kotako stops a little way back from it, looking at it, and goes out and back over open sand that nothing grows on.
 
-A Pikku with [a name on X](/docs/mind/x) writes there on a phone, wherever it happens to be. The phone is a small dark handset with a lit screen. It comes out on the ground in front of Pikku, propped up on a stand, and Pikku bends its head to it and prods at it with its nose now and then. When Pikku is done it is put away.
+A Kotako with [a name on X](/docs/mind/x) writes there on a phone, wherever it happens to be. The phone is a small dark handset with a lit screen. It comes out on the sand in front of Kotako, propped up on a stand, and Kotako bows to it and prods at it with an arm now and then. When Kotako is done it is put away.
 
-Each place has somewhere to sit, and Pikku goes over to it to wait:
+What stands at each place:
 
-| Place           | Where Pikku sits                     | Overhead           |
-| --------------- | ------------------------------------ | ------------------ |
-| The Hollow      | On the mat in front of the bed       | The tarp           |
-| The Leafy Patch | Beside the fire                      | Nothing            |
-| The Lookout     | In front of the bench in the shelter | The shelter's roof |
-| The Soak        | On the bank, back from the water     | Nothing            |
-| The Shed        | Just inside its open front           | The Shed's roof    |
-| The Cafe        | At the table out the front           | A parasol          |
-| The Jetty       | On the planks, between two posts     | Nothing            |
-| The Cove        | On the towel                         | A parasol          |
+| Place | What is there |
+| --- | --- |
+| The Den | Boulders set in a ring with a slab of rock across them, and a round nest under it that Kotako sleeps in. A tube sponge and a brain coral grow beside it, and the [doorstep](/docs/viewer/interface#the-doorstep) of stacked shells is a few steps off |
+| The Clam Garden | A patch of pale sand with clams dug in all over it, showing only their blue lips, and a giant clam at three of its corners. Mussels grow in bunches on the stones round its edge, and sea grass stands along its far side. Where Kotako eats there is a flat rock with a clam lying open on it and two mussels beside that, and a heap of empty shells beyond it. The garden eels stand near by |
+| The Drop-off | A ledge of rock to settle under, and two tall sea fans that stand where the floor falls away |
+| The Warm Seep | A pool in a ring of stones with two vent sponges beside it, and clumps of tube worms along its far side: pale tubes, each with a red plume at its mouth |
+| The Wreck | A wooden boat on her side, with the planking gone from one side of her so that her hold lies open, and a plank across two of her ribs for a bench |
+| The Mooring | A concrete block with a chain going up from it to a buoy far overhead, and beside it the buoy's instrument panel on a post, whose glass is lit after dark |
+| The Pass | A spur of the reef's own rock, worn flat on top, that runs nineteen metres out into the gap and stands on the sea floor all the way. Steps of rock lie against its sides with a sponge or a coral on them, and sea whips grow along both its edges, all bent the same way. The turtle comes in beside it |
+| The Shallows | Open sand in low water, with [the top of the water](#the-top-of-the-water-is-near-at-the-shallows) close overhead and the stack of rocks that holds the tide pools |
 
-When it rains, Pikku comes in to a seat with something over it and sits down there: to idle, to take in the view at the Lookout and to listen to the radio at the Cafe. Whatever else Pikku is doing is done where it always is, and at the three places with nothing overhead Pikku stays out in the rain.
+When the sea is in a surge, Kotako goes in under something to idle, to take in the view at the Drop-off and to listen to the buoy at the Mooring. Whatever else Kotako is doing is done where it always is.
 
-The staging knows when a thing will end, and has Pikku back at the place by then. When something happens that it could not see coming, such as a sit that is cut short or the rain starting, Pikku walks from where it is to where it should be, a little faster than usual, and does not jump there.
+The staging knows when a thing will end, and has Kotako back at the place by then. When something happens that it could not see coming, such as a stay that is cut short or a surge starting, Kotako goes from where it is to where it should be, a little faster than usual, and does not jump there.
 
-The bed is the middle of a small camp. A tarp is pitched over it on four poles, high at the front and low at the back, with a row of pennants along its front edge and a lantern at one corner. Under the tarp are a crate with a mug and two books on it, a trunk with blankets folded on its lid, a basket of things to eat, a jar of water and a plant in a pot on a stump. A striped mat lies in front of the cushion. At the edge of the camp, where the paving begins, a blue letterbox stands on a post. Its red flag is up while there is [post in it](/docs/viewer/interface#the-letterbox).
+## A turtle comes through the Pass
 
-The Leafy Patch is a bed of leaves inside a fence, planted to be eaten from: berry bushes along the fence, a row of cabbages and a few gourds among the leaves. Pikku eats out of an enamel bowl with a blue rim, heaped with berries and set down in the leaves where Pikku's nose comes to. A pot hangs from three poles over a small fire in a ring of stones, a few steps beyond it. The fire glows after dark and lights the ground about it, as the lamps do.
-
-The Cafe is a plastered building with a tiled roof and a striped awning over the hatch it serves from. The radio stands on the counter, between a coffee machine and a cake. A table and two stools are set out the front under a blue parasol, with a chalkboard on the wall behind them. A sign with a cup on it hangs by the door, and the old computer is under a lean-to at the side.
-
-The Lookout has a shelter a little way down from the top of the hill: a tiled roof on four posts over a stone floor, open all round, with a bench that looks south over the rest of the island.
+When Kotako goes to the Pass to [watch the turtle go by](/docs/reef/places), a green turtle glides in from the open water, hangs a while off the end of the spur, turns about and goes out again. It is there only for as long as Kotako is watching it.
 
 ## The animals are the scene's own
 
-The world says only which [animals](/docs/island/neighbours) live beside which place. The scene gives each lot a patch of ground and works out from the time alone where every one of them is: sitting, nibbling, croaking or pecking, then a hop or a short flight to another spot. Rabbits and birds settle from eight in the evening and stir at a quarter past five, and the frogs stay up.
+The world says only which [animals](/docs/reef/neighbours#in-the-picture) live beside which place. The scene gives each lot a patch of sand and works out from the time alone where every one of them is. The garden eels stand in their burrows, swaying, and stretch up tall now and then. The hermit crabs scuttle from spot to spot, pick at the sand and rear up to look about. The cleaner shrimp pick at the sand, wave their long feelers, and swim up for anything further than a few steps. The eels draw down into the sand from eight in the evening and are up again at a quarter past five, and the crabs and the shrimp stay up.
 
-Nothing about them is kept from one moment to the next. Each viewer works them out from its own clock, which starts when the page is opened, so two people watching see the same animals at the same places but not the same rabbit on the same spot.
+Nothing about them is kept from one moment to the next. Each viewer works them out from its own clock, which starts when the page is opened, so two people watching see the same animals at the same places but not the same crab on the same spot.
 
-## Fish swim round the island
+Small bright fish dart about over the sea grass by day, the fry gather in three clouds when [the year](/docs/reef/the-year) has them out, and seven rays glide high over the reef, dark against the light.
 
-Sixteen schools of fish swim in the sea: fourteen round the island and two in the shallows of the Cove, which are the ones Pikku can [sit with](/docs/island/neighbours). There are four kinds: small silver ones, deep-bodied amber ones, a few big blue ones and small gold ones. A school has between three and eleven fish, and there are 117 in all.
+## Fish swim round the reef
 
-Each school goes round and round its own stretch of water, the fish strung out one behind another with the inner ones on a tighter turn. They swim a hand's width or two under the top of the water, and a silver one jumps clear of it now and then. Like the animals on the land, where each fish is comes from the viewer's clock alone.
+Sixteen schools of fish swim over the sand: fourteen round the reef and two in the low water of the Shallows, which are the ones Kotako can [sit with](/docs/reef/neighbours). There are four kinds: small silver ones, deep-bodied amber ones, a few big blue ones and small gold ones. A school has between three and eleven fish, and there are 117 in all.
 
-Round the island the schools keep about five metres off the shore, which is past the slabs of stone at the water's edge and the shelves under the shallows, so that no fish swims through one.
+Each school goes round and round its own stretch of water, the fish strung out one behind another with the inner ones on a tighter turn. Like the other animals, where each fish is comes from the viewer's clock alone. They are drawn a little thin, and thinner after dark.
 
-The sea is drawn thicker to look through the deeper its bed is, which would hide a fish that swims just under the top of deep water. So the fish are drawn after the sea and a little thin, and thinner after dark, when less is seen through the water.
+Round the reef the schools keep about five metres off its edge, which is past the slabs of stone there, so that no fish swims through one.
+
+## Fish rove over the reef
+
+The schools keep to the open water off the reef's edge. Over the reef itself there are other fish, which are seen close to and are drawn solid, each with an eye. There are four kinds: stripy yellow ones with dark bands, round puffy ones the pink of a shell, long slim green ones, and tiny violet darters with fins like embers.
+
+They go in thirty bands. Three keep to each place, about the spots where Kotako is most often found there: the place itself, where it sits (or where it wanders to, where it sits under cover), and the patch its [animals](#the-animals-are-the-scenes-own) keep to. The fish of such a band are spread all the way round a small loop, three or four metres out from its middle and set a little off the spot, so that some of them are in front of Kotako whichever way it is looked at from. Six more bands range wide over the ground between the places, three fish to each, strung out one behind another.
+
+A loop is never quite a circle, each fish drifts in and out across it and rises and falls as it goes, and each kind keeps its own pace: the puffers bumble along at a third of a metre a second and the slim ones glide at nearly a metre. They keep from a hand's width to about two and a half metres over the sea floor. Every loop is laid clear of whatever has a roof, so no fish swims through a wall. A fish gives way to two things as it swims: it goes round Kotako's head, no nearer than a metre, and it does not come within about two and a half metres of whoever is looking, where the smallest of them would hide half the reef.
+
+There are 82 of them on a machine that draws the full picture, 52 on the lean one and 30 on the plain one. Like the other animals they come from the viewer's own clock.
+
+## A whale goes by overhead
+
+A whale swims over the reef with her calf at her side. She is ten metres long and round: a blue back, a pale belly with a groove down each side of it, flippers that are pale underneath, a small dark eye with a light in it, a mouth that turns up at the corner and pink in her cheek. The calf is the same whale at less than half the size, and beats its tail nearly twice as fast.
+
+Her round is a figure of eight laid over the whole reef, six to eight metres over the top of it, which is over the tops of the corals. It takes five minutes. She crosses the middle of the reef twice in a round and turns over each end of it once, and in every round she comes within about twenty metres of every place: over the Shallows, the Clam Garden and the Warm Seep, and past the top of the Drop-off at the height of its hill. She swims at between one and a little over two metres a second, leans into her turns, and rises and falls a little as she goes.
+
+Nothing brings her in or takes her away. She is always somewhere over the reef, and the [water](#it-looks-like-water) does the rest: far off she is a pale shape in it, and in murky water she is lost sooner. By night she is a dark shape against the dark.
+
+Where she is on her round comes from the hour on the reef's clock, as what Kotako is doing does, so everyone watching sees her in the same water, and she is where she was at the same hour the day after. On a reef whose [clock is hurried](/docs/running/development), so is she. Her tail beats to the viewer's own clock. The camera cannot be tipped up to look at her from underneath: she is seen at the top of the picture as she comes and goes, and from above when the camera is pulled back.
 
 ## It moves less when asked
 
-With reduced motion turned on, what is alive keeps moving, and so do the sea and the rain. Nothing sways in the wind once it has dropped, which takes a few seconds, and the flag and the washing hang. The heat does not shimmer, the stars do not twinkle and the camera does not drift back by itself. See [Built to be usable](/docs/viewer/interface#built-to-be-usable).
+With reduced motion turned on, what is alive keeps moving, and Kotako still swims. Nothing sways in the current once it has dropped, which takes a few seconds. The water does not waver, the light of the waves is held still, the specks and the bubbles stay where they are, and the camera does not drift back by itself. See [Built to be usable](/docs/viewer/interface#built-to-be-usable).
 
 ## The studio
 
-In development, `/studio` shows the island with Pikku doing any one thing, at any hour and in any weather. It is the way to look at a change to the scene, by day and by night. It is not part of the built site. See [The studio](/docs/running/development#the-studio).
+In development, `/studio` shows the reef with Kotako doing any one thing, at any hour and in any state of the sea. It is the way to look at a change to the scene, by day and by night. It is not part of the built site. See [The studio](/docs/running/development#the-studio).
 
 ## Where it is written
 
-`src/client/scene/` holds all of it. `island-scene.tsx` puts the scene on the page, `stage.ts` builds it, and most other files are one part of the island each: `terrain.ts`, `meadow.ts`, `water.ts`, `sky.ts`, `pikku.ts`, `camera.ts`.
+`src/client/scene/` holds all of it. `island-scene.tsx` puts the scene on the page, `stage.ts` builds it, and most other files are one part of the reef each: `kotako.ts` is the octopus, `face.ts` chooses its face and `features.ts` draws it, `reef.ts` the corals and what stands at each place, `anemones.ts` the anemone field, `clam-garden.ts` the Clam Garden, `spur.ts` the spur at the Pass, `surface.ts` the top of the water and `rock-pools.ts` the tide pools, `light.ts` the light under the water, `caustics.ts` the light of the waves, `adrift.ts` the specks and the bubbles, `animals.ts` the crabs, the eels and the shrimp, `ferry.ts` the turtle, `fish.ts` the fish, with `schools.ts` and `rovers.ts` for where they swim, `whale.ts` the whale, and `terrain.ts`, `meadow.ts` and `camera.ts` what their names say. `drawn.ts` sets the names the code kept from the island beside the reef's.

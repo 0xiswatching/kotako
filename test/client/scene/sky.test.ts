@@ -118,11 +118,11 @@ const moonShownAt = (hour: number, weather: Weather): number =>
 
 /** Where the edge of the light lies on a moon: 1 with none of it lit, -1 with all. */
 const turnOf = (moon: MoonFace): number =>
-  told(skyIn(lightAt(0, "clear", moon)).dome.material.uniforms.uMoonTurn);
+  told(skyIn(lightAt(0, "calm", moon)).dome.material.uniforms.uMoonTurn);
 
 /** Which side of a moon is the lit one: 1 is the right, and -1 the left. */
 const litSideOf = (moon: MoonFace): number =>
-  told(skyIn(lightAt(0, "clear", moon)).dome.material.uniforms.uMoonSide);
+  told(skyIn(lightAt(0, "calm", moon)).dome.material.uniforms.uMoonSide);
 
 /** Has the stars drawn into a picture with this many pixels to one of the page's. */
 const drawnAt = (stars: Drawn["stars"], pixelRatio: number): void => {
@@ -229,8 +229,8 @@ describe("the sky through the day and the weather", () => {
   it("is the colour of the light there is, overhead and down at the horizon", () => {
     const sky = createSky();
     const { uniforms } = drawnOf(sky).dome.material;
-    const fine = lightAt(12, "clear");
-    const wet = lightAt(12, "rain");
+    const fine = lightAt(12, "calm");
+    const wet = lightAt(12, "surge");
     sky.update(fine, 0);
     const fair = [toldThree(uniforms.uZenith), toldThree(uniforms.uHorizon)];
     sky.update(wet, 0);
@@ -242,7 +242,7 @@ describe("the sky through the day and the weather", () => {
   });
 
   it("has the sun in it by day, where the light comes from and of its colour", () => {
-    const morning = lightAt(9, "hot");
+    const morning = lightAt(9, "warm");
     const { uniforms } = skyIn(morning).dome.material;
 
     expect(told(uniforms.uDay)).toBe(1);
@@ -251,7 +251,7 @@ describe("the sky through the day and the weather", () => {
   });
 
   it("has the moon in it after dark, low in the sky where it is seen", () => {
-    const { uniforms } = skyIn(lightAt(0, "clear", HALF)).dome.material;
+    const { uniforms } = skyIn(lightAt(0, "calm", HALF)).dome.material;
 
     expect(told(uniforms.uDay)).toBe(0);
     expect(told(uniforms.uMoonShown)).toBe(1);
@@ -259,11 +259,11 @@ describe("the sky through the day and the weather", () => {
   });
 
   it("brings the moon up as the night comes on, and never by day or through rain", () => {
-    expect(moonShownAt(13, "clear")).toBe(0);
-    expect(moonShownAt(20.8, "clear")).toBeGreaterThan(0);
-    expect(moonShownAt(20.8, "clear")).toBeLessThan(1);
-    expect(moonShownAt(23, "breezy")).toBe(1);
-    expect(moonShownAt(23, "rain")).toBe(0);
+    expect(moonShownAt(13, "calm")).toBe(0);
+    expect(moonShownAt(20.8, "calm")).toBeGreaterThan(0);
+    expect(moonShownAt(20.8, "calm")).toBeLessThan(1);
+    expect(moonShownAt(23, "murky")).toBe(1);
+    expect(moonShownAt(23, "surge")).toBe(0);
   });
 
   it("lights as much of the moon's face as is lit tonight", () => {
@@ -280,8 +280,8 @@ describe("the sky through the day and the weather", () => {
   });
 
   it("brings the stars out after dark, with less of their light the brighter the moon", () => {
-    const dark = skyIn(lightAt(23, "clear", NEW));
-    const moonlit = skyIn(lightAt(23, "clear", FULL));
+    const dark = skyIn(lightAt(23, "calm", NEW));
+    const moonlit = skyIn(lightAt(23, "calm", FULL));
     const shown = told(moonlit.stars.material.uniforms.uShown);
 
     expect(dark.stars.visible).toBeTruthy();
@@ -293,8 +293,8 @@ describe("the sky through the day and the weather", () => {
   });
 
   it("puts the stars away by day and in the rain", () => {
-    const noon = skyIn(lightAt(12, "clear", NEW));
-    const wet = skyIn(lightAt(23, "rain", NEW));
+    const noon = skyIn(lightAt(12, "calm", NEW));
+    const wet = skyIn(lightAt(23, "surge", NEW));
 
     expect(noon.stars.visible).toBeFalsy();
     expect(told(noon.stars.material.uniforms.uShown)).toBe(0);
@@ -306,8 +306,8 @@ describe("the sky through the day and the weather", () => {
   it("stops drawing the stars for the last trace of their light before sunrise", () => {
     const sky = createSky();
     const { stars } = drawnOf(sky);
-    const fading = lightAt(5.3, "clear", NEW);
-    const last = lightAt(5.55, "clear", NEW);
+    const fading = lightAt(5.3, "calm", NEW);
+    const last = lightAt(5.55, "calm", NEW);
     sky.update(fading, 0);
     const stillOut = stars.visible;
     sky.update(last, 0);
@@ -321,7 +321,7 @@ describe("the sky through the day and the weather", () => {
   it("twinkles the stars by the scene's clock, and holds them still when it stops", () => {
     const sky = createSky();
     const { stars } = drawnOf(sky);
-    const night = lightAt(23, "clear");
+    const night = lightAt(23, "calm");
     sky.update(night, 12.5);
     const twinkling = told(stars.material.uniforms.uSeconds);
     sky.update(night, 0);

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 
 import { Menu } from "../../../src/client/hud/menu.tsx";
-import { CODE, SUPPORT } from "../../../src/client/routes.ts";
+import { ACCOUNT } from "../../../src/client/routes.ts";
 import type { PanelId } from "../../../src/client/routes.ts";
 import { draw, withPage } from "../page.ts";
 import { click, named, wordsOf } from "./on-the-page.ts";
@@ -19,14 +19,17 @@ const onOpen = (panel: PanelId | null): void => {
 const way = (link: Element): string =>
   `${link.getAttribute("aria-label")} at ${link.getAttribute("href")}`;
 
-describe("the buttons in the top corner", () => {
+describe("the bar of slots along the foot, to the pages", () => {
   afterEach(() => {
     opened.length = 0;
   });
 
-  it("has a way to each page of the almanac, then to the docs, to supporting Pikku and to its code", async () => {
-    const within = await draw(<Menu onOpen={onOpen} open={null} waiting={0} />);
-    const menu = named(within, "More about Pikku");
+  it("has a way to each page, then to the docs and to its account on X", async () => {
+    const within = await draw(
+      <Menu coin={false} onOpen={onOpen} open={null} waiting={0} />
+    );
+
+    const menu = named(within, "More about Kotako");
 
     expect([...menu.querySelectorAll("a")].map(way)).toStrictEqual([
       "Diary at /diary",
@@ -35,13 +38,15 @@ describe("the buttons in the top corner", () => {
       "Gifts at /gifts",
       "Brain at /brain",
       "Docs, in a new tab at /docs",
-      `Support Pikku, in a new tab at ${SUPPORT.href}`,
-      `Pikku on GitHub, in a new tab at ${CODE.href}`,
+      `Kotako on X, in a new tab at ${ACCOUNT.href}`,
     ]);
   });
 
-  it("opens a page over the island when its button is pressed, and goes nowhere", async () => {
-    const within = await draw(<Menu onOpen={onOpen} open={null} waiting={0} />);
+  it("opens a page over the reef when its button is pressed, and goes nowhere", async () => {
+    const within = await draw(
+      <Menu coin={false} onOpen={onOpen} open={null} waiting={0} />
+    );
+
     const pressed = await click(named(within, "Diary"));
 
     expect(opened).toStrictEqual(["diary"]);
@@ -50,7 +55,7 @@ describe("the buttons in the top corner", () => {
 
   it("opens another page in place of the one that is open", async () => {
     const within = await draw(
-      <Menu onOpen={onOpen} open="diary" waiting={0} />
+      <Menu coin={false} onOpen={onOpen} open="diary" waiting={0} />
     );
 
     await click(named(within, "Gallery"));
@@ -60,7 +65,7 @@ describe("the buttons in the top corner", () => {
 
   it("shuts the page that is open when its own button is pressed", async () => {
     const within = await draw(
-      <Menu onOpen={onOpen} open="diary" waiting={0} />
+      <Menu coin={false} onOpen={onOpen} open="diary" waiting={0} />
     );
 
     await click(named(within, "Diary"));
@@ -70,7 +75,7 @@ describe("the buttons in the top corner", () => {
 
   it("marks the button of the page that is open, and no other", async () => {
     const within = await draw(
-      <Menu onOpen={onOpen} open="gallery" waiting={0} />
+      <Menu coin={false} onOpen={onOpen} open="gallery" waiting={0} />
     );
 
     const current = [...within.querySelectorAll('[aria-current="page"]')];
@@ -78,24 +83,52 @@ describe("the buttons in the top corner", () => {
     expect(current).toStrictEqual([named(within, "Gallery")]);
   });
 
-  it("names each button for whoever points at it, but the one whose page is open", async () => {
+  it("names each slot over it, for where its name is not written under it", async () => {
     const within = await draw(
-      <Menu onOpen={onOpen} open="gallery" waiting={0} />
+      <Menu coin={false} onOpen={onOpen} open="gallery" waiting={0} />
+    );
+
+    const sides = [...within.querySelectorAll<HTMLElement>("p")].map(
+      (tip) => tip.dataset.side
     );
 
     expect(wordsOf(within, "p")).toStrictEqual([
       "Diary",
       "Memories",
+      "Gallery",
       "Gifts",
       "Brain",
       "Docs",
-      "Support Pikku",
-      "Pikku on GitHub",
+      "Kotako on X",
+    ]);
+    expect(new Set(sides)).toStrictEqual(new Set(["above"]));
+  });
+
+  it("writes each slot's name under its picture, but for X, which its mark names", async () => {
+    const within = await draw(
+      <Menu coin={false} onOpen={onOpen} open={null} waiting={0} />
+    );
+
+    const names = [...within.querySelectorAll("a")].map(
+      (link) => link.textContent
+    );
+
+    expect(names).toStrictEqual([
+      "Diary",
+      "Memories",
+      "Gallery",
+      "Gifts",
+      "Brain",
+      "Docs",
+      "",
     ]);
   });
 
   it("leaves a click that asks for a new tab or window to the browser", async () => {
-    const within = await draw(<Menu onOpen={onOpen} open={null} waiting={0} />);
+    const within = await draw(
+      <Menu coin={false} onOpen={onOpen} open={null} waiting={0} />
+    );
+
     const diary = named(within, "Diary");
 
     const clicks = [
@@ -109,40 +142,56 @@ describe("the buttons in the top corner", () => {
     expect(opened).toStrictEqual([]);
   });
 
-  it("prints how many gifts are in the letterbox on the way to the gifts", async () => {
-    const within = await draw(<Menu onOpen={onOpen} open={null} waiting={3} />);
-
-    expect(named(within, "Gifts, 3 in the letterbox").textContent).toBe("3");
-    expect(wordsOf(within, "p")).toContain("Gifts: 3 in the letterbox");
-  });
-
-  it("prints nothing on it while the letterbox is empty, or on any other button", async () => {
-    const within = await draw(<Menu onOpen={onOpen} open={null} waiting={0} />);
-
-    const waiting = await draw(
-      <Menu onOpen={onOpen} open={null} waiting={3} />
+  it("prints how many gifts are on the doorstep on the way to the gifts", async () => {
+    const within = await draw(
+      <Menu coin={false} onOpen={onOpen} open={null} waiting={3} />
     );
 
-    expect(named(within, "Gifts").textContent).toBe("");
-    expect(named(waiting, "Diary").textContent).toBe("");
+    expect(named(within, "Gifts, 3 on the doorstep").textContent).toBe(
+      "Gifts3"
+    );
+    expect(wordsOf(within, "p")).toContain("Gifts: 3 on the doorstep");
   });
 
-  it("opens the docs, the way to support Pikku and its code in a tab of their own", async () => {
-    const within = await draw(<Menu onOpen={onOpen} open={null} waiting={0} />);
+  it("prints no number on it while the doorstep is empty, or on any other way", async () => {
+    const within = await draw(
+      <Menu coin={false} onOpen={onOpen} open={null} waiting={0} />
+    );
+
+    const waiting = await draw(
+      <Menu coin={false} onOpen={onOpen} open={null} waiting={3} />
+    );
+
+    expect(named(within, "Gifts").textContent).toBe("Gifts");
+    expect(named(waiting, "Diary").textContent).toBe("Diary");
+  });
+
+  it("has a way to the treasure as well, on a reef with a coin", async () => {
+    const within = await draw(
+      <Menu coin onOpen={onOpen} open={null} waiting={0} />
+    );
+
+    await click(named(within, "Treasure"));
+
+    expect(named(within, "Treasure").getAttribute("href")).toBe("/treasure");
+    expect(opened).toStrictEqual(["treasure"]);
+  });
+
+  it("opens the docs and its account on X in a tab of their own", async () => {
+    const within = await draw(
+      <Menu coin={false} onOpen={onOpen} open={null} waiting={0} />
+    );
 
     const apart = [
       named(within, "Docs, in a new tab"),
-      named(within, "Support Pikku, in a new tab"),
-      named(within, "Pikku on GitHub, in a new tab"),
+      named(within, "Kotako on X, in a new tab"),
     ];
 
     expect(apart.map((link) => link.getAttribute("target"))).toStrictEqual([
       "_blank",
       "_blank",
-      "_blank",
     ]);
     expect(apart.map((link) => link.getAttribute("rel"))).toStrictEqual([
-      "noopener noreferrer",
       "noopener noreferrer",
       "noopener noreferrer",
     ]);

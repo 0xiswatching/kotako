@@ -1,5 +1,5 @@
 /**
- * What the browser keeps for the island from one visit to the next: a word
+ * What the browser keeps for the reef from one visit to the next: a word
  * or two under a name, such as whether sound was wanted. Some browsers keep
  * nothing, or will not say what they kept, and there it is as if nothing
  * had been: whatever was to be remembered is asked or said again.

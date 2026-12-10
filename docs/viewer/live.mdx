@@ -13,37 +13,42 @@ The server holds the world, and every viewer is connected to it over a WebSocket
 
 |  |  |
 | --- | --- |
-| `creature` | A snapshot of Pikku: what Pikku is doing, since when and until when, the needs at that moment, and when Pikku was born |
+| `creature` | A snapshot of Kotako: what Kotako is doing, since when and until when, the needs at that moment, and when Kotako was born |
 | `seed` | The world's seed, which decides the weather |
-| `clockScale` | How fast the island's clock runs. 1 unless it is sped up in development |
-| `thought` | What Pikku thought on the latest turn, or nothing if the turn was a quiet one |
-| `said` | What Pikku said out loud on its latest turn, or nothing |
+| `clockScale` | How fast the reef's clock runs. 1 unless it is sped up in development |
+| `thought` | What Kotako thought on the latest turn, or nothing if the turn was a quiet one |
+| `said` | What Kotako wrote in ink on its latest turn, or nothing |
 | `events` | The eight most recent things that happened |
-| `gifts` | What is in the letterbox, and the last few things Pikku kept |
+| `gifts` | What is on the doorstep, and the last few things Kotako kept |
+| `coin` | On a reef with [a coin](/docs/running/coin): its largest holders, when one last bought a good deal, and what the treasury holds |
 
-The connection is read-only. Nothing a viewer sends can change the world.
+Nothing a viewer sends can change the world. The one thing the server listens for is what a visitor asks of [the fish they swim as](/docs/viewer/fish), and a fish is not part of the world: it runs the same with none.
+
+## The fish
+
+The fish come apart from the state, in a message of their own, `{ "type": "kotako:fish", "fish": [ … ] }`, which is sent whenever one comes, goes or does anything. Each fish is sent as a swim is: where it set off from, where it is going and when it set off, or that it keeps by Kotako, so the viewer works out where it is now as it does for Kotako. A viewer is told which fish is its own, if any, in `{ "type": "kotako:you", … }`.
 
 ## Working out the rest
 
 A snapshot says what was true at one moment. From it, the viewer works out what is true now:
 
-- **Where Pikku is.** A walk is a route, a start and an end, so the point Pikku has reached is a matter of arithmetic.
-- **How Pikku is.** The needs drift at known rates from the snapshot, and mood and energy follow from the needs.
+- **Where Kotako is.** A crawl or a swim is a route, a start and an end, so the point Kotako has reached is a matter of arithmetic.
+- **How Kotako is.** The needs drift at known rates from the snapshot, and mood and energy follow from the needs.
 - **The weather and the light.** Both come from the time and the seed.
 
 The viewer does this with the very same code the server uses. `src/world/` is plain TypeScript with no dependencies, shared by both, and it never asks the machine it is on for the time or for a random number. Give it the same moment and the same seed and it gives the same answer everywhere.
 
-So a hundred viewers can watch a walk at sixty frames a second while the server sends nothing at all.
+So a hundred viewers can watch a crawl at sixty frames a second while the server sends nothing at all.
 
 ## One clock
 
-Each device has its own idea of the time, and some are minutes out. So the viewer never uses its own clock for the time on the island.
+Each device has its own idea of the time, and some are minutes out. So the viewer never uses its own clock for the time on the reef.
 
-As a viewer connects, the server tells it the world's time. The viewer notes when it heard that, and counts on from there. A device with the wrong time, or in another time zone, still shows the island's time, in step with everyone else.
+As a viewer connects, the server tells it the world's time. The viewer notes when it heard that, and counts on from there. A device with the wrong time, or in another time zone, still shows the reef's time, in step with everyone else.
 
-## The pages beside the island
+## The pages beside the reef
 
-The diary, the memories, the gallery, the gifts and who Pikku is are not part of the live state. Each is fetched from [the API](/api) when its page is opened, and again while the page stays open: the diary every 15 seconds, the gifts every 30, and the memories and the gallery every minute. Who Pikku is changes slowly, and is fetched once, when its page is opened.
+The diary, the memories, the gallery, the gifts and who Kotako is are not part of the live state. Each is fetched from [the API](/api) when its page is opened, and again while the page stays open: the diary every 15 seconds, the gifts every 30, and the memories and the gallery every minute. Who Kotako is changes slowly, and is fetched once, when its page is opened.
 
 ## If the connection drops
 
@@ -51,8 +56,8 @@ The viewer reconnects by itself and is sent the state again. The world does not 
 
 A deploy restarts the Durable Object, which drops every connection for a moment. Nothing is lost, as the world is saved as it goes, and viewers come back on their own.
 
-For that moment the viewer and the world can be a version apart, and so can a tab that was left open across a deploy. If a page cannot draw what the world sent, it says that it could not be shown and offers to try again. The island stays on the screen behind it.
+For that moment the viewer and the world can be a version apart, and so can a tab that was left open across a deploy. If a page cannot draw what the world sent, it says that it could not be shown and offers to try again. The reef stays on the screen behind it.
 
 ## Where it is written
 
-`src/world/viewer.ts` is the state. `src/client/live/` connects, keeps the clock and fetches the pages.
+`src/world/viewer.ts` is the state, and `src/world/fish.ts` the fish. `src/client/live/` connects, keeps the clock and fetches the pages.

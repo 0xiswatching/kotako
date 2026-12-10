@@ -11,7 +11,7 @@
  * It does not hold a new world to today's date. One begun on a fast clock
  * has nothing stored, so its anchor is zero as well, and its world time is
  * real time multiplied: at 24 times the speed it begins in the year 3336.
- * Nothing on the island goes by the year.
+ * Nothing on the reef goes by the year.
  */
 export interface ClockAnchor {
   /** A real time, in milliseconds. */

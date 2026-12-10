@@ -13,12 +13,12 @@ import type { Observation } from "./observation.ts";
 
 /**
  * A stand-in mind with no AI in it. It looks after whichever need is lowest,
- * wanders when all is well, comes in under cover when it rains and heads
+ * wanders when all is well, comes in under cover when a surge runs and heads
  * home before bed. It exists so the world and the viewer can run, and be
  * tested, before the real mind is connected.
  *
  * It never says a word. Anything it said would be a line somebody wrote for
- * it, said over and over, and Pikku's thoughts are meant to be Pikku's own.
+ * it, said over and over, and Kotako's thoughts are meant to be Kotako's own.
  */
 
 /** A need below this is worth doing something about. */
@@ -42,7 +42,7 @@ const NEARNESS_SECONDS = 60;
 
 /**
  * Somewhere else that is for the given need. Closer places are more likely,
- * so Pikku mostly takes the short walk but still turns up everywhere.
+ * so Kotako mostly takes the short walk but still turns up everywhere.
  */
 const placeFor = (
   need: NeedId,
@@ -54,7 +54,7 @@ const placeFor = (
       (kind) => USES[kind].place
     ),
     // The animals are company too, wherever they live.
-    ...(need === "social" ? ANIMAL_PLACES : []),
+    ...(need === "company" ? ANIMAL_PLACES : []),
   ]);
 
   const options = observation.elsewhere.filter((other) =>
@@ -109,7 +109,7 @@ const tendTo = (
     return { type: "use_place" };
   }
 
-  if (need === "social" && observation.animals?.readyInSeconds === 0) {
+  if (need === "company" && observation.animals?.readyInSeconds === 0) {
     return { type: "watch" };
   }
 
@@ -130,7 +130,7 @@ const OFF_TRACK_CHANCE = 0.08;
 
 /**
  * A nap is only taken for the pleasure of it with less rest than this.
- * Pikku sleeps four times a day as it is, and wakes from each one rested.
+ * Kotako sleeps four times a day as it is, and wakes from each one rested.
  */
 const NAP_BELOW = 0.8;
 
@@ -140,7 +140,7 @@ const wouldEnjoy = ({ landmark, needs, use }: Observation): boolean =>
   use.readyInSeconds === 0 &&
   (use.kind !== "nap" || needs.rest < NAP_BELOW);
 
-/** Whether there is cover from the weather where Pikku is. */
+/** Whether there is cover from the weather where Kotako is. */
 const isCovered = (observation: Observation): boolean =>
   observation.landmark === null && PLACES[observation.place].sheltered;
 
@@ -156,10 +156,10 @@ const nearestCover = (observation: Observation): PlaceId | undefined =>
     .at(0)?.place;
 
 const passTheTime = (observation: Observation, random: Random): Action => {
-  const raining = observation.weather === "rain";
+  const surging = observation.weather === "surge";
 
   // With nothing pressing, rain is a reason to come in, and to stay in.
-  if (raining && !isCovered(observation)) {
+  if (surging && !isCovered(observation)) {
     const cover = nearestCover(observation);
 
     if (cover) {
@@ -170,7 +170,7 @@ const passTheTime = (observation: Observation, random: Random): Action => {
   const roll = random();
   const somewhere = pick(observation.elsewhere, random);
 
-  if (roll < ROAM_CHANCE && somewhere && !raining) {
+  if (roll < ROAM_CHANCE && somewhere && !surging) {
     return { place: somewhere.place, type: "go_to" };
   }
 
@@ -192,7 +192,7 @@ const passTheTime = (observation: Observation, random: Random): Action => {
     return { type: "inspect" };
   }
 
-  if (random() < OFF_TRACK_CHANCE && !raining && canWander(observation)) {
+  if (random() < OFF_TRACK_CHANCE && !surging && canWander(observation)) {
     return { type: "wander" };
   }
 

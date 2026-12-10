@@ -52,6 +52,7 @@ const FRAGMENT = `
   uniform vec3 uSun;
   uniform vec3 uSunColour;
   uniform float uDay;
+  uniform float uRipple;
   uniform vec3 uMoon;
   uniform float uMoonShown;
   uniform float uMoonTurn;
@@ -69,14 +70,23 @@ const FRAGMENT = `
     float off = dot(way, uRiver);
     colour += uRiverColour *
       (exp(-off * off / 0.05) * smoothstep(0.02, 0.3, way.y) * uStars * uStars * 0.16);
+    // Overhead is the underside of the waves, which is never still: it is
+    // bright wherever one of them tips the light down.
+    vec2 over = way.xz / max(way.y, 0.06);
+    float swell =
+      sin(over.x * 3.1 + uRipple * 0.9) +
+      sin(over.y * 2.6 - uRipple * 0.7) +
+      sin((over.x + over.y) * 1.9 + uRipple * 1.3) +
+      sin((over.x - over.y) * 4.3 - uRipple * 1.1);
+    float ripple = smoothstep(0.4, 3.0, swell) * smoothstep(0.1, 0.55, way.y);
+    colour += uZenith * ripple * 0.55;
+    // The sun is no disc from down here: it is a bright patch of the
+    // surface that the waves break up.
     float near = max(dot(way, uSun), 0.0);
     float low = 1.0 - clamp(uSun.y * 1.6, 0.0, 1.0);
-    float disc = smoothstep(0.99955, 0.9997, near);
-    float glow =
-      pow(near, 420.0) * 0.6 +
-      pow(near, 48.0) * (0.1 + 0.2 * low) +
-      pow(near, 6.0) * 0.1 * low;
-    vec3 sun = uSunColour * (disc * 5.0 + glow * 1.6);
+    vec3 sun = uSunColour *
+      (pow(near, 60.0) * 0.55 + pow(near, 7.0) * (0.14 + 0.1 * low)) *
+      (0.7 + 0.9 * ripple);
     float nearMoon = max(dot(way, uMoon), 0.0);
     float moonDisc = smoothstep(0.99962, 0.99972, nearMoon);
     vec3 across = normalize(cross(uMoon, vec3(0.0, 1.0, 0.0)));
@@ -192,6 +202,7 @@ export const createSky = (): Sky => {
     uMoonShown: { value: 0 },
     uMoonSide: { value: 1 },
     uMoonTurn: { value: -1 },
+    uRipple: { value: 0 },
     uRiver: { value: new Vector3(...RIVER_POLE) },
     uRiverColour: { value: new Color().setRGB(...STAR_RIVER) },
     uStars: { value: 0 },
@@ -257,6 +268,7 @@ export const createSky = (): Sky => {
       uniforms.uMoonTurn.value = 1 - 2 * light.moon.lit;
       uniforms.uMoonSide.value = light.moon.waxing ? 1 : -1;
       uniforms.uStars.value = light.stars;
+      uniforms.uRipple.value = cardTime(seconds);
       starLight.uShown.value = light.stars;
       starLight.uSeconds.value = cardTime(seconds);
       stars.visible = light.stars > 0.01;
